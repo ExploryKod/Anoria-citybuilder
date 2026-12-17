@@ -1,8 +1,58 @@
 # Plan : la performance par un serveur de simulation en Rust
 
-Statut : **plan, rien n'est codé** (écrit le 2026-12-17). Quatre décisions de conception sont **tranchées** (2026-12-17, §10) : un noyau, deux hébergements ; hors-ligne conservé ;
-catalogues écrits en JS et exportés en JSON ; virgule fixe. Les points marqués **À trancher** attendent une décision du joueur-concepteur, au moment de la phase concernée.
-Rust n'est pas encore installé sur la machine : c'est la première tâche de P0.
+Statut : **P0 faite, P1 en cours, aucun code Rust** (mis à jour le 2026-12-17, soir). Quatre décisions de conception sont **tranchées** (2026-12-17, §10) : un noyau, deux hébergements ;
+hors-ligne conservé ; catalogues écrits en JS et exportés en JSON ; virgule fixe. Les points marqués **À trancher** attendent une décision du joueur-concepteur, au moment de la phase
+concernée. Rust est installé (`rustc` et `cargo` 1.100.1, cible `wasm32-unknown-unknown`, `clippy`, `rustfmt`, `rust-analyzer`) ; pour qu'un shell le voie : `source "$HOME/.cargo/env"`.
+
+## À lire en premier : où l'on en est et ce qu'il reste à faire (2026-12-17, fin de session)
+
+Cette section est écrite pour la session suivante, qui ne garde aucune mémoire de celle-ci. Lire aussi `CLAUDE.md` (règles du projet : jamais de commit sans demande explicite, pas de
+repli silencieux, pas de `sed -i`, un seul plan par sujet) et la fin du §7 (inventaire des arrondis, règles de P1, hasard).
+
+**Branche** : `perf/rust` (poussée sur `origin/perf/rust`, `develop` avance jusqu'au même commit `2f30fdae`). Les commits de la session sont : `perf(P1): one rounding rule for the centime`,
+`refactor: make the scarcity and world-index fallbacks strict`, `docs(rust): read the game's randomness…`, `test(parity): the prefab runs a day headless`.
+
+**Non commité à la fin de la session** (à vérifier avec `git status`, puis demander au joueur avant tout commit) :
+- `src/contexts/gameplay/application/services/RandomEventsSimulationService.js` et `src/composition/createGameplayContext.js` : une catastrophe démolit la maison comme le joueur
+  (liquidation, `bulldozeBuildingAtTile`) au lieu de retirer seulement sa ligne ; une maison non démolissable n'est pas détruite. Défaut trouvé par le banc : une maison marchande
+  détruite laissait des lots qui la nommaient, et le cycle commercial lançait « house … is not in the game » chaque mois. Test : `tests/contexts/gameplay/randomDisaster.regression.test.js`.
+- `tests/helpers/prefabBench.js` et `tests/parity/prefabOneDay.test.js` : le banc de référence (voir ci-dessous).
+- Commits proposés : un `fix(gameplay): a disaster demolishes the house as the player does` (code + test), puis un `test(parity): the reference bench` (banc). **La suite complète n'a pas été
+  relancée depuis la correction de la catastrophe** : la lancer avant de commiter (`node --experimental-vm-modules node_modules/jest/bin/jest.js`, environ 15 s ; 326 suites, 2 114 tests avant ce changement).
+
+**Le banc de référence** (`tests/helpers/prefabBench.js`, `tests/parity/prefabOneDay.test.js`) joue le prefab `anoria-tour-107` jour par jour avec la vraie simulation, sans écran, comme le
+démarrage du jeu (`GameSessionBootstrap`) : calendrier, hameaux, droits de douane, politique monétaire de la fédération, taux fiscaux, priorités d'emploi, puis par jour l'horloge
+(`useGameTurnForTests` et `writeGameClock`), `runtime.runSimulation`, `processGameTurnBudget`. Il enregistre le journal écrit (date, type, clés, jambes en centimes ; les `transactionId`
+qui sont des UUID deviennent `link#n`) et la **bande** de tous les tirages de `Math.random`. Il s'arrête le jour même où le jeu journalise une erreur (le jeu les attrape et continue : une
+référence jouée à travers une erreur ne vaut rien) et dit le jour. Environ 25 s par jour (donc 100 jours ≈ 40 minutes) ; le prefab a 5 jours par mois.
+- Référence (à lancer **depuis la racine du dépôt**, en **arrière-plan**, un seul passage à la fois, avec la sortie dans un fichier) :
+  `BENCH_DAYS=100 BENCH_OUT=$PWD/tests/parity/reference/anoria-tour-107-100d.json node --experimental-vm-modules node_modules/jest/bin/jest.js tests/parity > $TMPDIR/bench100.log 2>&1`
+  Avec l'outil Bash : `run_in_background: true` (on est prévenu à la fin ; ne pas sonder le fichier de sortie). Le processus **s'arrête avec la session** : ne pas fermer la session avant
+  la fin (≈ 40 minutes), ou le lancer dans un terminal du joueur. Pendant qu'il tourne, **ne modifier aucun fichier du dépôt** (le code lu par le banc changerait en cours de route). À la fin,
+  lire `$TMPDIR/bench100.log` : une ligne `[bench] 100 days …` en cas de succès, sinon le jour et le message de l'arrêt (`[bench] day N (turn T) stopped: …`). Le fichier n'est écrit qu'au succès.
+- Rejeu (autre processus, car les contextes sont des singletons) : `BENCH_REPLAY=<ce fichier> node --experimental-vm-modules node_modules/jest/bin/jest.js tests/parity`. Sur 3 jours (un
+  fin de mois, 350 écritures, 1 693 tirages) le rejeu a donné **exactement** le même journal : le contrat « même bande, même journal » tient côté JS.
+- **Le fichier de référence de 100 jours n'existe pas encore** : deux essais ont échoué (horloge non réglée, puis la catastrophe ci-dessus). Un troisième tournait quand la session s'est
+  fermée ; il est probablement perdu. **À relancer.** Il peut encore s'arrêter sur un autre défaut du jeu : c'est son rôle ; lire le jour et le message, trancher avec le joueur si c'est un
+  défaut du jeu (on le corrige, avec un test de non-régression) ou du banc.
+- Avant de commiter le fichier de référence (plusieurs Mo), demander au joueur : le garder dans le dépôt, l'ignorer (`.gitignore`) ou le régénérer à la demande.
+
+**Ordre des tâches de P1 qui restent** (chacune se termine par un test de parité ou une vérification, puis un commit si le joueur le demande) :
+1. Relancer et terminer le banc de 100 jours, puis son rejeu ; décider du sort du fichier.
+2. Écrire `pnpm catalog:export` (à créer) : exporte les catalogues JS en JSON versionné ; un test compare l'export au catalogue chargé ; une clé manquante lève une erreur nommée (§4).
+3. Passer les montants en centimes entiers et les taux en dix-millièmes dans le JS de référence (§7, règles de P1) : une seule fonction `roundToCentime` existe déjà
+   (`src/shared/money/roundToCentime.js`) mais il reste une trentaine d'arrondis en ligne (`createAccountingContext.js`, `createSupplyContext.js`, `purchasingPower.js`,
+   `DexieSupplyTraceabilityRepository.js`, `DescribeResidentBasket.js`, `SellCityStake.js`) ; l'indice mondial et le facteur climatique sont écrits en entiers au millième dans les réglages
+   et Rust les lit (pas de `exp`/`ln` côté Rust). Puis **régénérer la référence** (un centime peut bouger sans conséquence économique).
+4. Seulement ensuite P2 : le noyau Rust de la comptabilité (`anoria-core`, workspace Cargo), parité contre la référence.
+
+**Pièges déjà rencontrés** : les contextes sont des singletons de processus (un seul démarrage de jeu par processus de test) ; la comptabilité lit l'horloge en direct par
+`getSessionGameTime` (réglée par `useGameTurnForTests` dans le banc) ; les contextes gardent le `Math.random` qu'on leur donne à la construction (la bande remplace `Math.random` **avant**
+`bootGameContexts`) ; le bac à sable de la session n'écrit que dans `~/devweb` et `~/.cache` (un `cargo` qui télécharge des dépendances doit être lancé par le joueur avec `!`, ou avec
+`CARGO_HOME` dans `~/.cache`) ; une commande `!` doit commencer le message par `!` sans espace avant.
+
+**Ce que le joueur a demandé** : être fidèle au réel (le jeu enseigne l'économie), ne pas mesurer la production lui-même à ma place, n'avoir aucun repli silencieux, commiter seulement sur demande
+explicite et un fichier à la fois par nom.
 Plan jumeau : `perf.gameplay.plan.md` (éviter le travail inutile, sans changer le résultat). Celui-ci (faire le même travail plus vite, et au bon endroit) est
 **la voie principale pour la suite** depuis la décision du 2026-12-17 : le jeu enseigne l'économie, il doit rester fidèle au réel, donc les leviers qui changent le
 rythme ou les prix (cycle moins fréquent, règlement étalé, hameaux agrégés) sont écartés. Un moteur plus rapide ne change rien au jeu : la sonde de parité
