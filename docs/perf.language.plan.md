@@ -1,8 +1,10 @@
 # Plan : la performance par un serveur de simulation en Rust
 
 Statut : **plan, rien n'est fait** (écrit le 2026-12-17). Les points marqués **À trancher** attendent une décision du joueur-concepteur.
-Plan jumeau : `perf.gameplay.plan.md` (faire moins de travail). Celui-ci (faire le travail plus vite, et au bon endroit) **vient après lui** :
-un travail évité coûte zéro dans n'importe quel langage, et les mesures du plan gameplay disent ce qu'il reste à porter.
+Plan jumeau : `perf.gameplay.plan.md` (éviter le travail inutile, sans changer le résultat). Celui-ci (faire le même travail plus vite, et au bon endroit) est
+**la voie principale pour la suite** depuis la décision du 2026-12-17 : le jeu enseigne l'économie, il doit rester fidèle au réel, donc les leviers qui changent le
+rythme ou les prix (cycle moins fréquent, règlement étalé, hameaux agrégés) sont écartés. Un moteur plus rapide ne change rien au jeu : la sonde de parité
+(`tests/helpers/supplyCadenceProbe.js`) en est la garde, et le contrat de parité de ce plan (§7) la prolonge.
 
 Sources : `plan/upgrade_perf_oct25.md` (mesures), `architecture/RUST_WASM_ET_MODES_DE_JEU.md` (analyse et décision du 2026-10-25),
 `architecture/MULTIPLAYER_ARCHITECTURE.md` et `hosting/HOSTING_WEBSOCKET.md` (ancienne tentative de multijoueur, dossier `server/`).
@@ -135,7 +137,7 @@ Une règle : **chaque phase se termine par un test de parité** (§7) et par une
 | P3 | **Approvisionnement** (`supply`, 9 203 lignes, premier poste de l'ECS), puis emploi (1 655) et logement (2 697) | c'est le poste qui pèse ; l'état en mémoire en change le coût |
 | P4 | **Coque serveur** : tokio, protocole, persistance, cadence des tours par hameau | avant la bascule, pour mesurer le coût réel d'un hameau-jour |
 | P5 | **Bascule du client** (commandes et diffs) ; le JS de simulation est retiré, pas gardé en double | une seule vérité |
-| P6 | **Ordonnancement multi-hameaux** : un travail par hameau, pool de threads, hameaux dormants agrégés (levier L7 du plan gameplay) | le coût de N hameaux se répartit |
+| P6 | **Ordonnancement multi-hameaux** : un travail par hameau, pool de threads ; **chaque hameau garde sa simulation complète** (l'agrégation L7 du plan gameplay est écartée pour fidélité économique) | le coût de N hameaux se répartit |
 | P7 | **WASM hors-ligne** (option) : le même noyau dans un Web Worker, tableaux typés partagés | garde le solo sans serveur |
 
 Le reste du dépôt (≈ 36 000 lignes de `contexts/`, dont 14 341 en comptabilité, 9 203 en `supply`, 2 842 en géographie, 2 108 en `gameplay`, 1 186 en `intelligence`,

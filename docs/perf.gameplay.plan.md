@@ -29,10 +29,18 @@ Deux faits dominent :
 Conséquence pour ce plan : le levier du gameplay est de **faire moins de choses, moins souvent, pour moins d'entités**, et de ne montrer au joueur
 que ce qu'il regarde. Chaque levier ci-dessous dit ce que le joueur voit changer.
 
-## 2. Principe directeur : un budget de calcul par jour, déclaré
+## 2. Principe directeur : la fidélité économique passe avant le gain de calcul
 
-Aujourd'hui, tout tourne à chaque tour parce que rien ne dit qu'une chose peut attendre. Le principe : **chaque règle déclare sa cadence et ce qui la
-rend sale**, dans le catalogue (cf. `CLAUDE.md` : des données, pas de logique en dur), et le tour n'exécute que ce qui est dû ou sale.
+**Décision du joueur-concepteur (2026-12-17) : le jeu sert à apprendre l'économie, il doit rester fidèle au réel.** Une optimisation n'est acceptée que si elle donne
+**exactement les mêmes résultats** (mêmes flux, mêmes prix, mêmes écritures du journal) ; elle ne doit pas changer **quand** ni **à quel prix** les choses se passent.
+La sonde de parité (`tests/helpers/supplyCadenceProbe.js`, voir L2) en est la garde : une optimisation de simulation passe si `describeDifferences(avant, après)` est vide.
+
+Conséquence : les leviers qui **changent le rythme ou le résultat du jeu** pour gagner du calcul sont **écartés** (L2, L4, L7). Les leviers qui évitent un travail **sans rien
+changer au résultat** sont gardés (L3, L5, L6). Le gros du gain à venir vient d'un moteur plus rapide qui fait le même calcul, pas d'un jeu qui calcule moins :
+voir `perf.language.plan.md`, qui devient la voie principale.
+
+Principe technique, pour les leviers gardés : **ce qui n'a pas changé ne coûte rien** (marquer ce qui est sale, ne recalculer que cela), et le tour n'exécute que ce
+qui est dû ou sale, avec un résultat identique à un passage complet.
 
 Cible proposée (celle déjà notée dans `upgrade_perf_oct25.md` §5, à confirmer) : **moins de 600 ms par jour en dev sur la ville du prefab, fin de
 mois comprise, et un coût qui ne croît plus avec l'historique**. La mesure qui compte est la **pente** : coût du jour 100 divisé par coût du jour 10,
@@ -60,7 +68,11 @@ entreprises, taux, salaires), injection d'aide (`InjectCompanyAid`), ouverture d
 - **Risque** : un joueur qui oublie une fenêtre ouverte croit que le jeu est bloqué ; le bandeau nomme la raison.
 - **Coût** : faible. **Gain** : supprime les pointes (1,5 à 2 s quand une maison est posée), pas le coût de fond.
 
-### L2. Cadences déclarées au catalogue (le cycle « mensuel » ne tourne plus chaque jour)
+### L2. Cadences déclarées au catalogue (le cycle « mensuel » ne tourne plus chaque jour) — **ÉCARTÉ pour fidélité économique**
+
+> **Écarté le 2026-12-17.** La sonde de parité (ci-dessous) montre que faire tourner le cycle d'approvisionnement moins souvent change le jeu : les maisons ne se remplissent
+> plus un mois à l'avance (un ménage réel garde des réserves) et les prix ne suivent plus le stock du jour (un marché réel réagit chaque jour). Le jeu doit rester fidèle
+> au réel : le cycle reste quotidien. Le texte et les mesures restent pour mémoire ; le matériel de la sonde sert de garde à toute autre optimisation.
 
 `supply.monthlyResourceCycle` s'exécute **chaque jour** (voir la mémoire « Tick = day, month = N ticks ») et pèse ~177 ms, le premier poste de l'ECS.
 Tout ne demande pas un passage quotidien.
@@ -79,6 +91,19 @@ Proposition de trois cadences, déclarées par règle dans un catalogue (`Cadenc
   totaux mensuels avant et après (même ville, mêmes écritures du journal en fin de mois, à l'identique).
 - **À trancher** : le cycle d'approvisionnement peut-il passer en hebdomadaire sans changer le sens du jeu ? C'est la décision de gameplay la plus
   lourde de ce plan.
+- **Sonde de parité (2026-12-17)** : `tests/helpers/supplyCadenceProbe.js` joue une petite ville (une ferme, un moulin, un marché, trois maisons de 10, 8 et 6 habitants)
+  avec le **vrai** cycle, mois de 5 jours, et réduit le résultat à des flux par mois (quantité et montant par type de transfert et par bien) et à l'état final de chaque
+  bâtiment. Le calendrier de passages est le seul paramètre. Le test `cadenceParity.test.js` garde la condition de toute comparaison : deux passes identiques donnent
+  le même résumé, au centime.
+- **Ce que la sonde a montré** (3 ans, cycle joué chaque jour, ou une seule fois par mois, au premier ou au dernier jour) : **ce n'est pas une parité parfaite.**
+  - Les **quantités** sont identiques presque tous les mois. Exception : en **décembre**, le calendrier quotidien livre **48 au lieu de 24** : il pré-remplit les maisons du
+    mois suivant (elles finissent l'année avec 10, 8 et 6 de blé, contre rien en mensuel). Une livraison est aussi décalée d'un mois en année 2.
+  - Les **montants** diffèrent presque tous les mois à quantité égale (13,44 contre 16,80 €) : le prix lu dépend du stock du jour du transfert, donc de la cadence.
+  - **Personne n'est affamé** dans les deux cas (`unfed` à 0).
+  - Lecture : passer à un cycle mensuel change **quand** les maisons se remplissent (juste à temps, au lieu d'un mois d'avance) et **à quel prix**, pas la quantité
+    mangée. C'est une décision de gameplay, pas une optimisation neutre. Un calendrier hebdomadaire (entre les deux) reste à sonder avant de choisir.
+  - Pour ajouter un calendrier candidat : `playCityYear({ runsOn: (jour, info) => … })`, puis `describeDifferences(quotidien, candidat)` ; le changement qui l'ajoute
+    affirme que la liste est vide, ou explique chaque ligne.
 
 ### L3. Tick incrémental : ne recalculer que ce qui est sale
 
@@ -110,7 +135,11 @@ Un bâtiment dont rien n'a changé (stocks stables, effectif complet, aucun vois
   passage complet (déterministe) sur le prefab.
 - **Gain attendu** : c'est lui qui change la pente (coût proportionnel à ce qui bouge, pas à ce qui existe).
 
-### L4. Étaler le règlement de fin de mois (time-slicing)
+### L4. Étaler le règlement de fin de mois (time-slicing) — **ÉCARTÉ pour fidélité économique**
+
+> **Écarté le 2026-12-17.** Étaler le règlement change les dates des écritures du journal et la clé d'idempotence `type:hamletId:year:month`, au cœur de la comptabilité
+> en partie double que le jeu enseigne. La fin de mois reste réglée d'un coup, comme une vraie clôture mensuelle. Le coût de cette pointe se réduit par le moteur
+> (`perf.language.plan.md`) et par les correctifs déjà faits (index de traçabilité, unité de travail), pas en déplaçant les écritures.
 
 La fin de mois coûte ~460 ms **d'un coup** (jusqu'à 1,5 s avant correctif), ce qui fait une saccade tous les N jours.
 
@@ -166,7 +195,11 @@ Le jeu a déjà des niveaux de vitesse 10 à 13 (plusieurs jours par tick) et un
 - **Ce que le joueur voit** : l'avance rapide devient vraiment rapide. C'est le sujet « Game speed fast-forward deferred » de la mémoire : ce plan en est
   la condition (le coût d'un jour doit baisser avant de pouvoir enchaîner plusieurs jours).
 
-### L7. Agréger au lieu de simuler un par un
+### L7. Agréger au lieu de simuler un par un — **ÉCARTÉ pour fidélité économique**
+
+> **Écarté le 2026-12-17.** Un hameau simulé en agrégé ne produirait pas ce qu'un hameau simulé jour par jour aurait produit : deux vérités pour la même ville. Chaque
+> hameau garde sa simulation complète ; à grande échelle, c'est le moteur (plusieurs cœurs, un travail par hameau) qui absorbe le coût (`perf.language.plan.md`, P6).
+> Si un jour un hameau non joué est simulé autrement, l'écran doit le dire (« non simulé »), jamais le présenter comme simulé.
 
 Simuler des **flux** (marchandises, travailleurs) plutôt que chaque unité, comme les jeux du genre.
 
@@ -196,10 +229,11 @@ La complexité demandée au jeu (chaînes de production, informations) peut êtr
 | 2 | L1 pause généralisée | faible coût, supprime les pointes |
 | 3 | L6 avance rapide honnête | vérification courte, débloque la vitesse |
 | 4 | L3 tick incrémental | change la pente ; demande des tests de parité |
-| 5 | L2 cadences | décision de gameplay ; s'appuie sur L3 |
-| 6 | L4 étalement de fin de mois | seulement si la saccade reste, après décision sur la clé d'idempotence |
-| 7 | L7 agrégation, hameaux dormants | quand le nombre de hameaux devient le sujet |
-| 8 | L8 plafonds | une fois la pente connue |
+| — | L2 cadences | **écarté** (fidélité économique : change le rythme et les prix) |
+| — | L4 étalement de fin de mois | **écarté** (fidélité économique : change les dates du journal) |
+| — | L7 agrégation, hameaux dormants | **écarté** (fidélité économique : deux vérités pour une ville) |
+| 5 | L8 plafonds | une fois la pente connue ; borne le jeu, ne change pas ses règles |
+| 6 | Moteur plus rapide | `perf.language.plan.md` : même calcul, plus vite ; c'est la voie principale pour la suite |
 
 ## 5. Étape 0 : mesurer avant de toucher
 
@@ -217,7 +251,8 @@ L'outillage existe (`[tick-perf]`, `pnpm console:tag tick-perf --follow`, vider 
 
 ## 6. Règles du projet à respecter
 
-- **Aucun repli silencieux** : une règle sans cadence déclarée lève une erreur nommant la règle ; pas de cadence par défaut « quotidienne ».
+- **Fidélité d'abord** : toute optimisation de simulation passe la sonde de parité (`describeDifferences` vide sur la même ville) ; sinon elle est écartée ou son
+  écart est expliqué ligne par ligne et validé par le joueur-concepteur.
 - **Calendrier** : jamais de `5`, `30` ni `12 *` en dur ; `getDaysPerMonth()`, `turnsPerYear()`, `MONTHS_PER_YEAR`.
 - **Une horloge : le tour** ; aucune copie du temps sur un bâtiment.
 - **Le journal reste la seule trace de valeur** ; les clôtures mensuelles restent idempotentes par clé ; une fin de mois étalée change la clé (L4), donc
@@ -231,8 +266,9 @@ L'outillage existe (`[tick-perf]`, `pnpm console:tag tick-perf --follow`, vider 
 
 ## 7. Décisions à prendre (joueur-concepteur)
 
-1. Le cycle d'approvisionnement peut-il devenir hebdomadaire (L2) ? Quelle règle ne peut **jamais** attendre ?
-2. Accepter des écritures étalées dans le mois (L4), donc une clé d'idempotence par entité ?
-3. Hameaux dormants agrégés (L7) : acceptés, et avec quelle différence tolérée par rapport à un hameau actif ?
-4. Plafonds de conception (L8) : après la mesure de pente, lesquels ?
-5. Le jeu se met-il en pause tout seul quand un jour échoue (reste ouvert dans `upgrade_perf_oct25.md` §2 ter) ?
+Tranché le 2026-12-17 (fidélité économique) : **L2, L4 et L7 sont écartés** ; le cycle d'approvisionnement reste quotidien, la fin de mois reste réglée d'un coup, chaque
+hameau garde sa simulation complète.
+
+1. Plafonds de conception (L8) : après la mesure de pente, lesquels ?
+2. Le jeu se met-il en pause tout seul quand un jour échoue (reste ouvert dans `upgrade_perf_oct25.md` §2 ter) ?
+3. Le serveur Rust (`perf.language.plan.md`) : voie principale pour la suite ; ses décisions sont dans §10 de ce plan-là.
