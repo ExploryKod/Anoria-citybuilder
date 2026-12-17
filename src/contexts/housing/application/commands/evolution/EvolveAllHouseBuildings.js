@@ -62,9 +62,11 @@ export class EvolveAllHouseBuildings {
     const houses = await this.repository.findResidentialHouses();
     const changes = [];
     this.evolveHouseBuilding.timings = {};
+    // The cheats are the same for every house of the pass: read once, not twice per house.
+    const cheats = houses.length > 0 ? await this.evolveHouseBuilding.readCheats() : null;
 
     for (const house of houses) {
-      const result = await this.evolveHouseBuilding.execute({ houseId: house.id, periodKey });
+      const result = await this.evolveHouseBuilding.execute({ houseId: house.id, periodKey, cheats });
       if (result.changed) {
         changes.push({
           houseId: result.houseId,

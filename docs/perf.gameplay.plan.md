@@ -95,6 +95,14 @@ Un bâtiment dont rien n'a changé (stocks stables, effectif complet, aucun vois
   dans `supplyTraceability` (donc fin de mois, export et panneau plus légers). La mémoire des dernières valeurs repart de zéro si le tour recule (nouvelle partie
   dans la même session). Test : `runMonthlyResourceCycle.behavior.test.js`. **À mesurer en prod** : nombre de lignes de `supplyTraceability` après 100 jours
   (le prefab en avait 2 779 après compaction) et `supply.cycle … states=` dans `[tick-perf]`.
+- **Fait (2026-12-17), 2e pas de L3 : `housing.evolution` lit les drapeaux de triche une fois par passe.** Pour chaque maison et chaque jour, la passe lisait
+  deux fois les drapeaux de la partie (`levelsUnlockedCheck`, `populationOverrideCheck`), alors que la réponse est la même pour toute la passe. `EvolveHouseBuilding.readCheats()`
+  les lit une fois (`EvolveAllHouseBuildings`) et `execute` les reçoit, **obligatoires** (une passe sans eux lève une erreur). La relecture de chaque maison (`findById`)
+  est gardée : une maison démolie pendant la passe est ignorée (`house_not_found`), alors qu'écrire sur sa ligne lèverait.
+  **Pas touché** : `activityAccess` (ne coûte que pour les maisons qui ont une recette de cycle) ; `GrowHousePopulation` lit le même drapeau par maison, mais une fois
+  par mois (`housing.populationGrowth` ~5 ms).
+- **Pourquoi plus de lectures à retirer dans le cycle d'approvisionnement** : l'unité de travail du 25 octobre y lit déjà chaque bâtiment une fois et la table une fois par
+  cycle. Ce qui reste est du calcul quotidien, que seule L2 (cadences) fait baisser. C'est une décision de gameplay (des livraisons par paliers), pas une optimisation.
 - **Reste de L3** : le cœur du cycle (producteurs, hubs, distributeurs, consommation) n'est pas encore incrémental ; il demande de marquer ce qui est sale et un
   test de parité avec le calcul complet. À faire avec une mesure en prod du poids de chaque étape (`aging`, `produce`, `hubCollection`, `marketCycle`, `consumption`).
 - **Ce que le joueur voit** : rien, si le marquage est juste. C'est le levier le plus invisible et le plus risqué : un bâtiment oublié devient un bâtiment
