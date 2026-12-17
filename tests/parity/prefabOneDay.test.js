@@ -26,7 +26,8 @@ const asked = Boolean(process.env.BENCH_DAYS || replayFile);
         try {
           await bench.playDay(bench.prefab.turn + day);
         } catch (error) {
-          throw new Error(`[bench] day ${day} (turn ${bench.prefab.turn + day}) stopped: ${error instanceof Error ? error.message : error}`, { cause: error });
+          const left = bench.gone().map((g) => `${g.what} ${g.instanceId} after turn ${g.afterTurn} [announced: ${g.announced.join(', ') || 'nothing'}]`).join('; ');
+          throw new Error(`[bench] day ${day} (turn ${bench.prefab.turn + day}) stopped: ${error instanceof Error ? error.message : error}. Buildings gone: ${left || 'none'}`, { cause: error });
         }
         // A day the game logged an error on is no reference: stop there, with the day and the error, not forty minutes later.
         if (bench.errors().length > 0) throw new Error(`[bench] day ${day} (turn ${bench.prefab.turn + day}) logged an error: ${bench.errors()[0]}`);

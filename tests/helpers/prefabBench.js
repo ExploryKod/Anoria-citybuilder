@@ -3,7 +3,8 @@ import { loadPrefab } from '../../src/shared/prefabs/prefabCatalog.js';
 import { importPrefab } from '../../src/core/persistence/prefab/importPrefab.js';
 import { ensureHamletCatalog, listHamlets } from '../../src/core/persistence/hamlet/hamletSession.js';
 import { writeGameClock } from '../../src/core/persistence/game-clock/gameClock.js';
-import { initGameCalendar } from '../../src/config/events.js';
+import { initGameCalendar, isEventsEnabled, setEventsEnabled } from '../../src/config/events.js';
+import { getSharedEventBus } from '../../src/composition/sharedEventBus.js';
 import { bootGameContexts } from '../../src/composition/bootGameContexts.js';
 import { processGameTurnBudget } from '../../src/composition/runGameTurnEconomy.js';
 import { bindSessionRuntime, useGameTurnForTests } from '../../src/composition/sessionRuntime.js';
@@ -18,7 +19,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
  * @param {string} prefabId
  * @returns {Promise<{ prefab: object, playDay: (turn: number) => Promise<void> }>}
  */
-export async function startPrefabBench(prefabId, { replay = null } = {}) {
+export async function startPrefabBench(prefabId, { replay = null, disasters = false } = {}) {
+  // The random disasters are off in the reference: a house that goes (a disaster, a collapse) leaves records that still name it (its savings at the bank, the lots of a merchant
+  // house), and the month's settlement stops on them (docs/perf.language.plan.md, "À lire en premier"). They come back as a scenario of their own once the game handles it.
+  const eventsWere = isEventsEnabled();
+  setEventsEnabled(disasters);
   // The tape: every draw of the game's randomness, in order. Contexts keep the `Math.random` they are built with, so it is replaced before they boot.
   // With `replay`, the draws are read from a tape recorded before (and a game that draws more, or fewer, than the tape says is a defect, named).
   const tape = [];
@@ -50,21 +55,34 @@ export async function startPrefabBench(prefabId, { replay = null } = {}) {
   // rows each day, since a house changes type as it evolves.
   const city = { size: prefab.citySize, tiles: [], update() {} };
   bindSessionRuntime({ city });
-  const refreshGrid = async () => {
+  // The buildings that left the city since the last look, and when: whoever stops the bench on a building that is "not in the game" needs to know what removed it.
+  const standing = new Map();
+  const gone = [];
+  const refreshGrid = async (turn) => {
     city.tiles = Array.from({ length: city.size }, () => Array.from({ length: city.size }, () => ({})));
-    for (const row of await db.houses.toArray()) {
+    const rows = await db.houses.toArray();
+    const now = new Map(rows.map((row) => [row.instanceId, `${row.type} (${row.x ?? row.anchorX}, ${row.y ?? row.anchorY})`]));
+    for (const [id, what] of standing) if (!now.has(id)) gone.push({ afterTurn: turn - 1, instanceId: id, what });
+    standing.clear();
+    for (const [id, what] of now) standing.set(id, what);
+    for (const row of rows) {
       const x = row.x ?? row.anchorX;
       const y = row.y ?? row.anchorY;
       if (city.tiles[x]?.[y]) city.tiles[x][y] = { buildingId: row.type, instanceId: row.instanceId };
     }
   };
-  await refreshGrid();
+  await refreshGrid(prefab.turn);
 
   const firstNewLine = await db.journal.count();
   useGameTurnForTests(prefab.turn);
 
   return {
     prefab,
+    /** The buildings that left the city (`afterTurn`: the turn that removed them), seen at the start of each day, with the game's announcements that name them (why they left). */
+    gone: () => gone.map((g) => ({
+      ...g,
+      announced: getSharedEventBus().getHistory().filter((event) => event.instanceId === g.instanceId || event.houseId === g.instanceId).map((event) => event.type),
+    })),
     /** What the game logged as an error since the start (it catches and goes on). */
     errors: () => [...errors],
     /** The draws of the randomness so far, in order (docs/perf.language.plan.md §7: the Rust core replays them). */
@@ -73,6 +91,7 @@ export async function startPrefabBench(prefabId, { replay = null } = {}) {
     stop() {
       Math.random = drawn;
       console.error = logged;
+      setEventsEnabled(eventsWere);
     },
     /**
      * The lines the days wrote, in the order they were written, reduced to what the parity compares: the date, the kind, the keys and the legs in centimes (not the id, nor the
@@ -96,7 +115,7 @@ export async function startPrefabBench(prefabId, { replay = null } = {}) {
       // The clock the accounting reads live (`getSessionGameTime`) and the saved one: the game moves both at each turn.
       useGameTurnForTests(turn);
       await writeGameClock(turn);
-      await refreshGrid();
+      await refreshGrid(turn);
       await runtime.runSimulation({ city, time: turn });
       const { totalPop = 0 } = await housing.getCityPopulationSummary();
       await processGameTurnBudget({ city, buildings: [], time: turn, totalPop });
