@@ -6,6 +6,7 @@ import 'fake-indexeddb/auto';
 import { describe, test, expect, beforeEach, afterEach } from '@jest/globals';
 import { createSupplyContext, resetSupplyContextForTests } from '../../../src/composition/createSupplyContext.js';
 import { TimeManager } from '../../../src/shared/time/TimeManager.js';
+import { useDaysPerMonthForTests } from '../../../src/config/events.js';
 import { toSupplySeason, toSupplyMonth } from '../../../src/composition/supplyOps.js';
 import { createBuildingInstanceId } from '../../../src/shared/building-identity/index.js';
 import { makeHouseRecord } from '../../fixtures/buildingRecord.js';
@@ -169,6 +170,27 @@ describe('Supply — RunMonthlyResourceCycle', () => {
     expect(cause[roadlessId]).toBe('hub_full');
     expect(cause[noHarvestId]).toBe('no_workers');
     expect(cause[fullHubFarmId]).toBe('hub_full');
+  });
+
+  test('a house\'s population is logged once a month while it holds (the panels read the last row of the month)', async () => {
+    // A month of 3 days, so that the second and third days are in the same month as the first (the suite's default month is 1 day)
+    useDaysPerMonthForTests(3);
+    const houseId = createBuildingInstanceId();
+    await seedBuilding(makeHouseRecord({ instanceId: houseId, type: 'House-Red', x: 1, y: 1, extra: { roads: 1, pop: 12 } }));
+    const populationRows = async () =>
+      (await supply.getAllSupplyTraceabilityTransactions())
+        .filter((t) => t.transactionType === 'population_state' && t.fromId === houseId)
+        .map((t) => t.quantity);
+
+    let december = 0;
+    while (TimeManager.getTimeInfo(december).month !== 'Décembre') december += 1;
+    await runAtTime(december);
+    await runAtTime(december + 1);
+    expect(await populationRows()).toEqual([12]);
+
+    // The next month starts its own log, even for a house that did not change
+    await runAtTime(december + 3);
+    expect(await populationRows()).toEqual([12, 12]);
   });
 
   test('a farm without a road is bought by the hub like any other', async () => {

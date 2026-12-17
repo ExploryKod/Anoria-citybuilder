@@ -88,6 +88,15 @@ Un bâtiment dont rien n'a changé (stocks stables, effectif complet, aucun vois
 - Le cycle n'itère que sur les sales, plus ceux dont la cadence est due.
 - **Déjà fait dans cet esprit** : signature de disposition qui saute la passe de voisinage (`neighbors` 335 ms → 49 ms), fold du journal incrémental,
   `inUnitOfWork` qui regroupe les écritures.
+- **Premier pas fait (2026-12-17) : la traçabilité d'état n'écrit plus que les changements.** `recordChainStates` et `recordPopulationStates`
+  (`SupplyTraceability.js`) écrivaient chaque jour, par bâtiment, une ligne `chain_state` / `population_state`, alors que les lecteurs (`summarizeChain`,
+  `SupplyTraceabilityPanel`) ne gardent que **la dernière ligne du mois**. Une ligne n'est maintenant écrite que si c'est la première du mois pour ce
+  bâtiment ou si sa valeur diffère de la dernière écrite ; la dernière ligne d'un mois est donc identique à avant, et rien ne change à l'écran. Moins de lignes
+  dans `supplyTraceability` (donc fin de mois, export et panneau plus légers). La mémoire des dernières valeurs repart de zéro si le tour recule (nouvelle partie
+  dans la même session). Test : `runMonthlyResourceCycle.behavior.test.js`. **À mesurer en prod** : nombre de lignes de `supplyTraceability` après 100 jours
+  (le prefab en avait 2 779 après compaction) et `supply.cycle … states=` dans `[tick-perf]`.
+- **Reste de L3** : le cœur du cycle (producteurs, hubs, distributeurs, consommation) n'est pas encore incrémental ; il demande de marquer ce qui est sale et un
+  test de parité avec le calcul complet. À faire avec une mesure en prod du poids de chaque étape (`aging`, `produce`, `hubCollection`, `marketCycle`, `consumption`).
 - **Ce que le joueur voit** : rien, si le marquage est juste. C'est le levier le plus invisible et le plus risqué : un bâtiment oublié devient un bâtiment
   gelé. Chaque cause de « sale » est écrite dans le catalogue ou dans la politique qui la produit, et un test de parité compare le résultat avec un
   passage complet (déterministe) sur le prefab.
