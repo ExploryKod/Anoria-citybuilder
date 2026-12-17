@@ -127,6 +127,12 @@ La fin de mois coûte ~460 ms **d'un coup** (jusqu'à 1,5 s avant correctif), ce
   `scene.update` au lieu de deux. Raison : l'ECS ne lit pas la scène (les jours intermédiaires d'une avance rapide le prouvent), les poses et démolitions lancent leur
   propre mise à jour, et celle d'après la simulation dessine le même jour. **À mesurer en prod par le concepteur** : la ligne `[tick-perf]` n'a plus `sceneBefore`, et
   `sceneAfter` doit rester inchangé. Si un bâtiment apparaît avec un jour de retard après un événement hors pose, c'est ici qu'il faut regarder.
+- **Fait (2026-12-17), 2e pas : plus de lecture de la vue d'approvisionnement par maison dans `scene.update`.** La boucle des tuiles lisait, pour chaque maison,
+  `supply.getBuildingSupplyView` (`houseSupplyView`, ~2 ms l'appel d'après `plan/upgrade_perf_oct25.md`) pour copier ses stocks dans `mesh.userData.stocks`. Cette
+  copie n'a aucun lecteur : seul `sceneNeighborhoodScan.js` la recopie, et son unique consommateur (les marcheurs) ne filtre que sur `isRoad`. Le bloc est retiré
+  (`scene.js`) ; l'approvisionnement reste lu par les sprites de rôle et par le panneau d'un bâtiment, qui lisent la base eux-mêmes. **À mesurer en prod** : la
+  ligne `tiles` de `[tick-perf]` (scène) doit baisser d'environ « nombre de maisons × 2 ms » à chaque passe.
+- **Déjà court-circuité** (rien à faire) : `syncRoadAccess` ne refait rien pour un mesh connu (l'événement Parcels tient l'icône à jour).
 - **Reste** : le HUD est déjà découplé du tour (`HUD_REFRESH_MS`) ; la passe `sceneAfter` elle-même (tuiles, sprites de rôle) reste à rendre incrémentale :
   `plan/scene-update-incremental.plan.md` étape 2.
 - **Ce que le joueur voit** : rien, sauf un panneau qui se met à jour à l'ouverture plutôt qu'en continu. Cela rejoint la règle « informations
