@@ -1,6 +1,8 @@
 # Plan : la performance par un serveur de simulation en Rust
 
-Statut : **plan, rien n'est fait** (écrit le 2026-12-17). Les points marqués **À trancher** attendent une décision du joueur-concepteur.
+Statut : **plan, rien n'est codé** (écrit le 2026-12-17). Quatre décisions de conception sont **tranchées** (2026-12-17, §10) : un noyau, deux hébergements ; hors-ligne conservé ;
+catalogues écrits en JS et exportés en JSON ; virgule fixe. Les points marqués **À trancher** attendent une décision du joueur-concepteur, au moment de la phase concernée.
+Rust n'est pas encore installé sur la machine : c'est la première tâche de P0.
 Plan jumeau : `perf.gameplay.plan.md` (éviter le travail inutile, sans changer le résultat). Celui-ci (faire le même travail plus vite, et au bon endroit) est
 **la voie principale pour la suite** depuis la décision du 2026-12-17 : le jeu enseigne l'économie, il doit rester fidèle au réel, donc les leviers qui changent le
 rythme ou les prix (cycle moins fréquent, règlement étalé, hameaux agrégés) sont écartés. Un moteur plus rapide ne change rien au jeu : la sonde de parité
@@ -48,8 +50,10 @@ Ce plan la **rouvre**, et il faut le dire sans détour. Deux nuances à vérifie
 - Le noyau peut aussi être compilé en **WebAssembly chez le joueur** (le « modèle C » de la note existante) : même code des deux côtés, le serveur devient un
   choix d'hébergement et non une obligation. Cela garde le mode hors-ligne et le budget à zéro pour les parties solo.
 
-**À trancher** : le serveur est-il (a) obligatoire pour jouer, (b) une option payante ou limitée en nombre de hameaux, ou (c) un hébergement du même noyau
-que celui qui tourne en WASM chez le joueur ?
+**Tranché le 2026-12-17 : (c), un seul noyau, deux hébergements.** Le noyau Rust tourne chez le joueur (WebAssembly, solo sans serveur ni coût) et sur le serveur
+(multijoueur, hameaux hébergés). Le serveur n'est pas obligatoire pour jouer. La décision du 25 octobre (client autoritaire, VPS léger) est donc **réaffirmée pour le solo** et
+**étendue pour le multijoueur** : le serveur simulera des hameaux, et son coût se chiffre avec le banc de P2/P3 (§9), pas avant. Le coût d'un serveur simulant toutes les
+parties, écarté à l'époque, ne revient pas : le solo ne coûte rien au serveur.
 
 ## 2. Architecture cible
 
@@ -95,8 +99,8 @@ Deux copies écrites à la main dans deux langages divergeraient.
 
 - **Source unique** : les catalogues restent écrits en JavaScript (c'est là que le concepteur travaille), et un script (`pnpm catalog:export`, à créer) les exporte
   en JSON versionné que le noyau Rust charge au démarrage. Le noyau refuse un catalogue incomplet en nommant la clé manquante.
-- **À trancher** : si le JSON devient lui-même la source (le JS le lit aussi), ce qui supprime l'écart au prix d'un format de saisie moins souple. Décision à prendre
-  avant P2.
+- **Tranché le 2026-12-17 : les catalogues restent écrits en JS et sont exportés en JSON** (pas de JSON source). Votre façon de concevoir ne change pas. Le risque, un
+  écart entre le JS et l'export, est couvert par un test qui compare l'export au catalogue chargé.
 - **Le prefab** `src/shared/prefabs/anoria-tour-107/` est lu par les deux côtés et sert de référence de parité (§7) ; toute modification de champ stocké se corrige dans le
   JSON du prefab directement (règle du projet).
 
@@ -152,8 +156,9 @@ C'est le risque principal : deux implémentations d'une comptabilité en partie 
   de référence. Le test de parité compare jour par jour et **signale le premier écart** avec son jour et sa clé d'écriture.
 - **Déterminisme** : ordre d'itération fixe (jamais l'ordre d'une table de hachage), un seul tirage par année pour le climat, conservé (« drawn once and kept »), graine
   explicite.
-- **Flottants** : prix de rareté, indice mondial, rendements climatiques. Soit virgule fixe, soit ordre d'opérations identique au JS (même arrondi, même moment) ; à fixer au
-  pilote P2 par un test sur les chiffres réels, pas par principe.
+- **Flottants** : prix de rareté, indice mondial, rendements climatiques. **Tranché le 2026-12-17 : virgule fixe** (des entiers, des centimes), donc des résultats
+  identiques au centime sur toute machine. Conséquence à ne pas oublier : chaque formule de prix a un arrondi, et il faut le fixer **aussi dans le JS de référence**
+  (le prefab et les tests le calculent aujourd'hui en flottants) : les deux côtés arrondissent au même endroit, sinon la parité échoue d'un centime. À faire en P1, avant tout code Rust.
 - **Peu de tests** (règle du projet) : un test de parité par phase, les tests de non-régression de la comptabilité portés, et rien de plus par libellé.
 
 ## 8. Risques
@@ -191,14 +196,19 @@ n'est plus ralentie par un tour ; (4) un coût d'hébergement chiffré à partir
 
 ## 10. Décisions à prendre (joueur-concepteur)
 
-1. **Rouvrir la décision du 2026-10-25** (§1.3) : le serveur est-il obligatoire, optionnel, ou un simple hébergement du noyau WASM ?
-2. Garder le **mode hors-ligne** (donc P7, le noyau en WASM chez le joueur) ?
-3. **SQLite ou PostgreSQL** pour la persistance côté serveur ?
-4. **ECS existant** (`hecs`) ou tableaux écrits à la main ?
-5. **Catalogues** : exportés du JS vers le JSON, ou le JSON devient la source (§4) ?
-6. **Virgule fixe ou `f64`** pour les prix indexés (§7) ?
-7. **Vues dérivées** : requêtes au serveur, ou noyau WASM de lecture dans le client (§5.3) ?
-8. **Arrêt possible après P2** : accepter de s'arrêter au pilote si le banc ne montre pas de gain.
+**Tranchées le 2026-12-17 :**
+
+1. **Le serveur** : un seul noyau, deux hébergements (WASM chez le joueur, serveur pour le multijoueur) ; le serveur n'est pas obligatoire (§1.3).
+2. **Le hors-ligne est conservé** : la phase P7 (noyau en WASM dans un Web Worker) fait partie du plan.
+3. **Catalogues** : écrits en JS, exportés en JSON (§4).
+4. **Nombres** : virgule fixe, arrondis fixés aussi dans le JS de référence (§7).
+
+**Restent ouvertes, à décider au moment de la phase concernée** (recommandation entre parenthèses) :
+
+5. **SQLite ou PostgreSQL** pour la persistance côté serveur (SQLite pour commencer, PostgreSQL seulement si plusieurs hameaux partagent une base) : à P4.
+6. **ECS existant** (`hecs`) ou tableaux écrits à la main (tableaux simples d'abord ; le noyau doit rester lisible) : à P2.
+7. **Vues dérivées** : requêtes au serveur, ou noyau WASM de lecture dans le client (le noyau WASM, puisque le hors-ligne est conservé : un seul code de lecture) : avant P5.
+8. **Arrêt possible après P2** : accepter de s'arrêter au pilote si le banc ne montre pas de gain (oui : c'est la sortie sans regret du plan).
 
 ## 11. Règles du projet à respecter pendant le travail
 

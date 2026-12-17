@@ -125,6 +125,9 @@ d'une version inconnue est refusée explicitement, jamais réparée à la volée
 
 ## 10 bis. Décision (2026-10-25) : le CPU de simulation reste chez le joueur
 
+> **Mise à jour du 2026-12-17** : cette décision est **réaffirmée pour le solo et étendue pour le multijoueur**, voir `../perf.language.plan.md` §1.3 (un noyau Rust, deux
+> hébergements : WASM chez le joueur, serveur pour les hameaux hébergés ; le serveur n'est pas obligatoire). Ce qui suit reste l'analyse d'octobre.
+
 Contrainte : projet de loisir, budget serré. Un serveur de jeu qui simule toutes les parties coûterait de l'ordre de
 200 €/mois (bare metal) : exclu. Retenu :
 
