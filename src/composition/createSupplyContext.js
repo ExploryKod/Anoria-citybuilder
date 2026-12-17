@@ -63,7 +63,7 @@ import { DescribeResidentBasket } from '../contexts/supply/application/queries/D
 import { PriceBook } from '../contexts/supply/application/services/PriceBook.js';
 import { purchasingPower } from '../contexts/supply/domain/policies/SupplierCreditPolicy.js';
 import { SUPPLIER_CREDIT_MONTHS_BY_STAGE, stageOfBuildingType } from '../shared/resource-catalog/ValueChainCatalog.js';
-import { getResourceBaseValue, getServiceCategories } from '../shared/resource-catalog/ResourceCategoryCatalog.js';
+import { getGoodCategories, getResourceBaseValue, getServiceCategories } from '../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { getSharedEventBus } from './sharedEventBus.js';
 import {
   hasResourceRole,
@@ -191,7 +191,12 @@ export function createSupplyContext({
   const priceBook = new PriceBook({
     sumInflowCosts: (range) => supplyTraceabilityRepositoryImpl.sumInflowCosts(range),
     loadProducerCosting: () => consumerMoney.producerCosting(),
-    loadScarcity: async () => new Map((await describeScarcity()).flatMap((need) => need.categories.map((category) => [category, need.factor]))),
+    // Every good has its factor: the scarce needs' (food) from the city's stock, 1 for the goods the catalog does not make scarce (ScarcityCatalog.js), said here and not guessed by the book.
+    loadScarcity: async () => {
+      const factors = new Map(getGoodCategories().map((category) => [category, 1]));
+      for (const need of await describeScarcity()) for (const category of need.categories) factors.set(category, need.factor);
+      return factors;
+    },
   });
   // What a company can still buy from its suppliers: its cash plus the credit its stage gets (sales of the past months), less this month's unpaid purchases.
   // What a building sold in a month that is over does not change any more (the month's rows are only compacted, their sums are kept): it is read once, not on every purchase of every tick.

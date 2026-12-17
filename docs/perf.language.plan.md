@@ -159,6 +159,23 @@ C'est le risque principal : deux implémentations d'une comptabilité en partie 
 - **Flottants** : prix de rareté, indice mondial, rendements climatiques. **Tranché le 2026-12-17 : virgule fixe** (des entiers, des centimes), donc des résultats
   identiques au centime sur toute machine. Conséquence à ne pas oublier : chaque formule de prix a un arrondi, et il faut le fixer **aussi dans le JS de référence**
   (le prefab et les tests le calculent aujourd'hui en flottants) : les deux côtés arrondissent au même endroit, sinon la parité échoue d'un centime. À faire en P1, avant tout code Rust.
+- **Inventaire des arrondis (2026-12-17, lecture du code)** : le jeu calcule en euros flottants arrondis à 2 décimales et ne passe aux centimes entiers qu'à l'entrée du
+  journal (`EntryLegsPolicy.toCentimes`). Chaîne de prix : `ValueChainCatalog` (`unitPriceAtStage`, `priceFromCost`) → coût standard (`StandardUnitCostPolicy`, flottant brut) →
+  remise d'invendu et rareté (`PriceBook`) → fraîcheur (`FreshUnitPricer`) ; import en 7 étapes arrondies (`ImportPricePolicy`) sur un prix mondial non arrondi
+  (`WorldPricePolicy` × indice) ; indice mondial (`nextWorldIndex`, `exp`/`ln`, au millième) ; climat (au millième) ; salaires (`nextWageRate`) ; TVA (`VatIncludedPolicy`).
+  Points durs pour la parité : (1) `Math.exp`, `Math.log` et `**` ne sont pas garantis identiques bit à bit entre V8 et Rust ; (2) `Math.round` arrondit la moitié vers +∞, `f64::round`
+  vers l'extérieur ; (3) des produits flottants comme `1,005 × 100` tombent sous le demi-centime ; (4) le générateur aléatoire du climat et du marché reste à lire (graine ?).
+- **Règles retenues pour P1** : montants en centimes entiers (`i64`) ; taux et facteurs en entiers au dix-millième (marge 0,2 → 2000), écrits ainsi dans l'export des catalogues ;
+  **une seule règle d'arrondi** (`round_div`, moitié vers +∞, `div_euclid` côté Rust) ; l'indice mondial et le facteur climatique sont **tirés une fois et gardés** : le JS les écrit en entiers
+  au millième dans les réglages de la partie et Rust les **lit** sans refaire `exp`/`ln`. Le JS change aussi (arrondi sur entiers), puis le journal de référence du prefab est régénéré :
+  un centime peut bouger sans conséquence économique, et il n'y a pas de sauvegarde à migrer.
+- **P1, étape 1 faite** : les copies locales de `centimes = Math.round(x·100)/100` (une quinzaine, dans la comptabilité, la géographie et le carnet de prix) passent par une fonction unique,
+  `src/shared/money/roundToCentime.js`, sans changer aucun résultat (même expression, même ordre d'évaluation). Il reste une trentaine de sites en ligne (`Math.round(x * 100) / 100`
+  dans `createAccountingContext.js`, `createSupplyContext.js`, `purchasingPower.js`, `DexieSupplyTraceabilityRepository.js`, `DescribeResidentBasket.js`, `SellCityStake.js`) et les
+  `Math.round(amount)` des `Record*` (déjà en centimes).
+- **Replis silencieux repérés, rendus stricts** (règle du projet, 2026-12-17) : la rareté (`PriceBook`) lance une erreur nommée quand un bien n'a pas de facteur, et la composition donne
+  explicitement 1 aux biens que le catalogue ne rend pas rares ; l'indice mondial (`WorldMarket`) lance une erreur quand un bien traversant une frontière n'est pas dans le marché stocké.
+  Rust n'aura donc aucun `?? 1` à reproduire.
 - **Peu de tests** (règle du projet) : un test de parité par phase, les tests de non-régression de la comptabilité portés, et rien de plus par libellé.
 
 ## 8. Risques

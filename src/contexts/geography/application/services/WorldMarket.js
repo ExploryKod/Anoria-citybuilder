@@ -30,14 +30,20 @@ export class WorldMarket {
     let { indices } = state;
     for (let key = state.monthKey + 1; key <= target; key += 1) {
       const worldFactor = (await this.deps.worldClimateOfYear(Math.floor(key / MONTHS_PER_YEAR))).harvestFactor;
+      const previous = indices;
       indices = Object.fromEntries(this.deps.goods.map((good) => [good, nextWorldIndex({
-        index: indices[good] ?? 1,
+        index: Object.hasOwn(previous, good) ? previous[good] : this.#missingIndex(good, key),
         target: this.deps.isCrop(good) ? cropTargetOf(worldFactor) : 1,
         shock: (this.deps.random() + this.deps.random() + this.deps.random() - 1.5) * (2 / 1.5),
       })]));
     }
     await this.deps.repository.save({ monthKey: target, indices });
     return indices;
+  }
+
+  /** A good the stored market does not hold: the game's settings and the goods that cross a border disagree, and there is no past to rebuild it from. */
+  #missingIndex(good, monthKey) {
+    throw new Error(`[world-market] "${good}" has no stored world price index at month ${monthKey - 1}: the market's stored goods are not the goods that cross a border`);
   }
 
   /**

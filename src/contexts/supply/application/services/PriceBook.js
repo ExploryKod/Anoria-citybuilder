@@ -10,6 +10,7 @@ import { getResourceBaseValue, getServiceCategories, unsoldRiskDiscount } from '
 import { getResourceRoles } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { shelfLifeMonthsAt } from '../../domain/policies/ResourceRolePolicy.js';
 import { standardUnitCostOf } from '../../domain/policies/StandardUnitCostPolicy.js';
+import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
 
 /** How many months' costs are kept: the month being played and the ones a settlement still prices. */
 const MONTHS_KEPT = 4;
@@ -132,7 +133,7 @@ export class PriceBook {
   /** A good's price less the risk its seller carries of the stock going bad unsold; a service keeps its price. */
   #withUnsoldRisk(building, category, price) {
     if (getServiceCategories().includes(category)) return price;
-    return Math.round(price * (1 - unsoldRiskDiscount(shelfLifeMonthsAt(building.type, category))) * 100) / 100;
+    return roundToCentime(price * (1 - unsoldRiskDiscount(shelfLifeMonthsAt(building.type, category))));
   }
 
   /**
@@ -156,6 +157,9 @@ export class PriceBook {
     const price = this.#withUnsoldRisk(building, category, priceFromCost(stage, cost));
     // At the shelf, the price follows supply and demand: a good that is short sells dearer, one that is plentiful cheaper (ScarcityCatalog.js). The stages before it do not,
     // so the factor is applied once and the middlemen's margin is what a shortage pays.
-    return stage === 'distributor' ? Math.round(price * (state.scarcity.get(category) ?? 1) * 100) / 100 : price;
+    if (stage !== 'distributor') return price;
+    const scarcity = state.scarcity.get(category);
+    if (!(scarcity > 0)) throw new Error(`[supply] the scarcity of "${category}" was not given for ${monthKeyOf(period)}: loadScarcity must name a factor for every good (1 for a good that is not scarce)`);
+    return roundToCentime(price * scarcity);
   }
 }
