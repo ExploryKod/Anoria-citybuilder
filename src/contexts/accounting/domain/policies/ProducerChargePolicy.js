@@ -4,6 +4,7 @@ import { getResourceRoles } from '../../../../shared/building-catalog/resourceRo
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { resolveBuildingKind, BUILDING_KIND_HOUSE } from '../../../../shared/building-identity/index.js';
 import { MONEY_SKILLS } from '../../../../shared/population/skillCatalog.js';
+import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
 import {
   COMPANY_MAINTENANCE_SUBSIDY_PERCENT,
   HOUSING_MAINTENANCE_SUBSIDY_PERCENT,
@@ -54,8 +55,6 @@ export function wagePerWorkerOf({ type, wageRateOf }) {
  * consolidation can set them against one another. A line with no counterpart in the game (the upkeep a company bears itself) names none.
  * @typedef {{ kind: string, amount: number, holder: string | null, counterparty: string | null, flow?: string }} ChargeLine
  */
-
-const centimes = (amount) => Math.round(amount * 100) / 100;
 
 /**
  * The trade lines of one pair of the chain for one month: the seller's sale, and the buyer's purchase when there is a buyer.

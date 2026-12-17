@@ -37,11 +37,11 @@ import { STATE_ARREARS_KINDS, stateArrearsTypesOf } from '../../../../shared/acc
 import { INSOLVENCY_GRACE_MONTHS } from '../../domain/catalogs/PayableCatalog.js';
 import { claimsPaidOf, companyToJoin, membershipOf, premiumsPaidOf } from '../../domain/policies/InsurancePolicy.js';
 import { getResourceCategoryPresentation } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
+import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
 
 /** What a company owes the city when it cannot pay: the receivable the city books on its own account (an opération diverse), by kind of debt. */
 const CITY_RECEIVABLES = Object.freeze({ corporate_tax: 'od_receivable_corporate_tax', contribution: 'od_receivable_contribution' });
 
-const centimes = (amount) => Math.round(amount * 100) / 100;
 /** @param {number} euros @returns {number} whole centimes */
 const toCentimes = (euros) => Math.round(euros * 100);
 

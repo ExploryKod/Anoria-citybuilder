@@ -1,8 +1,7 @@
 import { TRADE_IMPORT, getTradeCatalogEntry, transportPerUnit } from '../../../../shared/trade-catalog/TradeCatalog.js';
 import { getTransportWeight } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { worldUnitPrice } from './WorldPricePolicy.js';
-
-const centimes = (amount) => Math.round(amount * 100) / 100;
+import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
 
 /**
  * What one delivery of an import costs the merchants and what they sell it for, step by step (see TRADE_IMPORT):

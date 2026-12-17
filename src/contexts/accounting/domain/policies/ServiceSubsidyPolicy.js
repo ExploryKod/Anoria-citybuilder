@@ -1,3 +1,5 @@
+import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
+
 /**
  * The share of a service's monthly deliveries the city pays. The price of a delivered unit is the catalog's; the
  * subsidy is the hamlet's percent of that price. The city's part is a journal expense, rounded to the centime (2
@@ -12,7 +14,7 @@ export function serviceSubsidyShare({ units, unitPrice, subsidyPercent }) {
   if (!Number.isFinite(subsidyPercent) || subsidyPercent < 0 || subsidyPercent > 100) {
     throw new Error(`[subsidy] subsidyPercent must be between 0 and 100, got ${subsidyPercent}`);
   }
-  const toCentimes = (amount) => Math.round(amount * 100) / 100;
+  const toCentimes = roundToCentime;
   const gross = toCentimes(units * unitPrice);
   const citySubsidy = toCentimes((gross * subsidyPercent) / 100);
   return { gross, citySubsidy, habitantShare: toCentimes(gross - citySubsidy) };

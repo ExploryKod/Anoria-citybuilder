@@ -1,9 +1,8 @@
 import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../../../../shared/building-identity/index.js';
+import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
 
 /** The journal lines that are a producer's sale to a house: goods (producer_revenue) and services (service_sales), both HT. */
 const SALE_TYPES = new Set(['producer_revenue', 'service_sales']);
-
-const centimes = (amount) => Math.round(amount * 100) / 100;
 
 /**
  * Application query — the HT revenue of each producer of the active hamlet in one month: what its sales to the houses brought

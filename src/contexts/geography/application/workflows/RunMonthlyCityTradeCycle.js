@@ -7,8 +7,7 @@ import { reviewSatisfaction } from '../../domain/policies/TradeSatisfactionPolic
 import { priceImportDelivery } from '../../domain/policies/ImportPricePolicy.js';
 import { worldUnitPrice } from '../../domain/policies/WorldPricePolicy.js';
 import { findCeaseReason } from '../../domain/policies/TradeCeasePolicy.js';
-
-const centimes = (amount) => Math.round(amount * 100) / 100;
+import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
 
 /** Splits `total` between shares in proportion to their weights, to the centime; the last share takes what is left. */
 function splitByWeight(total, weights) {

@@ -1,6 +1,5 @@
 import { PERSONAL_ACCOUNT } from './AccountKeyPolicy.js';
-
-const centimes = (amount) => Math.round(amount * 100) / 100;
+import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
 
 /**
  * How an enterprise of a house shares its result, by the rule of its legal form (`regime` of LegalFormCatalog.js): the residents' part (the

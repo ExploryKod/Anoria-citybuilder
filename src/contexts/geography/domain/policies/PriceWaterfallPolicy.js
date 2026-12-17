@@ -1,4 +1,4 @@
-const centimes = (amount) => Math.round(amount * 100) / 100;
+import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
 
 /**
  * The price of one unit of a good, step by step from the reference to what a house pays: each step says what it adds and the price once it is

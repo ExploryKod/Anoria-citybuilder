@@ -1,3 +1,5 @@
+import { roundToCentime as roundCentimes } from '../../../../shared/money/roundToCentime.js';
+
 /**
  * The VAT inside a final price (TTC). A good's price to the houses is its final price: the house pays it all, the seller
  * receives the price without the tax (HT), and the city receives the tax the rate takes out of it. The tax is rounded to
@@ -31,9 +33,4 @@ export function addVatTo({ ht, ratePercent }) {
   const net = roundCentimes(ht);
   const vat = roundCentimes((net * ratePercent) / 100);
   return { ht: net, vat, ttc: roundCentimes(net + vat) };
-}
-
-/** @param {number} amount */
-function roundCentimes(amount) {
-  return Math.round(amount * 100) / 100;
 }

@@ -1,5 +1,6 @@
 import { getResourceRoles } from '../building-catalog/resourceRoleQueries.js';
 import { getResourceBaseValue, getServiceCategories } from './ResourceCategoryCatalog.js';
+import { roundToCentime } from '../money/roundToCentime.js';
 
 /**
  * The value chain of a good, in the order its stages sell it: a producer makes it, a hub stores it, a distributor sells
@@ -49,7 +50,7 @@ export function unitPriceAtStage(sellerStage, category) {
     price *= 1 + MARGIN_BY_STAGE[stage];
     if (stage === sellerStage) break;
   }
-  return Math.round(price * 100) / 100;
+  return roundToCentime(price);
 }
 
 /**
@@ -82,7 +83,7 @@ export function stockValueAtCapacity(buildingType) {
     const average = goods.reduce((sum, category) => sum + openingUnitCost(entry.role, category), 0) / goods.length;
     value += entry.maxStock * average;
   }
-  return Math.round(value * 100) / 100;
+  return roundToCentime(value);
 }
 
 /**
@@ -106,5 +107,5 @@ export function openingUnitCost(stage, category) {
  */
 export function priceFromCost(stage, unitCost) {
   if (!(unitCost > 0)) throw new Error(`[value-chain] a ${stage} cannot price a unit of cost ${unitCost}`);
-  return Math.round(unitCost * (1 + MARGIN_BY_STAGE[stage]) * 100) / 100;
+  return roundToCentime(unitCost * (1 + MARGIN_BY_STAGE[stage]));
 }

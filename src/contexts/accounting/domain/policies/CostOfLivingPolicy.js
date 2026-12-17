@@ -1,4 +1,4 @@
-const centimes = (amount) => Math.round(amount * 100) / 100;
+import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
 
 /**
  * The cost of living of a reference household's citizen for one month, at the prices on the shelves.

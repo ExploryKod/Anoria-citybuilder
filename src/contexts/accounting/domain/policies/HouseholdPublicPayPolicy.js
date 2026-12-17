@@ -1,4 +1,4 @@
-const centimes = (amount) => Math.round(amount * 100) / 100;
+import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
 
 /**
  * The unemployment benefit a household (foyer) receives in a month. Its residents are split between workers
