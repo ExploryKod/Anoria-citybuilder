@@ -1,32 +1,64 @@
 import { describe, test, expect } from '@jest/globals';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import db from '../../src/core/persistence/dexie/db.js';
-import { loadPrefab } from '../../src/shared/prefabs/prefabCatalog.js';
-import { importPrefab } from '../../src/core/persistence/prefab/importPrefab.js';
-import { ensureHamletCatalog, listHamlets } from '../../src/core/persistence/hamlet/hamletSession.js';
-import { initGameCalendar } from '../../src/config/events.js';
-import { bootGameContexts } from '../../src/composition/bootGameContexts.js';
+import { startPrefabBench } from '../helpers/prefabBench.js';
 
 /**
- * First step of the reference bench (docs/perf.language.plan.md, P1): the starter prefab is loaded into the database the way the game's boot does it
- * (GameSessionBootstrap), and the REAL simulation runs one day on it, with no screen.
+ * The reference bench (docs/perf.language.plan.md, P1): the starter prefab is played by the REAL simulation, headless, over BENCH_DAYS days. It is slow (about 25 s a day), so it
+ * runs only when asked: with BENCH_DAYS or BENCH_REPLAY set. Without either, the suite skips it.
+ *
+ *   - BENCH_OUT=<file>: writes the reference the Rust core has to reproduce: the journal lines the days wrote and the tape of the randomness.
+ *   - BENCH_REPLAY=<file>: plays the same days again from the tape of a reference and checks the journal is the same. It runs in its own process (the contexts are singletons
+ *     of a process, a game starts once in it). Without this agreement the tape could not stand for the game's randomness.
  */
-describe('the reference bench: the prefab runs a day headless', () => {
-  test('the prefab loads, the contexts boot, and one day of the simulation runs', async () => {
-    const prefab = await loadPrefab('anoria-tour-107');
-    await db.open();
-    await importPrefab(prefab);
-    await initGameCalendar();
-    await ensureHamletCatalog({ requestedId: prefab.hamletId });
-    const { runtime, accounting, employment } = bootGameContexts();
-    await employment.loadSkillPriorities(prefab.hamletId);
-    accounting.ensureCustomsDuties();
-    await accounting.ensureFederalMonetaryPolicy();
-    for (const hamlet of await listHamlets()) await accounting.ensureHamletFiscalRates(hamlet.id);
+const replayFile = process.env.BENCH_REPLAY;
+const asked = Boolean(process.env.BENCH_DAYS || replayFile);
 
-    const before = await db.journal.count();
-    await runtime.runSimulation({ city: { tiles: [] }, time: prefab.turn + 1 });
-    const after = await db.journal.count();
-    console.info(`[bench] turn ${prefab.turn}: journal ${before} → ${after} lines`);
-    expect(after).toBeGreaterThanOrEqual(before);
-  }, 120000);
+(asked ? describe : describe.skip)('the reference bench: the prefab runs headless', () => {
+  (replayFile ? test.skip : test)('the prefab plays days and the journal grows', async () => {
+    const bench = await startPrefabBench('anoria-tour-107');
+    try {
+      const before = await db.journal.count();
+      const days = Number(process.env.BENCH_DAYS);
+      const started = Date.now();
+      for (let day = 1; day <= days; day += 1) {
+        try {
+          await bench.playDay(bench.prefab.turn + day);
+        } catch (error) {
+          throw new Error(`[bench] day ${day} (turn ${bench.prefab.turn + day}) stopped: ${error instanceof Error ? error.message : error}`, { cause: error });
+        }
+        // A day the game logged an error on is no reference: stop there, with the day and the error, not forty minutes later.
+        if (bench.errors().length > 0) throw new Error(`[bench] day ${day} (turn ${bench.prefab.turn + day}) logged an error: ${bench.errors()[0]}`);
+      }
+      const after = await db.journal.count();
+      const lines = await bench.journalWritten();
+      const tape = bench.tape();
+      console.info(`[bench] ${days} days from turn ${bench.prefab.turn}: journal ${before} → ${after} lines, ${tape.length} draws, ${Date.now() - started} ms`);
+      expect(lines.length).toBe(after - before);
+      if (process.env.BENCH_OUT) {
+        mkdirSync(dirname(process.env.BENCH_OUT), { recursive: true });
+        writeFileSync(process.env.BENCH_OUT, JSON.stringify({ prefab: bench.prefab.id, fromTurn: bench.prefab.turn, days, lines, tape }));
+      }
+    } finally {
+      bench.stop();
+    }
+  }, 14400000);
+
+  (replayFile ? test : test.skip)('a reference replays, from its tape, to the same journal', async () => {
+    const reference = JSON.parse(readFileSync(replayFile, 'utf8'));
+    const bench = await startPrefabBench(reference.prefab, { replay: reference.tape });
+    try {
+      expect(bench.prefab.turn).toBe(reference.fromTurn);
+      for (let day = 1; day <= reference.days; day += 1) {
+        await bench.playDay(reference.fromTurn + day);
+        if (bench.errors().length > 0) throw new Error(`[bench] day ${day} logged an error: ${bench.errors()[0]}`);
+      }
+      // Through JSON as the reference was written (a key with no value is not written).
+      expect(JSON.parse(JSON.stringify(await bench.journalWritten()))).toEqual(reference.lines);
+      expect(bench.tape().length).toBe(reference.tape.length);
+    } finally {
+      bench.stop();
+    }
+  }, 14400000);
 });
