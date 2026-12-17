@@ -1,0 +1,201 @@
+# Plan : la performance par le gameplay
+
+Statut : **plan, rien n'est fait** (écrit le 2026-12-17). Les points marqués **À trancher** attendent une décision du joueur-concepteur.
+Plan jumeau : `perf.language.plan.md` (le serveur en Rust). Les deux se complètent : celui-ci réduit le travail à faire, l'autre
+le fait aller plus vite. **Celui-ci passe en premier**, parce qu'un travail évité coûte zéro dans n'importe quel langage.
+
+Sources de mesure : `plan/upgrade_perf_oct25.md` (sections 2 bis à 2 octies), `plan/performance.plan.md` (§2, la pause de construction),
+`architecture/RUST_WASM_ET_MODES_DE_JEU.md`.
+
+## 1. Le problème, en chiffres déjà mesurés
+
+Un jour de jeu coûte environ **1,7 s** sur la ville du prefab `anoria-tour-107` (mode dev, DevTools ouverts ; les proportions comptent plus que les
+valeurs absolues) :
+
+| Poste | Coût typique par jour | Nature |
+|---|---|---|
+| `scene.update` (deux appels) | 750 à 1 000 ms | présentation, relectures de la base |
+| ECS (`supply.monthlyResourceCycle` ~177 ms, `housing.evolution` ~93 ms, `employment.redistribute` ~52 ms) | 400 à 550 ms | simulation |
+| HUD | ~255 ms | présentation, recalculé même sans changement |
+| Règlement de fin de mois (`budget`) | ~460 ms, une fois par mois | comptabilité |
+
+Deux faits dominent :
+
+1. **Le coût d'un jour double en une centaine de jours** (1,15 s à 2,28 s), pour une ville qui passe de 15 à 70 bâtiments. Il croît avec la
+   ville et avec l'historique, pas avec le temps réel.
+2. **Le calcul pur est petit ; le temps part en lectures et écritures de la base** (`DistributeCityWorkers` : 0,2 ms de calcul, ~50 ms d'I/O ;
+   le cycle d'approvisionnement : ~700 opérations IndexedDB par jour avant l'unité de travail).
+
+Conséquence pour ce plan : le levier du gameplay est de **faire moins de choses, moins souvent, pour moins d'entités**, et de ne montrer au joueur
+que ce qu'il regarde. Chaque levier ci-dessous dit ce que le joueur voit changer.
+
+## 2. Principe directeur : un budget de calcul par jour, déclaré
+
+Aujourd'hui, tout tourne à chaque tour parce que rien ne dit qu'une chose peut attendre. Le principe : **chaque règle déclare sa cadence et ce qui la
+rend sale**, dans le catalogue (cf. `CLAUDE.md` : des données, pas de logique en dur), et le tour n'exécute que ce qui est dû ou sale.
+
+Cible proposée (celle déjà notée dans `upgrade_perf_oct25.md` §5, à confirmer) : **moins de 600 ms par jour en dev sur la ville du prefab, fin de
+mois comprise, et un coût qui ne croît plus avec l'historique**. La mesure qui compte est la **pente** : coût du jour 100 divisé par coût du jour 10,
+à nombre de bâtiments actifs égal.
+
+## 3. Les leviers
+
+Classés par gain attendu sur coût de mise en œuvre. Le gain est une **hypothèse** tant que l'étape 0 (§5) n'a pas mesuré.
+
+### L1. Étendre la pause automatique à toute action coûteuse
+
+Déjà fait : le mode construction met le jeu en pause et digère les changements à la sortie (`enterConstructionPause`, `leaveConstructionPause`,
+`settlePendingChanges` dans `game.js`).
+
+À faire : la même règle, une seule fois, pour les autres actions qui provoquent un recalcul massif : démolition, changement de politique (aide aux
+entreprises, taux, salaires), injection d'aide (`InjectCompanyAid`), ouverture d'un panneau d'administration lourd.
+
+- **Ce que le joueur voit** : un bandeau « jeu en pause » pendant l'action ; rien d'autre ne change. Le jeu reprend seulement s'il tournait avant.
+- **Règle d'implémentation** : un seul mécanisme de pause avec compteur de raisons (construction, politique, panneau), au lieu d'un drapeau par
+  cas ; le recalcul se fait **une fois** à la fin, jamais à chaque geste.
+- **Risque** : un joueur qui oublie une fenêtre ouverte croit que le jeu est bloqué ; le bandeau nomme la raison.
+- **Coût** : faible. **Gain** : supprime les pointes (1,5 à 2 s quand une maison est posée), pas le coût de fond.
+
+### L2. Cadences déclarées au catalogue (le cycle « mensuel » ne tourne plus chaque jour)
+
+`supply.monthlyResourceCycle` s'exécute **chaque jour** (voir la mémoire « Tick = day, month = N ticks ») et pèse ~177 ms, le premier poste de l'ECS.
+Tout ne demande pas un passage quotidien.
+
+Proposition de trois cadences, déclarées par règle dans un catalogue (`CadenceCatalog`, à créer ; **à confirmer avant de créer le fichier**) :
+
+| Cadence | Quoi | Exemples |
+|---|---|---|
+| quotidienne | ce que le joueur voit bouger chaque jour | mouvements, files d'attente, stocks périssables |
+| hebdomadaire (N jours, N dérivé de `getDaysPerMonth()`, jamais écrit en dur) | production, livraisons de gros | cycle d'approvisionnement des chaînes longues |
+| mensuelle | prix, marché, démographie, banque, état de la ville | `commerce.monthlyCityTrade`, `housing.evolution`, `SettleHouseholdSavings` |
+
+- **Ce que le joueur voit** : des livraisons et des productions par paliers plutôt que lissées jour par jour ; les chiffres mensuels sont inchangés.
+- **Calendrier** : jamais de `5` ni de `30` écrit dans le code ; `getDaysPerMonth()`, `turnsPerYear()` (règle du projet).
+- **Risque** : une règle qui lisait un état « du jour » lit un état « de la semaine » ; chaque règle déplacée a besoin d'un test de parité des
+  totaux mensuels avant et après (même ville, mêmes écritures du journal en fin de mois, à l'identique).
+- **À trancher** : le cycle d'approvisionnement peut-il passer en hebdomadaire sans changer le sens du jeu ? C'est la décision de gameplay la plus
+  lourde de ce plan.
+
+### L3. Tick incrémental : ne recalculer que ce qui est sale
+
+Un bâtiment dont rien n'a changé (stocks stables, effectif complet, aucun voisin modifié) ne devrait rien coûter.
+
+- Marquer **sale** sur événement : pose, démolition, changement de stock au-delà d'un seuil, embauche, changement de prix, changement de politique.
+- Le cycle n'itère que sur les sales, plus ceux dont la cadence est due.
+- **Déjà fait dans cet esprit** : signature de disposition qui saute la passe de voisinage (`neighbors` 335 ms → 49 ms), fold du journal incrémental,
+  `inUnitOfWork` qui regroupe les écritures.
+- **Ce que le joueur voit** : rien, si le marquage est juste. C'est le levier le plus invisible et le plus risqué : un bâtiment oublié devient un bâtiment
+  gelé. Chaque cause de « sale » est écrite dans le catalogue ou dans la politique qui la produit, et un test de parité compare le résultat avec un
+  passage complet (déterministe) sur le prefab.
+- **Gain attendu** : c'est lui qui change la pente (coût proportionnel à ce qui bouge, pas à ce qui existe).
+
+### L4. Étaler le règlement de fin de mois (time-slicing)
+
+La fin de mois coûte ~460 ms **d'un coup** (jusqu'à 1,5 s avant correctif), ce qui fait une saccade tous les N jours.
+
+- Répartir le règlement sur les jours du mois : chaque jour, on règle la part des entreprises dont `hash(id) mod daysPerMonth` égale le jour.
+  Réaliste (les paies et loyers ne tombent pas tous le même jour) et sans saccade.
+- **Contrainte comptable à trancher** : la clé d'idempotence est `type:hamletId:year:month` (par hameau et par mois). Étaler demande une clé par
+  entité (`type:hamletId:entityId:year:month`) ; ce changement touche le journal, les purges (`year_closing`) et les tests de non-régression de la
+  comptabilité. Ne pas le faire sans décision explicite.
+- **Ce que le joueur voit** : les écritures d'un mois sont datées sur plusieurs jours ; les totaux du mois sont inchangés.
+- **Risque** : fort sur la comptabilité (règles du journal, du bilan dérivé, du grand livre). Le gain (lisser une pointe) est moindre que L2 et L3 :
+  **à faire après eux**, et seulement si la saccade de fin de mois reste visible.
+
+### L5. Présentation à la demande : scène et HUD
+
+`scene.update` (750 à 1 000 ms par jour, deux fois) et le HUD (~255 ms) pèsent **plus que toute la simulation** et ne servent qu'à l'écran.
+
+- **Scène** : ne reconstruire que les tuiles dont une ligne a changé (signature par tuile, comme pour les voisins) ; une seule passe par jour au lieu de deux
+  quand rien ne s'est produit entre les deux. Le plan `plan/scene-update-incremental.plan.md` existe déjà : le reprendre avant d'écrire autre chose.
+- **HUD** : ne recalculer un panneau que s'il est ouvert et que sa source a changé (un compteur de version par source, lu par le panneau). Un panneau
+  fermé ne coûte rien.
+- **Fait (2026-12-17)** : le `scene.update` d'**avant** la simulation est supprimé de `runGameTick` (`sceneBefore` n'existe plus) : un jour ne fait plus qu'un
+  `scene.update` au lieu de deux. Raison : l'ECS ne lit pas la scène (les jours intermédiaires d'une avance rapide le prouvent), les poses et démolitions lancent leur
+  propre mise à jour, et celle d'après la simulation dessine le même jour. **À mesurer en prod par le concepteur** : la ligne `[tick-perf]` n'a plus `sceneBefore`, et
+  `sceneAfter` doit rester inchangé. Si un bâtiment apparaît avec un jour de retard après un événement hors pose, c'est ici qu'il faut regarder.
+- **Reste** : le HUD est déjà découplé du tour (`HUD_REFRESH_MS`) ; la passe `sceneAfter` elle-même (tuiles, sprites de rôle) reste à rendre incrémentale :
+  `plan/scene-update-incremental.plan.md` étape 2.
+- **Ce que le joueur voit** : rien, sauf un panneau qui se met à jour à l'ouverture plutôt qu'en continu. Cela rejoint la règle « informations
+  simultanées limitées » : des agrégats mensuels, calculés à la demande.
+- **Coût** : moyen. **Gain** : probablement le plus grand gain immédiat, parce que ces deux postes ne dépendent pas de la simulation.
+
+### L6. Avance rapide = mode lot, honnête
+
+Le jeu a déjà des niveaux de vitesse 10 à 13 (plusieurs jours par tick) et un paramètre `silent` qui évite de rendre les jours intermédiaires.
+
+- Vérifier que `silent` coupe **vraiment** la scène, le HUD, les toasts et les mises à jour de panneaux, et pas seulement l'affichage final (étape 0).
+- En avance rapide : cadences au minimum utile (L2), aucun panneau recalculé, seul le dernier jour est présenté.
+- **Ce que le joueur voit** : l'avance rapide devient vraiment rapide. C'est le sujet « Game speed fast-forward deferred » de la mémoire : ce plan en est
+  la condition (le coût d'un jour doit baisser avant de pouvoir enchaîner plusieurs jours).
+
+### L7. Agréger au lieu de simuler un par un
+
+Simuler des **flux** (marchandises, travailleurs) plutôt que chaque unité, comme les jeux du genre.
+
+- Un lot de marchandises ou un ménage type représente N unités ; le journal reste exact (mêmes écritures, mêmes montants en centimes).
+- **Hameaux dormants** (déjà évoqués dans `RUST_WASM_ET_MODES_DE_JEU.md` §3) : un hameau hors écran, ou non joué, passe en simulation agrégée mensuelle et
+  produit les **mêmes écritures** (une seule source de valeur). Seul le hameau actif est simulé jour par jour.
+- **À trancher** : à partir de quelle taille d'écart (« le hameau dormant diffère-t-il de ce qu'il aurait été actif ? ») le joueur accepte-t-il l'agrégat ?
+  L'agrégat doit être **déterministe et reproductible** (même résultat à chaque lecture), sinon deux écrans montrent deux vérités.
+- **Gain** : c'est ce qui permet d'avoir **beaucoup** de hameaux sans que le coût croisse avec leur nombre. Coût élevé ; à réserver à la suite de L2 et L3.
+
+### L8. Des plafonds de conception qui bornent la complexité
+
+La complexité demandée au jeu (chaînes de production, informations) peut être bornée **par la conception**, sans la réduire en profondeur :
+
+- chaînes de production à 3 ou 4 maillons au maximum ; ajouter de la profondeur par de nouveaux **hameaux** plutôt que de nouvelles couches dans un hameau ;
+- nombre de bâtiments actifs par hameau plafonné (le hameau est déjà l'unité de scène et d'état) ;
+- unités plus grosses (un atelier plus capable plutôt que dix petits) ;
+- information au joueur : un chiffre mensuel plutôt qu'un flux continu.
+- **À trancher** : les plafonds se choisissent après la mesure de la pente (§5), avec le coût marginal d'un bâtiment de plus. Ne pas inventer un chiffre d'avance.
+
+## 4. Ordre proposé
+
+| Rang | Levier | Pourquoi ici |
+|---|---|---|
+| 0 | Mesure (§5) | sans elle, tout le reste reste une hypothèse |
+| 1 | L5 scène et HUD | plus gros poste, indépendant des règles, aucun changement de gameplay |
+| 2 | L1 pause généralisée | faible coût, supprime les pointes |
+| 3 | L6 avance rapide honnête | vérification courte, débloque la vitesse |
+| 4 | L3 tick incrémental | change la pente ; demande des tests de parité |
+| 5 | L2 cadences | décision de gameplay ; s'appuie sur L3 |
+| 6 | L4 étalement de fin de mois | seulement si la saccade reste, après décision sur la clé d'idempotence |
+| 7 | L7 agrégation, hameaux dormants | quand le nombre de hameaux devient le sujet |
+| 8 | L8 plafonds | une fois la pente connue |
+
+## 5. Étape 0 : mesurer avant de toucher
+
+L'outillage existe (`[tick-perf]`, `pnpm console:tag tick-perf --follow`, vider le journal : `: > logs/dev-diagnostics.log`). Protocole :
+
+1. Prefab `anoria-tour-107`, 100 jours consécutifs, **build de production** (`vite build` puis `preview`) en plus du mode dev (étape 2 de `upgrade_perf_oct25.md`
+   n'a pas été faite) : on sait ainsi ce qui vient de Vite et de DevTools.
+2. Relever par jour : `ecs` (par système), `sceneBefore`, `sceneAfter`, `hud`, `budget`, et le nombre d'opérations de base par poste (compter les appels est
+   exact même sur le banc émulé ; le profil CPU de Node ne l'est pas).
+3. Tracer la **pente** : coût du jour par tranche de 25 jours, et nombre de bâtiments actifs. Un coût qui croît plus vite que le nombre de bâtiments dit que
+   l'historique pèse (hypothèse déjà étayée, à confirmer sur le build de production).
+4. Mesurer ce que coûte `silent` : un jour d'avance rapide intermédiaire doit coûter de l'ordre de l'ECS seul.
+5. Remesurer après chaque levier, **même ville, même protocole**, et noter le résultat dans `plan/upgrade_perf_oct25.md` (section suivante) : un levier dont
+   le gain n'est pas mesuré n'est pas terminé.
+
+## 6. Règles du projet à respecter
+
+- **Aucun repli silencieux** : une règle sans cadence déclarée lève une erreur nommant la règle ; pas de cadence par défaut « quotidienne ».
+- **Calendrier** : jamais de `5`, `30` ni `12 *` en dur ; `getDaysPerMonth()`, `turnsPerYear()`, `MONTHS_PER_YEAR`.
+- **Une horloge : le tour** ; aucune copie du temps sur un bâtiment.
+- **Le journal reste la seule trace de valeur** ; les clôtures mensuelles restent idempotentes par clé ; une fin de mois étalée change la clé (L4), donc
+  se décide avant, jamais « en passant ».
+- **Le prefab suit** : si un levier change un champ stocké (marque « sale », cadence), vérifier `src/shared/prefabs/anoria-tour-107/` et corriger le JSON
+  directement (règle « catalogue ou défaut qui bouge un champ stocké »).
+- **Aucune migration** de parties anciennes.
+- **Peu de tests** : un test de parité par levier de simulation (L2, L3, L7) et un test de non-régression pour chaque bug corrigé ; pas de test par libellé.
+- **Mobile d'abord** : tout indicateur ajouté (bandeau de pause, raison) doit fonctionner sur téléphone ; les mots viennent du catalogue.
+- **Ne pas committer** sans demande.
+
+## 7. Décisions à prendre (joueur-concepteur)
+
+1. Le cycle d'approvisionnement peut-il devenir hebdomadaire (L2) ? Quelle règle ne peut **jamais** attendre ?
+2. Accepter des écritures étalées dans le mois (L4), donc une clé d'idempotence par entité ?
+3. Hameaux dormants agrégés (L7) : acceptés, et avec quelle différence tolérée par rapport à un hameau actif ?
+4. Plafonds de conception (L8) : après la mesure de pente, lesquels ?
+5. Le jeu se met-il en pause tout seul quand un jour échoue (reste ouvert dans `upgrade_perf_oct25.md` §2 ter) ?
