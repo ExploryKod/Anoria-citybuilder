@@ -132,6 +132,11 @@ La fin de mois coûte ~460 ms **d'un coup** (jusqu'à 1,5 s avant correctif), ce
   copie n'a aucun lecteur : seul `sceneNeighborhoodScan.js` la recopie, et son unique consommateur (les marcheurs) ne filtre que sur `isRoad`. Le bloc est retiré
   (`scene.js`) ; l'approvisionnement reste lu par les sprites de rôle et par le panneau d'un bâtiment, qui lisent la base eux-mêmes. **À mesurer en prod** : la
   ligne `tiles` de `[tick-perf]` (scène) doit baisser d'environ « nombre de maisons × 2 ms » à chaque passe.
+- **Fait (2026-12-17), 3e pas : les sprites de rôle lisent une vue « activité ».** À chaque passe, les sprites de rôle appelaient `getBuildingSupplyView` pour chaque hub,
+  distributeur et producteur. Cette vue calculait aussi `hasHousesNearby` (un balayage de **toute** la table des bâtiments par marché) et `hubLinks` (une lecture par lien,
+  et **deux fois** : la clé était écrite en double dans l'objet). Aucun sprite ne lit ces deux champs. Nouvelle méthode `getBuildingActivityView` (`executeActivity`) :
+  la même vue sans eux, absents et non remplacés par une valeur de substitution. `execute` ne résout plus `hubLinks` qu'une fois. Test :
+  `getBuildingSupplyView.behavior.test.js` (la vue « activité » est la vue complète moins ces deux champs, sans balayage de table).
 - **Déjà court-circuité** (rien à faire) : `syncRoadAccess` ne refait rien pour un mesh connu (l'événement Parcels tient l'icône à jour).
 - **Reste** : le HUD est déjà découplé du tour (`HUD_REFRESH_MS`) ; la passe `sceneAfter` elle-même (tuiles, sprites de rôle) reste à rendre incrémentale :
   `plan/scene-update-incremental.plan.md` étape 2.
