@@ -649,6 +649,11 @@ export function createSupplyContext({
       return getBuildingSupplyViewQuery.execute(buildingId);
     },
 
+    /** The supply view without `hubLinks` and `hasHousesNearby` (each costs a scan): what the map's activity sprites read, for every building at every sweep. */
+    async getBuildingActivityView(buildingId) {
+      return getBuildingSupplyViewQuery.executeActivity(buildingId);
+    },
+
     async listSupplyMapBuildings() {
       return listSupplyMapBuildingsQuery.execute();
     },

@@ -89,14 +89,8 @@ export async function runGameTick({
     return;
   }
 
-  if (!silent) {
-    await scene.update(city, time);
-    lap('sceneBefore');
-    if (shouldAbort()) {
-      return;
-    }
-  }
-
+  // No scene update before the simulation: the ECS never reads the scene (the interim days of a fast-forward batch run it with no scene update at all), a
+  // placement or a demolition by the player runs its own update, and the one after the simulation draws the same day. A second one here only redid the whole city's work.
   try {
     await runtime.runSimulation({ city, time });
     lap('ecs');

@@ -77,13 +77,25 @@ export class EvolveHouseBuilding {
    *   reason?: string,
    * }>}
    */
-  async execute({ houseId, periodKey }) {
+  async execute({ houseId, periodKey, cheats }) {
+    if (!cheats) throw new Error('[housing] EvolveHouseBuilding.execute needs the cheats of the pass (readCheats): they are the same for every house, so the pass reads them once');
     const house = await this.repository.findById(houseId);
     if (!house) {
       return { changed: false, reason: 'house_not_found' };
     }
 
-    return this.#executeLevelResolution(house, periodKey);
+    return this.#executeLevelResolution(house, periodKey, cheats);
+  }
+
+  /**
+   * The two cheats a pass reads: they are the same for every house of the pass, so it reads them once (each is a read of the game's flags, and it was done twice per house, every day).
+   * @returns {Promise<{ levelsUnlocked: boolean, populationOverride: number | null }>}
+   */
+  async readCheats() {
+    return {
+      levelsUnlocked: (await this.levelsUnlockedCheck()) === true,
+      populationOverride: await this.populationOverrideCheck(),
+    };
   }
 
   async #activityAccessOf(house) {
@@ -95,7 +107,7 @@ export class EvolveHouseBuilding {
    * @param {import('../../../domain/HousingBuildingSnapshot.js').HousingBuildingSnapshot} house
    * @param {number} [periodKey]
    */
-  async #executeLevelResolution(house, periodKey) {
+  async #executeLevelResolution(house, periodKey, cheats) {
     // Measurement only (performance.plan.md): where the time of this pass goes, summed over the houses and written by EvolveAllHouseBuildings.
     const measured = async (name, work) => {
       const startedAt = performance.now();
@@ -113,8 +125,8 @@ export class EvolveHouseBuilding {
       outcomes: this.#outcomesOf(house),
       activityAccess: await measured('activityAccess', () => this.#activityAccessOf(house)),
       periodKey,
-      levelsUnlocked: (await measured('cheats', () => this.levelsUnlockedCheck())) === true,
-      populationOverride: await measured('cheats', () => this.populationOverrideCheck()),
+      levelsUnlocked: cheats.levelsUnlocked,
+      populationOverride: cheats.populationOverride,
     });
 
     if (!resolution.changed) {

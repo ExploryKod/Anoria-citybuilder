@@ -1,5 +1,5 @@
 import { ROAD_RUNTIME_MARKER, isRoadRuntimeMarker, isRoadType } from '../../shared/building-catalog/roadQueries.js';
-import { createEmptyStocks, getResourceStockShape, getAllCategoriesForRole, getResourceRoles, isWorkplaceType, requiresRoad } from '../../shared/building-catalog/resourceRoleQueries.js';
+import { getResourceStockShape, getAllCategoriesForRole, getResourceRoles, isWorkplaceType, requiresRoad } from '../../shared/building-catalog/resourceRoleQueries.js';
 import { getBuildingDefinition } from '../../shared/building-catalog/buildingCatalog.js';
 import * as THREE from 'three';
 import { WebGPURenderer } from 'three/webgpu';
@@ -1334,37 +1334,9 @@ export function createScene(_gameStore, assetManager, deps) {
                     }));
                 }
 
-                //  only update if current building is a house
-                if(houses.includes(currentBuildingId) && buildings[x][y]) {
-
-                    // Initialize stocks if not present
-                    if(!Object.hasOwn(buildings[x][y], 'userData') || !Object.hasOwn(buildings[x][y].userData, 'stocks')) {
-                        buildings[x][y].userData = {
-                            ...buildings[x][y].userData,
-                            stocks: createEmptyStocks()
-                        };
-                    }
-
-                    // IMPORTANT: IndexedDB is the source of truth for stocks
-                    // Supply BC updates IndexedDB first (ECS supply.monthlyResourceCycle), then we read from it
-                    // DO NOT write userData.stocks back to IndexedDB - it would overwrite service updates!
-                    
-                    // Removed old code that wrote userData.stocks to IndexedDB:
-                    // This was causing the service's updates to be overwritten
-                    // The service writes the stock row (one field per good + the aggregate)
-                    // Then this code was reading empty userData.stocks and overwriting IndexedDB with 0s!
-
-                    // Read stocks from Supply BC
-                    const houseSupply = await timed('houseSupplyView', () => supply.getBuildingSupplyView(currentInstanceId));
-                    const houseFoodStocks = houseSupply?.stocks || null;
-
-                    // Sync Supply stocks to userData for visual display
-                    if (houseFoodStocks && buildings[x][y] && buildings[x][y].userData) {
-                        buildings[x][y].userData.stocks = { ...createEmptyStocks(), ...houseFoodStocks };
-                    }
-                    // A house's hunger is no longer drawn on its mesh: the player reads it (disette / pénurie) in its panel and messages.
-
-                }
+                // A house's stocks are not copied onto its mesh: IndexedDB (the Supply BC) is their only source, and the one thing that read the copy (the
+                // walkers' neighbourhood scan) only looks at roads. The copy cost one supply-view read per house at every sweep of the scene.
+                // A house's hunger is not drawn on its mesh either: the player reads it (disette / pénurie) in its panel and messages.
 
 
                 }

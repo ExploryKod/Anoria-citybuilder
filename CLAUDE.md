@@ -36,8 +36,11 @@ you store a date, keep the year/month stamped at write time rather than recomput
 
 ## Never commit automatically
 
-Never run `git commit`. Never mention committing or suggest the user commit.
+Never run `git commit` on your own initiative. Never mention committing or suggest the user commit.
 Just make the changes and stop.
+
+Exception: when the user explicitly asks for a commit in their message, make it. That permission covers that one request only: it does not
+carry over to later changes. Stage only the files you changed, by name (never `git add -A`), and leave the user's other pending changes alone.
 
 ## Tests: essential and non-regression only
 

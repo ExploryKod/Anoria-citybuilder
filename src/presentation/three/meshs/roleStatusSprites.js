@@ -45,7 +45,7 @@ function isQuantityDistributorEntry(entry) {
  * @property {Record<string, { position: object, scale: object, spriteColor: number | null, backgroundColor: number | null }>} statusIcons
  * @property {(mesh: object, key: string, position: object, scale: object) => { position: object, scale: object }} resolveIconAppearance
  * @property {(filterId: string) => boolean} mapFilterOn whether a map filter ('alerts', 'cycle', 'exchanges') is on: the sprites it governs show only then
- * @property {{ getBuildingSupplyView: (id: string) => Promise<object | null> }} supply
+ * @property {{ getBuildingActivityView: (id: string) => Promise<object | null> }} supply the activity view: the supply view without the fields that cost a scan, which no sprite reads
  * @property {number} time
  */
 
@@ -90,7 +90,7 @@ async function applyHubSprites(ctx, mesh, instanceId) {
   ['isCollecting', 'isCollecting-bg', 'hub-full', 'hub-full-bg'].forEach((name) => ctx.assetManager.removeStatusSprite(mesh, name));
   if (!isStaffedAndConnected(mesh)) return;
 
-  const view = await ctx.supply.getBuildingSupplyView(instanceId);
+  const view = await ctx.supply.getBuildingActivityView(instanceId);
 
   // Full: what it holds has reached the ceiling the catalog gives it, so nothing more can be sold to it.
   const totalKey = getResourceRoles(view?.type).find((entry) => entry.role === 'hub')?.totalKey;
@@ -119,7 +119,7 @@ async function applyDistributorSprites(ctx, mesh, instanceId) {
   ['isBuying', 'isBuying-bg'].forEach((name) => ctx.assetManager.removeStatusSprite(mesh, name));
   if (!isStaffedAndConnected(mesh)) return;
 
-  const view = await ctx.supply.getBuildingSupplyView(instanceId);
+  const view = await ctx.supply.getBuildingActivityView(instanceId);
   const meta = ctx.statusIcons.isBuying;
   if (transactedThisMonth(view, ctx.time)) {
     // Orange when no source is near enough to buy from, green otherwise.
@@ -174,7 +174,7 @@ async function applyProducerCycleSprites(ctx, mesh, instanceId, saleEntry, asset
 
   const timeContext = timeContextOf(ctx.time);
   const needsView = graphics.some((graphic) => graphic.step) || saleEntry;
-  const view = needsView ? await ctx.supply.getBuildingSupplyView(instanceId) : null;
+  const view = needsView ? await ctx.supply.getBuildingActivityView(instanceId) : null;
 
   const current = graphics.find((graphic) =>
     graphic.step ? graphic.step === view?.cycleStep : graphic.when && matchesSchedule(graphic.when, timeContext)
