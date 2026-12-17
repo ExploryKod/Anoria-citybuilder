@@ -5,7 +5,6 @@ import {
 } from '../config/events.js';
 import { BUILDING_KIND_HOUSE, instanceIdFromHouseRow, resolveBuildingKind } from '../shared/building-identity/index.js';
 import { getOrCreateConstructionContext } from './createConstructionContext.js';
-import { getOrCreateParcelsContext } from './createParcelsContext.js';
 import { getOrCreateAccountingContext } from './createAccountingContext.js';
 import {
   getSessionCity,
@@ -123,8 +122,7 @@ export function createGameplayContext(deps = {}) {
     getEventProbabilityPercent: getEventProbability,
     getDaysPerMonth,
     listAllBuildingRows: () => getOrCreateConstructionContext().listAllBuildingRows(),
-    syncRemovedBuilding: (params) =>
-      getOrCreateParcelsContext().syncRemovedBuilding(params),
+    bulldozeBuildingAtTile: (params) => getOrCreateConstructionContext().bulldozeBuildingAtTile(params),
     instanceIdFromHouseRow,
     recordExceptionalRepairExpense: (...args) =>
       getOrCreateAccountingContext().recordExceptionalRepairExpense(...args),
