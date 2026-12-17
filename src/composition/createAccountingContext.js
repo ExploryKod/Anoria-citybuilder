@@ -1786,7 +1786,7 @@ export function createAccountingContext(deps = {}) {
       const fromKey = Math.max(0, toKey - (MONTHS_PER_YEAR - 1));
       const months = toKey - fromKey + 1;
       // Too few months of accounts say nothing of the economy (the companies are still founding themselves): it is not measured yet.
-      if (months < MINIMUM_MEASURED_MONTHS) return { ready: false, months: toKey === 0 ? 0 : months };
+      if (months < MINIMUM_MEASURED_MONTHS) return { ready: false, months: toKey === 0 ? 0 : months, minimumMonths: MINIMUM_MEASURED_MONTHS };
       const hamletId = requireActiveHamletId();
       const fold = await journalRepository.getLegsFold();
       const window = { hamletId, fromKey, toKey };
