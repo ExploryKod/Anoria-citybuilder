@@ -47,6 +47,10 @@ Classés par gain attendu sur coût de mise en œuvre. Le gain est une **hypoth�
 Déjà fait : le mode construction met le jeu en pause et digère les changements à la sortie (`enterConstructionPause`, `leaveConstructionPause`,
 `settlePendingChanges` dans `game.js`).
 
+**Constat du 2026-12-17 : en grande partie déjà couvert.** La gomme (démolition) fait partie du mode construction, donc elle est déjà en pause. Ce qui reste
+(politiques, aides, panneaux d'administration) ce sont de petites écritures qui ne créent aucun mesh : les mettre en pause changerait le gameplay sans gain prouvé.
+**Non fait, à rouvrir seulement si une mesure en prod montre un pic à ces actions.** Le texte ci-dessous reste l'intention d'origine.
+
 À faire : la même règle, une seule fois, pour les autres actions qui provoquent un recalcul massif : démolition, changement de politique (aide aux
 entreprises, taux, salaires), injection d'aide (`InjectCompanyAid`), ouverture d'un panneau d'administration lourd.
 
@@ -125,6 +129,11 @@ La fin de mois coûte ~460 ms **d'un coup** (jusqu'à 1,5 s avant correctif), ce
 Le jeu a déjà des niveaux de vitesse 10 à 13 (plusieurs jours par tick) et un paramètre `silent` qui évite de rendre les jours intermédiaires.
 
 - Vérifier que `silent` coupe **vraiment** la scène, le HUD, les toasts et les mises à jour de panneaux, et pas seulement l'affichage final (étape 0).
+- **Audit fait (2026-12-17)** : `silent` coupe bien la scène, le HUD, le tutoriel, les dépêches et les toasts. Il restait un trou : `game.turnAdvanced` était publié à
+  **chaque** jour d'un lot, et ses deux abonnés (`shelfLifeBars.js`, qui relit l'approvisionnement ; `initFinancesSection.js`, qui relit le journal quand le tableau est
+  ouvert) se redessinaient pour un jour jamais affiché. **Corrigé** dans `game.js` : l'événement n'est publié que pour le jour présenté, ou pour le jour où le lot
+  s'arrête (pause, fin de partie). **Reste** : `objectivesTracker.checkObjectives` tourne encore à chaque jour intermédiaire (une lecture de trésorerie, depuis le pli
+  en mémoire) ; à laisser tant qu'on ne sait pas si l'objectif a besoin de chaque jour.
 - En avance rapide : cadences au minimum utile (L2), aucun panneau recalculé, seul le dernier jour est présenté.
 - **Ce que le joueur voit** : l'avance rapide devient vraiment rapide. C'est le sujet « Game speed fast-forward deferred » de la mémoire : ce plan en est
   la condition (le coût d'un jour doit baisser avant de pouvoir enchaîner plusieurs jours).

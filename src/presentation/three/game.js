@@ -2716,9 +2716,15 @@ export function createGame(gameStore, assetManager, citySize = null) {
       for (let day = 0; day < days; day += 1) {
         time += 1;
         await writeGameClock(time);
-        await game.update(time, { silent: day < days - 1 });
-        getSharedEventBus().publish({ type: 'game.turnAdvanced', turn: time });
-        if (isPause || isOver) {
+        const silent = day < days - 1;
+        await game.update(time, { silent });
+        const stopping = isPause || isOver;
+        // The panels that follow the turn (shelf-life bars, finances board) read the journal or the supply again on this event: a silent day of a batch is never shown,
+        // so it does not announce itself. The day the batch stops on (pause, game over) is announced, so the screen ends on the latest state.
+        if (!silent || stopping) {
+          getSharedEventBus().publish({ type: 'game.turnAdvanced', turn: time });
+        }
+        if (stopping) {
           break;
         }
       }
