@@ -164,7 +164,13 @@ C'est le risque principal : deux implémentations d'une comptabilité en partie 
   remise d'invendu et rareté (`PriceBook`) → fraîcheur (`FreshUnitPricer`) ; import en 7 étapes arrondies (`ImportPricePolicy`) sur un prix mondial non arrondi
   (`WorldPricePolicy` × indice) ; indice mondial (`nextWorldIndex`, `exp`/`ln`, au millième) ; climat (au millième) ; salaires (`nextWageRate`) ; TVA (`VatIncludedPolicy`).
   Points durs pour la parité : (1) `Math.exp`, `Math.log` et `**` ne sont pas garantis identiques bit à bit entre V8 et Rust ; (2) `Math.round` arrondit la moitié vers +∞, `f64::round`
-  vers l'extérieur ; (3) des produits flottants comme `1,005 × 100` tombent sous le demi-centime ; (4) le générateur aléatoire du climat et du marché reste à lire (graine ?).
+  vers l'extérieur ; (3) des produits flottants comme `1,005 × 100` tombent sous le demi-centime ; (4) le hasard (lu le 2026-12-17) : **tout est `Math.random`, sans graine ni rejeu possible**. Sites qui touchent l'économie ou la population : climat de la ville et climat du monde
+  (`createSupplyContext.js`, via `YearClimate`), indice mondial et événements des routes (`createTradeContext.js`, deux sources), santé des maisons (`createHousingContext.js`),
+  effondrements et catastrophes (`createGameplayContext.js`, `RandomEventsSimulationService`), registre des citoyens (`citizenRegistry.js`) ; hors économie : les dépêches
+  (`GenerateMonthlyCityNews` et autres). Les identifiants des citoyens (`crypto.randomUUID()`) et des dépêches (`Date.now()`) ne sont pas non plus reproductibles.
+  **Conséquence pour la parité** : on ne porte pas un générateur identique. Le banc JS enregistre la suite des tirages (une « bande », en simulant `Math.random` dans le banc, sans
+  toucher au code du jeu) et Rust la rejoue ; l'**ordre des tirages** devient donc une partie du contrat (même ordre d'itération, même nombre de tirages par événement). Dans le jeu réel,
+  le noyau Rust a son propre générateur à graine explicite, stockée dans les réglages de la partie, et ses identifiants viennent d'un compteur.
 - **Règles retenues pour P1** : montants en centimes entiers (`i64`) ; taux et facteurs en entiers au dix-millième (marge 0,2 → 2000), écrits ainsi dans l'export des catalogues ;
   **une seule règle d'arrondi** (`round_div`, moitié vers +∞, `div_euclid` côté Rust) ; l'indice mondial et le facteur climatique sont **tirés une fois et gardés** : le JS les écrit en entiers
   au millième dans les réglages de la partie et Rust les **lit** sans refaire `exp`/`ln`. Le JS change aussi (arrondi sur entiers), puis le journal de référence du prefab est régénéré :
