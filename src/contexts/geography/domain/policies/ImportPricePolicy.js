@@ -1,7 +1,8 @@
 import { TRADE_IMPORT, getTradeCatalogEntry, transportPerUnit } from '../../../../shared/trade-catalog/TradeCatalog.js';
 import { getTransportWeight } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
-import { worldUnitPrice } from './WorldPricePolicy.js';
+import { worldAmount } from './WorldPricePolicy.js';
 import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
+import { scaleEuros } from '../../../../shared/money/fixedPoint.js';
 
 /**
  * What one delivery of an import costs the merchants and what they sell it for, step by step (see TRADE_IMPORT):
@@ -23,19 +24,18 @@ export function priceImportDelivery({ cityId, offer, quantity, dutyRate, worldIn
   // The city's price is the world's price of the good in that city (its level and its premium), at the world's price index of the month.
   const entry = getTradeCatalogEntry(cityId);
   if (!entry) throw new Error(`[trade] "${cityId}" is not in the trade catalog`);
-  const foreignUnit = worldUnitPrice({ referencePrice, entry, multiplier: offer.baseMultiplier }) * worldIndex;
   const transportUnit = transportPerUnit({ cityId, quantity, weight: getTransportWeight(offer.good) });
-  const foreign = centimes(quantity * foreignUnit);
+  const foreign = worldAmount({ referencePrice, entry, multiplier: offer.baseMultiplier, quantity, factors: [worldIndex] });
   const transport = centimes(quantity * transportUnit);
   const customsValue = centimes(foreign + transport);
-  const duty = centimes(customsValue * dutyRate);
+  const duty = scaleEuros(customsValue, dutyRate);
   const cost = centimes(customsValue + duty);
-  const margin = centimes(cost * TRADE_IMPORT.merchantMargin);
+  const margin = scaleEuros(cost, TRADE_IMPORT.merchantMargin);
   const sale = centimes(cost + margin);
   return {
     quantity,
     foreign, transport, customsValue, duty, cost, margin, sale,
-    unit: { foreign: foreignUnit, transport: transportUnit, duty: duty / quantity, margin: margin / quantity, sale: sale / quantity },
+    unit: { foreign: foreign / quantity, transport: transportUnit, duty: duty / quantity, margin: margin / quantity, sale: sale / quantity },
   };
 }
 

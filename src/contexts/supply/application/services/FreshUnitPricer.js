@@ -4,7 +4,7 @@ import { shelfLifeTurnsAt } from '../../domain/policies/ResourceRolePolicy.js';
 import { getCategoryAmount } from '../../domain/value-objects/ResourceStock.js';
 import { getFreshnessPriceCurve, getServiceCategories } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { TimeManager } from '../../../../shared/time/TimeManager.js';
-import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
+import { scaleEuros } from '../../../../shared/money/fixedPoint.js';
 
 /**
  * The price of the n-th unit a seller hands out of a good, by its freshness: the units of a stock go oldest first, and
@@ -35,6 +35,6 @@ export function freshUnitPricer({ seller, stock, priceBook, period }) {
     }
     const { base, lifeTurns, curve, ages } = pricing.get(category);
     if (lifeTurns === Infinity) return base;
-    return roundToCentime(base * freshnessFactorOfNthUnit({ ages, nth, turn: period.turn, lifeTurns, curve }));
+    return scaleEuros(base, freshnessFactorOfNthUnit({ ages, nth, turn: period.turn, lifeTurns, curve }));
   };
 }

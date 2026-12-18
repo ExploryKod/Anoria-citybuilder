@@ -42,11 +42,15 @@ référence jouée à travers une erreur ne vaut rien) et dit le jour. Environ 2
 
 **Ordre des tâches de P1 qui restent** (chacune se termine par un test de parité ou une vérification, puis un commit si le joueur le demande) :
 1. Fait (banc de 100 jours et rejeu) ; reste à décider du sort du fichier.
-2. Écrire `pnpm catalog:export` (à créer) : exporte les catalogues JS en JSON versionné ; un test compare l'export au catalogue chargé ; une clé manquante lève une erreur nommée (§4).
-3. Passer les montants en centimes entiers et les taux en dix-millièmes dans le JS de référence (§7, règles de P1) : une seule fonction `roundToCentime` existe déjà
-   (`src/shared/money/roundToCentime.js`) mais il reste une trentaine d'arrondis en ligne (`createAccountingContext.js`, `createSupplyContext.js`, `purchasingPower.js`,
-   `DexieSupplyTraceabilityRepository.js`, `DescribeResidentBasket.js`, `SellCityStake.js`) ; l'indice mondial et le facteur climatique sont écrits en entiers au millième dans les réglages
-   et Rust les lit (pas de `exp`/`ln` côté Rust). Puis **régénérer la référence** (un centime peut bouger sans conséquence économique).
+2. Écrit (2026-12-18), tests à lancer : `pnpm catalog:export` écrit `catalogs/anoria-catalogs.json` (`scripts/catalog/`), comparé au catalogue chargé par `tests/parity/catalogExport.test.js`.
+   Les montants et taux y sont tels que déclarés : leur passage en centimes et dix-millièmes va avec le point 3.
+3. Passer les montants en centimes entiers et les taux en dix-millièmes dans le JS de référence (§7, règles de P1) : les arrondis au centime
+   en ligne de la simulation passent par `src/shared/money/roundToCentime.js` (fait le 2026-12-18, même expression, aucun montant changé) ; la chaîne des prix, les droits et la marge d'import et la TVA calculent sur
+   entiers (`src/shared/money/fixedPoint.js`, 2026-12-18, tests à lancer). Les taux déclarés de la comptabilité (cotisations, intérêts,
+   impôts, subventions, partage d'une entreprise) aussi. Les ratios que le dix-millième déformerait (dividende,
+   tiers reversé au chômage, parts achetées et cédées) sont des fractions exactes d'entiers (tranché le 2026-12-18). Le prix mondial (arrondi une
+   fois, après la quantité) et les rendements (climat, effectif) aussi. **Reste à régénérer la référence.** L'indice
+   mondial et le facteur climatique sont déjà gardés au millième dans les réglages (à écrire en entiers), et Rust les lit (pas de `exp`/`ln` côté Rust). Puis **régénérer la référence** (un centime peut bouger sans conséquence économique).
 4. Seulement ensuite P2 : le noyau Rust de la comptabilité (`anoria-core`, workspace Cargo), parité contre la référence.
 
 **Pièges déjà rencontrés** : les contextes sont des singletons de processus (un seul démarrage de jeu par processus de test) ; la comptabilité lit l'horloge en direct par

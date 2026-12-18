@@ -84,8 +84,8 @@ export class InjectCompanyAid {
     // The shares a contribution buys, at the price of a share now; a participation buys none.
     let shares = null;
     if (form === 'shareholder') {
-      const { sharePrice } = (await this.describe()).find((candidate) => candidate.buildingId === buildingId);
-      shares = sharesBoughtBy({ amount: centimes / 100, price: sharePrice });
+      const { equity, shares: totalShares } = (await this.describe()).find((candidate) => candidate.buildingId === buildingId);
+      shares = sharesBoughtBy({ amount: centimes / 100, equity, totalShares });
     } else if (form === 'participation') shares = 0;
     const stamp = `${timeInfo.month} ${timeInfo.year}`;
     const line = (type, label, side) => ({

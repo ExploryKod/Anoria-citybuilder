@@ -1,4 +1,5 @@
 import { getOrCreateGameSessionContext } from './createGameSessionContext.js';
+import { roundToCentime } from '../shared/money/roundToCentime.js';
 import { getQuantityConsumerEntries, salesNatureOf } from '../shared/building-catalog/resourceRoleQueries.js';
 import { SellCityStake } from '../contexts/accounting/application/services/SellCityStake.js';
 import { InjectCompanyAid } from '../contexts/accounting/application/services/InjectCompanyAid.js';
@@ -414,7 +415,7 @@ export function createAccountingContext(deps = {}) {
       units += lost[good];
       lostRevenue += lost[good] * (await deps.getSellingPrice({ id: building.id, type: building.type }, good, period));
     }
-    return { units, lostRevenue: Math.round(lostRevenue * 100) / 100 };
+    return { units, lostRevenue: roundToCentime(lostRevenue) };
   };
   const getProducerRevenues = new GetProducerRevenues({
     getJournalEntries: () => journalRepository.getJournalEntries(),
@@ -555,7 +556,7 @@ export function createAccountingContext(deps = {}) {
         incomeYearToDate:
           figures.wagesReceived + figures.publicWageReceived + figures.benefitReceived + figures.participationReceived + figures.dividendReceived - figures.employeeContributionPaid,
         // What it paid, less what the city already gave back (an earlier regularisation of the same year).
-        taxWithheldYearToDate: Math.round((figures.incomeTax - figures.incomeTaxRefunded) * 100) / 100,
+        taxWithheldYearToDate: roundToCentime(figures.incomeTax - figures.incomeTaxRefunded),
       };
     },
     readCompanyYear: async (buildingId, year, accountKind = null) => {
@@ -1356,7 +1357,7 @@ export function createAccountingContext(deps = {}) {
     async sellLandToCompany({ buyerId, tileCount, pricePerTile, turn, label }) {
       const owner = await findPropertyOwner();
       if (!owner) throw new Error('[land] the owner\'s house stands nowhere: the land for sale has no seller (a defect: nothing is built without it)');
-      const amount = Math.round(tileCount * pricePerTile * 100) / 100;
+      const amount = roundToCentime(tileCount * pricePerTile);
       if (!(amount > 0)) throw new Error(`[land] a sale of ${tileCount} tiles at ${pricePerTile} is worth nothing`);
       if ((await getTreasurySnapshotQuery.cashOf({ accountBuildingId: buyerId, accountKind: null })) < amount) return { sold: false, reason: 'insufficient_funds', amount };
       const hamletId = requireActiveHamletId();
@@ -2194,7 +2195,7 @@ export function createAccountingContext(deps = {}) {
       const sum = (type) => Math.round(month.filter((entry) => entry.type === type).reduce((total, entry) => total + entry.amount * 100, 0)) / 100;
       const contributions = sum('social_contribution');
       const benefits = sum('unemployment_benefit');
-      return { contributions, benefits, balance: Math.round((contributions - benefits) * 100) / 100 };
+      return { contributions, benefits, balance: roundToCentime(contributions - benefits) };
     },
 
     /**
@@ -2337,7 +2338,7 @@ export function createAccountingContext(deps = {}) {
         residents,
         entries,
         { houseId, year: now.year, month: now.monthIndex + 1 },
-        { predictedBenefit: expectedPay.benefit, predictedStipend: Math.round(salaried * settings.administratorStipend * 100) / 100 },
+        { predictedBenefit: expectedPay.benefit, predictedStipend: roundToCentime(salaried * settings.administratorStipend) },
       );
       const payOf = new Map(breakdown.map((entry) => [entry.id, entry]));
 

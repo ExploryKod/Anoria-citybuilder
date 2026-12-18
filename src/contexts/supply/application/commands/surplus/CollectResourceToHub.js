@@ -1,5 +1,6 @@
 import { remainingHubCapacity } from '../../../domain/policies/HubCapacityPolicy.js';
 import { isOperational } from '../../../domain/policies/OperationalGatePolicy.js';
+import { roundToCentime } from '../../../../../shared/money/roundToCentime.js';
 import {
   createResourceStock,
   getCategoryAmount,
@@ -180,7 +181,7 @@ export class CollectResourceToHub {
           refuse(category, 'no_budget', wanted - amount);
         }
         if (amount <= 0) continue;
-        budget = Math.round((budget - amount * price) * 100) / 100;
+        budget = roundToCentime(budget - amount * price);
         running[category] = (running[category] ?? 0) + amount;
         sourceStocks = takeCategoryAmount(sourceStocks, category, amount, categories, totalKey);
         capacity -= amount;

@@ -11,6 +11,7 @@ import { getResourceRoles } from '../../../../shared/building-catalog/resourceRo
 import { shelfLifeMonthsAt } from '../../domain/policies/ResourceRolePolicy.js';
 import { standardUnitCostOf } from '../../domain/policies/StandardUnitCostPolicy.js';
 import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
+import { scaleEuros } from '../../../../shared/money/fixedPoint.js';
 
 /** How many months' costs are kept: the month being played and the ones a settlement still prices. */
 const MONTHS_KEPT = 4;
@@ -68,7 +69,7 @@ export class PriceBook {
     const hubTotals = new Map();
     for (const row of rows) {
       if (!(row.quantity > 0)) continue;
-      averageCosts.set(`${row.buyerId}|${row.category}`, row.amount / row.quantity);
+      averageCosts.set(`${row.buyerId}|${row.category}`, roundToCentime(row.amount / row.quantity));
       if (row.stage === 'hub') {
         const total = hubTotals.get(row.category) ?? { quantity: 0, amount: 0 };
         total.quantity += row.quantity;
@@ -76,7 +77,7 @@ export class PriceBook {
         hubTotals.set(row.category, total);
       }
     }
-    const hubCostByGood = new Map([...hubTotals].map(([category, total]) => [category, total.amount / total.quantity]));
+    const hubCostByGood = new Map([...hubTotals].map(([category, total]) => [category, roundToCentime(total.amount / total.quantity)]));
     this.months.set(key, { averageCosts, hubCostByGood, costing: await this.loadProducerCosting(), standardCosts: new Map(), scarcity: await this.loadScarcity(period) });
     // Only the latest months are kept, but never the one just prepared: a past month asked for (a year read back) is older than the kept ones and would delete itself,
     // leaving `sellingPrice` to find it missing right after `ensure` returned.
@@ -133,7 +134,7 @@ export class PriceBook {
   /** A good's price less the risk its seller carries of the stock going bad unsold; a service keeps its price. */
   #withUnsoldRisk(building, category, price) {
     if (getServiceCategories().includes(category)) return price;
-    return roundToCentime(price * (1 - unsoldRiskDiscount(shelfLifeMonthsAt(building.type, category))));
+    return scaleEuros(price, 1 - unsoldRiskDiscount(shelfLifeMonthsAt(building.type, category)));
   }
 
   /**
@@ -160,6 +161,6 @@ export class PriceBook {
     if (stage !== 'distributor') return price;
     const scarcity = state.scarcity.get(category);
     if (!(scarcity > 0)) throw new Error(`[supply] the scarcity of "${category}" was not given for ${monthKeyOf(period)}: loadScarcity must name a factor for every good (1 for a good that is not scarce)`);
-    return roundToCentime(price * scarcity);
+    return scaleEuros(price, scarcity);
   }
 }

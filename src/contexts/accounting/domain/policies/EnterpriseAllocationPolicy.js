@@ -1,5 +1,6 @@
 import { PERSONAL_ACCOUNT } from './AccountKeyPolicy.js';
 import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
+import { scaleEuros } from '../../../../shared/money/fixedPoint.js';
 
 /**
  * How an enterprise of a house shares its result, by the rule of its legal form (`regime` of LegalFormCatalog.js): the residents' part (the
@@ -19,10 +20,10 @@ export function allocateEnterpriseResult({ result, businessCash, shares, corpora
   if (Math.abs(shares.workers + shares.associates + shares.enterprise - 1) > 1e-9) throw new Error('[enterprise] the three shares of a result must add up to one');
   if (!(result > 0)) return { participation: 0, corporateTax: 0, dividend: 0 };
   const cash = Math.max(0, businessCash);
-  const participation = centimes(Math.min(result * shares.workers, cash));
+  const participation = Math.min(scaleEuros(result, shares.workers), centimes(cash));
   // The tax is due on what is left after the participation, even when the cash is short (the account then runs a deficit, like any company's).
-  const corporateTax = centimes(Math.max(0, result - participation) * corporateTaxRate);
-  const dividend = centimes(Math.min(result * shares.associates, Math.max(0, cash - participation - corporateTax)));
+  const corporateTax = scaleEuros(Math.max(0, result - participation), corporateTaxRate);
+  const dividend = Math.min(scaleEuros(result, shares.associates), centimes(Math.max(0, cash - participation - corporateTax)));
   return { participation, corporateTax, dividend };
 }
 

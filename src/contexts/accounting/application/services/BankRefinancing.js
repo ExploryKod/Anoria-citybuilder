@@ -5,6 +5,7 @@ import { CASH_ACCOUNTS } from '../../domain/policies/EntryLegsPolicy.js';
 import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 import { DEPOSIT_GUARANTEE_PREMIUM_RATE } from '../../domain/catalogs/BankCatalog.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
+import { rateOfCentimes } from '../../../../shared/money/fixedPoint.js';
 
 /**
  * The bank's accounts of what it owes the central bank, the sub-accounts of 164 its lines post to (PcgJournalCatalog.js): the main refinancing (the reserve upkeep, at the
@@ -388,7 +389,7 @@ export class BankRefinancing {
     const hamletId = requireActiveHamletId();
     const timeInfo = this.deps.getTimeInfo(time);
     const { savings } = await this.#positionOf(bankId, timeInfo.year);
-    const premium = Math.round((Math.max(0, savings) * DEPOSIT_GUARANTEE_PREMIUM_RATE) / MONTHS_PER_YEAR);
+    const premium = rateOfCentimes(Math.max(0, savings), DEPOSIT_GUARANTEE_PREMIUM_RATE, 1, MONTHS_PER_YEAR);
     if (premium <= 0) return;
     const common = {
       turn: time,

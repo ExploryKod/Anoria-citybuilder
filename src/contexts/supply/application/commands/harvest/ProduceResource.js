@@ -1,4 +1,5 @@
-import { isOperational, staffingShare } from '../../../domain/policies/OperationalGatePolicy.js';
+import { isOperational, staffedAmountOf, staffingShare } from '../../../domain/policies/OperationalGatePolicy.js';
+import { BASIS_POINTS, roundQuotient, toBasisPoints } from '../../../../../shared/money/fixedPoint.js';
 import {
   addCategoryAmount,
   getCategoryAmount,
@@ -449,13 +450,13 @@ export class ProduceResource {
       if (entry.yieldFactor) {
         const factor = this.yieldFactors[entry.yieldFactor];
         if (!factor) throw new Error(`[supply] ${building.type} declares the yield factor "${entry.yieldFactor}" but the production was not given it`);
-        amount = Math.round(amount * (await factor({ category, period })));
+        amount = roundQuotient([amount, toBasisPoints(await factor({ category, period }))], [BASIS_POINTS]);
       }
 
       // A building makes what its staff makes: the workers present (the sick are not) over the workers it needs. A building lifted from the staffing gate makes it all.
       // The share also scales a transformation's inputs, below, so a half-staffed workshop burns half of what it would.
       const staffed = entry.requiresOperational === false ? 1 : staffingShare({ worker: building.worker, workerNeed: building.workerNeed });
-      if (staffed < 1 && amount > 0) amount = Math.max(1, Math.round(amount * staffed));
+      if (staffed < 1 && amount > 0) amount = Math.max(1, staffedAmountOf(amount, { worker: building.worker, workerNeed: building.workerNeed }));
 
       // A source that is drawn from gives what it holds, no more: the mine takes the month's amount, or what the rocks in range have left of it.
       const drawing = entry.source?.draw === true;

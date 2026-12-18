@@ -5,6 +5,7 @@
  * deposit lines — see RecordHouseholdDeposit.js / RecordHouseholdWithdrawal.js.
  */
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
+import { rateOfCentimes } from '../../../../shared/money/fixedPoint.js';
 
 /**
  * The year's interest on savings, an opération diverse on each side (PcgJournalCatalog.js): it is added to the house's savings (275) and to what the bank
@@ -118,10 +119,11 @@ export function depositInterestsOf(entries, { year, annualRate }) {
     for (const movement of months) {
       const closing = balance + movement;
       const lowest = Math.min(balance, closing);
-      if (lowest > 0) earned += (lowest * annualRate) / 12;
+      if (lowest > 0) earned += lowest;
       balance = closing;
     }
-    const interest = Math.round(earned) / 100;
+    // `earned` adds up each month's lowest balance: the year's rate on it, a twelfth at a time, rounded once.
+    const interest = rateOfCentimes(earned, annualRate, 1, MONTHS_PER_YEAR) / 100;
     if (interest > 0) interests.push({ houseId, bankId, interest });
   }
   return interests;

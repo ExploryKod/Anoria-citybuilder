@@ -1,4 +1,5 @@
 import { isRoadNeedMet } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { roundQuotient } from '../../../../shared/money/fixedPoint.js';
 
 /**
  * Building can trade/operate if its road need is met and it has its required
@@ -30,4 +31,18 @@ export function staffingShare({ worker = 0, workerNeed = 0 } = {}) {
   if (!(need > 0)) return 1;
   const have = Number.isFinite(worker) ? Math.max(0, worker) : 0;
   return Math.min(1, have / need);
+}
+
+/**
+ * What a building makes of a whole amount with the staff it has (`staffingShare`), as an exact fraction: the amount times the workers present over the workers needed, to the
+ * nearest unit.
+ * @param {number} amount whole units at full staffing
+ * @param {{ worker?: number, workerNeed?: number }} staffing
+ * @returns {number} whole units
+ */
+export function staffedAmountOf(amount, staffing) {
+  const share = staffingShare(staffing);
+  if (share >= 1) return amount;
+  if (share <= 0) return 0;
+  return roundQuotient([amount, staffing.worker], [staffing.workerNeed]);
 }

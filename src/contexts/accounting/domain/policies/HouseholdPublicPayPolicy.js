@@ -1,4 +1,4 @@
-import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
+import { scaleEuros } from '../../../../shared/money/fixedPoint.js';
 
 /**
  * The unemployment benefit a household (foyer) receives in a month. Its residents are split between workers
@@ -17,6 +17,6 @@ export function householdPublicPayOf({ pop, workers, benefitBase, unemploymentBe
   const unemployed = Math.max(0, pop - workers);
   return {
     unemployed,
-    benefit: centimes(unemployed * benefitBase * unemploymentBenefitRate),
+    benefit: scaleEuros(unemployed * benefitBase, unemploymentBenefitRate),
   };
 }

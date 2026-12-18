@@ -6,6 +6,7 @@
  */
 import { getQuantityConsumerEntries, listQuantityConsumerNeeds } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { unitPriceAtStage } from '../../../../shared/resource-catalog/ValueChainCatalog.js';
+import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
 
 export class DescribeResidentBasket {
   /**
@@ -39,9 +40,9 @@ export class DescribeResidentBasket {
         const unitPrice = prices.length === 0 ? null : prices.reduce((sum, price) => sum + price, 0) / prices.length;
         const referencePrice = priced.length === 0 ? 0 : priced.reduce((sum, category) => sum + unitPriceAtStage('distributor', category), 0) / priced.length;
         const units = (consumer.pop ?? 0) * entry.amount;
-        lines.push({ totalKey: entry.totalKey, categories: [...entry.categories], units, unitPrice, cost: unitPrice === null ? 0 : Math.round(units * unitPrice * 100) / 100, referenceCost: Math.round(units * referencePrice * 100) / 100 });
+        lines.push({ totalKey: entry.totalKey, categories: [...entry.categories], units, unitPrice, cost: unitPrice === null ? 0 : roundToCentime(units * unitPrice), referenceCost: roundToCentime(units * referencePrice) });
       }
-      baskets.push({ houseId: consumer.id, type: consumer.type, pop: consumer.pop ?? 0, cost: Math.round(lines.reduce((sum, line) => sum + line.cost, 0) * 100) / 100, needs: lines });
+      baskets.push({ houseId: consumer.id, type: consumer.type, pop: consumer.pop ?? 0, cost: roundToCentime(lines.reduce((sum, line) => sum + line.cost, 0)), needs: lines });
     }
     return baskets;
   }

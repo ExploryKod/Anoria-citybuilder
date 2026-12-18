@@ -1,4 +1,5 @@
 import { accountKeyOf } from './AccountKeyPolicy.js';
+import { roundQuotient } from '../../../../shared/money/fixedPoint.js';
 import { isEcriture } from './EntryLegsPolicy.js';
 import { HEALTH_FUND_ACCOUNT } from '../../../../shared/accounting-catalog/SocialFundsCatalog.js';
 
@@ -9,16 +10,16 @@ import { HEALTH_FUND_ACCOUNT } from '../../../../shared/accounting-catalog/Socia
  *
  * @param {Array<{ type: string, year?: number, month?: number, legs?: Array<{ account: string, debit: number, credit: number }> }>} entries the journal's lines
  * @param {{ year: number, month: number }} period the fiscal year and the month as the lines are stamped (1 to 12)
- * @param {number} share the fraction of it that goes to the unemployment fund
+ * @param {{ parts: number, of: number }} share the fraction of it that goes to the unemployment fund, as whole numbers (a third has no decimal form)
  * @returns {number} centimes, whole
  */
 export function unemploymentAllocationOf(entries, { year, month }, share) {
-  if (!(share >= 0 && share <= 1)) throw new Error(`[social-funds] the unemployment share must be a fraction, got ${share}`);
+  if (!(share?.parts >= 0 && share.parts <= share.of)) throw new Error(`[social-funds] the unemployment share must be a fraction { parts, of }, got ${JSON.stringify(share)}`);
   let received = 0;
   for (const entry of entries) {
     if (!isEcriture(entry.type) || entry.year !== year || entry.month !== month || accountKeyOf(entry) !== null) continue;
     if (!entry.legs) throw new Error(`[social-funds] the écriture "${entry.type}" (turn ${entry.turn}) carries no legs: the month's contributions cannot be read`);
     for (const leg of entry.legs) if (leg.account === HEALTH_FUND_ACCOUNT) received += leg.credit;
   }
-  return Math.round(received * share);
+  return roundQuotient([received, share.parts], [share.of]);
 }

@@ -5,7 +5,8 @@ import { goodSatisfactionOf, orderShare } from '../../../../shared/trade-catalog
 import { unitPriceAtStage } from '../../../../shared/resource-catalog/ValueChainCatalog.js';
 import { reviewSatisfaction } from '../../domain/policies/TradeSatisfactionPolicy.js';
 import { priceImportDelivery } from '../../domain/policies/ImportPricePolicy.js';
-import { worldUnitPrice } from '../../domain/policies/WorldPricePolicy.js';
+import { worldAmount } from '../../domain/policies/WorldPricePolicy.js';
+import { scaleEuros } from '../../../../shared/money/fixedPoint.js';
 import { findCeaseReason } from '../../domain/policies/TradeCeasePolicy.js';
 import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
 
@@ -315,7 +316,7 @@ export class RunMonthlyCityTradeCycle {
       ? Math.min(...(await Promise.all(holders.map((hub) => this.hubSellingPrice(hub, good, { year, monthIndex })))))
       : unitPriceAtStage('hub', good);
     const exportPricing = {
-      unitNet: worldUnitPrice({ referencePrice: this.referencePriceOf(good), entry, multiplier: want.baseMultiplier }) * (await this.worldIndexOf(good, { year, monthIndex })) * (1 - dutyRate),
+      unitNet: worldAmount({ referencePrice: this.referencePriceOf(good), entry, multiplier: want.baseMultiplier, quantity: 1, factors: [await this.worldIndexOf(good, { year, monthIndex }), 1 - dutyRate] }),
       unitCost: cost,
     };
     const embargoed = (await this.relationEvents.embargoesOf(cityId)).has(embargoKey('export', good));
@@ -352,10 +353,9 @@ export class RunMonthlyCityTradeCycle {
     const { taken, byHub, lots } = await this.#takeFromHubsForClient(hubs, want.merchantGood, `city:${cityId}`, quantity, turn);
     if (taken <= 0) return 0;
 
-    const saleRatio = this.#drawSaleRatio(entry, want, relation) * (await this.worldIndexOf(good, { year, monthIndex }));
-    const unitPrice = worldUnitPrice({ referencePrice: this.referencePriceOf(good), entry, multiplier: 1 }) * saleRatio;
-    const gross = centimes(taken * unitPrice);
-    const duty = centimes(gross * dutyRate);
+    const factors = [this.#drawSaleRatio(entry, want, relation), await this.worldIndexOf(good, { year, monthIndex })];
+    const gross = worldAmount({ referencePrice: this.referencePriceOf(good), entry, multiplier: 1, quantity: taken, factors });
+    const duty = scaleEuros(gross, dutyRate);
 
     const unitsByHouse = new Map();
     for (const lot of lots) {
@@ -394,6 +394,8 @@ export class RunMonthlyCityTradeCycle {
     }
 
     // The statistics of the sale (what the city's panel lists), one row per warehouse that held the deals.
+    const unitPrice = gross / taken;
+    const saleRatio = factors[0] * factors[1];
     for (const { hub, amount } of byHub) {
       const share = amount / taken;
       await this.recordMerchantSale({

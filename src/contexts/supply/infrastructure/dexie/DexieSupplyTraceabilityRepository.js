@@ -2,6 +2,7 @@ import db from '../../../../core/persistence/dexie/db.js';
 import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 import { getGoodCategories, getServiceCategories } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
+import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
 
 /** The transfers by which a building sells its goods on. */
 const SOLD_ON_TYPES = Object.freeze(['source_to_hub', 'source_to_distributor', 'hub_to_building', 'distributor_to_consumer']);
@@ -196,7 +197,7 @@ export class DexieSupplyTraceabilityRepository {
       pair.amountHT += row.quantity * row.price;
       pairs.set(key, pair);
     }
-    return [...pairs.values()].map((pair) => ({ ...pair, amountHT: Math.round(pair.amountHT * 100) / 100 }));
+    return [...pairs.values()].map((pair) => ({ ...pair, amountHT: roundToCentime(pair.amountHT) }));
   }
 
   /**
@@ -252,7 +253,7 @@ export class DexieSupplyTraceabilityRepository {
       if (row.transactionType !== 'distributor_to_consumer' && row.toId === buildingId) bought += row.quantity * row.price;
       if (row.transactionType !== 'source_to_hub' && row.fromId === buildingId) sold += row.quantity * row.price;
     }
-    return { bought: Math.round(bought * 100) / 100, sold: Math.round(sold * 100) / 100 };
+    return { bought: roundToCentime(bought), sold: roundToCentime(sold) };
   }
 
   /**

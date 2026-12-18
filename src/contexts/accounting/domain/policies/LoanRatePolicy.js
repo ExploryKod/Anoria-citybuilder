@@ -13,6 +13,7 @@ import {
   MIN_CAPITAL_RATIO,
   SAVINGS_RATE_SPREAD,
 } from '../catalogs/BankCatalog.js';
+import { rateOfCentimes, toCentimes } from '../../../../shared/money/fixedPoint.js';
 
 /**
  * The rates of money, all per year (a fraction), all read from the policy rate in force (see BankCatalog.js). One reading for the settlement, the loans
@@ -124,7 +125,7 @@ export function monthInterestOf({ outstanding, yearlyRate, cash, monthsPerYear }
   assertRate(yearlyRate, 'the yearly rate');
   if (!Number.isInteger(outstanding) || !Number.isInteger(cash)) throw new Error(`[loans] the outstanding and the cash must be whole numbers of centimes, got ${outstanding} and ${cash}`);
   if (outstanding <= 0) return { interestPaid: 0, interestCapitalised: 0 };
-  const interest = Math.round((outstanding * yearlyRate) / monthsPerYear);
+  const interest = rateOfCentimes(outstanding, yearlyRate, 1, monthsPerYear);
   const interestPaid = Math.min(Math.max(0, cash), interest);
   return { interestPaid, interestCapitalised: interest - interestPaid };
 }
@@ -173,7 +174,8 @@ export function computeLoanInterestAmount({ amount, yearlyRate, durationTurns, t
   assertRate(yearlyRate, 'the yearly rate');
   if (!Number.isInteger(durationTurns) || durationTurns <= 0) throw new Error(`[loans] a loan lasts a whole number of turns, got ${durationTurns}`);
   if (!Number.isInteger(turnsPerYear) || turnsPerYear <= 0) throw new Error(`[loans] a year lasts a whole number of turns, got ${turnsPerYear}`);
-  return Math.round(amount * yearlyRate * (durationTurns / turnsPerYear));
+  // Whole euros: the centimes of the amount over a hundred times the year, so the figure is rounded once.
+  return rateOfCentimes(toCentimes(amount), yearlyRate, durationTurns, turnsPerYear * 100);
 }
 
 /**
@@ -195,7 +197,7 @@ export function corridorOf(policyRate) {
 export function reservesInterestOf({ reserves, requiredReserve, depositRate, monthsPerYear }) {
   assertRate(depositRate, 'the deposit facility rate');
   if (!Number.isInteger(reserves) || !Number.isInteger(requiredReserve)) throw new Error(`[bank] the reserves must be whole centimes, got ${reserves} and ${requiredReserve}`);
-  return Math.round((Math.max(0, reserves - requiredReserve) * depositRate) / monthsPerYear);
+  return rateOfCentimes(Math.max(0, reserves - requiredReserve), depositRate, 1, monthsPerYear);
 }
 
 /**

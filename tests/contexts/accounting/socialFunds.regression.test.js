@@ -18,7 +18,7 @@ describe('social funds — the health fund and the unemployment fund', () => {
   test('the unemployment fund is allocated a third of what the month credited to the health fund, on the city\'s account only', () => {
     const entries = [received(90), received(30), received(500, 7), booked({ type: 'od_payable_contribution', amount: 700, accountBuildingId: 'company-1', accountKind: null, year: 1, month: 6 })];
 
-    expect(unemploymentAllocationOf(entries, { year: 1, month: 6 }, 1 / 3)).toBe(4000); // (90 + 30) × 100 / 3 centimes
+    expect(unemploymentAllocationOf(entries, { year: 1, month: 6 }, { parts: 1, of: 3 })).toBe(4000); // (90 + 30) × 100 / 3 centimes
   });
 
   test('closing the month writes the allocation once, between the two funds, and never again', async () => {

@@ -8,6 +8,7 @@
 
 import { accountKeyOf } from './AccountKeyPolicy.js';
 import { FOUNDING_CAPITAL_MONTHS } from '../catalogs/PayableCatalog.js';
+import { rateOfCentimes, toCentimes } from '../../../../shared/money/fixedPoint.js';
 
 /**
  * @param {Array<{ type: string, accountBuildingId: string | null, accountKind?: string | null, legs?: Array<{ account: string }> }>} entries the journal lines
@@ -42,5 +43,5 @@ export function foundingCapitalOf(monthlyNeed) {
 export function workingCapitalOf(stockValue, share) {
   if (!(stockValue >= 0)) throw new Error(`[founding] the stock a company carries is an amount of at least 0, got ${stockValue}`);
   if (!(share >= 0 && share <= 1)) throw new Error(`[founding] the working capital share is between 0 and 1, got ${share}`);
-  return Math.round(stockValue * share * 100);
+  return rateOfCentimes(toCentimes(stockValue), share);
 }

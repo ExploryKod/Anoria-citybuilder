@@ -1,4 +1,5 @@
 import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
+import { scaleEuros } from '../../../../shared/money/fixedPoint.js';
 
 /**
  * The share of a service's monthly deliveries the city pays. The price of a delivered unit is the catalog's; the
@@ -16,6 +17,6 @@ export function serviceSubsidyShare({ units, unitPrice, subsidyPercent }) {
   }
   const toCentimes = roundToCentime;
   const gross = toCentimes(units * unitPrice);
-  const citySubsidy = toCentimes((gross * subsidyPercent) / 100);
+  const citySubsidy = scaleEuros(gross, subsidyPercent / 100);
   return { gross, citySubsidy, habitantShare: toCentimes(gross - citySubsidy) };
 }

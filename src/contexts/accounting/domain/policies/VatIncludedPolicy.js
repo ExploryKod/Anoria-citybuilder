@@ -1,4 +1,5 @@
 import { roundToCentime as roundCentimes } from '../../../../shared/money/roundToCentime.js';
+import { includedShareOf, scaleEuros } from '../../../../shared/money/fixedPoint.js';
 
 /**
  * The VAT inside a final price (TTC). A good's price to the houses is its final price: the house pays it all, the seller
@@ -14,7 +15,7 @@ export function splitVatIncluded({ ttc, ratePercent }) {
     throw new Error(`[vat] the good has no VAT rate: its rate is written when the hamlet is created`);
   }
   const total = roundCentimes(ttc);
-  const vat = roundCentimes(total - total / (1 + ratePercent / 100));
+  const vat = includedShareOf(total, ratePercent / 100);
   return { ttc: total, ht: roundCentimes(total - vat), vat };
 }
 
@@ -31,6 +32,6 @@ export function addVatTo({ ht, ratePercent }) {
     throw new Error(`[vat] the service has no VAT rate: its rate is written when the hamlet is created`);
   }
   const net = roundCentimes(ht);
-  const vat = roundCentimes((net * ratePercent) / 100);
+  const vat = scaleEuros(net, ratePercent / 100);
   return { ht: net, vat, ttc: roundCentimes(net + vat) };
 }

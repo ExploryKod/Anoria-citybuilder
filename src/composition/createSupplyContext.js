@@ -26,6 +26,7 @@ import { RunMonthlyResourceCycle } from '../contexts/supply/application/workflow
 import { DexieSupplyTraceabilityRepository } from '../contexts/supply/infrastructure/dexie/DexieSupplyTraceabilityRepository.js';
 import { TRADE_CATALOG } from '../shared/trade-catalog/TradeCatalog.js';
 import { lotOrigin } from '../contexts/supply/domain/policies/HubLotsPolicy.js';
+import { roundToCentime } from '../shared/money/roundToCentime.js';
 import { DiscardMerchantDeals } from '../contexts/supply/application/commands/surplus/DiscardMerchantDeals.js';
 import { getWorldCityById } from '../contexts/geography/domain/catalogs/WorldCityCatalog.js';
 import { resolveGetTimeInfo } from './gameTimeBridge.js';
@@ -802,7 +803,7 @@ export function createSupplyContext({
             const amount = building.stocks?.[category] ?? 0;
             if (!(amount > 0)) continue;
             const unitCost = priceBook.stockUnitCost({ id: building.id, type: building.type }, category, period);
-            items.push({ category, amount, unitCost, value: Math.round(amount * unitCost * 100) / 100 });
+            items.push({ category, amount, unitCost, value: roundToCentime(amount * unitCost) });
           }
         }
       }
