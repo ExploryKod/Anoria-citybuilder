@@ -42,16 +42,20 @@ function getDefaultEventProbability() {
     return isTestMode ? 100 : 5;
 }
 
+/** The event settings live in localStorage: without it they can neither be read nor kept, and nothing stands in for them. */
+function assertSettingsStorage() {
+    if (typeof window === 'undefined' || !window.localStorage) {
+        throw new Error('[events] the event settings need localStorage, and there is none here');
+    }
+}
+
 /**
  * Vérifie si les événements sont activés
- * Lit depuis localStorage, avec fallback sur les variables d'environnement
+ * Lit depuis localStorage ; la première fois, y écrit la valeur par défaut de l'environnement
  * @returns {boolean} true si les événements sont activés
  */
 export function isEventsEnabled() {
-    if (typeof window === 'undefined' || !window.localStorage) {
-        return getDefaultEventsEnabled();
-    }
-    
+    assertSettingsStorage();
     const stored = localStorage.getItem(STORAGE_KEY_EVENTS_ENABLED);
     if (stored !== null) {
         return stored === 'true';
@@ -68,9 +72,8 @@ export function isEventsEnabled() {
  * @param {boolean} enabled - true pour activer, false pour désactiver
  */
 export function setEventsEnabled(enabled) {
-    if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.setItem(STORAGE_KEY_EVENTS_ENABLED, String(enabled));
-    }
+    assertSettingsStorage();
+    localStorage.setItem(STORAGE_KEY_EVENTS_ENABLED, String(enabled));
 }
 
 /**
@@ -79,10 +82,7 @@ export function setEventsEnabled(enabled) {
  * @returns {number} Probabilité entre 0 et 100
  */
 export function getEventProbability() {
-    if (typeof window === 'undefined' || !window.localStorage) {
-        return getDefaultEventProbability();
-    }
-    
+    assertSettingsStorage();
     const stored = localStorage.getItem(STORAGE_KEY_EVENT_PROBABILITY);
     if (stored !== null) {
         const parsed = parseInt(stored, 10);
@@ -103,9 +103,8 @@ export function getEventProbability() {
  */
 export function setEventProbability(probability) {
     const clamped = Math.max(0, Math.min(100, Math.floor(probability)));
-    if (typeof window !== 'undefined' && window.localStorage) {
-        localStorage.setItem(STORAGE_KEY_EVENT_PROBABILITY, String(clamped));
-    }
+    assertSettingsStorage();
+    localStorage.setItem(STORAGE_KEY_EVENT_PROBABILITY, String(clamped));
 }
 
 /**

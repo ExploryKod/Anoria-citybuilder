@@ -753,6 +753,7 @@ export function createAccountingContext(deps = {}) {
     getTimeInfo: (turn) => gameTimePort.getTimeInfo(turn),
     listBuildings: async () => (await dexieDb.houses.toArray()).filter(isActiveHamletRow).map((row) => ({ id: row.id, type: row.type })),
     listDepositInterests: async (year, annualRate) => depositInterestsOf(await journalRepository.getJournalEntries(), { year, annualRate }),
+    getDepositBalance: async (houseId, bankId) => depositBalanceOf(await journalRepository.getJournalEntries(), houseId, bankId),
     getDepositInterestRate: async () => savingsRateOf((await policyRateStatus()).rate),
     getBuildingDisplayName: (buildingType) => getBuildingDefinition(buildingType)?.displayName,
     recordLedgerEntry: (params) => recordLedgerEntryCommand.execute({ ...params }),

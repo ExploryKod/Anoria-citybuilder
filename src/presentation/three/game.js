@@ -1676,7 +1676,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
    */
   async function consequencesOfDemolition({ type, instanceId }) {
     if (!instanceId) {
-      return { residents: 0, workers: 0, dependents: [], abandoned: [], accounts: [] };
+      return { residents: 0, workers: 0, dependents: [], abandoned: [], accounts: [], savingsReturned: 0, dealsLost: 0 };
     }
     const row = await constructionApi.getBuildingById(instanceId);
     const isHouse = Boolean(getBuildingDefinition(type)?.residentialGroup);
@@ -1693,6 +1693,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
         amount: debt.amount,
       })),
       accounts: books.accounts,
+      savingsReturned: books.savingsReturned,
+      dealsLost: books.dealsLost,
     };
   }
 

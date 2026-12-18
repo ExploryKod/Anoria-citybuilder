@@ -32,23 +32,16 @@ référence jouée à travers une erreur ne vaut rien) et dit le jour. Environ 2
   lire `$TMPDIR/bench100.log` : une ligne `[bench] 100 days …` en cas de succès, sinon le jour et le message de l'arrêt (`[bench] day N (turn T) stopped: …`). Le fichier n'est écrit qu'au succès.
 - Rejeu (autre processus, car les contextes sont des singletons) : `BENCH_REPLAY=<ce fichier> node --experimental-vm-modules node_modules/jest/bin/jest.js tests/parity`. Sur 3 jours (un
   fin de mois, 350 écritures, 1 693 tirages) le rejeu a donné **exactement** le même journal : le contrat « même bande, même journal » tient côté JS.
-- **Le fichier de référence de 100 jours n'existe pas encore** (au moment d'écrire). Essais : horloge non réglée (banc) ; une catastrophe qui ne retirait que la ligne de la maison (corrigé,
-  commit `fix(gameplay)`) ; puis le banc s'est arrêté **malgré cette correction** : une maison qui disparaît (catastrophe ou autre) laisse d'autres enregistrements qui la nomment encore
-  (au tour 124 : `[finance] house … is not in the game` sur une maison marchande dont les lots restent dans l'entrepôt ; au tour 120 : `[deposit] building … has no catalog name` sur l'épargne
-  d'une `House-Purple` détruite au tour 114, trouvée au règlement du mois). Le défaut est plus général que la catastrophe : **la liquidation d'une maison ne clôt pas ses dépôts à la banque ni
-  les lots marchands qui la nomment**, donc une démolition par le joueur d'une maison qui a de l'épargne ou des lots y est exposée aussi (à vérifier, en jeu, avant de le dire au joueur).
-  **Le banc joue désormais sans catastrophes aléatoires** (`startPrefabBench(id, { disasters: false })` par défaut, `setEventsEnabled(false)`), **mais cela n'a pas suffi** : un passage sans
-  catastrophes a encore perdu la même maison marchande (`House-Blue` en (5, 13), id `9551cf7d…`) après le tour 117 et s'est arrêté au tour 119 ; un autre passage sans catastrophes, de 13 jours,
-  n'a rien perdu. **La disparition est intermittente et sa cause n'est PAS établie.** Pistes, à vérifier dans cet ordre : l'effondrement par usure (`WearBuildings`, tirage aléatoire), la
-  liquidation d'une société insolvable (`LiquidateInsolventCompanies`), la cascade qui détruit les distributeurs d'un entrepôt (`CascadeDestroyHubDistributors`). À l'arrêt, le banc écrit
-  `Buildings gone: <type> (x, y) <id> after turn N [announced: …]` : les annonces du jeu qui nomment le bâtiment (`gameplay.companyLiquidated`, `gameplay.buildingCollapsed`…) disent pourquoi.
-  Le fait que ce soit la même maison dans deux passages différents (le premier, avec catastrophes, la perdait aussi) laisse penser à une règle du jeu et non au hasard pur : ne pas conclure sans
-  l'annonce. Une fois la cause connue, le traiter **avec le joueur** (tâche de jeu, hors Rust) : le liquidateur doit clore l'épargne d'une maison et retirer ses lots, avec un test de non-régression.
-  **Tâche suivante, avant tout autre travail** : relancer `BENCH_DAYS=100 …` (≈ 40 minutes, en arrière-plan) et lire `Buildings gone` s'il s'arrête. Aucun fichier de référence n'existe encore.
+- **La référence de 100 jours existe et son rejeu concorde** (2026-12-18) : `tests/parity/reference/anoria-tour-107-100d.json` (journal 4 495 → 11 927 lignes, 3 875 tirages, ≈ 33 minutes
+  le passage, autant le rejeu). **Ne pas relancer le banc sans que le joueur le demande** (décidé le 2026-12-18).
+- Les arrêts précédents venaient des catastrophes, actives malgré `setEventsEnabled(false)` (pas de `localStorage` sous Jest, repli silencieux de `src/config/events.js`, rendu strict
+  le 2026-12-18). Le banc neutralise le système de catastrophes lui-même (`disasters: false`).
+- Défauts de jeu corrigés le 2026-12-18 : une maison démolie gardait son épargne à la banque (l'intérêt annuel faisait échouer le règlement), et ses marchés en attente restaient à
+  l'entrepôt (le cycle commercial échouait).
 - Avant de commiter le fichier de référence (plusieurs Mo), demander au joueur : le garder dans le dépôt, l'ignorer (`.gitignore`) ou le régénérer à la demande.
 
 **Ordre des tâches de P1 qui restent** (chacune se termine par un test de parité ou une vérification, puis un commit si le joueur le demande) :
-1. Relancer et terminer le banc de 100 jours, puis son rejeu ; décider du sort du fichier.
+1. Fait (banc de 100 jours et rejeu) ; reste à décider du sort du fichier.
 2. Écrire `pnpm catalog:export` (à créer) : exporte les catalogues JS en JSON versionné ; un test compare l'export au catalogue chargé ; une clé manquante lève une erreur nommée (§4).
 3. Passer les montants en centimes entiers et les taux en dix-millièmes dans le JS de référence (§7, règles de P1) : une seule fonction `roundToCentime` existe déjà
    (`src/shared/money/roundToCentime.js`) mais il reste une trentaine d'arrondis en ligne (`createAccountingContext.js`, `createSupplyContext.js`, `purchasingPower.js`,

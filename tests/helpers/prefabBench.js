@@ -1,9 +1,10 @@
+import { RandomEventsSimulationService } from '../../src/contexts/gameplay/application/services/RandomEventsSimulationService.js';
 import db from '../../src/core/persistence/dexie/db.js';
 import { loadPrefab } from '../../src/shared/prefabs/prefabCatalog.js';
 import { importPrefab } from '../../src/core/persistence/prefab/importPrefab.js';
 import { ensureHamletCatalog, listHamlets } from '../../src/core/persistence/hamlet/hamletSession.js';
 import { writeGameClock } from '../../src/core/persistence/game-clock/gameClock.js';
-import { initGameCalendar, isEventsEnabled, setEventsEnabled } from '../../src/config/events.js';
+import { initGameCalendar } from '../../src/config/events.js';
 import { getSharedEventBus } from '../../src/composition/sharedEventBus.js';
 import { bootGameContexts } from '../../src/composition/bootGameContexts.js';
 import { processGameTurnBudget } from '../../src/composition/runGameTurnEconomy.js';
@@ -20,10 +21,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
  * @returns {Promise<{ prefab: object, playDay: (turn: number) => Promise<void> }>}
  */
 export async function startPrefabBench(prefabId, { replay = null, disasters = false } = {}) {
-  // The random disasters are off in the reference: a house that goes (a disaster, a collapse) leaves records that still name it (its savings at the bank, the lots of a merchant
-  // house), and the month's settlement stops on them (docs/perf.language.plan.md, "À lire en premier"). They come back as a scenario of their own once the game handles it.
-  const eventsWere = isEventsEnabled();
-  setEventsEnabled(disasters);
+  // The random disasters are off in the reference (docs/perf.language.plan.md): they are a scenario of their own.
+  // The system itself is stood down: the game's switch (`setEventsEnabled`) lives in localStorage, which Jest's node environment has not (the switch throws there).
+  const simulateDisasters = RandomEventsSimulationService.prototype.simulate;
+  if (!disasters) RandomEventsSimulationService.prototype.simulate = async () => {};
   // The tape: every draw of the game's randomness, in order. Contexts keep the `Math.random` they are built with, so it is replaced before they boot.
   // With `replay`, the draws are read from a tape recorded before (and a game that draws more, or fewer, than the tape says is a defect, named).
   const tape = [];
@@ -89,9 +90,9 @@ export async function startPrefabBench(prefabId, { replay = null, disasters = fa
     tape: () => [...tape],
     /** Gives back the real `Math.random` and `console.error`. */
     stop() {
+      RandomEventsSimulationService.prototype.simulate = simulateDisasters;
       Math.random = drawn;
       console.error = logged;
-      setEventsEnabled(eventsWere);
     },
     /**
      * The lines the days wrote, in the order they were written, reduced to what the parity compares: the date, the kind, the keys and the legs in centimes (not the id, nor the

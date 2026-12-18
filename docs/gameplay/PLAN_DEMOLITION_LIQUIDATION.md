@@ -19,6 +19,8 @@ effaçait seulement l'emplacement et la ligne de base ; aucune écriture n'étai
   (comme dans Anno 117) permettra de la changer de place sans la détruire.
 - **Les ménages : dettes effacées sans poursuite.** Un ménage n'est pas une entité du plan comptable ; son compte personnel n'est pas touché, et ce qu'on
   lui devait est abandonné (aucune poursuite, comme pour les départs et les loyers des maisons vides).
+- **Son épargne à la banque lui est rendue** à la démolition (retrait de tout le solde). Le compte est clos : la maison partie ne touche pas
+  d'intérêts pour les mois de l'année qui précèdent son départ.
 
 ## Fait (tranche 1)
 

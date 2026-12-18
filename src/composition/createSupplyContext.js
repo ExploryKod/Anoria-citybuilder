@@ -26,6 +26,7 @@ import { RunMonthlyResourceCycle } from '../contexts/supply/application/workflow
 import { DexieSupplyTraceabilityRepository } from '../contexts/supply/infrastructure/dexie/DexieSupplyTraceabilityRepository.js';
 import { TRADE_CATALOG } from '../shared/trade-catalog/TradeCatalog.js';
 import { lotOrigin } from '../contexts/supply/domain/policies/HubLotsPolicy.js';
+import { DiscardMerchantDeals } from '../contexts/supply/application/commands/surplus/DiscardMerchantDeals.js';
 import { getWorldCityById } from '../contexts/geography/domain/catalogs/WorldCityCatalog.js';
 import { resolveGetTimeInfo } from './gameTimeBridge.js';
 import { syncRemovedBuilding } from './parcelsOps.js';
@@ -143,6 +144,11 @@ export function createSupplyContext({
   const hubServing = new HubServing(supplyBuildingRepositoryImpl, {
     listExternalClients: listExternalClientsForCategory,
     lotUnitPrice,
+  });
+  const discardMerchantDeals = new DiscardMerchantDeals({
+    supplyBuildingRepository: supplyBuildingRepositoryImpl,
+    hubServing,
+    dealCategories: new Set(TRADE_CATALOG.flatMap((entry) => [...entry.wants, ...entry.offers].map((line) => line.merchantGood).filter(Boolean))),
   });
   const rebalanceHubAllocations = new RebalanceHubAllocations(
     supplyBuildingRepositoryImpl
@@ -463,6 +469,15 @@ export function createSupplyContext({
     },
 
     /** What demolishing this hub would take down, for the player to confirm before it happens. */
+    /** The units of deals a merchant house has waiting in the warehouses (they leave with it). */
+    async countMerchantDeals({ houseId }) {
+      return discardMerchantDeals.count({ houseId });
+    },
+
+    async discardMerchantDeals({ houseId }) {
+      return discardMerchantDeals.execute({ houseId });
+    },
+
     async previewHubCascade({ hubId }) {
       return cascadeDestroyHubDistributors.findDependents({ hubId });
     },

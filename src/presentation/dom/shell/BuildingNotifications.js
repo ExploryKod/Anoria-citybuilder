@@ -225,7 +225,7 @@ export function showClientPriorityNotification(producerType) {
  * @param {DemolitionConsequences} consequences
  * @returns {string[]}
  */
-function demolitionConsequenceLines({ residents, workers, dependents, abandoned, accounts }) {
+function demolitionConsequenceLines({ residents, workers, dependents, abandoned, accounts, savingsReturned, dealsLost }) {
   const lines = [];
   if (residents > 0) lines.push(residents === 1 ? '1 habitant part.' : `${residents} habitants partent.`);
   if (workers > 0) lines.push(workers === 1 ? '1 ouvrier perd son poste.' : `${workers} ouvriers perdent leur poste.`);
@@ -233,6 +233,8 @@ function demolitionConsequenceLines({ residents, workers, dependents, abandoned,
   for (const debt of abandoned) {
     lines.push(`${debt.debtorType ? buildingName(debt.debtorType) : 'Un bâtiment déjà démoli'} lui devait ${formatEuro(debt.amount)} (${debt.label.toLowerCase()}) : dette abandonnée, sans poursuite.`);
   }
+  if (savingsReturned > 0) lines.push(`La banque lui rend son épargne : ${formatEuro(savingsReturned)}.`);
+  if (dealsLost > 0) lines.push(`Ses marchés en attente à l'entrepôt sont perdus : ${dealsLost === 1 ? '1 unité' : `${dealsLost} unités`}.`);
   // What the liquidation of its accounts does: the stock sold, the creditors paid with its cash by rank, what is left of a debt, the cash given back to the city.
   for (const { stockProceeds, paid, unpaid, surplusToCity, holdingLoss, bankCreditLost, cityLoansRepaid, depositsRepaid, depositsGuaranteed, depositsLost, refinancingLost } of accounts) {
     if (stockProceeds > 0) lines.push(`Son stock est vendu : ${formatEuro(stockProceeds)}.`);
@@ -261,6 +263,8 @@ function demolitionConsequenceLines({ residents, workers, dependents, abandoned,
  * @property {number} workers Workers who lose their place (a workplace).
  * @property {Array<{ type: string, x: number, y: number }>} dependents Buildings that cannot work without it and go down with it (a hub).
  * @property {Array<{ debtorType: string | null, label: string, amount: number }>} abandoned Debts owed to it, released (`debtorType` is null when that building is gone too).
+ * @property {number} savingsReturned The savings the bank gives back to a house, in euros.
+ * @property {number} dealsLost The units of merchant deals of a house that wait in the warehouses and leave with it.
  * @property {Array<{ stockProceeds: number, surplusToCity: number, holdingLoss: number, paid: Array<{ label: string, amount: number }>,
  *   unpaid: Array<{ label: string, amount: number, advancedByCity: boolean }>, bankCreditLost: number, cityLoansRepaid: number, depositsRepaid: number,
  *   depositsGuaranteed: number, refinancingLost: number }>} accounts What the liquidation of each of its accounts does (see LiquidateDemolishedBuilding.preview).
