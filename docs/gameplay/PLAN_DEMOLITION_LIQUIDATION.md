@@ -21,6 +21,7 @@ effaçait seulement l'emplacement et la ligne de base ; aucune écriture n'étai
   lui devait est abandonné (aucune poursuite, comme pour les départs et les loyers des maisons vides).
 - **Son épargne à la banque lui est rendue** à la démolition (retrait de tout le solde). Le compte est clos : la maison partie ne touche pas
   d'intérêts pour les mois de l'année qui précèdent son départ.
+- **Ses marchés en attente à l'entrepôt sont perdus** avec elle, sans remboursement (maison marchande).
 
 ## Fait (tranche 1)
 
