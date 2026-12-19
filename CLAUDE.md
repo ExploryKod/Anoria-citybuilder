@@ -42,6 +42,11 @@ Just make the changes and stop.
 Exception: when the user explicitly asks for a commit in their message, make it. That permission covers that one request only: it does not
 carry over to later changes. Stage only the files you changed, by name (never `git add -A`), and leave the user's other pending changes alone.
 
+## The user installs the dependencies
+
+Never install, add or update an external dependency yourself (`pnpm add`, `cargo add`, a new line in a `package.json` or a `Cargo.toml`, a system package): the user does it.
+Say which package is needed, why, and give the command to run; go on with what does not need it.
+
 ## Tests: essential and non-regression only
 
 Write few tests, and only for what must not break: the core rules (calendar, journal and treasury agreement,

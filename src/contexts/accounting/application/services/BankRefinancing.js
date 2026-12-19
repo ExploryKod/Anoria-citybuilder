@@ -2,7 +2,6 @@ import { v4 as uuidv4 } from 'uuid';
 import { accountKeyOf, isCentralBankAccount } from '../../domain/policies/AccountKeyPolicy.js';
 import { collateralCapacityOf, corridorOf, refinancingMonthOf, requiredReserveOf, reservesInterestOf } from '../../domain/policies/LoanRatePolicy.js';
 import { CASH_ACCOUNTS } from '../../domain/policies/EntryLegsPolicy.js';
-import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 import { DEPOSIT_GUARANTEE_PREMIUM_RATE } from '../../domain/catalogs/BankCatalog.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 import { rateOfCentimes } from '../../../../shared/money/fixedPoint.js';
@@ -168,7 +167,7 @@ export class BankRefinancing {
    *   loans: number, main: number, marginal: number }>} centimes
    */
   async #positionOf(bankId, year) {
-    const byAccount = (await this.deps.getLegsFold()).totalsByAccount({ hamletId: requireActiveHamletId(), untilYear: year });
+    const byAccount = (await this.deps.getLegsFold()).totalsByAccount({ hamletId: this.deps.requireActiveHamletId(), untilYear: year });
     const net = (totals, account) => {
       const total = totals?.get(account);
       return total ? total.debit - total.credit : 0;
@@ -227,7 +226,7 @@ export class BankRefinancing {
    * @param {{ time: number, bankId: string, syncDeposits: boolean, keySuffix: string }} params
    */
   async centraliseBankBooks({ time, bankId, syncDeposits, keySuffix }) {
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const timeInfo = this.deps.getTimeInfo(time);
     const centralBankId = await this.deps.findCentralBankId();
     const position = await this.#positionOf(bankId, timeInfo.year);
@@ -256,7 +255,7 @@ export class BankRefinancing {
 
   /** @param {string} bankId @param {number} year @returns {Promise<(account: string) => number>} an account's credit balance on the bank's books up to `year`, in centimes */
   async #creditBalancesOf(bankId, year) {
-    const totals = (await this.deps.getLegsFold()).totalsByAccount({ hamletId: requireActiveHamletId(), untilYear: year }).get(accountKeyOf({ accountBuildingId: bankId }));
+    const totals = (await this.deps.getLegsFold()).totalsByAccount({ hamletId: this.deps.requireActiveHamletId(), untilYear: year }).get(accountKeyOf({ accountBuildingId: bankId }));
     return (account) => {
       const total = totals?.get(account);
       return total ? total.credit - total.debit : 0;
@@ -282,7 +281,7 @@ export class BankRefinancing {
    * @param {{ time: number }} params
    */
   async centraliseExternal({ time }) {
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const timeInfo = this.deps.getTimeInfo(time);
     const centralBankId = await this.deps.findCentralBankId();
     const bankId = await this.deps.findBankBuildingId();
@@ -312,7 +311,7 @@ export class BankRefinancing {
    * @param {{ time: number }} params
    */
   async centraliseTreasury({ time }) {
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const centralBankId = await this.deps.findCentralBankId();
     const timeInfo = this.deps.getTimeInfo(time);
     const fold = await this.deps.getLegsFold();
@@ -354,7 +353,7 @@ export class BankRefinancing {
     const timeInfo = this.deps.getTimeInfo(time);
     if (timeInfo.monthIndex !== 0 || timeInfo.year === 0) return;
     const centralBankId = await this.deps.findCentralBankId();
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const totalsUntil = async (year) =>
       (await this.deps.getLegsFold()).totalsByAccount({ hamletId, untilYear: year }).get(accountKeyOf({ accountBuildingId: centralBankId })) ?? new Map();
     // The result of the years closed (products less charges, and what a purge carried on 12), and what was already distributed (457), in centimes.
@@ -386,7 +385,7 @@ export class BankRefinancing {
   async #payGuaranteePremium(time) {
     const bankId = await this.deps.findBankBuildingId();
     if (!bankId) return;
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const timeInfo = this.deps.getTimeInfo(time);
     const { savings } = await this.#positionOf(bankId, timeInfo.year);
     const premium = rateOfCentimes(Math.max(0, savings), DEPOSIT_GUARANTEE_PREMIUM_RATE, 1, MONTHS_PER_YEAR);
@@ -407,7 +406,7 @@ export class BankRefinancing {
   async #settleRefinancing(time) {
     const bankId = await this.deps.findBankBuildingId();
     if (!bankId) return;
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const timeInfo = this.deps.getTimeInfo(time);
     // The counterpart of the debt: the State's central bank, which exists from the founding whether its building stands or not.
     const centralBankId = await this.deps.findCentralBankId();

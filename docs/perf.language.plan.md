@@ -1,24 +1,28 @@
 # Plan : la performance par un serveur de simulation en Rust
 
-Statut : **P0 faite, P1 en cours, aucun code Rust** (mis à jour le 2026-12-17, soir). Quatre décisions de conception sont **tranchées** (2026-12-17, §10) : un noyau, deux hébergements ;
+Statut : **P0 et P1 faites, P2 commencée** (mis à jour le 2026-12-19). Quatre décisions de conception sont **tranchées** (2026-12-17, §10) : un noyau, deux hébergements ;
 hors-ligne conservé ; catalogues écrits en JS et exportés en JSON ; virgule fixe. Les points marqués **À trancher** attendent une décision du joueur-concepteur, au moment de la phase
 concernée. Rust est installé (`rustc` et `cargo` 1.100.1, cible `wasm32-unknown-unknown`, `clippy`, `rustfmt`, `rust-analyzer`) ; pour qu'un shell le voie : `source "$HOME/.cargo/env"`.
 
-## À lire en premier : où l'on en est et ce qu'il reste à faire (2026-12-17, fin de session)
+## À lire en premier : où l'on en est et ce qu'il reste à faire (2026-12-19)
 
-Cette section est écrite pour la session suivante, qui ne garde aucune mémoire de celle-ci. Lire aussi `CLAUDE.md` (règles du projet : jamais de commit sans demande explicite, pas de
+### Prochaine étape
+
+**P2, premier morceau**. Fait : le workspace `anoria-rs/`, la crate `anoria-core` (seule dépendance : `serde_json`, pour lire la référence), l'écriture en partie double (`entry.rs`, refusée si elle ne s'équilibre pas) et le pli du
+journal (`fold.rs`), testés (`cargo test` dans `anoria-rs/`). **Fait aussi** : la parité avec le JS sur la référence de 30 jours, au centime, soldes et flux de trésorerie
+(`cargo test -- --ignored`, `tests/reference.rs` ; la référence porte les soldes calculés par le JS). **Reste** : les à-nouveaux (le test les refuse encore), la clôture mensuelle et la purge.
+Les dépendances s'installent par le joueur (`CLAUDE.md`).
+
+P1 est **validée sur 30 jours** (2026-12-19) : référence régénérée et rejeu vert (`tests/parity/reference/anoria-tour-107-30d.json`, journal 4 495 → 7 130 lignes, 2 309 tirages, environ
+10 minutes par passage). Les 100 jours sont gardés pour la validation finale du noyau (§9). La référence et `catalogs/` sont ignorés par git : ils se régénèrent
+(`BENCH_DAYS=30 BENCH_OUT=$PWD/tests/parity/reference/anoria-tour-107-30d.json pnpm test tests/parity`, `pnpm catalog:export`). Le repli de `OperationalGatePolicy.js` est strict ;
+le rejeu fait après ce changement est vert (le journal ne bouge pas).
+
+Le reste de cette section est écrit pour la session suivante, qui ne garde aucune mémoire de celle-ci. Lire aussi `CLAUDE.md` (règles du projet : jamais de commit sans demande explicite, pas de
 repli silencieux, pas de `sed -i`, un seul plan par sujet) et la fin du §7 (inventaire des arrondis, règles de P1, hasard).
 
-**Branche** : `perf/rust` (poussée sur `origin/perf/rust`, `develop` avance jusqu'au même commit `2f30fdae`). Les commits de la session sont : `perf(P1): one rounding rule for the centime`,
-`refactor: make the scarcity and world-index fallbacks strict`, `docs(rust): read the game's randomness…`, `test(parity): the prefab runs a day headless`.
-
-**Non commité à la fin de la session** (à vérifier avec `git status`, puis demander au joueur avant tout commit) :
-- `src/contexts/gameplay/application/services/RandomEventsSimulationService.js` et `src/composition/createGameplayContext.js` : une catastrophe démolit la maison comme le joueur
-  (liquidation, `bulldozeBuildingAtTile`) au lieu de retirer seulement sa ligne ; une maison non démolissable n'est pas détruite. Défaut trouvé par le banc : une maison marchande
-  détruite laissait des lots qui la nommaient, et le cycle commercial lançait « house … is not in the game » chaque mois. Test : `tests/contexts/gameplay/randomDisaster.regression.test.js`.
-- `tests/helpers/prefabBench.js` et `tests/parity/prefabOneDay.test.js` : le banc de référence (voir ci-dessous).
-- Commits proposés : un `fix(gameplay): a disaster demolishes the house as the player does` (code + test), puis un `test(parity): the reference bench` (banc). **La suite complète n'a pas été
-  relancée depuis la correction de la catastrophe** : la lancer avant de commiter (`node --experimental-vm-modules node_modules/jest/bin/jest.js`, environ 15 s ; 326 suites, 2 114 tests avant ce changement).
+**Branche** : `perf/rust`. Derniers commits : `6f5ee4c0` et `680e1a3b` (démolition, poussés), `49f29a31` (calcul sur entiers et export des catalogues, non poussé). Suite verte sur ce code :
+330 suites, 2 124 tests. Le joueur lance lui-même les tests et les commandes `pnpm`.
 
 **Le banc de référence** (`tests/helpers/prefabBench.js`, `tests/parity/prefabOneDay.test.js`) joue le prefab `anoria-tour-107` jour par jour avec la vraie simulation, sans écran, comme le
 démarrage du jeu (`GameSessionBootstrap`) : calendrier, hameaux, droits de douane, politique monétaire de la fédération, taux fiscaux, priorités d'emploi, puis par jour l'horloge
@@ -32,25 +36,23 @@ référence jouée à travers une erreur ne vaut rien) et dit le jour. Environ 2
   lire `$TMPDIR/bench100.log` : une ligne `[bench] 100 days …` en cas de succès, sinon le jour et le message de l'arrêt (`[bench] day N (turn T) stopped: …`). Le fichier n'est écrit qu'au succès.
 - Rejeu (autre processus, car les contextes sont des singletons) : `BENCH_REPLAY=<ce fichier> node --experimental-vm-modules node_modules/jest/bin/jest.js tests/parity`. Sur 3 jours (un
   fin de mois, 350 écritures, 1 693 tirages) le rejeu a donné **exactement** le même journal : le contrat « même bande, même journal » tient côté JS.
-- **La référence de 100 jours existe et son rejeu concorde** (2026-12-18) : `tests/parity/reference/anoria-tour-107-100d.json` (journal 4 495 → 11 927 lignes, 3 875 tirages, ≈ 33 minutes
-  le passage, autant le rejeu). **Ne pas relancer le banc sans que le joueur le demande** (décidé le 2026-12-18).
+- **Ne pas lancer le banc sans que le joueur le demande.**
 - Les arrêts précédents venaient des catastrophes, actives malgré `setEventsEnabled(false)` (pas de `localStorage` sous Jest, repli silencieux de `src/config/events.js`, rendu strict
   le 2026-12-18). Le banc neutralise le système de catastrophes lui-même (`disasters: false`).
 - Défauts de jeu corrigés le 2026-12-18 : une maison démolie gardait son épargne à la banque (l'intérêt annuel faisait échouer le règlement), et ses marchés en attente restaient à
   l'entrepôt (le cycle commercial échouait).
-- Avant de commiter le fichier de référence (plusieurs Mo), demander au joueur : le garder dans le dépôt, l'ignorer (`.gitignore`) ou le régénérer à la demande.
 
 **Ordre des tâches de P1 qui restent** (chacune se termine par un test de parité ou une vérification, puis un commit si le joueur le demande) :
-1. Fait (banc de 100 jours et rejeu) ; reste à décider du sort du fichier.
-2. Écrit (2026-12-18), tests à lancer : `pnpm catalog:export` écrit `catalogs/anoria-catalogs.json` (`scripts/catalog/`), comparé au catalogue chargé par `tests/parity/catalogExport.test.js`.
-   Les montants et taux y sont tels que déclarés : leur passage en centimes et dix-millièmes va avec le point 3.
-3. Passer les montants en centimes entiers et les taux en dix-millièmes dans le JS de référence (§7, règles de P1) : les arrondis au centime
+1. Fait : banc, rejeu et référence de 30 jours.
+2. Fait (2026-12-18) : `pnpm catalog:export` écrit `catalogs/anoria-catalogs.json` (`scripts/catalog/`), comparé au catalogue chargé par `tests/parity/catalogExport.test.js`.
+   Les montants et taux y sont tels que déclarés : le noyau Rust les convertit avec la même règle que `fixedPoint.js`.
+3. Fait. Passer les montants en centimes entiers et les taux en dix-millièmes dans le JS de référence (§7, règles de P1) : les arrondis au centime
    en ligne de la simulation passent par `src/shared/money/roundToCentime.js` (fait le 2026-12-18, même expression, aucun montant changé) ; la chaîne des prix, les droits et la marge d'import et la TVA calculent sur
-   entiers (`src/shared/money/fixedPoint.js`, 2026-12-18, tests à lancer). Les taux déclarés de la comptabilité (cotisations, intérêts,
+   entiers (`src/shared/money/fixedPoint.js`, 2026-12-18). Les taux déclarés de la comptabilité (cotisations, intérêts,
    impôts, subventions, partage d'une entreprise) aussi. Les ratios que le dix-millième déformerait (dividende,
    tiers reversé au chômage, parts achetées et cédées) sont des fractions exactes d'entiers (tranché le 2026-12-18). Le prix mondial (arrondi une
-   fois, après la quantité) et les rendements (climat, effectif) aussi. **Reste à régénérer la référence.** L'indice
-   mondial et le facteur climatique sont déjà gardés au millième dans les réglages (à écrire en entiers), et Rust les lit (pas de `exp`/`ln` côté Rust). Puis **régénérer la référence** (un centime peut bouger sans conséquence économique).
+   fois, après la quantité) et les rendements (climat, effectif) aussi. L'indice
+   mondial et le facteur climatique sont déjà gardés au millième dans les réglages (à écrire en entiers), et Rust les lit (pas de `exp`/`ln` côté Rust).
 4. Seulement ensuite P2 : le noyau Rust de la comptabilité (`anoria-core`, workspace Cargo), parité contre la référence.
 
 **Pièges déjà rencontrés** : les contextes sont des singletons de processus (un seul démarrage de jeu par processus de test) ; la comptabilité lit l'horloge en direct par

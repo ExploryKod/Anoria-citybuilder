@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from '@jest/globals';
+import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { SettleCompanyAid } from '../../../src/contexts/accounting/application/services/SettleCompanyAid.js';
 import { LegsFold } from '../../../src/contexts/accounting/domain/policies/LegsFold.js';
 import { dividendOf, monthlyInterestOf, repaymentOf, splitWorkingCapital, stakeOf, assertCompanyAidPolicy } from '../../../src/contexts/accounting/domain/policies/CompanyAidPolicy.js';
@@ -48,6 +49,7 @@ describe('SettleCompanyAid', () => {
   const sale = (year, month, amount) => booked({ type: 'producer_revenue', amount: amount / 100, turn: year * 60 + month, year, month, hamletId: 'h', accountBuildingId: 'mill', accountKind: null, journal: 'BQ', legs: [{ account: '512', debit: amount, credit: 0 }, { account: '707', debit: 0, credit: amount }] });
   const service = (cash, time, timeInfo) =>
     new SettleCompanyAid({
+      requireActiveHamletId,
       getTimeInfo: () => timeInfo,
       listCompanies: async () => [{ buildingId: 'mill', name: 'Moulin' }],
       getJournalEntries: async () => journal,

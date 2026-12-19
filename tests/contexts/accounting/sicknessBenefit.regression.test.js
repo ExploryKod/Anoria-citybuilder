@@ -1,4 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
+import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { SettleProducerCharges } from '../../../src/contexts/accounting/application/services/SettleProducerCharges.js';
 import { companyYearReaderOf } from '../../helpers/companyYearReader.js';
 import { householdYearReaderOf } from '../../helpers/householdYearReader.js';
@@ -11,6 +12,7 @@ function settle({ sicknessCover, absent = { 'house-1': 1 }, invalid = 0 }) {
   const journal = [];
   // The workers who do not work are the sick (`absent`), house by house; the invalid (`invalid`, of the house) hold no post.
   const service = new SettleProducerCharges({
+    requireActiveHamletId,
     borrowFromBank: async () => 0, // no bank: nothing is lent
     getTimeInfo: () => ({ year: 1, monthIndex: 5, month: 'Juin' }),
     listBuildings: async () => [

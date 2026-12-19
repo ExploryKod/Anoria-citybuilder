@@ -28,7 +28,6 @@ import { householdPublicPayOf } from '../../domain/policies/HouseholdPublicPayPo
 import { INVALIDITY_PENSION_RATE, SICKNESS_INDEMNITY_RATE, SICKNESS_WAITING_SHARE, assertSicknessCover } from '../../../../shared/accounting-catalog/SicknessCoverCatalog.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 import { payslipLegs, planWithholding } from '../../domain/policies/WithholdingPolicy.js';
-import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { buildingNameOf, companiesOf } from '../../../../shared/building-catalog/buildingCompanies.js';
 import { INSURANCE_INDEMNITY_RATE, INSURANCE_SERVICE, INSURANCE_VOLUNTARY_BUFFER_MONTHS, INSURANCE_WAITING_MONTHS } from '../../../../shared/accounting-catalog/InsuranceCatalog.js';
@@ -124,7 +123,7 @@ export class SettleProducerCharges {
   async #settle({ time, deliveredTime }) {
     const timeInfo = this.deps.getTimeInfo(deliveredTime);
     const settledAt = this.deps.getTimeInfo(time);
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const listed = await this.deps.listBuildings();
     // A building that no longer stands (the player demolished it, a disaster took it) has no account left to book on: what it sold, bought or served during
     // the month is not settled — the goods it traded with another company are written on neither side, the services it supplied or received are not billed,

@@ -1,4 +1,6 @@
 import { buildWorldMapView } from '../contexts/geography/application/queries/buildWorldMapView.js';
+import { listHamletsWithAccess } from '../core/persistence/hamlet/hamletAccess.js';
+import { getActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
 
 /**
  * @param {object} [deps]
@@ -9,7 +11,7 @@ export function createMapSessionApi(deps = {}) {
 
   return Object.freeze({
     async getWorldMapView() {
-      return buildWorldMapView();
+      return buildWorldMapView({ listHamletsWithAccess, getActiveHamletId });
     },
 
     /**

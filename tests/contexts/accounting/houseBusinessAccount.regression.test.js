@@ -1,4 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
+import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { SettleProducerCharges } from '../../../src/contexts/accounting/application/services/SettleProducerCharges.js';
 import { companyYearReaderOf } from '../../helpers/companyYearReader.js';
 import { householdYearReaderOf } from '../../helpers/householdYearReader.js';
@@ -15,6 +16,7 @@ const HOUSE = 'house-1';
 function settle(pairs) {
   const journal = [];
   const service = new SettleProducerCharges({
+    requireActiveHamletId,
     borrowFromBank: async () => 0, // no bank: nothing is lent
     // The month delivered is the last of the year: the settlement that closes the fiscal year, the one that shares the cooperative's surplus.
     getTimeInfo: () => ({ year: 1, monthIndex: 11, month: 'Décembre' }),

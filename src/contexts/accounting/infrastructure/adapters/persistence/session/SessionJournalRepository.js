@@ -5,7 +5,7 @@ import {
   buildYearlyFinancialSummary,
   filterCityAccountEntries,
   filterJournalEntriesByHamlet,
-} from '../dexie/journalAggregations.js';
+} from '../../../../domain/policies/journalAggregations.js';
 
 /**
  * Accounting BC — reads journal via session buffer (SessionJournalStore).

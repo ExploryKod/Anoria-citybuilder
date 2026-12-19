@@ -108,8 +108,8 @@ export async function startPrefabBench(prefabId, { replay = null, disasters = fa
         if (!links.has(transactionId)) links.set(transactionId, `link#${links.size + 1}`);
         return links.get(transactionId);
       };
-      return lines.map(({ turn, year, month, type, journal, businessKey, buildingInstanceId, counterpartyBuildingId, transactionId, amount, legs }) => ({
-        turn, year, month, type, journal, businessKey, buildingInstanceId, counterpartyBuildingId, transactionId: linkOf(transactionId), amount, legs,
+      return lines.map(({ turn, year, month, type, journal, hamletId, accountBuildingId, accountKind, businessKey, buildingInstanceId, counterpartyBuildingId, transactionId, amount, legs, closing }) => ({
+        turn, year, month, type, journal, hamletId, accountBuildingId, accountKind, businessKey, buildingInstanceId, counterpartyBuildingId, transactionId: linkOf(transactionId), amount, legs, closing,
       }));
     },
     async playDay(turn) {

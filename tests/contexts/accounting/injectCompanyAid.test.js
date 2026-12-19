@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from '@jest/globals';
+import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { InjectCompanyAid } from '../../../src/contexts/accounting/application/services/InjectCompanyAid.js';
 import { companyAidOf } from '../../../src/contexts/accounting/domain/policies/CompanyAidLedgerPolicy.js';
 import { stakeOf } from '../../../src/contexts/accounting/domain/policies/CompanyAidPolicy.js';
@@ -23,6 +24,7 @@ describe('the city puts money into a company that already lives', () => {
     fold = new LegsFold();
     write({ type: 'company_capital_received', amount: 400, turn: 10, year: 0, month: 3, accountBuildingId: 'mill', accountKind: null });
     service = new InjectCompanyAid({
+      requireActiveHamletId,
       listCompanies: async () => [{ buildingId: 'mill', name: 'Moulin' }],
       getJournalEntries: async () => journal,
       getLegsFold: async () => fold,

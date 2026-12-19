@@ -18,6 +18,7 @@ import { getTimeInfo } from '../shared/time/TimeCalendar.js';
 import { getAnnualHarvestSchedule, getConsumerEntries, getResourceStockShape } from '../shared/building-catalog/resourceRoleQueries.js';
 import { matchesSchedule, monthsUntilNextMatch } from '../contexts/supply/domain/policies/ResourceSchedulePolicy.js';
 import { RandomEventsSimulationService } from '../contexts/gameplay/application/services/RandomEventsSimulationService.js';
+import { BrowserDisasterNotificationAdapter } from '../contexts/gameplay/infrastructure/browser/BrowserDisasterNotificationAdapter.js';
 import { LiquidateInsolventCompanies } from '../contexts/gameplay/application/services/LiquidateInsolventCompanies.js';
 import { WearBuildings } from '../contexts/gameplay/application/services/WearBuildings.js';
 import { getOrCreateHousingContext } from './createHousingContext.js';
@@ -26,6 +27,8 @@ import { getBuildingDefinition } from '../shared/building-catalog/buildingCatalo
 import { buildingNameOf } from '../shared/building-catalog/buildingCompanies.js';
 import { getSharedEventBus } from './sharedEventBus.js';
 import { residentsCountOf } from '../shared/population/residentsCount.js';
+import { staffFigureOf } from '../shared/building-catalog/staffingFigures.js';
+import { levelOfRow } from '../shared/building-identity/houseLevel.js';
 import { AdvanceTutorial } from '../contexts/gameplay/application/services/AdvanceTutorial.js';
 import { TUTORIAL_DISPATCHES, TUTORIAL_START_TOOLS, TUTORIAL_STEPS, TUTORIAL_TOASTS } from '../contexts/gameplay/domain/catalogs/TutorialCatalog.js';
 
@@ -90,14 +93,14 @@ function createTutorialPorts() {
           buildings: await Promise.all(rows.map(async (row) => ({
             type: row.type,
             pop: residentsCountOf(row),
-            workers: row.employees?.worker ?? 0,
-            workerNeed: row.employees?.worker_need ?? 0,
+            workers: staffFigureOf(row, 'worker'),
+            workerNeed: staffFigureOf(row, 'worker_need'),
             understaffed: understaffed.has(instanceIdFromHouseRow(row)),
             supplied: suppliedCategoriesOf(row),
             fed: isFed(row),
             sold: await hasSoldProduction(row),
             // A house's stored level (what it has evolved to); a building that is no house has none, and no condition asks it.
-            level: Number.isFinite(row.level) ? row.level : 0,
+            level: levelOfRow(row) ?? 0,
           }))),
         };
       },
@@ -129,6 +132,7 @@ export function createGameplayContext(deps = {}) {
     getGameScene: () => getSessionScene(),
     getGameCity: () => getSessionCity(),
     getGameTime: () => getSessionGameTime(),
+    notificationAdapter: new BrowserDisasterNotificationAdapter(),
   };
 
   const randomEventsSimulation =

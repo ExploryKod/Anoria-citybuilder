@@ -1,4 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
+import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { SettleProducerCharges } from '../../../src/contexts/accounting/application/services/SettleProducerCharges.js';
 import { buildingFinanceFigures } from '../../../src/contexts/accounting/domain/policies/BuildingFinancePolicy.js';
 import { moneyDirectionOf } from '../../../src/contexts/accounting/domain/policies/TreasuryFromJournalPolicy.js';
@@ -11,6 +12,7 @@ import { booked } from '../../helpers/booked.js';
 function settle({ buildings, subsidyRate }) {
   const journal = [];
   const service = new SettleProducerCharges({
+    requireActiveHamletId,
     borrowFromBank: async () => 0, // no bank: nothing is lent
     getTimeInfo: () => ({ year: 1, monthIndex: 3, month: 'Avril' }),
     listBuildings: async () => buildings.map((building) => ({ ...building, workerSources: {} })),

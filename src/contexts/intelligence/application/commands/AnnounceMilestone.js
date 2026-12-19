@@ -1,6 +1,5 @@
 import { createNewsItem } from '../../domain/NewsItem.js';
 import { milestoneDraft } from '../../domain/catalogs/NewsDraftCatalog.js';
-import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 
 /**
  * A dépêche that marks a moment of the game, written once per hamlet and per game (the opening's treasure, the first mayor's house).
@@ -10,8 +9,9 @@ export class AnnounceMilestone {
   /**
    * @param {import('../ports/NewsItemRepository.js').NewsItemRepository} newsItemRepository
    */
-  constructor(newsItemRepository) {
+  constructor(newsItemRepository, requireActiveHamletId) {
     this.repository = newsItemRepository;
+    this.requireActiveHamletId = requireActiveHamletId;
   }
 
   /**
@@ -20,14 +20,14 @@ export class AnnounceMilestone {
    * @returns {Promise<import('../../domain/NewsItem.js').NewsItem | null>} the dépêche, or null when it was already announced
    */
   async execute({ milestoneId, turn, occurrence = null, params = {} }) {
-    const id = `milestone:${milestoneId}:${requireActiveHamletId()}${occurrence === null ? '' : `:${occurrence}`}`;
+    const id = `milestone:${milestoneId}:${this.requireActiveHamletId()}${occurrence === null ? '' : `:${occurrence}`}`;
     if (await this.repository.getById(id)) {
       return null;
     }
     const draft = milestoneDraft(milestoneId, params);
     // A dépêche that comes back: the first one opens the modal, the next ones are quiet (a toast, then the archives), so the player is not interrupted again and again.
     const quiet = draft.quietAfterFirst === true
-      && await this.repository.hasAnyWithIdPrefix(`milestone:${milestoneId}:${requireActiveHamletId()}:`);
+      && await this.repository.hasAnyWithIdPrefix(`milestone:${milestoneId}:${this.requireActiveHamletId()}:`);
     const item = createNewsItem({
       quiet,
       id,

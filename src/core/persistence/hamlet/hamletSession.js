@@ -10,12 +10,11 @@
  */
 
 import db from '../dexie/db.js';
-import { HAMLET_CATALOG } from '../../../shared/hamlet-catalog/hamletCatalog.js';
+import { DEFAULT_HAMLET_SLUG, HAMLET_CATALOG } from '../../../shared/hamlet-catalog/hamletCatalog.js';
 import { initGameCalendar } from '../../../config/events.js';
 import { getLandUse } from '../../../shared/land-catalog/LandUseCatalog.js';
 
-/** Slug of the starting hamlet (its definition in HAMLET_CATALOG). */
-export const DEFAULT_HAMLET_SLUG = HAMLET_CATALOG.find((hamlet) => hamlet.starting).slug;
+export { DEFAULT_HAMLET_SLUG };
 
 /** @type {Map<string, { id: string, slug: string, name: string }>} uuid → hamlet, once ensured */
 const knownHamlets = new Map();

@@ -1,7 +1,6 @@
 import { accountKeyOf } from '../../domain/policies/AccountKeyPolicy.js';
 import { aidEntriesOf, companyAidOf, sharesHeldIn } from '../../domain/policies/CompanyAidLedgerPolicy.js';
 import { dividendOf, monthlyInterestOf, repaymentOf } from '../../domain/policies/CompanyAidPolicy.js';
-import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 
 /**
@@ -30,7 +29,7 @@ export class SettleCompanyAid {
   /** @param {{ time: number }} params the turn the lines are dated by */
   async execute({ time }) {
     const timeInfo = this.deps.getTimeInfo(time);
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     // One pass over the journal for every company: each then reads the few lines of aid.
     const entries = aidEntriesOf(await this.deps.getJournalEntries());
     const fold = await this.deps.getLegsFold();

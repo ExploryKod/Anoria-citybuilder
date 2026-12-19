@@ -1,5 +1,4 @@
-import { wageKey } from '../../infrastructure/persistence/DexieWageRateRepository.js';
-import { nextWageRate, startWageOf } from '../../domain/policies/WageRatePolicy.js';
+import { nextWageRate, startWageOf, wageKey } from '../../domain/policies/WageRatePolicy.js';
 
 /**
  * Application service — the labour market moves the wages, once a month, right after the payroll of the month was paid at the wages in force.

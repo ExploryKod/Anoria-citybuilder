@@ -2,6 +2,9 @@ import { describe, test, expect } from '@jest/globals';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import db from '../../src/core/persistence/dexie/db.js';
+import { accountKeyOf } from '../../src/contexts/accounting/domain/policies/AccountKeyPolicy.js';
+import { isEcriture } from '../../src/contexts/accounting/domain/policies/EntryLegsPolicy.js';
+import { LegsFold } from '../../src/contexts/accounting/domain/policies/LegsFold.js';
 import { startPrefabBench } from '../helpers/prefabBench.js';
 
 /**
@@ -12,6 +15,26 @@ import { startPrefabBench } from '../helpers/prefabBench.js';
  *   - BENCH_REPLAY=<file>: plays the same days again from the tape of a reference and checks the journal is the same. It runs in its own process (the contexts are singletons
  *     of a process, a game starts once in it). Without this agreement the tape could not stand for the game's randomness.
  */
+/** What the JS fold reads from the reference's lines, account by account: the figures the Rust fold must find too (`anoria-rs/anoria-core/tests/reference.rs`). */
+function balancesOf(lines) {
+  const fold = new LegsFold();
+  const scopes = new Map();
+  for (const line of lines) {
+    fold.add(line);
+    if (!isEcriture(line.type)) continue;
+    const scope = { hamletId: line.hamletId, accountKey: accountKeyOf(line) };
+    scopes.set(JSON.stringify(scope), scope);
+  }
+  return [...scopes.values()].map((scope) => ({
+    ...scope,
+    totals: Object.fromEntries([...fold.totalsOf(scope)].map(([account, { debit, credit }]) => [account, [debit, credit]])),
+    flows: Object.fromEntries(fold.yearsOf(scope).map((year) => [
+      year,
+      Object.fromEntries([...fold.cashFlowsOf({ ...scope, year })].map(([account, flow]) => [account, [flow.in, flow.out]])),
+    ])),
+  }));
+}
+
 const replayFile = process.env.BENCH_REPLAY;
 const asked = Boolean(process.env.BENCH_DAYS || replayFile);
 
@@ -39,7 +62,7 @@ const asked = Boolean(process.env.BENCH_DAYS || replayFile);
       expect(lines.length).toBe(after - before);
       if (process.env.BENCH_OUT) {
         mkdirSync(dirname(process.env.BENCH_OUT), { recursive: true });
-        writeFileSync(process.env.BENCH_OUT, JSON.stringify({ prefab: bench.prefab.id, fromTurn: bench.prefab.turn, days, lines, tape }));
+        writeFileSync(process.env.BENCH_OUT, JSON.stringify({ prefab: bench.prefab.id, fromTurn: bench.prefab.turn, days, lines, tape, balances: balancesOf(lines) }));
       }
     } finally {
       bench.stop();

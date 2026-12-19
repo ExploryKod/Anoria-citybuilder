@@ -134,8 +134,6 @@ export function createScene(_gameStore, assetManager, deps) {
     const getBuildingById = (id) => construction.getBuildingById(id);
     const getBuildingField = (id, key) => construction.getBuildingField(id, key);
     const listAllBuildingRows = () => construction.listAllBuildingRows();
-    const ensureBuildingEmployeesSchema = (id, type) =>
-      construction.ensureBuildingEmployeesSchema(id, type);
 
     const scene = new THREE.Scene();
     // Everything the current hamlet's scene creates is tracked here, so changing hamlet frees it.
@@ -454,12 +452,6 @@ export function createScene(_gameStore, assetManager, deps) {
     let currentCitySize = 16; // Store current city size for citizen pathfinding
     let currentCity = null; // Store current city object for citizen updates
     let lastSceneUpdateTime = 0;
-    /**
-     * The buildings whose employees schema an update already checked, so it does not check it again. Without it every tile of every building cost several
-     * database operations at every update (placements update the scene twice), which is what made a placement take seconds.
-     */
-    const employeesSchemaChecked = new Set();
-    
     // Note: per-turn budget orchestration lives in ProcessTurnBudget (accounting BC) via scene.update
     // Note: Citizen-related variables and CitizenData class moved to CitizenManager
     
@@ -1230,23 +1222,6 @@ export function createScene(_gameStore, assetManager, deps) {
                     }
                 }
                 
-                // A building's employees schema is checked once per session (a building spans several tiles, and the scene is updated more than once a day).
-                if (!isRoad) {
-                    if (!employeesSchemaChecked.has(currentInstanceId)) {
-                        await timed('employeesSchema', () => ensureBuildingEmployeesSchema(currentInstanceId, currentBuildingId));
-                        employeesSchemaChecked.add(currentInstanceId);
-                    }
-                } else {
-                    try {
-                        if (!employeesSchemaChecked.has(currentInstanceId)) {
-                            await ensureBuildingEmployeesSchema(currentInstanceId, currentBuildingId);
-                            employeesSchemaChecked.add(currentInstanceId);
-                        }
-                    } catch (_err) {
-                        // Route peut ne pas exister encore dans la DB, c'est normal lors de la création
-                    }
-                }
-
                 // Defer sprites until the building mesh exists (grass in terrain[] is not a building mesh)
                 if (!buildings[x][y]?.userData) {
                     continue;

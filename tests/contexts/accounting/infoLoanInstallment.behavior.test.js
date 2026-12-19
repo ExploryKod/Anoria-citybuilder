@@ -12,7 +12,7 @@ import {
   resetAccountingContextForTests,
 } from '../../../src/composition/createAccountingContext.js';
 import { processLoanPayments, initLoansPopup } from '../../../src/presentation/dom/compta/prets/PretsPanel.js';
-import { isInformativeJournalType } from '../../../src/contexts/accounting/infrastructure/adapters/persistence/dexie/journalAggregations.js';
+import { isInformativeJournalType } from '../../../src/contexts/accounting/domain/policies/journalAggregations.js';
 import { buildInfoMovementBusinessKey } from '../../../src/contexts/accounting/domain/policies/LedgerInformativeTypePolicy.js';
 import { assembleSessionApi } from '../../../src/composition/sessionApi.js';
 import {

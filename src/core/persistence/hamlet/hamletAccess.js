@@ -3,6 +3,7 @@
  */
 
 import db from '../dexie/db.js';
+import { HAMLET_ACCESS } from '../../../shared/hamlet-catalog/hamletCatalog.js';
 import {
   getActiveHamletId,
   getDefaultHamletId,
@@ -10,11 +11,7 @@ import {
   listHamlets,
 } from './hamletSession.js';
 
-export const HAMLET_ACCESS = Object.freeze({
-  active: 'active',
-  unlocked: 'unlocked',
-  locked: 'locked',
-});
+export { HAMLET_ACCESS };
 
 export const HAMLET_ACCESS_CHANGED_EVENT = 'anoria:hamlet-access-changed';
 

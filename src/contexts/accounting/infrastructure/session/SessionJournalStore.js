@@ -3,11 +3,11 @@ import {
   buildMonthlyFinancialSummary,
   buildYearlyFinancialSummary,
   filterAndSortJournalEntries,
-} from '../adapters/persistence/dexie/journalAggregations.js';
+} from '../../domain/policies/journalAggregations.js';
 import {
   buildJournalExportPayload,
   serializeJournalExportPayload,
-} from '../../presentation/JournalExportViewModel.js';
+} from '../../application/queries/journal/journalExportPayload.js';
 import { BrowserJournalPdfExporter } from '../adapters/browser/BrowserJournalPdfExporter.js';
 import { DexieJournalSessionPersistenceAdapter } from '../adapters/persistence/dexie/DexieJournalSessionPersistenceAdapter.js';
 import { sessionLedgerBuffer, SessionLedgerBuffer, toPublicEntry } from './SessionLedgerBuffer.js';

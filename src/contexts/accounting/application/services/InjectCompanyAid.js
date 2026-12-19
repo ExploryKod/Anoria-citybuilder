@@ -1,7 +1,6 @@
 import { accountKeyOf } from '../../domain/policies/AccountKeyPolicy.js';
 import { aidEntriesOf, bookEquityOf, companyAidOf, sharesHeldIn } from '../../domain/policies/CompanyAidLedgerPolicy.js';
 import { sharePriceOf, sharesBoughtBy, stakeOf } from '../../domain/policies/CompanyAidPolicy.js';
-import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 
 /** The forms the city can put money into a company in, and the lines each writes (see CompanyAidCatalog.js). */
 const FORMS = Object.freeze({
@@ -41,7 +40,7 @@ export class InjectCompanyAid {
   async describe() {
     const entries = aidEntriesOf(await this.deps.getJournalEntries());
     const fold = await this.deps.getLegsFold();
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     return (await this.deps.listCompanies()).map(({ buildingId, name, x, y }) => {
       const aid = companyAidOf(entries, buildingId);
       // The shares the city holds now: those it bought, less the ones it sold to a private holder.
@@ -76,7 +75,7 @@ export class InjectCompanyAid {
     if (!company) throw new Error(`[company-aid] building ${buildingId} is not a company the city can put money into`);
     const centimes = Math.round(amount * 100);
     const timeInfo = this.deps.getTimeInfo(time);
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const accountKey = accountKeyOf({ accountBuildingId: buildingId });
     const policy = await this.deps.getCompanyAidPolicy();
     // The terms of a loan are stamped on it when it is granted.

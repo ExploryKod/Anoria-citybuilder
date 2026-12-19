@@ -9,7 +9,6 @@ import { LINE_LABELS, recordDebtPayment, recordLine } from './DebtLines.js';
 import { depositBalanceOf, depositorsOf } from '../../domain/policies/DepositBalancePolicy.js';
 import { deriveLoanPortfolio } from '../../domain/policies/TreasuryFromJournalPolicy.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
-import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 
 const toCentimes = (euros) => Math.round(euros * 100);
 
@@ -71,7 +70,7 @@ export class LiquidateDemolishedBuilding {
    */
   async #plan(buildingId, turn) {
     if (!buildingId) throw new Error('[liquidation] a demolished building needs its id: its accounts cannot be closed without it');
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const entries = await this.deps.getJournalEntries();
     const done = entries.some((entry) => typeof entry.businessKey === 'string' && entry.businessKey.startsWith(`liquidation:${hamletId}:${buildingId}:`));
     if (done) return { done: true, owedToIt: [], accounts: [], savings: 0, entries };
@@ -205,7 +204,7 @@ export class LiquidateDemolishedBuilding {
     if (done) return { abandoned: [] };
     const centralBankId = await this.deps.findCentralBankId();
 
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const timeInfo = this.deps.getTimeInfo(turn);
     const monthLabel = `${timeInfo.month} ${timeInfo.year}`;
     const owner = await this.deps.getOwner();
@@ -424,7 +423,7 @@ export class LiquidateDemolishedBuilding {
 
   /** @param {string} bankId @param {number} year @returns {Promise<{ centralisedReserves: number }>} the bank's reserves at the central bank (5151), in centimes */
   async #reservesBalanceOf(bankId, year) {
-    const total = (await this.deps.getLegsFold()).totalsByAccount({ hamletId: requireActiveHamletId(), untilYear: year }).get(accountKeyOf({ accountBuildingId: bankId }))?.get('5151');
+    const total = (await this.deps.getLegsFold()).totalsByAccount({ hamletId: this.deps.requireActiveHamletId(), untilYear: year }).get(accountKeyOf({ accountBuildingId: bankId }))?.get('5151');
     return { centralisedReserves: total ? total.debit - total.credit : 0 };
   }
 

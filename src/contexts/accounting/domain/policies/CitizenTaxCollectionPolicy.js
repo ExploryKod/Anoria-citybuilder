@@ -5,11 +5,11 @@ import {
 
 import { residentsCountOf } from '../../../../shared/population/residentsCount.js';
 import { listResidentialTypes, normalizeResidentialTypeLabel } from '../../../../shared/building-identity/index.js';
+import { houseLevelOf } from '../../../../shared/building-identity/houseLevel.js';
 
 /**
  * Level 1 (the village) houses pay no citizen tax — only houses from level 2 do.
- * Missing `level` defaults to 1 (matches Housing's own default for
- * un-migrated / freshly-placed rows), so it's exempt until promoted.
+ * A house without a level is refused (`houseLevelOf`).
  *
  * Tax eligibility is determined by the shared population catalog.
  *
@@ -67,7 +67,7 @@ function* taxedHouses(houses, taxPerCapita) {
     }
 
     // The village (level 1) is untaxed: its residents work and live off the land before the city's economy begins.
-    const level = house.level ?? 1;
+    const level = houseLevelOf(house);
     if (level <= 1) {
       continue;
     }

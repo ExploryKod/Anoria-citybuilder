@@ -1,4 +1,5 @@
 import { describe, test, expect, beforeEach } from '@jest/globals';
+import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { BankRefinancing } from '../../../src/contexts/accounting/application/services/BankRefinancing.js';
 import { BankCompanyCredit } from '../../../src/contexts/accounting/application/services/BankCompanyCredit.js';
 import { LiquidateDemolishedBuilding } from '../../../src/contexts/accounting/application/services/LiquidateDemolishedBuilding.js';
@@ -42,6 +43,7 @@ function world({ bankCash, centralBankWorks = true, policyRate = 0.12, reserveRa
   // This State's central bank works (it alone refinances this State's bank); the rates are the federation's.
   const status = async () => ({ available: centralBankWorks, refinancingAvailable: centralBankWorks, rate: policyRate, reserveRatio });
   const refinancing = new BankRefinancing({
+    requireActiveHamletId,
     getTimeInfo: timeOf,
     findBankBuildingId: async () => (withBank ? 'bank' : null),
     findCentralBankId: async () => 'central',
@@ -52,6 +54,7 @@ function world({ bankCash, centralBankWorks = true, policyRate = 0.12, reserveRa
     recordLedgerEntry,
   });
   const credit = new BankCompanyCredit({
+    requireActiveHamletId,
     getTimeInfo: timeOf,
     findBankBuildingId: async () => 'bank',
     coverBankShortfall: (params) => refinancing.coverShortfall(params),
@@ -253,6 +256,7 @@ describe('a liquidated bank repays its depositors, and the city guarantees what 
     expect(sheetOf('bank').liabilities.equity).toBe(-250);
 
     const liquidator = new LiquidateDemolishedBuilding({
+      requireActiveHamletId,
       getJournalEntries: async () => journal,
       recordLedgerEntry,
       inJournalBatch: async (work) => work(),

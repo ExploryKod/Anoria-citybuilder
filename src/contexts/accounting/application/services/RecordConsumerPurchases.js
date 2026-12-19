@@ -1,5 +1,4 @@
 import { splitVatIncluded } from '../../domain/policies/VatIncludedPolicy.js';
-import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { getResourceCategoryPresentation } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 
@@ -28,7 +27,7 @@ export class RecordConsumerPurchases {
    * @param {Array<{ houseId: string, category: string, units: number, unitPrice: number }>} params.purchases
    */
   async execute({ turn, timeInfo, distributorId, distributorType, purchases }) {
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const ratesPercent = await this.deps.getVatRates();
     const sellerName = getBuildingDefinition(distributorType)?.displayName;
     if (!sellerName) throw new Error(`[purchase] "${distributorType}" has no catalog name for its journal lines`);

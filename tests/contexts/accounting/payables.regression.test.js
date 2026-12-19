@@ -1,4 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
+import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { SettleProducerCharges } from '../../../src/contexts/accounting/application/services/SettleProducerCharges.js';
 import { companyYearReaderOf } from '../../helpers/companyYearReader.js';
 import { difficultyMonthsOf, payablesOf, payByRank } from '../../../src/contexts/accounting/domain/policies/DebtPolicy.js';
@@ -11,6 +12,7 @@ const HOUSE = 'House-Blue';
 // debts first as soon as it has the money.
 function settleMonth(journal, { monthIndex, cash }) {
   const service = new SettleProducerCharges({
+    requireActiveHamletId,
     borrowFromBank: async () => 0, // no bank: what a company cannot pay becomes a debt
     getTimeInfo: () => ({ year: 1, monthIndex, month: `Mois ${monthIndex}` }),
     listBuildings: async () => [

@@ -8,6 +8,7 @@ import { isRoadNeedMet } from '../../../../../shared/building-catalog/resourceRo
 import { SOCIAL_CATEGORY } from '../../../../../shared/population/socialCategoryCatalog.js';
 import { getSkillDisplay } from '../../../../../shared/population/skillCatalog.js';
 import { getResidentialGroupLabel } from '../../../shell/ResidentialGroupLabels.js';
+import { staffFigureOf } from '../../../../../shared/building-catalog/staffingFigures.js';
 
 /**
  * The social groups whose houses can hold a skill at a level, with the first house tier
@@ -90,11 +91,11 @@ export function roadCause(vm) {
  * @returns {string | null}
  */
 export function staffingStatusLine(vm) {
-  const employees = vm.buildingRow?.employees;
-  if (!employees) return null;
-  const workerNeed = employees.worker_need || 0;
+  const row = vm.buildingRow;
+  if (!row) return null;
+  const workerNeed = staffFigureOf(row, 'worker_need');
   if (workerNeed <= 0) return null;
-  if ((employees.worker || 0) >= workerNeed) return 'Emploi complètement pourvu';
+  if (staffFigureOf(row, 'worker') >= workerNeed) return 'Emploi complètement pourvu';
 
   const reasons = [roadCause(vm), shortageCause(vm)].filter(Boolean);
   // A post with no road and no reading of the city's employment has no known cause: say so, never guess one.

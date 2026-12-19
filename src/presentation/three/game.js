@@ -61,6 +61,7 @@ import { createHudTicker } from '../dom/shell/HudTicker.js';
 import { gatherReminderFacts, readRentDebts } from '../../composition/reminderFacts.js';
 import { remindersFor } from '../../shared/gameplay/reminderCatalog.js';
 import { TimeManager } from '../../shared/time/TimeManager.js';
+import { staffFigureOf } from '../../shared/building-catalog/staffingFigures.js';
 import { formatEuro } from '../../contexts/accounting/presentation/formatMoney.js';
 import { bindSessionRuntime } from '../../composition/sessionRuntime.js';
 import { syncSessionHud } from '../../composition/syncSessionHud.js';
@@ -1685,7 +1686,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
     const placed = listPlacedBuildings(city).buildings;
     return {
       residents: isHouse ? (row?.pop ?? 0) : 0,
-      workers: row?.employees?.worker ?? 0,
+      workers: row ? staffFigureOf(row, 'worker') : 0,
       dependents: dependents.map(({ type: dependentType, x, y }) => ({ type: dependentType, x, y })),
       abandoned: books.abandoned.map((debt) => ({
         debtorType: placed.find((candidate) => candidate.instanceId === debt.debtorId)?.type ?? null,

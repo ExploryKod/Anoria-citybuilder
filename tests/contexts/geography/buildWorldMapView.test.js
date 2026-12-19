@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, test } from '@jest/globals';
 import 'fake-indexeddb/auto';
 import db from '../../../src/core/persistence/dexie/db.js';
-import { unlockHamlet, HAMLET_ACCESS } from '../../../src/core/persistence/hamlet/hamletAccess.js';
+import { listHamletsWithAccess, unlockHamlet, HAMLET_ACCESS } from '../../../src/core/persistence/hamlet/hamletAccess.js';
 import {
   ensureHamletCatalog,
+  getActiveHamletId,
   setActiveHamletId,
 } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { buildWorldMapView } from '../../../src/contexts/geography/application/queries/buildWorldMapView.js';
@@ -18,7 +19,7 @@ describe('buildWorldMapView', () => {
   });
 
   test('counts the unlocked hamlets of the kingdom', async () => {
-    const view = await buildWorldMapView();
+    const view = await buildWorldMapView({ listHamletsWithAccess, getActiveHamletId });
 
     expect(view.kingdom.id).toBe('anoria');
     expect(view.kingdom.unlockedHamlets).toBe(1);
@@ -30,7 +31,7 @@ describe('buildWorldMapView', () => {
     await unlockHamlet(H['clairiere']);
     await unlockHamlet(H['pont-saules']);
 
-    const view = await buildWorldMapView();
+    const view = await buildWorldMapView({ listHamletsWithAccess, getActiveHamletId });
 
     expect(view.kingdom.unlockedHamlets).toBe(3);
 
@@ -40,7 +41,7 @@ describe('buildWorldMapView', () => {
   });
 
   test('lists all satellite hamlets on the world map including locked ones', async () => {
-    const view = await buildWorldMapView();
+    const view = await buildWorldMapView({ listHamletsWithAccess, getActiveHamletId });
 
     expect(view.hamlets).toHaveLength(3);
     expect(view.hamlets.some((hamlet) => hamlet.id === H.eraanurbs)).toBe(false);

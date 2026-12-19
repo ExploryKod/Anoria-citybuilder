@@ -84,6 +84,16 @@ function checkViolation(fileRel, importSpec) {
     return 'domain must not import infrastructure';
   }
 
+  // The rules and the use cases know nothing of the adapters nor of the screens: the composition hands them what they need.
+  if (fileRel.startsWith('contexts/') && /\/(domain|application)\//.test(fileRel) && (isInfraImport || /(^|\/)presentation\//.test(importSpec))) {
+    return 'domain and application must not import infrastructure or presentation';
+  }
+
+  // Nor do they read the database or the session themselves (the active hamlet is handed to them).
+  if (fileRel.startsWith('contexts/') && /\/(domain|application)\//.test(fileRel) && /core\/persistence\//.test(importSpec)) {
+    return 'domain and application must not import core/persistence';
+  }
+
   if (fileRel.includes('/application/') && isLegacyJsImport(importSpec)) {
     return 'application must not import legacy js/';
   }

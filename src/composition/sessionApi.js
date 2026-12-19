@@ -56,8 +56,6 @@ export function createConstructionSessionApi(construction) {
     removeBuildingRecord: (instanceId) => construction.removeBuildingRecord(instanceId),
     bindSceneBuildingGrid: (ctx) => construction.bindSceneBuildingGrid(ctx),
     listSceneBuildingTypes: () => construction.listSceneBuildingTypes(),
-    ensureBuildingEmployeesSchema: (instanceId, buildingType) =>
-      construction.ensureBuildingEmployeesSchema(instanceId, buildingType),
 
     canPlaceBuildingAtTile: (params) => canPlaceBuildingAtTileWithSupplyRules(params),
     isRoadBuildingType: (buildingType) => isRoadBuildingType(buildingType),

@@ -1,4 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
+import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { SettleProducerCharges } from '../../../src/contexts/accounting/application/services/SettleProducerCharges.js';
 import { claimsPaidOf, companyToJoin, membershipOf } from '../../../src/contexts/accounting/domain/policies/InsurancePolicy.js';
 import { insuranceLawStatusOf } from '../../../src/contexts/accounting/domain/policies/InsuranceLawPolicy.js';
@@ -28,6 +29,7 @@ async function runMonths(months, { sicknessCover = 'none', reserve = 1e9, canPay
     };
     await record({ type: 'loan_interest_received', amount: 1000, accountBuildingId: 'bank-1', turn: time - 1 });
     await new SettleProducerCharges({
+      requireActiveHamletId,
       borrowFromBank: async () => 0, // no bank: nothing is lent
       getTimeInfo,
       listBuildings: async () => [

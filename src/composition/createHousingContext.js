@@ -20,6 +20,7 @@ import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../shared/building-ide
 import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
 import { EvolveHealthOfHouses } from '../contexts/housing/application/commands/health/EvolveHealthOfHouses.js';
 import { DescribeHouseHealth } from '../contexts/housing/application/queries/DescribeHouseHealth.js';
+import { houseLevelOf } from '../shared/building-identity/houseLevel.js';
 
 /**
  * Composition root — Housing bounded context.
@@ -174,7 +175,7 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
      */
     getCitizenSkillsForLaborSource(house) {
       return getCitizenSkillsForHouse({
-        level: house.level ?? 2,
+        level: houseLevelOf(house),
         residentialGroup: residentialGroupForHouseType(house.type),
       });
     },
@@ -187,7 +188,7 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
      */
     citizenProvidesSkillAtLevel(house, skillKey, requiredLevel) {
       return houseCitizenHasSkillAtLevel(
-        { level: house.level ?? 2, residentialGroup: residentialGroupForHouseType(house.type) },
+        { level: houseLevelOf(house), residentialGroup: residentialGroupForHouseType(house.type) },
         skillKey,
         requiredLevel,
       );

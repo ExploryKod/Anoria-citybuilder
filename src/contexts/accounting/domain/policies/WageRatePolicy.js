@@ -2,6 +2,9 @@ import { MINIMUM_WAGE_MODES } from '../catalogs/FiscalRateCatalog.js';
 import { START_WAGE_BASE, START_WAGE_BY_SKILL, WAGE_ADJUSTMENT } from '../catalogs/LabourMarketCatalog.js';
 import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
 
+/** The key of a wage rate: one per (skill, level). @param {string} skill @param {number} level */
+export const wageKey = (skill, level) => `${skill}:${level}`;
+
 /**
  * The wage a skill starts at, before the market has moved it. A skill has one level: a level above 1 is a defect (a more advanced trade is a skill of its own).
  * @param {string} skill

@@ -41,11 +41,8 @@ describe('Accounting — CitizenTaxCollectionPolicy', () => {
     expect(breakdown.population).toBe(4);
   });
 
-  test('missing level defaults to 1 (exempt) — matches Housing default for un-migrated rows', () => {
-    const breakdown = computeCitizenTaxBreakdown([{ type: 'House-Purple', pop: 6 }], 100);
-
-    expect(breakdown['House-Purple']).toBe(0);
-    expect(breakdown.total).toBe(0);
+  test('a house without a level is refused, never read as some level', () => {
+    expect(() => computeCitizenTaxBreakdown([{ type: 'House-Purple', pop: 6 }], 100)).toThrow(/has no valid level/);
   });
 
   test('ignores non-residential and unpopulated houses', () => {

@@ -6,6 +6,7 @@ import { houseIsOutsideHealth } from '../../../../shared/population/workforceQue
 import { createHousingBuildingSnapshot } from '../../domain/HousingBuildingSnapshot.js';
 import { isResidentialHouseType } from '../../domain/policies/HouseCapacityPolicy.js';
 import { normalizeResidentialType } from '../../domain/HouseTypeCatalog.js';
+import { levelOfRow } from '../../../../shared/building-identity/houseLevel.js';
 import {
   canonicalizeHouseRecord,
   instanceIdFromHouseRow,
@@ -35,7 +36,7 @@ export class DexieHousingBuildingRepository {
       y: house.y ?? null,
       roadCount: house.roads ?? 0,
       pop: house.pop,
-      level: house.level ?? 1,
+      level: levelOfRow(house),
       lastPopulationGrowthMonth: house.lastPopulationGrowthMonth ?? null,
       lastFamineDeathMonth: house.lastFamineDeathMonth ?? null,
       lastConsumption: house.lastConsumption ?? null,

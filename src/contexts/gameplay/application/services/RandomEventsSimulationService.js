@@ -5,7 +5,6 @@ import {
   isHouseBuildingType,
   shouldTriggerDisasterEvent,
 } from '../../domain/policies/RandomEventPolicy.js';
-import { BrowserDisasterNotificationAdapter } from '../../infrastructure/browser/BrowserDisasterNotificationAdapter.js';
 
 export class RandomEventsSimulationService {
   /**
@@ -22,7 +21,7 @@ export class RandomEventsSimulationService {
    * @param {() => object|null} deps.getGameCity
    * @param {() => number} deps.getGameTime
    * @param {() => number} [deps.random]
-   * @param {BrowserDisasterNotificationAdapter} [deps.notificationAdapter]
+   * @param {{ show: (event: object, house: { x: number, y: number }) => void }} deps.notificationAdapter how the player is told
    */
   constructor(deps) {
     this.isEventsEnabled = deps.isEventsEnabled;
@@ -36,8 +35,8 @@ export class RandomEventsSimulationService {
     this.getGameCity = deps.getGameCity;
     this.getGameTime = deps.getGameTime;
     this.random = deps.random ?? Math.random;
-    this.notificationAdapter =
-      deps.notificationAdapter ?? new BrowserDisasterNotificationAdapter();
+    if (!deps.notificationAdapter) throw new Error('[disasters] the simulation needs a notification adapter');
+    this.notificationAdapter = deps.notificationAdapter;
 
     this.lastEventTurn = -10;
     this.eventProbability = 0.05;

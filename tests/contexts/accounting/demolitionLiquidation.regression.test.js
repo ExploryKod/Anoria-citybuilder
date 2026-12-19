@@ -1,4 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
+import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { SettleBankDepositInterest } from '../../../src/contexts/accounting/application/services/SettleBankDepositInterest.js';
 import { depositBalanceOf, depositInterestsOf } from '../../../src/contexts/accounting/domain/policies/DepositBalancePolicy.js';
 import { SettleProducerCharges } from '../../../src/contexts/accounting/application/services/SettleProducerCharges.js';
@@ -15,6 +16,7 @@ const HOUSE = 'House-Blue';
 // The month of a farm whose workers live in `house`. `buildings` is what stands that month; `pairs`, `serviceFlows` and `spoilage` are what the supply says moved in the month.
 function settleMonth(journal, { monthIndex, cash, buildings, pairs = [], serviceFlows = [], spoilage = [] }) {
   const service = new SettleProducerCharges({
+    requireActiveHamletId,
     borrowFromBank: async () => 0, // no bank: nothing is lent
     getTimeInfo: () => ({ year: 1, monthIndex, month: `Mois ${monthIndex}` }),
     listBuildings: async () => buildings,
@@ -56,6 +58,7 @@ function liquidatorOf(journal, { cash = 0, stock = 0, standing = ['farm', 'house
   const accounts = { farm: [{ accountKind: null, stockNature: 'production' }], house: [] };
   const types = { farm: FARM, house: HOUSE, bank: 'Bank' };
   return new LiquidateDemolishedBuilding({
+    requireActiveHamletId,
     getJournalEntries: async () => journal,
     recordLedgerEntry: async (line) => {
       journal.push({ ...line, year: 1, month: 5 });
