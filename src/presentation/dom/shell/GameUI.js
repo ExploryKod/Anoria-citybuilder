@@ -68,6 +68,7 @@ import { allSocialGroups } from '../../../composition/employmentCatalog.js';
 import { laborSlotFromStats } from '../../../composition/hudPopulationAggregates.js';
 import { getHudPopRailScope, HUD_POP_RAIL_SCOPE_EVENT } from './hudPopRailScope.js';
 import { raw } from './safeHtml.js';
+import { installExplainOnClick } from './explainOnClick.js';
 import {
     HUD_CITY_RESOURCE_PRODUCTS,
     HUD_NATURE_RESOURCE_PRODUCTS,
@@ -81,6 +82,7 @@ let deps = null;
  */
 export function bindGameUIDeps(uiDeps) {
     deps = uiDeps;
+    installExplainOnClick();
 }
 
 const HUD_SEASON_MODIFIER_CLASSES = [

@@ -3528,7 +3528,7 @@ button.building-info-metric-card[aria-pressed="true"] {
 .hub-order-emptying {
     margin-left: 6px;
     font-size: 14px;
-    cursor: help;
+    cursor: pointer;
 }
 
 .hub-order-mode-btn--fetch {

@@ -490,7 +490,7 @@
 }
 
 .journal-entry-info {
-    cursor: help;
+    cursor: pointer;
     margin-right: 6px;
 }
 
@@ -1080,13 +1080,12 @@
     margin-left: 0.2rem;
     font-size: 0.75rem;
     opacity: 0.75;
-    cursor: help;
     font-style: normal;
     line-height: 1;
 }
 
 .journal-summary-item[title] {
-    cursor: help;
+    cursor: pointer;
 }
 
 /* Entrées du mois */
