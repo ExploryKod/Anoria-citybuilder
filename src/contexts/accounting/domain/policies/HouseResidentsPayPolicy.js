@@ -1,4 +1,4 @@
-const centimes = (amount) => Math.round(amount * 100) / 100;
+import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
 
 /**
  * Splits a residents' group evenly across its members, the last one absorbing the leftover centime — the same

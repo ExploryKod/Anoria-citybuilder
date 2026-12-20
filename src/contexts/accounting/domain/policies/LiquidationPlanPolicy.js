@@ -1,4 +1,5 @@
 import { payByRank, planCompanyPayments } from './DebtPolicy.js';
+import { rateOfCentimes } from '../../../../shared/money/fixedPoint.js';
 
 /**
  * What the liquidation of one account does, worked out from what the account holds (see LiquidateDemolishedBuilding.js). Pure: the preview the player reads before a
@@ -57,7 +58,7 @@ export function planLiquidation({ cash, stocks, debts, holding, loan, recoveryRa
   }
   if (!(recoveryRate >= 0 && recoveryRate <= 1)) throw new Error(`[liquidation] the recovery rate is a share between 0 and 1, got ${recoveryRate}`);
   const stockOut = stocks.filter((stock) => stock.posted !== 0).map(({ nature, posted }) => ({ nature, posted }));
-  const stockProceeds = stocks.reduce((sum, stock) => sum + Math.round(Math.max(0, stock.live) * recoveryRate), 0);
+  const stockProceeds = stocks.reduce((sum, stock) => sum + rateOfCentimes(Math.max(0, stock.live), recoveryRate), 0);
 
   const { debtPaid, left: afterDebts } = planCompanyPayments({ cash: cash + stockProceeds + collected, debts, charges: [] });
   const paid = new Map(debts.map((debt) => [debt.id, debtPaid.get(debt.id) ?? 0]));

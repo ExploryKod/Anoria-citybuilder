@@ -3,7 +3,7 @@
  */
 
 import { describe, test, expect } from '@jest/globals';
-import { buildJournalExportPayload } from '../../../src/contexts/accounting/presentation/JournalExportViewModel.js';
+import { buildJournalExportPayload } from '../../../src/contexts/accounting/application/queries/journal/journalExportPayload.js';
 
 describe('journal export — every stored field is kept', () => {
   test('hamletId, year, month, businessKey and buildingInstanceId survive the export', () => {

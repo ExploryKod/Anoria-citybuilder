@@ -1,4 +1,5 @@
 import { withholdIncomeTax } from './ProducerChargePolicy.js';
+import { rateOfCentimes } from '../../../../shared/money/fixedPoint.js';
 
 /**
  * The withholding at source of one month: what the payer of each pay (an employer for a wage, the city for its own benefit and stipend) keeps back before it
@@ -48,7 +49,7 @@ export function planWithholding({ slots, employeeRate, taxRate }) {
   const plan = new Map();
   for (const houseSlots of byHouse.values()) {
     const wages = houseSlots.filter((slot) => slot.kind === 'wage');
-    const contributionTotal = Math.round(wages.reduce((sum, slot) => sum + slot.gross, 0) * employeeRate);
+    const contributionTotal = rateOfCentimes(wages.reduce((sum, slot) => sum + slot.gross, 0), employeeRate);
     const contributionShares = allocate(contributionTotal, wages.map((slot) => slot.gross));
     const contributions = new Map(wages.map((slot, index) => [slot.key, contributionShares[index]]));
     // The tax is on what the household receives after the contribution; each pay carries its share of it.

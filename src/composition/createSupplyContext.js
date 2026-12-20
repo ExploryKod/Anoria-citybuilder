@@ -26,6 +26,8 @@ import { RunMonthlyResourceCycle } from '../contexts/supply/application/workflow
 import { DexieSupplyTraceabilityRepository } from '../contexts/supply/infrastructure/dexie/DexieSupplyTraceabilityRepository.js';
 import { TRADE_CATALOG } from '../shared/trade-catalog/TradeCatalog.js';
 import { lotOrigin } from '../contexts/supply/domain/policies/HubLotsPolicy.js';
+import { roundToCentime } from '../shared/money/roundToCentime.js';
+import { DiscardMerchantDeals } from '../contexts/supply/application/commands/surplus/DiscardMerchantDeals.js';
 import { getWorldCityById } from '../contexts/geography/domain/catalogs/WorldCityCatalog.js';
 import { resolveGetTimeInfo } from './gameTimeBridge.js';
 import { syncRemovedBuilding } from './parcelsOps.js';
@@ -63,7 +65,7 @@ import { DescribeResidentBasket } from '../contexts/supply/application/queries/D
 import { PriceBook } from '../contexts/supply/application/services/PriceBook.js';
 import { purchasingPower } from '../contexts/supply/domain/policies/SupplierCreditPolicy.js';
 import { SUPPLIER_CREDIT_MONTHS_BY_STAGE, stageOfBuildingType } from '../shared/resource-catalog/ValueChainCatalog.js';
-import { getResourceBaseValue, getServiceCategories } from '../shared/resource-catalog/ResourceCategoryCatalog.js';
+import { getGoodCategories, getResourceBaseValue, getServiceCategories } from '../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { getSharedEventBus } from './sharedEventBus.js';
 import {
   hasResourceRole,
@@ -144,6 +146,11 @@ export function createSupplyContext({
     listExternalClients: listExternalClientsForCategory,
     lotUnitPrice,
   });
+  const discardMerchantDeals = new DiscardMerchantDeals({
+    supplyBuildingRepository: supplyBuildingRepositoryImpl,
+    hubServing,
+    dealCategories: new Set(TRADE_CATALOG.flatMap((entry) => [...entry.wants, ...entry.offers].map((line) => line.merchantGood).filter(Boolean))),
+  });
   const rebalanceHubAllocations = new RebalanceHubAllocations(
     supplyBuildingRepositoryImpl
   );
@@ -191,7 +198,12 @@ export function createSupplyContext({
   const priceBook = new PriceBook({
     sumInflowCosts: (range) => supplyTraceabilityRepositoryImpl.sumInflowCosts(range),
     loadProducerCosting: () => consumerMoney.producerCosting(),
-    loadScarcity: async () => new Map((await describeScarcity()).flatMap((need) => need.categories.map((category) => [category, need.factor]))),
+    // Every good has its factor: the scarce needs' (food) from the city's stock, 1 for the goods the catalog does not make scarce (ScarcityCatalog.js), said here and not guessed by the book.
+    loadScarcity: async () => {
+      const factors = new Map(getGoodCategories().map((category) => [category, 1]));
+      for (const need of await describeScarcity()) for (const category of need.categories) factors.set(category, need.factor);
+      return factors;
+    },
   });
   // What a company can still buy from its suppliers: its cash plus the credit its stage gets (sales of the past months), less this month's unpaid purchases.
   // What a building sold in a month that is over does not change any more (the month's rows are only compacted, their sums are kept): it is read once, not on every purchase of every tick.
@@ -384,7 +396,8 @@ export function createSupplyContext({
     const prices = [];
     for (const role of ['producer', 'hub', 'distributor']) {
       for (const building of await supplyBuildingRepositoryImpl.findByResourceRole(role)) {
-        for (const category of getCategoriesForRole(building.type, role)) {
+        // Every entry of the role: a market holds one per thing it sells (food, pottery…).
+        for (const category of new Set(listRoleEntries(building.type, role).flatMap((entry) => entry.categories))) {
           if (serviceCategories.includes(category) !== wantServices) continue;
           // A good with no reference value (a trade deal, bandwidth…) has no price to list: nothing to mark up, nothing to read.
           if (!wantServices && !(getResourceBaseValue(category) > 0)) continue;
@@ -419,6 +432,10 @@ export function createSupplyContext({
     },
     supplyBuildingRepository: supplyBuildingRepositoryImpl,
     hubServing,
+    // What a buyer may still spend with its suppliers and what a lot costs at its hub: read by the Rust parity (tests/parity/prefabPrices.test.js).
+    purchasingPowerOf,
+    lotUnitPrice,
+    isDealOpen: (category) => dealGate.isOpen(category),
     transferHubToHub,
     assignDistributorToHub,
     detachDistributorFromHub,
@@ -458,6 +475,15 @@ export function createSupplyContext({
     },
 
     /** What demolishing this hub would take down, for the player to confirm before it happens. */
+    /** The units of deals a merchant house has waiting in the warehouses (they leave with it). */
+    async countMerchantDeals({ houseId }) {
+      return discardMerchantDeals.count({ houseId });
+    },
+
+    async discardMerchantDeals({ houseId }) {
+      return discardMerchantDeals.execute({ houseId });
+    },
+
     async previewHubCascade({ hubId }) {
       return cascadeDestroyHubDistributors.findDependents({ hubId });
     },
@@ -782,7 +808,7 @@ export function createSupplyContext({
             const amount = building.stocks?.[category] ?? 0;
             if (!(amount > 0)) continue;
             const unitCost = priceBook.stockUnitCost({ id: building.id, type: building.type }, category, period);
-            items.push({ category, amount, unitCost, value: Math.round(amount * unitCost * 100) / 100 });
+            items.push({ category, amount, unitCost, value: roundToCentime(amount * unitCost) });
           }
         }
       }

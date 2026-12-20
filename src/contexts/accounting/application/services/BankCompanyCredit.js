@@ -2,7 +2,6 @@ import { accountKeyOf } from '../../domain/policies/AccountKeyPolicy.js';
 import { companyCreditAppetiteOf, companyCreditRateOf, monthInterestOf } from '../../domain/policies/LoanRatePolicy.js';
 import { repaymentOf } from '../../domain/policies/CompanyAidPolicy.js';
 import { COMPANY_CREDIT_CEILING_MONTHS } from '../../domain/catalogs/BankCatalog.js';
-import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 
 /** A company's account of what it owes the bank: the sub-account of 164 its credit lines post to (PcgJournalCatalog.js). */
@@ -54,7 +53,7 @@ export class BankCompanyCredit {
     const { covered } = await this.deps.coverBankShortfall({ turn: time, bankId, reservesOut: 0, depositsAdded: amount / 100 });
     if (!covered) return 0;
 
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const stamp = `${timeInfo.year}:${timeInfo.monthIndex}`;
     const common = { turn: time, transactionId: `bank_credit:${companyId}:${stamp}`, amount: amount / 100, description: `Crédit de la banque pour payer le mois - ${timeInfo.month} ${timeInfo.year}` };
     const received = await this.deps.recordLedgerEntry({ ...common, type: 'bank_credit_received', businessKey: `bank_credit_received:${hamletId}:${companyId}:${stamp}`, accountBuildingId: companyId, counterpartyBuildingId: bankId });
@@ -69,7 +68,7 @@ export class BankCompanyCredit {
   async settleMonth({ time }) {
     const bankId = await this.deps.findBankBuildingId();
     if (!bankId) return;
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const timeInfo = this.deps.getTimeInfo(time);
     const monthKey = timeInfo.year * MONTHS_PER_YEAR + timeInfo.monthIndex;
     const fold = await this.deps.getLegsFold();
@@ -112,7 +111,7 @@ export class BankCompanyCredit {
 
   /** @param {string} companyId @param {number} year @returns {Promise<number>} centimes */
   async #outstandingOf(companyId, year) {
-    const total = (await this.deps.getLegsFold()).totalsByAccount({ hamletId: requireActiveHamletId(), untilYear: year }).get(accountKeyOf({ accountBuildingId: companyId }))?.get(CREDIT_ACCOUNT);
+    const total = (await this.deps.getLegsFold()).totalsByAccount({ hamletId: this.deps.requireActiveHamletId(), untilYear: year }).get(accountKeyOf({ accountBuildingId: companyId }))?.get(CREDIT_ACCOUNT);
     return total ? total.credit - total.debit : 0;
   }
 

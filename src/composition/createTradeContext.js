@@ -260,6 +260,11 @@ export function createTradeContext({ supply, accounting }) {
   });
 
   return {
+    /** What one order takes of the good a deal is for: the deal is open while less than that waits. 0 when nothing would take it. @param {string} dealGood */
+    getDealVolumePerOrder(dealGood) {
+      return dealVolumePerOrder(dealGood, null);
+    },
+
     /** The world price index of every traded good in the month of a period (WorldMarket.js): around 1, drifting. @param {{ year: number, monthIndex: number }} period */
     getWorldPrices(period) {
       return worldMarket.indicesAt(period);

@@ -4,6 +4,8 @@ import { getResourceRoles } from '../../../../shared/building-catalog/resourceRo
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { resolveBuildingKind, BUILDING_KIND_HOUSE } from '../../../../shared/building-identity/index.js';
 import { MONEY_SKILLS } from '../../../../shared/population/skillCatalog.js';
+import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
+import { scaleEuros, sumScaledEuros } from '../../../../shared/money/fixedPoint.js';
 import {
   COMPANY_MAINTENANCE_SUBSIDY_PERCENT,
   HOUSING_MAINTENANCE_SUBSIDY_PERCENT,
@@ -54,8 +56,6 @@ export function wagePerWorkerOf({ type, wageRateOf }) {
  * consolidation can set them against one another. A line with no counterpart in the game (the upkeep a company bears itself) names none.
  * @typedef {{ kind: string, amount: number, holder: string | null, counterparty: string | null, flow?: string }} ChargeLine
  */
-
-const centimes = (amount) => Math.round(amount * 100) / 100;
 
 /**
  * The trade lines of one pair of the chain for one month: the seller's sale, and the buyer's purchase when there is a buyer.
@@ -156,7 +156,7 @@ export function wageSplitLines({ workplaceId, wagesHT, sources }) {
  * @returns {ChargeLine[]}
  */
 export function employerContributionLines({ workplaceId, wagesHT, rate }) {
-  const amount = centimes(wagesHT * rate);
+  const amount = scaleEuros(wagesHT, rate);
   if (amount <= 0) return [];
   const flow = `employer_contribution:${workplaceId}`;
   return [
@@ -195,7 +195,7 @@ export function buildingChargeLines({ id, type, maintenanceCost, houseSubsidyRat
       add('subsidy_housing', maintenanceCost, null);
       return lines;
     }
-    const houseSubsidy = centimes(maintenanceCost * houseSubsidyRate);
+    const houseSubsidy = scaleEuros(maintenanceCost, houseSubsidyRate);
     const subsidyFlow = `subsidy_housing:${id}`;
     add('maintenance', maintenanceCost, owner.id, owner.businessAccount);
     add('subsidy_housing_received', houseSubsidy, owner.id, owner.businessAccount, subsidyFlow);
@@ -204,7 +204,7 @@ export function buildingChargeLines({ id, type, maintenanceCost, houseSubsidyRat
   }
 
   const subsidyPercent = lucrative ? COMPANY_MAINTENANCE_SUBSIDY_PERCENT : HOUSING_MAINTENANCE_SUBSIDY_PERCENT;
-  const subsidy = centimes((maintenanceCost * subsidyPercent) / 100);
+  const subsidy = scaleEuros(maintenanceCost, subsidyPercent / 100);
   const ownUpkeep = centimes(maintenanceCost - subsidy);
 
   // The owner holds every building (the property company of the mayor's house): it books the upkeep, and the operator (a company; the hamlet for
@@ -212,7 +212,7 @@ export function buildingChargeLines({ id, type, maintenanceCost, houseSubsidyRat
   // hamlet's own, not the owner's: their upkeep stays the city's.
   if (owner && !isRoadType(type)) {
     if (!(owner.rentMargin >= 0)) throw new Error(`[maintenance] the owner of building ${id} must give its rent margin, got ${owner.rentMargin}`);
-    const rent = centimes(maintenanceCost * (1 + owner.rentMargin));
+    const rent = scaleEuros(maintenanceCost, 1 + owner.rentMargin);
     const operatorId = lucrative ? id : null;
     const rentFlow = `rent:${id}`;
     add('premises_rent_paid', rent, operatorId, undefined, rentFlow);
@@ -250,7 +250,7 @@ export function buildingChargeLines({ id, type, maintenanceCost, houseSubsidyRat
  */
 export function corporateTaxDueOf({ rcaiYearToDate, taxPaidYearToDate, rate }) {
   if (!Number.isFinite(rate) || rate < 0 || rate > 1) throw new Error(`[tax] the corporate tax rate must be a fraction, got ${rate}`);
-  const owed = rcaiYearToDate > 0 ? centimes(rcaiYearToDate * rate) : 0;
+  const owed = rcaiYearToDate > 0 ? scaleEuros(rcaiYearToDate, rate) : 0;
   return Math.max(0, centimes(owed - taxPaidYearToDate));
 }
 
@@ -288,6 +288,6 @@ export function withholdIncomeTax({ gross, threshold1, rate1, threshold2, rate2 
   const grossC = centimes(gross);
   const band1 = Math.max(0, Math.min(grossC, threshold2) - threshold1);
   const band2 = Math.max(0, grossC - threshold2);
-  const incomeTax = centimes(band1 * rate1 + band2 * rate2);
+  const incomeTax = sumScaledEuros([band1, rate1], [band2, rate2]);
   return { gross: grossC, incomeTax, net: centimes(grossC - incomeTax) };
 }

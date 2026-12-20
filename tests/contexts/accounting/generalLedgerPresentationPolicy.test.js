@@ -7,7 +7,7 @@ import {
   filterAndSortJournalEntries,
   buildMonthlyFinancialSummary,
   buildYearlyFinancialSummary,
-} from '../../../src/contexts/accounting/infrastructure/adapters/persistence/dexie/journalAggregations.js';
+} from '../../../src/contexts/accounting/domain/policies/journalAggregations.js';
 import {
   compareJournalEntriesInMonth,
   orderGeneralLedgerEntries,

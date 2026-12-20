@@ -357,7 +357,8 @@
 }
 
 /* What the construction mode built is being digested: a small spinner at the end of the date pill, nothing hidden. */
-.info-panel > .info-box.infos-time.infos-time--settling::after {
+.info-panel > .info-box.infos-time.infos-time--settling::after,
+.info-panel > .info-box.infos-time.infos-time--roads-pending::after {
   content: "";
   flex: 0 0 auto;
   align-self: center;
@@ -376,7 +377,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .info-panel > .info-box.infos-time.infos-time--settling::after {
+  .info-panel > .info-box.infos-time.infos-time--settling::after,
+  .info-panel > .info-box.infos-time.infos-time--roads-pending::after {
     animation: none;
     border-top-color: rgba(255, 255, 255, 0.35);
   }
@@ -1079,7 +1081,22 @@
 .hud-pop-rail .pop-detail-nd {
   color: #78909c;
   text-decoration: none;
-  cursor: help;
+}
+
+/* What carries an explanation opens it on a click (explainOnClick.js): the ordinary pointer of what is clicked, never the "?" one */
+.hud-pop-rail [title] {
+  cursor: pointer;
+}
+
+/* The browser would draw its "?" over an abbreviation */
+.hud-pop-rail abbr[title] {
+  text-decoration: none;
+}
+
+@media (pointer: coarse) {
+  .hud-pop-rail .pop-cause-cell {
+    min-height: 40px;
+  }
 }
 
 .hud-pop-rail .pop-detail-total .pop-total {
@@ -1169,10 +1186,6 @@
 .hud-pop-rail .pop-labor-causes .pop-detail-value {
   font-size: 12px;
   font-weight: 600;
-}
-
-.hud-pop-rail .pop-cause-cell {
-  cursor: help;
 }
 
 .hud-pop-rail .pop-cause-cell.is-zero {

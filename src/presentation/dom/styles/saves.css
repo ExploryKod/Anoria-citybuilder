@@ -1,0 +1,133 @@
+.saves-dialog {
+  box-sizing: border-box;
+  width: min(520px, calc(100vw - 16px));
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  border: 0;
+  border-radius: 12px;
+  padding: 20px;
+  background: #fff;
+  color: #1c2430;
+  text-align: left;
+  overflow-x: hidden;
+}
+
+.saves-dialog::backdrop {
+  background: rgba(10, 14, 20, 0.55);
+}
+
+.saves-dialog h2 {
+  margin: 0 0 16px;
+  font-size: 20px;
+}
+
+.saves-dialog__body,
+.saves-dialog form {
+  display: grid;
+  gap: 10px;
+}
+
+.saves-dialog label {
+  display: grid;
+  gap: 4px;
+}
+
+.saves-dialog input,
+.saves-dialog button {
+  box-sizing: border-box;
+  min-height: 40px;
+  font: inherit;
+}
+
+.saves-dialog input {
+  width: 100%;
+  padding: 0 10px;
+  border: 1px solid #c5ccd6;
+  border-radius: 8px;
+}
+
+.saves-dialog button {
+  padding: 0 14px;
+  border: 1px solid #c5ccd6;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  cursor: pointer;
+}
+
+.saves-dialog button.saves-dialog__primary {
+  border-color: #e8720c;
+  background: #e8720c;
+  color: #fff;
+}
+
+.saves-dialog button[data-armed] {
+  border-color: #c62828;
+  color: #c62828;
+  background: #fff;
+}
+
+.saves-dialog button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.saves-dialog__status {
+  margin: 10px 0 0;
+}
+
+.saves-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.saves-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e3e7ed;
+}
+
+.saves-list__name {
+  display: grid;
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.saves-list__name small {
+  color: #5b6675;
+}
+
+.saves-list__delete {
+  min-width: 40px;
+}
+
+.saves-list__rename {
+  flex: 1;
+  grid-template-columns: 1fr auto;
+}
+
+/* The settings are opened from the game's menu (Escape), no longer from the bar. */
+#parameters-btn {
+  display: none !important;
+}
+
+/* The server's explanation: left-aligned, short blocks, a heading per part. */
+.server-help {
+  text-align: left;
+  overflow-y: auto;
+}
+
+.server-help h3 {
+  margin: 14px 0 4px;
+  font-size: 1rem;
+}
+
+.server-help p {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}

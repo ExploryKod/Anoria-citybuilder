@@ -1,6 +1,5 @@
 import { buildLedgerBusinessKey } from '../../../domain/policies/LedgerIdempotencePolicy.js';
 import { cashChangeOfLegs, entryLegsOf, isEcriture, stateCanAfford } from '../../../domain/policies/EntryLegsPolicy.js';
-import { requireActiveHamletId } from '../../../../../core/persistence/hamlet/hamletSession.js';
 
 /**
  * @typedef {object} RecordLedgerEntryResult
@@ -23,7 +22,9 @@ export class RecordLedgerEntry {
    * @param {import('../../ports/GameTimePort.js').GameTimePort} gameTimePort
    * @param {(hamletId: string) => Promise<number>} stateCashOf what the State's account holds in this hamlet right now, in centimes (read from the fold of the journal)
    */
-  constructor(journalWritePort, gameTimePort, stateCashOf) {
+  constructor(journalWritePort, gameTimePort, stateCashOf, requireActiveHamletId) {
+    if (typeof requireActiveHamletId !== 'function') throw new Error('[journal] RecordLedgerEntry needs requireActiveHamletId: a line belongs to a hamlet');
+    this.requireActiveHamletId = requireActiveHamletId;
     if (typeof stateCashOf !== 'function') throw new Error('[journal] RecordLedgerEntry needs stateCashOf: the State may not spend more than its Treasury holds');
     this.journalWritePort = journalWritePort;
     this.gameTimePort = gameTimePort;
@@ -86,13 +87,13 @@ export class RecordLedgerEntry {
 
     const timeInfo = this.gameTimePort.getTimeInfo(turn);
     const resolvedBusinessKey =
-      businessKey ?? buildLedgerBusinessKey(type, timeInfo, requireActiveHamletId());
+      businessKey ?? buildLedgerBusinessKey(type, timeInfo, this.requireActiveHamletId());
 
     // The State's Treasury is a floor: a payment of the State that its account at the central bank cannot cover is refused (its Treasury is read only for a payment).
     // A line already written is a duplicate whatever the Treasury holds now: idempotence first.
     if (accountBuildingId === null && isEcriture(type) && !(await this.journalWritePort.hasBusinessKey(resolvedBusinessKey))) {
       const change = cashChangeOfLegs(entryLegsOf({ type, amount, accountBuildingId, legs }).legs);
-      if (change < 0 && !stateCanAfford({ held: await this.stateCashOf(requireActiveHamletId()), change })) {
+      if (change < 0 && !stateCanAfford({ held: await this.stateCashOf(this.requireActiveHamletId()), change })) {
         return { recorded: false, skipped: true, reason: 'treasury_insufficient', businessKey: resolvedBusinessKey ?? undefined };
       }
     }

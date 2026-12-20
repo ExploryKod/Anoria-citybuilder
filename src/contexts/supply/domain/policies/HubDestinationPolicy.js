@@ -1,3 +1,4 @@
+import { compareIds } from '../../../../shared/ordering/compareIds.js';
 import { isOperational } from './OperationalGatePolicy.js';
 import { manhattanDistance } from './ResourceRangePolicy.js';
 import { getCategoriesForRole } from './ResourceRolePolicy.js';
@@ -47,6 +48,6 @@ export function rankHubDestinations({ hubs, category, from, excludeId = null, in
       Number(b.mode === 'fetch') - Number(a.mode === 'fetch') ||
       manhattanDistance(from, a.hub) - manhattanDistance(from, b.hub) ||
       b.room - a.room ||
-      a.hub.id.localeCompare(b.hub.id)
+      compareIds(a.hub.id, b.hub.id)
   );
 }

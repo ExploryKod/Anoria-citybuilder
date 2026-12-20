@@ -89,3 +89,13 @@ const startingHamlets = HAMLET_CATALOG.filter((hamlet) => hamlet.starting);
 if (startingHamlets.length !== 1) {
   throw new Error(`[hamletCatalog] exactly one hamlet must be starting, found ${startingHamlets.length}`);
 }
+
+/** Slug of the starting hamlet. */
+export const DEFAULT_HAMLET_SLUG = startingHamlets[0].slug;
+
+/** Whether a hamlet is the one being played, open to travel to, or still locked. */
+export const HAMLET_ACCESS = Object.freeze({
+  active: 'active',
+  unlocked: 'unlocked',
+  locked: 'locked',
+});

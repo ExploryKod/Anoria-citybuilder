@@ -1,6 +1,6 @@
 import { accountKeyOf } from '../../domain/policies/AccountKeyPolicy.js';
 import { aidEntriesOf, companyAidOf, sharesHeldIn } from '../../domain/policies/CompanyAidLedgerPolicy.js';
-import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
+import { roundQuotient, toShareUnits } from '../../../../shared/money/fixedPoint.js';
 
 /**
  * Application service — the city sells shares it holds in a company to a private holder, the property company (the only one with money of its own besides the companies):
@@ -34,10 +34,10 @@ export class SellCityStake {
     const buyer = await this.deps.getBuyer();
     if (!buyer) return { sold: false, reason: 'no_buyer' };
     // At what they cost the city: its capital as a shareholder over the shares it bought, so a sale moves no profit or loss into the books.
-    const centimes = Math.round((aid.shareholderCapital / aid.shareholderShares) * shares);
+    const centimes = roundQuotient([aid.shareholderCapital, toShareUnits(shares)], [toShareUnits(aid.shareholderShares)]);
     if ((await this.deps.cashOf(buyer.id, buyer.businessAccount)) * 100 < centimes) return { sold: false, reason: 'buyer_insufficient_funds', amount: centimes / 100 };
 
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const common = {
       turn: time,
       amount: centimes / 100,

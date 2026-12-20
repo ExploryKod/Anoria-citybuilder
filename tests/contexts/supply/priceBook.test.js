@@ -1,8 +1,9 @@
 import { describe, test, expect } from '@jest/globals';
 import { PriceBook } from '../../../src/contexts/supply/application/services/PriceBook.js';
 import { MARGIN_BY_STAGE, unitPriceAtStage } from '../../../src/shared/resource-catalog/ValueChainCatalog.js';
-import { unsoldRiskDiscount } from '../../../src/shared/resource-catalog/ResourceCategoryCatalog.js';
+import { getGoodCategories, unsoldRiskDiscount } from '../../../src/shared/resource-catalog/ResourceCategoryCatalog.js';
 import { shelfLifeMonthsAt } from '../../../src/contexts/supply/domain/policies/ResourceRolePolicy.js';
+import { scaleEuros } from '../../../src/shared/money/fixedPoint.js';
 
 // The chain prices what it sells on what it cost: a warehouse and a market on the deliveries they received, a producer on its month's cost.
 const warehouse = { id: 'warehouse-1', type: 'Warehouse' };
@@ -11,10 +12,10 @@ const farm = { id: 'farm-1', type: 'Farm-Wheat' };
 const period = { year: 1, monthIndex: 4 };
 
 // What a seller keeps of its price once it carries the risk of its stock going bad unsold.
-const afterRisk = (seller, category, price) => price * (1 - unsoldRiskDiscount(shelfLifeMonthsAt(seller.type, category)));
+const afterRisk = (seller, category, price) => scaleEuros(price, 1 - unsoldRiskDiscount(shelfLifeMonthsAt(seller.type, category)));
 
 const costing = { wageRateOf: () => 8, maintenanceCostOf: () => 2, employerContributionRate: 0 };
-const bookWith = (inflows, producerCosting = costing) => new PriceBook({ sumInflowCosts: async () => inflows, loadProducerCosting: async () => producerCosting, loadScarcity: async () => new Map() });
+const bookWith = (inflows, producerCosting = costing) => new PriceBook({ sumInflowCosts: async () => inflows, loadProducerCosting: async () => producerCosting, loadScarcity: async () => new Map(getGoodCategories().map((category) => [category, 1])) });
 const ready = async (inflows, producerCosting) => {
   const book = bookWith(inflows, producerCosting);
   await book.ensure(period);

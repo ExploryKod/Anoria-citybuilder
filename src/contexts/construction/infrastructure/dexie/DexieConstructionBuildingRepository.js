@@ -1,6 +1,8 @@
 import db from '../../../../core/persistence/dexie/db.js';
 import { SOLIDITY_MAX } from '../../../../shared/solidity/SolidityCatalog.js';
 import { kindHasSolidity, solidityOf } from '../../../../shared/solidity/SolidityPolicy.js';
+import { BUILDING_KIND_HOUSE } from '../../../../shared/building-identity/BuildingKind.js';
+import { BUILT_HOUSE_LEVEL, houseLevelOf } from '../../../../shared/building-identity/houseLevel.js';
 import { refuseResidentsField } from '../../../../core/persistence/dexie/residentsProjection.js';
 import {
   isActiveHamletRow,
@@ -107,6 +109,8 @@ export class DexieConstructionBuildingRepository {
       });
       // A building that has a solidity bar is built with it full (a road or the nature has none); one given a bar keeps it, checked.
       if (kindHasSolidity(record.kind)) record = { ...record, solidity: record.solidity === undefined ? SOLIDITY_MAX : solidityOf(record) };
+      // A house is built at its first level; one given a level keeps it, checked.
+      if (record.kind === BUILDING_KIND_HOUSE) record = { ...record, level: record.level === undefined ? BUILT_HOUSE_LEVEL : houseLevelOf(record) };
     } catch (err) {
       return { success: false, error: err.message, reason: 'database_error' };
     }

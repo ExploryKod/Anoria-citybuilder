@@ -1,4 +1,5 @@
 import { describe, test, expect, beforeEach } from '@jest/globals';
+import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { SettleStateArrears } from '../../../src/contexts/accounting/application/services/SettleStateArrears.js';
 import { stateArrearsOf } from '../../../src/contexts/accounting/domain/policies/StateArrearsPolicy.js';
 import { useHamletForTests } from '../../../src/core/persistence/hamlet/hamletSession.js';
@@ -19,6 +20,7 @@ describe('the State pays its arrears when its Treasury allows, the households fi
     ];
     const written = [];
     const settle = (cash) => new SettleStateArrears({
+      requireActiveHamletId,
       getTimeInfo: timeOf,
       getJournalEntries: async () => journal,
       stateCash: async () => cash,

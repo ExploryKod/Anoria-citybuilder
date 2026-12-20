@@ -1,5 +1,6 @@
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { getResourceRoles } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
 
 /**
  * The units a producer makes in a month at full staffing, from what its catalog entry declares: a harvest spread over the year, a quantity made
@@ -61,5 +62,5 @@ export function standardUnitCostOf({ buildingType, category, wageRateOf, mainten
   // A worker costs the gross wage and the employer's contribution on it.
   const labour = employment.workerNeed * wageRateOf(employment.requiredSkill, employment.requiredSkillLevel ?? 1) * (1 + employerContributionRate);
   const inputs = monthlyInputsOf(entry).reduce((sum, input) => sum + input.amount * inputPriceOf(input.category), 0);
-  return (labour + maintenanceCostOf(buildingType) + inputs) / units;
+  return roundToCentime((labour + maintenanceCostOf(buildingType) + inputs) / units);
 }

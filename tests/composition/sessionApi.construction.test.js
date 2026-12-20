@@ -97,7 +97,6 @@ describe('sessionApi construction (Barre 1)', () => {
       removeBuildingRecord: async () => {},
       bindSceneBuildingGrid: () => {},
       listSceneBuildingTypes: () => [],
-      ensureBuildingEmployeesSchema: async () => {},
     };
 
     const api = createConstructionSessionApi(construction);
@@ -155,7 +154,6 @@ describe('sessionApi accounting (Barre 3)', () => {
       removeBuildingRecord: async () => {},
       bindSceneBuildingGrid: () => {},
       listSceneBuildingTypes: () => [],
-      ensureBuildingEmployeesSchema: async () => {},
     };
 
     const sessionApi = assembleSessionApi({ construction, accounting, cityAssets });

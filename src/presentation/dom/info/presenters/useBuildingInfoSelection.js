@@ -14,6 +14,7 @@ import { isEditorMode } from '../../../../shared/gameplay/gameMode.js';
 import { propRecordSpec } from '../../../../shared/editor-catalog/naturePropCatalog.js';
 import { houseEnterprises } from '../../../../shared/population/workforceQueries.js';
 import { TimeManager } from '../../../../shared/time/TimeManager.js';
+import { staffFigureOf } from '../../../../shared/building-catalog/staffingFigures.js';
 import { supplyTimeContextAhead } from '../../../../composition/supplyTimeLabels.js';
 import { buildingsObjects } from '../../../../shared/building-catalog/index.js';
 import { infoObjectOverlay } from '../../shell/nodes.js';
@@ -253,7 +254,7 @@ export async function useBuildingInfoSelection(selectedObject, ctx) {
 
     // Only an understaffed workplace needs the city's employment: it tells who could staff it
     const employees = buildingRow?.employees;
-    const isUnderstaffed = (employees?.worker_need ?? 0) > (employees?.worker ?? 0);
+    const isUnderstaffed = Boolean(buildingRow) && staffFigureOf(buildingRow, 'worker_need') > staffFigureOf(buildingRow, 'worker');
     let employmentSummary = null;
     if (isUnderstaffed) {
       try {

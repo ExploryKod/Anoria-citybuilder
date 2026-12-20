@@ -10,6 +10,8 @@ import {
   instanceIdFromHouseRow,
 } from '../../../../shared/building-identity/index.js';
 import { depositKindsOf } from '../../../../shared/building-catalog/depositQueries.js';
+import { staffFigureOf } from '../../../../shared/building-catalog/staffingFigures.js';
+import { levelOfRow } from '../../../../shared/building-identity/houseLevel.js';
 import {
   hasResourceRole,
   getAllCategoriesForRole,
@@ -111,10 +113,10 @@ export class DexieSupplyBuildingRepository {
   #absentOf(workplace) {
     const employees = workplace.employees || {};
     const absent = Object.values(employees.absentSources ?? {}).reduce((sum, count) => sum + count, 0);
-    return Math.min(employees.worker ?? 0, absent);
+    return Math.min(staffFigureOf(workplace, 'worker'), absent);
   }
 
-  /** The staff that actually works: the workers assigned, less those who are sick. Passed as `absent`. */
+  /** The staff that actually works:the workers assigned, less those who are sick. Passed as `absent`. */
   #toSnapshot(house, absent) {
     if (!Number.isInteger(absent)) throw new Error(`[absenteeism] the snapshot of ${instanceIdFromHouseRow(house)} needs its absent workers`);
     const employees = house.employees || {};
@@ -132,15 +134,15 @@ export class DexieSupplyBuildingRepository {
       stocks: house.stocks || {},
       // The catalog is the only source of a stock ceiling — a stored row value never overrides it.
       maxStock: getMaxStockForBuilding(type),
-      worker: (employees.worker ?? 0) - absent,
+      worker: staffFigureOf(house, 'worker') - absent,
       // Of the workers assigned, those who are sick: the info panel says so (the snapshot's `worker` is already without them).
       absentWorkers: absent,
-      workerNeed: employees.worker_need ?? 0,
+      workerNeed: staffFigureOf(house, 'worker_need'),
       lastProductionYear: house.lastProductionYear ?? null,
       lastConsumptionMonth: house.lastConsumptionMonth ?? null,
       lastConsumption: house.lastConsumption ?? null,
       pop: residentsCountOf(house),
-      level: house.level ?? 1,
+      level: levelOfRow(house),
       supplyHubId: house.supplyHubId ?? null,
       linkedDistributors: house.linkedDistributors ?? [],
     });

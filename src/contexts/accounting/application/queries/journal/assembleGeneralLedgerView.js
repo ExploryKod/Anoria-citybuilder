@@ -1,7 +1,7 @@
 import {
   buildMonthlyFinancialSummary,
   buildYearlyFinancialSummary,
-} from '../../../infrastructure/adapters/persistence/dexie/journalAggregations.js';
+} from '../../../domain/policies/journalAggregations.js';
 import {
   filterLedgerEntriesByTypes,
   orderGeneralLedgerEntries,

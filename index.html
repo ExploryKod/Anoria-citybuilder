@@ -15,6 +15,8 @@
 <body class="site-home" data-app-version="{{APP_VERSION}}">
     <main class="site-page site-center-page">
         <div class="site-home-panel">
+            <div class="site-home-bar" id="site-home-bar" aria-live="polite"></div>
+
             <header class="site-menu-title">
                 <h1>Urbanicompta</h1>
                 <p>Apprendre en jouant</p>
@@ -33,7 +35,7 @@
                 <a class="site-btn" href="/editor">
                     Éditeur
                 </a>
-                <button type="button" class="site-btn" disabled title="Bientôt disponible">
+                <button type="button" class="site-btn" id="site-load-btn" disabled>
                     Charger une partie
                 </button>
                 <button type="button" class="site-btn site-btn--beta" disabled title="Bêta — bientôt disponible">

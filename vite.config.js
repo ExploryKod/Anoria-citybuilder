@@ -26,7 +26,15 @@ export default defineConfig(({ mode }) => {
   // Unset = Vite's default. Set = strict: a busy port fails instead of silently moving to another one.
   const devPort = loadEnv(mode, __dirname, 'VITE_').VITE_DEV_PORT
   return {
-  server: devPort ? { port: Number(devPort), strictPort: true } : {},
+  server: {
+    ...(devPort ? { port: Number(devPort), strictPort: true } : {}),
+    // The Rust server (on this machine, or the VPS behind the tunnel of deploy/server.sh), reached from the game's own address: the saved
+    // games over HTTP, the server-computed days over a WebSocket.
+    proxy: {
+      '/anoria-ws': { target: 'ws://127.0.0.1:3000', ws: true, rewrite: () => '/ws' },
+      '/anoria-api': { target: 'http://127.0.0.1:3000', rewrite: (path) => path.replace(/^\/anoria-api/, '/api') },
+    },
+  },
 
   base: '/',
 

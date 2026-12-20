@@ -4,6 +4,7 @@
  */
 
 import { describe, test, expect } from '@jest/globals';
+import { requireActiveHamletId } from '../../src/core/persistence/hamlet/hamletSession.js';
 import { loadPrefab } from '../../src/shared/prefabs/prefabCatalog.js';
 import { canonicalizeHouseRecord } from '../../src/shared/building-identity/index.js';
 import { createCitizen } from '../../src/shared/citizens/Citizen.js';
@@ -57,6 +58,7 @@ describe('prefab anoria-tour-107 — its money centralises at the first month\'s
     const bank = prefab.city.buildings.find((building) => building.type === 'Bank');
     const centralBankId = centralBankAccountOf(prefab.hamletId);
     const refinancing = new BankRefinancing({
+      requireActiveHamletId,
       getTimeInfo: () => FIRST_CLOSE,
       findBankBuildingId: async () => bank.instanceId,
       findCentralBankId: async () => centralBankId,

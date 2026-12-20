@@ -1,5 +1,6 @@
 import { buildingCatalog } from './buildingCatalog.js';
 import { getResourceRoles } from './resourceRoleQueries.js';
+import { compareIds } from '../ordering/compareIds.js';
 
 /**
  * Who draws a good from a hub. A "client" is a building TYPE here (never one building at given coordinates):
@@ -155,7 +156,7 @@ export function resolveInstanceClientPriorities({ producerType, candidates, save
     .sort((a, b) => {
       const rankA = declaredRank.get(a.type) ?? declaredRank.size;
       const rankB = declaredRank.get(b.type) ?? declaredRank.size;
-      return rankA - rankB || a.type.localeCompare(b.type) || a.id.localeCompare(b.id);
+      return rankA - rankB || compareIds(a.type, b.type) || compareIds(a.id, b.id);
     })
     .map((candidate) => candidate.id);
 

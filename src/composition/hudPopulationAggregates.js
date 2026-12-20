@@ -15,6 +15,8 @@ import { isResidentialHouseType } from '../contexts/housing/domain/policies/Hous
 import { normalizeResidentialType } from '../contexts/housing/domain/HouseTypeCatalog.js';
 import { instanceIdFromHouseRow } from '../shared/building-identity/index.js';
 import { residentsCountOf } from '../shared/population/residentsCount.js';
+import { staffFigureOf } from '../shared/building-catalog/staffingFigures.js';
+import { levelOfRow } from '../shared/building-identity/houseLevel.js';
 import {
   allSocialGroups,
   groupsForSkill,
@@ -149,7 +151,7 @@ function toHousingSnapshot(row) {
     y: row.y ?? null,
     roadCount: row.roads ?? 0,
     pop: residentsCountOf(row),
-    level: row.level ?? 1,
+    level: levelOfRow(row),
     lastPopulationGrowthMonth: row.lastPopulationGrowthMonth ?? null,
     lastFamineDeathMonth: row.lastFamineDeathMonth ?? null,
     lastConsumption: row.lastConsumption ?? null,
@@ -172,9 +174,9 @@ function toEmploymentSnapshot(row) {
     y: row.y ?? null,
     roadCount: row.roads ?? 0,
     pop: residentsCountOf(row),
-    level: row.level ?? 1,
-    worker: employees.worker ?? 0,
-    workerNeed: employees.worker_need ?? 0,
+    level: levelOfRow(row),
+    worker: staffFigureOf(row, 'worker'),
+    workerNeed: staffFigureOf(row, 'worker_need'),
     sector: employees.sector ?? 0,
     workerSources: employees.workerSources ?? {},
   });

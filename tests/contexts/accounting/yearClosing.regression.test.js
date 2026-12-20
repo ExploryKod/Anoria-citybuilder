@@ -7,6 +7,7 @@ import sessionJournalStore, { resetSessionLedgerBufferForTests } from '../../../
 import { getTreasurySnapshot, resetAccountingContextForTests } from '../../../src/composition/accountingOps.js';
 import { getOrCreateAccountingContext } from '../../../src/composition/createAccountingContext.js';
 import { useGameTurnForTests } from '../../../src/composition/sessionRuntime.js';
+import { postedStockOf } from '../../../src/contexts/accounting/domain/policies/MonthClosingPolicy.js';
 import { depositBalanceOf, depositInterestsOf } from '../../../src/contexts/accounting/domain/policies/DepositBalancePolicy.js';
 
 describe('year closing — a purge keeps the treasury, the sub-totals and the open loans', () => {
@@ -64,6 +65,21 @@ describe('year closing — a purge keeps the treasury, the sub-totals and the op
 
     expect((await getTreasurySnapshot()).funds).toBe(cityBefore);
     expect(await accounting.getBuildingAccountBalance('farm')).toBe(farmBefore);
+  });
+
+  // Regression: the closing did not read the stock carried by the à-nouveaux, so after a purge the whole stock was posted a second time.
+  test('a purge keeps what the books already carry of a stock', async () => {
+    resetSessionLedgerBufferForTests();
+    resetAccountingContextForTests();
+    getOrCreateAccountingContext({});
+
+    await sessionJournalStore.addJournalEntry(3, 'od_stock_up_merchandise', 250, 'stock', null, { accountBuildingId: 'market' });
+    await sessionJournalStore.addJournalEntry(8 * 12, 'payroll_tax', 100, 'impôt');
+    useGameTurnForTests(8 * 12);
+
+    await sessionJournalStore.cleanupOldJournalYears(5);
+
+    expect(postedStockOf(await sessionJournalStore.getJournalEntries(), 'market', null)).toBe(25000);
   });
 
   // Regression: the purge folded the deposit lines into the house's à-nouveaux, which keeps 275 but not the bank, so the savings vanished.

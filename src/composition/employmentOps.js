@@ -69,14 +69,6 @@ export async function getCityEmploymentSummary() {
   return getOrCreateEmploymentContext().getCityEmploymentSummary();
 }
 
-/**
- * @param {string} instanceId
- * @param {string} buildingType
- */
-export async function ensureBuildingEmployeesSchema(instanceId, buildingType) {
-  return getOrCreateConstructionContext().ensureBuildingEmployeesSchema(instanceId, buildingType);
-}
-
 export {
   getDefaultEmployees,
   calculateSalary,

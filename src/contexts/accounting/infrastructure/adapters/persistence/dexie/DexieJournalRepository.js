@@ -7,7 +7,7 @@ import {
   filterCityAccountEntries,
   filterJournalEntriesByHamlet,
   filterAndSortJournalEntries,
-} from './journalAggregations.js';
+} from '../../../../domain/policies/journalAggregations.js';
 
 /**
  * Accounting BC — direct Dexie access to `db.journal` (read path).

@@ -11,6 +11,9 @@ export const CLIMATE_PHASES = Object.freeze({
   disastrous: Object.freeze({ label: 'Année désastreuse', center: 0.55, spread: 0.08, next: Object.freeze({ normal: 0.3, plentiful: 0, poor: 0.5, disastrous: 0.2 }) }),
 });
 
+/** The order the next year's phase is drawn in: the chances of a row are added up in this order (a list, so that every reader of the catalog keeps it). */
+export const CLIMATE_DRAW_ORDER = Object.freeze(['normal', 'plentiful', 'poor', 'disastrous']);
+
 /** The phase the game starts in: an ordinary year. */
 export const FIRST_CLIMATE_PHASE = 'normal';
 

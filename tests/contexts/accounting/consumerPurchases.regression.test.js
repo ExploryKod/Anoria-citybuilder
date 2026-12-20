@@ -4,6 +4,7 @@
  * seller never received what the house paid, nor the city the VAT.
  */
 import { describe, test, expect } from '@jest/globals';
+import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { RecordConsumerPurchases } from '../../../src/contexts/accounting/application/services/RecordConsumerPurchases.js';
 import { TEST_HAMLET_ID } from '../../helpers/testHamlet.js';
 import { unpairedFlowsOf } from '../../../src/contexts/accounting/domain/policies/TransactionLinkPolicy.js';
@@ -23,7 +24,7 @@ function journalThatRefusesDuplicates() {
 }
 
 const delivery = (journal) =>
-  new RecordConsumerPurchases({ getVatRates: async () => ({ wheat: 10 }), recordLedgerEntry: journal.recordLedgerEntry }).execute({
+  new RecordConsumerPurchases({ requireActiveHamletId,getVatRates: async () => ({ wheat: 10 }), recordLedgerEntry: journal.recordLedgerEntry }).execute({
     turn: 70,
     timeInfo: { month: 'Mars', year: 1 },
     distributorId: 'stall',

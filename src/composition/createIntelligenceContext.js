@@ -12,6 +12,7 @@ import { ListArchivedNews } from '../contexts/intelligence/application/queries/L
 import { getOrCreateHousingContext } from './createHousingContext.js';
 import { getOrCreateEmploymentContext } from './createEmploymentContext.js';
 import { getOrCreateAccountingContext } from './createAccountingContext.js';
+import { requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
 
 /**
  * Composition root — Intelligence bounded context.
@@ -76,8 +77,8 @@ export function createIntelligenceContext({
   const payForNewsItemCmd = new PayForNewsItem(repository, {
     settleContribution: resolveSettle,
   });
-  const announceMilestoneCmd = new AnnounceMilestone(repository);
-  const announceGuidanceCmd = new AnnounceGuidance(repository);
+  const announceMilestoneCmd = new AnnounceMilestone(repository, requireActiveHamletId);
+  const announceGuidanceCmd = new AnnounceGuidance(repository, requireActiveHamletId);
   const archiveNewsItemCmd = new ArchiveNewsItem(repository);
   const deleteNewsItemCmd = new DeleteNewsItem(repository);
   const hideNewsItemCmd = new HideNewsItem(repository);

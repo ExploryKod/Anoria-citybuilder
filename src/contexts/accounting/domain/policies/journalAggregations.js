@@ -4,11 +4,11 @@
  */
 
 
-import { expandYearClosings } from '../../../../domain/policies/YearClosingPolicy.js';
+import { expandYearClosings } from './YearClosingPolicy.js';
 import {
   isInformativeJournalType,
   isJournalEntryIncomeForMonthlySummary,
-} from '../../../../domain/policies/JournalEntryClassificationPolicy.js';
+} from './JournalEntryClassificationPolicy.js';
 
 export { isInformativeJournalType, isJournalEntryIncomeForMonthlySummary };
 

@@ -1,5 +1,4 @@
 import { createNewsItem } from '../../domain/NewsItem.js';
-import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 
 /**
  * A dépêche that guides the player, written by another context (the tutorial's steps are Gameplay's): Intelligence files the text it is given and
@@ -10,8 +9,9 @@ export class AnnounceGuidance {
   /**
    * @param {import('../ports/NewsItemRepository.js').NewsItemRepository} newsItemRepository
    */
-  constructor(newsItemRepository) {
+  constructor(newsItemRepository, requireActiveHamletId) {
     this.repository = newsItemRepository;
+    this.requireActiveHamletId = requireActiveHamletId;
   }
 
   /**
@@ -20,7 +20,7 @@ export class AnnounceGuidance {
    * @returns {Promise<boolean>}
    */
   async wasAnnounced(guidanceId) {
-    return (await this.repository.getById(`${guidanceId}:${requireActiveHamletId()}`)) !== null;
+    return (await this.repository.getById(`${guidanceId}:${this.requireActiveHamletId()}`)) !== null;
   }
 
   /**
@@ -29,7 +29,7 @@ export class AnnounceGuidance {
    * @returns {Promise<boolean>}
    */
   async wasRead(guidanceId) {
-    const item = await this.repository.getById(`${guidanceId}:${requireActiveHamletId()}`);
+    const item = await this.repository.getById(`${guidanceId}:${this.requireActiveHamletId()}`);
     return item?.lifecycle === 'archived';
   }
 
@@ -52,7 +52,7 @@ export class AnnounceGuidance {
    * @returns {Promise<import('../../domain/NewsItem.js').NewsItem | null>} the dépêche, or null when it was already announced
    */
   async execute({ guidanceId, categoryId, turn, title, body, teaser, action = null, illustrations = [], image = null, legend = [], choices = [], next = null, blocking = false }) {
-    const id = `${guidanceId}:${requireActiveHamletId()}`;
+    const id = `${guidanceId}:${this.requireActiveHamletId()}`;
     if (await this.repository.getById(id)) {
       return null;
     }

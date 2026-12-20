@@ -1,14 +1,13 @@
-import { BrowserJournalPdfExporter } from '../../../infrastructure/adapters/browser/BrowserJournalPdfExporter.js';
-
 /**
  * Export journal data as PDF blob (browser/jsPDF).
  */
 export class ExportJournalPdf {
   /**
    * @param {import('../../ports/JournalRepository.js').JournalRepository} journalRepository
-   * @param {import('../../../infrastructure/adapters/browser/BrowserJournalPdfExporter.js').BrowserJournalPdfExporter} [pdfExporter]
+   * @param {{ export: (journal: { entries: object[], yearlySummary: object[] }) => Promise<Blob> | Blob }} pdfExporter
    */
-  constructor(journalRepository, pdfExporter = new BrowserJournalPdfExporter()) {
+  constructor(journalRepository, pdfExporter) {
+    if (!pdfExporter) throw new Error('[journal] the PDF export needs its exporter');
     this.journalRepository = journalRepository;
     this.pdfExporter = pdfExporter;
   }

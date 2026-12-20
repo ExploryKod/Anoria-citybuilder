@@ -3,6 +3,8 @@
  */
 
 import { getOrCreateAccountingContext } from './createAccountingContext.js';
+import { getOrCreateSupplyContext } from './createSupplyContext.js';
+import { isHouseBuildingType } from '../contexts/gameplay/domain/policies/RandomEventPolicy.js';
 import { getSessionGameTime } from './sessionRuntime.js';
 import { getBuildingDefinition } from '../shared/building-catalog/buildingCatalog.js';
 import { isRoadType } from '../shared/building-catalog/roadQueries.js';
@@ -24,6 +26,8 @@ export const isConfirmedBeforeDemolition = hasBooks;
 export async function liquidateDemolishedBuilding({ instanceId, buildingType }) {
   if (!hasBooks(buildingType)) return;
   await getOrCreateAccountingContext().liquidateDemolishedBuilding({ buildingId: instanceId, turn: getSessionGameTime() });
+  // The deals a merchant house made and that still wait in the warehouses leave with it (DiscardMerchantDeals.js).
+  if (isHouseBuildingType(buildingType)) await getOrCreateSupplyContext().discardMerchantDeals({ houseId: instanceId });
 }
 
 /**
@@ -32,8 +36,10 @@ export async function liquidateDemolishedBuilding({ instanceId, buildingType }) 
  * @returns {ReturnType<import('../contexts/accounting/application/services/LiquidateDemolishedBuilding.js').LiquidateDemolishedBuilding['preview']>}
  */
 export async function previewDemolitionLiquidation({ instanceId, buildingType }) {
-  if (!hasBooks(buildingType)) return { abandoned: [], accounts: [] };
-  return getOrCreateAccountingContext().previewDemolitionLiquidation({ buildingId: instanceId, turn: getSessionGameTime() });
+  if (!hasBooks(buildingType)) return { abandoned: [], accounts: [], savingsReturned: 0, dealsLost: 0 };
+  const books = await getOrCreateAccountingContext().previewDemolitionLiquidation({ buildingId: instanceId, turn: getSessionGameTime() });
+  const dealsLost = isHouseBuildingType(buildingType) ? await getOrCreateSupplyContext().countMerchantDeals({ houseId: instanceId }) : 0;
+  return { ...books, dealsLost };
 }
 
 /**

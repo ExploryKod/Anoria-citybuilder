@@ -12,6 +12,8 @@
  * The interest paid abroad is not here: it belongs to the economy (HamletEconomyPolicy.externalInterestOf), over twelve months, and the commentary quotes it.
  */
 
+import { roundToCentime as cents } from '../../../../shared/money/roundToCentime.js';
+
 /** The kind of a trade line, by the prefix of its type. The most specific prefix first: `customs_import_` and `import_` do not overlap, but the order is stated. */
 const TRADE_LINE_PREFIXES = Object.freeze([
   Object.freeze({ kind: 'customsImport', prefix: 'customs_import_' }),
@@ -30,8 +32,6 @@ export function tradeKindOf(type) {
   const found = TRADE_LINE_PREFIXES.find(({ prefix }) => type.startsWith(prefix));
   return found ? { kind: found.kind, good: type.slice(found.prefix.length) } : null;
 }
-
-const cents = (amount) => Math.round(amount * 100) / 100;
 
 /** @returns {object} an empty bucket (a month, or a year being summed) */
 function emptyBucket() {

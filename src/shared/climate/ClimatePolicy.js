@@ -1,4 +1,4 @@
-import { CLIMATE_PHASES } from './ClimateCatalog.js';
+import { CLIMATE_DRAW_ORDER, CLIMATE_PHASES } from './ClimateCatalog.js';
 import { getClimateSensitivity, hasResourceCategoryPresentation } from '../resource-catalog/ResourceCategoryCatalog.js';
 
 /**
@@ -15,15 +15,15 @@ export function drawClimateYear({ previousPhase, random }) {
   if (!(pick >= 0 && pick < 1)) throw new Error(`[climate] random() returned ${pick}, expected a number in [0, 1)`);
   let acc = 0;
   let phase = null;
-  for (const [candidate, chance] of Object.entries(previous.next)) {
-    acc += chance;
+  for (const candidate of CLIMATE_DRAW_ORDER) {
+    acc += previous.next[candidate];
     if (pick < acc) {
       phase = candidate;
       break;
     }
   }
   // Rounding of the chances may leave the last sliver of [0, 1) unassigned: it falls to the last phase of the row.
-  phase ??= Object.keys(previous.next).at(-1);
+  phase ??= CLIMATE_DRAW_ORDER.at(-1);
   const { center, spread } = CLIMATE_PHASES[phase];
   const swing = (random() * 2 - 1) * spread;
   return { phase, harvestFactor: Math.round((center + swing) * 1000) / 1000 };

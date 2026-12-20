@@ -1,4 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
+import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { CollectCitizenTaxes } from '../../../src/contexts/accounting/application/services/game/CollectCitizenTaxes.js';
 
 // Regression: the citizen tax must be visible on each taxed house's own account (citizen_tax_paid, accountKind
@@ -9,6 +10,7 @@ describe('CollectCitizenTaxes — one citizen_tax_paid line per taxed house, alo
     const cityLines = [];
     const houseLines = [];
     const service = new CollectCitizenTaxes({
+      requireActiveHamletId,
       getTreasurySnapshot: { execute: async () => ({ turn: 320, lastTaxYear }) },
       recordCitizenTaxIncome: {
         execute: async (params) => {
@@ -78,6 +80,7 @@ describe('CollectCitizenTaxes — one citizen_tax_paid line per taxed house, alo
     const cityLines = [];
     const houseLines = [];
     const service = new CollectCitizenTaxes({
+      requireActiveHamletId,
       getTreasurySnapshot: { execute: async () => ({ turn: 10, lastTaxYear: -1 }) },
       recordCitizenTaxIncome: { execute: async (p) => { cityLines.push(p); return { recorded: true, skipped: false }; } },
       recordLedgerEntry: { execute: async (p) => { houseLines.push(p); return { recorded: true, skipped: false }; } },

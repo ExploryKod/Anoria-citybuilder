@@ -1,4 +1,7 @@
 import { describe, test, expect } from '@jest/globals';
+import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
+import { SettleBankDepositInterest } from '../../../src/contexts/accounting/application/services/SettleBankDepositInterest.js';
+import { depositBalanceOf, depositInterestsOf } from '../../../src/contexts/accounting/domain/policies/DepositBalancePolicy.js';
 import { SettleProducerCharges } from '../../../src/contexts/accounting/application/services/SettleProducerCharges.js';
 import { LiquidateDemolishedBuilding } from '../../../src/contexts/accounting/application/services/LiquidateDemolishedBuilding.js';
 import { BulldozeBuildingAtTile } from '../../../src/contexts/construction/application/services/BulldozeBuildingAtTile.js';
@@ -13,6 +16,7 @@ const HOUSE = 'House-Blue';
 // The month of a farm whose workers live in `house`. `buildings` is what stands that month; `pairs`, `serviceFlows` and `spoilage` are what the supply says moved in the month.
 function settleMonth(journal, { monthIndex, cash, buildings, pairs = [], serviceFlows = [], spoilage = [] }) {
   const service = new SettleProducerCharges({
+    requireActiveHamletId,
     borrowFromBank: async () => 0, // no bank: nothing is lent
     getTimeInfo: () => ({ year: 1, monthIndex, month: `Mois ${monthIndex}` }),
     listBuildings: async () => buildings,
@@ -50,10 +54,11 @@ function settleMonth(journal, { monthIndex, cash, buildings, pairs = [], service
  * @param {Array<object>} journal
  * @param {{ cash?: number, stock?: number, standing?: string[] }} [facts] `stock`: what the farm's stock is worth now, in euros
  */
-function liquidatorOf(journal, { cash = 0, stock = 0, standing = ['farm', 'house'] } = {}) {
+function liquidatorOf(journal, { cash = 0, stock = 0, standing = ['farm', 'house'], bank = null } = {}) {
   const accounts = { farm: [{ accountKind: null, stockNature: 'production' }], house: [] };
-  const types = { farm: FARM, house: HOUSE };
+  const types = { farm: FARM, house: HOUSE, bank: 'Bank' };
   return new LiquidateDemolishedBuilding({
+    requireActiveHamletId,
     getJournalEntries: async () => journal,
     recordLedgerEntry: async (line) => {
       journal.push({ ...line, year: 1, month: 5 });
@@ -66,9 +71,9 @@ function liquidatorOf(journal, { cash = 0, stock = 0, standing = ['farm', 'house
     cashOf: async () => cash,
     valueStock: async () => [{ value: stock }],
     getOwner: async () => null,
-    // No bank in these cases: no credit, no depositor, no refinancing.
+    // The bank's own books are not exercised here (`bank` only names where the house saves): no credit, no refinancing.
     getLegsFold: async () => ({ totalsByAccount: () => new Map() }),
-    findBankBuildingId: async () => null,
+    findBankBuildingId: async () => bank,
     findCentralBankId: async () => 'central-bank:h',
     bankBooks: {
       liveReservesOf: async () => { throw new Error('no bank in these cases'); },
@@ -131,6 +136,32 @@ describe('a demolished building leaves no debt that can never be paid', () => {
     })).resolves.not.toThrow();
     expect(journal.some((line) => [line.accountBuildingId, line.counterpartyBuildingId, line.buildingInstanceId].some((id) => id?.startsWith('gone')))).toBe(false);
     expect(journal.some((line) => line.type === 'maintenance' && line.accountBuildingId === 'farm')).toBe(true);
+  });
+});
+
+// Regression: a demolished house kept its account at the bank, and the year's interest then failed the month's settlement on a building that was gone.
+describe('a demolished house closes its savings', () => {
+  test('the bank gives the savings back, and the year\'s interest is settled without the house', async () => {
+    const journal = [{ type: 'deposit', amount: 1200, year: 1, month: 1, accountBuildingId: 'house', counterpartyBuildingId: 'bank' }];
+    const liquidator = liquidatorOf(journal, { bank: 'bank', standing: ['house', 'bank'] });
+    expect((await liquidator.preview({ buildingId: 'house', turn: 4 })).savingsReturned).toBe(1200);
+    await liquidator.execute({ buildingId: 'house', turn: 4 });
+    expect(amountOf(journal, 'withdrawal')).toBe(1200);
+    expect(amountOf(journal, 'withdrawal_paid')).toBe(1200);
+    expect(depositBalanceOf(journal, 'house', 'bank')).toBe(0);
+
+    const written = journal.length;
+    const settle = new SettleBankDepositInterest({
+      getTimeInfo: () => ({ year: 1, monthIndex: 11 }),
+      listBuildings: async () => [{ id: 'bank', type: 'Bank' }],
+      listDepositInterests: async (year, annualRate) => depositInterestsOf(journal, { year, annualRate }),
+      getDepositBalance: async (houseId, bankId) => depositBalanceOf(journal, houseId, bankId),
+      getDepositInterestRate: async () => 0.12,
+      getBuildingDisplayName: (type) => type,
+      recordLedgerEntry: async () => { throw new Error('nothing is owed to a closed account'); },
+    });
+    await settle.execute({ deliveredTime: 11 });
+    expect(journal.length).toBe(written);
   });
 });
 

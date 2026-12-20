@@ -2,7 +2,7 @@ import { describe, test, expect } from '@jest/globals';
 import { SettleProducerCharges } from '../../../src/contexts/accounting/application/services/SettleProducerCharges.js';
 import { RecordLedgerEntry } from '../../../src/contexts/accounting/application/commands/journal/RecordLedgerEntry.js';
 import { cashChangeOfLegs, entryLegsOf, stateCanAfford } from '../../../src/contexts/accounting/domain/policies/EntryLegsPolicy.js';
-import { useHamletForTests } from '../../../src/core/persistence/hamlet/hamletSession.js';
+import { requireActiveHamletId, useHamletForTests } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { companyYearReaderOf } from '../../helpers/companyYearReader.js';
 
 // The State may not spend more than its account at its central bank holds (docs/gameplay/PLAN_BANK_MONEY.md). The month's settlement must not freeze when the Treasury
@@ -30,7 +30,7 @@ describe('RecordLedgerEntry — the State\'s Treasury is a floor', () => {
       },
     };
     const time = { getTimeInfo: () => ({ year: 1, monthIndex: 0 }) };
-    return { service: new RecordLedgerEntry(port, time, async () => held), written };
+    return { service: new RecordLedgerEntry(port, time, async () => held, requireActiveHamletId), written };
   }
   const salary = { turn: 1, type: 'salary', amount: 50, description: 'Traitement' };
 
@@ -56,6 +56,7 @@ describe('RecordLedgerEntry — the State\'s Treasury is a floor', () => {
       { hasBusinessKey: async () => true, appendEntry: async () => ({ recorded: false, skipped: true, reason: 'duplicate_business_key' }) },
       { getTimeInfo: () => ({ year: 1, monthIndex: 0 }) },
       async () => 0,
+      requireActiveHamletId,
     );
     expect(await again.execute({ ...salary, businessKey: 'salary:1' })).toMatchObject({ recorded: false, reason: 'duplicate_business_key' });
   });
@@ -69,6 +70,7 @@ describe('the month\'s settlement when the Treasury is short', () => {
     const journal = [];
     let treasury = held;
     const service = new SettleProducerCharges({
+      requireActiveHamletId,
       borrowFromBank: async () => 0,
       getTimeInfo: () => ({ year: 1, monthIndex: 0, month: 'Janvier' }),
       listBuildings: async () => [{ id: 'house', type: 'House-Blue', workerSources: {} }],

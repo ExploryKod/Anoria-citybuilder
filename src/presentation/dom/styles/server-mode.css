@@ -1,0 +1,19 @@
+.server-mode-bar {
+  position: fixed;
+  left: 50%;
+  /* Under the top HUD: the bottom is taken by the speed and tool bars. */
+  top: 64px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(20, 24, 30, 0.88);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+  pointer-events: none;
+  z-index: 1000;
+}
+

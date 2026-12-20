@@ -68,6 +68,7 @@ import { allSocialGroups } from '../../../composition/employmentCatalog.js';
 import { laborSlotFromStats } from '../../../composition/hudPopulationAggregates.js';
 import { getHudPopRailScope, HUD_POP_RAIL_SCOPE_EVENT } from './hudPopRailScope.js';
 import { raw } from './safeHtml.js';
+import { installExplainOnClick } from './explainOnClick.js';
 import {
     HUD_CITY_RESOURCE_PRODUCTS,
     HUD_NATURE_RESOURCE_PRODUCTS,
@@ -81,6 +82,7 @@ let deps = null;
  */
 export function bindGameUIDeps(uiDeps) {
     deps = uiDeps;
+    installExplainOnClick();
 }
 
 const HUD_SEASON_MODIFIER_CLASSES = [
@@ -472,6 +474,14 @@ class GameUI {
      */
     setConstructionPause(on) {
         document.querySelector('.info-panel .info-box.infos-time')?.classList.toggle('infos-time--construction', on);
+    }
+
+    /**
+     * Roads laid are being brought up to date (icons, access): the same small spinner on the date pill, and nothing is disabled: the player may go on laying roads.
+     * @param {boolean} on
+     */
+    setRoadsPending(on) {
+        document.querySelector('.info-panel .info-box.infos-time')?.classList.toggle('infos-time--roads-pending', on);
     }
 
     /**

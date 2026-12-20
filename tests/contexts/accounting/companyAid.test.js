@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from '@jest/globals';
+import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { SettleCompanyAid } from '../../../src/contexts/accounting/application/services/SettleCompanyAid.js';
 import { LegsFold } from '../../../src/contexts/accounting/domain/policies/LegsFold.js';
 import { dividendOf, monthlyInterestOf, repaymentOf, splitWorkingCapital, stakeOf, assertCompanyAidPolicy } from '../../../src/contexts/accounting/domain/policies/CompanyAidPolicy.js';
@@ -31,11 +32,13 @@ describe('the rules of the aid the city gives its companies', () => {
     expect(stakeOf({ shareholderShares: 600, totalShares: 1000 })).toBe(0.6);
     expect(stakeOf({ shareholderShares: 0, totalShares: 0 })).toBe(0);
     // A year's result of 1000 and 4000 made in all: 1000 is distributable; 60 % × 50 % of it is paid.
-    expect(dividendOf({ stake: 0.6, payoutRate: 0.5, yearResult: 1000, accumulatedResult: 4000, cash: 5000 })).toBe(300);
+    expect(dividendOf({ shares: 600, totalShares: 1000, payoutRate: 0.5, yearResult: 1000, accumulatedResult: 4000, cash: 5000 })).toBe(300);
     // Losses carried over leave only what has been made in all; no profit, no dividend; never more than the cash.
-    expect(dividendOf({ stake: 1, payoutRate: 1, yearResult: 1000, accumulatedResult: 200, cash: 5000 })).toBe(200);
-    expect(dividendOf({ stake: 1, payoutRate: 1, yearResult: -10, accumulatedResult: 200, cash: 5000 })).toBe(0);
-    expect(dividendOf({ stake: 1, payoutRate: 1, yearResult: 1000, accumulatedResult: 1000, cash: 150 })).toBe(150);
+    expect(dividendOf({ shares: 1, totalShares: 1, payoutRate: 1, yearResult: 1000, accumulatedResult: 200, cash: 5000 })).toBe(200);
+    expect(dividendOf({ shares: 1, totalShares: 1, payoutRate: 1, yearResult: -10, accumulatedResult: 200, cash: 5000 })).toBe(0);
+    expect(dividendOf({ shares: 1, totalShares: 1, payoutRate: 1, yearResult: 1000, accumulatedResult: 1000, cash: 150 })).toBe(150);
+    // A third is exact: it is a fraction of shares, never a rounded rate.
+    expect(dividendOf({ shares: 1, totalShares: 3, payoutRate: 1, yearResult: 3000000, accumulatedResult: 3000000, cash: 3000000 })).toBe(1000000);
   });
 });
 
@@ -46,6 +49,7 @@ describe('SettleCompanyAid', () => {
   const sale = (year, month, amount) => booked({ type: 'producer_revenue', amount: amount / 100, turn: year * 60 + month, year, month, hamletId: 'h', accountBuildingId: 'mill', accountKind: null, journal: 'BQ', legs: [{ account: '512', debit: amount, credit: 0 }, { account: '707', debit: 0, credit: amount }] });
   const service = (cash, time, timeInfo) =>
     new SettleCompanyAid({
+      requireActiveHamletId,
       getTimeInfo: () => timeInfo,
       listCompanies: async () => [{ buildingId: 'mill', name: 'Moulin' }],
       getJournalEntries: async () => journal,
@@ -109,5 +113,7 @@ describe('SettleCompanyAid', () => {
 
     expect(aid.outstanding).toBe(120000);
     expect(aid.loans.map((loan) => [loan.outstanding, loan.terms.interestRate])).toEqual([[70000, 0.12], [50000, 0.06]]);
+    // Regression: the game's journal gives the latest lines first.
+    expect(companyAidOf([repaid, second, ...journal], 'mill').loans).toEqual(aid.loans);
   });
 });

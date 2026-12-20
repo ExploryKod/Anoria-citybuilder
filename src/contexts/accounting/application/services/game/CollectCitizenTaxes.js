@@ -1,7 +1,6 @@
 import { computeCitizenTaxBreakdown, computeCitizenTaxByHouse } from '../../../domain/policies/CitizenTaxCollectionPolicy.js';
 import { buildCitizenTaxPaymentBusinessKey } from '../../../domain/policies/LedgerBusinessKeys.js';
 import { PERSONAL_ACCOUNT } from '../../../domain/policies/AccountKeyPolicy.js';
-import { requireActiveHamletId } from '../../../../../core/persistence/hamlet/hamletSession.js';
 
 /**
  * Collect citizen taxes once per fiscal year in November: the city's lump sum (`citizen_tax`, unchanged), and one
@@ -27,7 +26,9 @@ export class CollectCitizenTaxes {
     getCitizenTaxPerCapita,
     getTimeInfo,
     hasTaxCollector,
+    requireActiveHamletId,
   }) {
+    this.requireActiveHamletId = requireActiveHamletId;
     this.hasTaxCollector = hasTaxCollector;
     this.getTreasurySnapshot = getTreasurySnapshot;
     this.recordCitizenTaxIncome = recordCitizenTaxIncome;
@@ -74,7 +75,7 @@ export class CollectCitizenTaxes {
       taxBreakdown,
     });
 
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.requireActiveHamletId();
     for (const { houseId, pop, amount } of computeCitizenTaxByHouse(houses, perCapita)) {
       await this.recordLedgerEntry.execute({
         turn: budget.turn,

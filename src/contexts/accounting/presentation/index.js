@@ -5,8 +5,4 @@ export {
   buildLoanInterestDetailHtml,
   financialHealthStatusLabel,
 } from './RealtimeBudgetViewModel.js';
-export {
-  journalEntryTypeLabel,
-  buildJournalExportPayload,
-  serializeJournalExportPayload,
-} from './JournalExportViewModel.js';
+export { journalEntryTypeLabel } from './JournalExportViewModel.js';

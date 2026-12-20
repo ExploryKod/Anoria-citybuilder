@@ -1,7 +1,6 @@
 import { accountKeyOf } from '../../domain/policies/AccountKeyPolicy.js';
 import { foundedAccountsOf, foundingCapitalOf, workingCapitalOf } from '../../domain/policies/FoundingCapitalPolicy.js';
 import { splitWorkingCapital } from '../../domain/policies/CompanyAidPolicy.js';
-import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 
 /**
  * Application service — the founding capital of the companies. Before a month is settled, every company (and every house's business) that has not received
@@ -36,7 +35,7 @@ export class FundNewCompanies {
   async execute({ time }) {
     const timeInfo = this.deps.getTimeInfo(time);
     const monthLabel = `${timeInfo.month} ${timeInfo.year}`;
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const founded = foundedAccountsOf(await this.deps.getJournalEntries());
     const policy = await this.deps.getCompanyAidPolicy();
     let waiting = 0;

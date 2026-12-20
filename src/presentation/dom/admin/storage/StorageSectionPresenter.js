@@ -1,5 +1,6 @@
 import { displayMonthByIndex } from '../../../../composition/supplyTimeLabels.js';
 import { getResourceRoles, getSuppliedCategories } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { staffFigureOf } from '../../../../shared/building-catalog/staffingFigures.js';
 import { buildingName, goodAmount, goodLabel, namesOfBuildings } from '../../shell/CatalogVocabulary.js';
 import { html } from '../../shell/safeHtml.js';
 import {
@@ -202,10 +203,10 @@ export class StorageSectionPresenter {
                 ${windmill.employees ? html`
                     <div class="storage-employee-item">
                         <label>Ouvriers:</label>
-                        <span class="storage-employee-value">${windmill.employees.worker || 0} / ${windmill.employees.worker_need || 0}</span>
+                        <span class="storage-employee-value">${staffFigureOf(windmill, 'worker')} / ${staffFigureOf(windmill, 'worker_need')}</span>
                     </div>
                     <div class="storage-employee-status">
-                        ${(windmill.employees.worker || 0) >= (windmill.employees.worker_need || 0)
+                        ${staffFigureOf(windmill, 'worker') >= staffFigureOf(windmill, 'worker_need')
                             ? html`<span class="storage-status-success">✅ ${buildingName(windmill.type)} : effectif complet</span>`
                             : html`<span class="storage-status-warning">⚠️ ${buildingName(windmill.type)} : effectif incomplet</span>`}
                     </div>

@@ -116,6 +116,96 @@ a {
   outline-offset: 2px;
 }
 
+/* The header above the title: on the left the switch and the account over the server's light, on the far right the "?" centred on both lines; on the menu's left edge, with a thin rule and room under it that keep it apart from the title and the menu. */
+.site-home-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -8px 0 28px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.site-home-bar__main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.site-home-bar__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0 14px;
+}
+
+.site-home-bar .server-switch {
+  gap: 0 6px;
+}
+
+.site-home-bar .server-indicator {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 0.8rem;
+}
+
+.site-home-bar__pseudo {
+  color: #fff;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* A text button: no frame, underlined, 40 px tall for the finger. */
+.site-home-bar__link {
+  min-height: 40px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.site-home-bar__help {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* The circle is 28 px; the hit area around it reaches 40 px, for the finger */
+.site-home-bar__help::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.site-home-bar__help:hover,
+.site-home-bar__help:focus-visible {
+  border-color: #fff;
+  color: #fff;
+}
+
+.site-home-bar__link:hover,
+.site-home-bar__link:focus-visible {
+  color: #fff;
+}
+
 .site-menu-title {
   text-align: center;
   margin: 0 0 20px;
@@ -371,7 +461,8 @@ a {
   border-bottom: none;
 }
 
-.site-field label {
+.site-field label,
+.site-field .site-field__label {
   flex: 1;
   color: var(--site-text);
 }
@@ -426,6 +517,13 @@ a {
     margin: 0;
   }
 
+  /* The header spans the whole panel, above the title and the two columns of buttons */
+  .site-home-bar {
+    grid-column: 1 / -1;
+    margin: 0 0 8px;
+  }
+
+
   .site-menu {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -448,4 +546,9 @@ a {
   .site-footer {
     margin-top: 12px;
   }
+}
+
+/* The switch's button is wider than its track (to the finger): pulled left so the track itself sits on the menu's edge. */
+.site-home-bar .switch {
+  margin-left: -6px;
 }
