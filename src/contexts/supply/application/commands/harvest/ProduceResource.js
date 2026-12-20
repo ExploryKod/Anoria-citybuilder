@@ -15,6 +15,7 @@ import {
 } from '../../../domain/policies/ResourceRangePolicy.js';
 import { getMaxStockForBuilding } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { tickPerfEnabled } from '../../../../../core/diagnostics/tickPerf.js';
+import { compareIds } from '../../../../../shared/ordering/compareIds.js';
 
 /** Measurement only: a production slower than this is detailed in the console (`[tick-perf] produce …`). */
 const SLOW_PRODUCTION_MS = 20;
@@ -159,7 +160,7 @@ export class ProduceResource {
           })
       )
       .sort(
-        (a, b) => manhattanDistance(building, a) - manhattanDistance(building, b) || a.id.localeCompare(b.id)
+        (a, b) => manhattanDistance(building, a) - manhattanDistance(building, b) || compareIds(a.id, b.id)
       );
 
     // Ask the nearest holder: what this recipe wants is remembered there, so a client ranked below it does not

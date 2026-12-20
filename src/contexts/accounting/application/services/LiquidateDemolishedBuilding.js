@@ -309,12 +309,12 @@ export class LiquidateDemolishedBuilding {
             const flow = `liquidation:wage_guarantee:${buildingId}:${debt.creditorId}`;
             await write(
               { kind: 'wage_guarantee', amount: left / 100, holder: null, counterparty: debt.creditorId, flow },
-              `${key}:guarantee:${debt.creditorId}`,
+              `${key}:wage-guarantee:${debt.creditorId}`,
               `${LINE_LABELS.wage_guarantee} : ${nameOf(debt.creditorId)} - ${monthLabel}`,
             );
             await write(
               { kind: 'household_wage', amount: left / 100, holder: debt.creditorId, counterparty: buildingId, accountKind: PERSONAL_ACCOUNT, flow },
-              `${key}:guarantee-received:${debt.creditorId}`,
+              `${key}:wage-guarantee-received:${debt.creditorId}`,
               `${LINE_LABELS.household_wage} de la garantie des salaires - ${monthLabel}`,
             );
           } else {

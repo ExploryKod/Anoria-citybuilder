@@ -294,6 +294,39 @@ describe('a liquidated bank repays its depositors, and the city guarantees what 
     expect(sheetOf('central').liabilities.reservesHeld).toBe(0);
     expect(sheetOf('central').liabilities.issuedMoney).toBe(200);
   });
+
+  // Regression: the wage guarantee and the deposit guarantee of one house shared a business key, so such a bank could not be demolished.
+  test('a house owed both wages and savings by the bank gets both guarantees', async () => {
+    const { refinancing, write, cashOf, journal, fold, recordLedgerEntry } = world({ bankCash: 100 });
+    write({ type: 'deposit', amount: 80, accountBuildingId: 'house', accountKind: 'particulier', counterpartyBuildingId: 'bank' });
+    write({ type: 'deposit_received', amount: 80, accountBuildingId: 'bank', counterpartyBuildingId: 'house' });
+    write({ type: 'od_payable_wage', amount: 500, accountBuildingId: 'bank', counterpartyBuildingId: 'house' });
+    const keys = new Set();
+    await new LiquidateDemolishedBuilding({
+      requireActiveHamletId,
+      getJournalEntries: async () => journal,
+      recordLedgerEntry: async (line) => {
+        if (keys.has(line.businessKey)) return { recorded: false, reason: 'duplicate_business_key' };
+        keys.add(line.businessKey);
+        return recordLedgerEntry(line);
+      },
+      inJournalBatch: async (work) => work(),
+      getTimeInfo: timeOf,
+      listBuildings: async () => [{ id: 'bank', type: 'Bank' }, { id: 'house', type: 'House-Blue' }],
+      getAccountsOf: async (id) => (id === 'bank' ? [{ accountKind: null, stockNature: null }] : null),
+      cashOf: async (id, accountKind) => cashOf(id, accountKind),
+      valueStock: async () => [],
+      getOwner: async () => null,
+      getLegsFold: async () => fold,
+      findBankBuildingId: async () => 'bank',
+      findCentralBankId: async () => 'central',
+      bankBooks: {
+        liveReservesOf: (bankId, turn) => refinancing.liveReservesOf(bankId, turn),
+        centraliseBankBooks: (params) => refinancing.centraliseBankBooks(params),
+      },
+    }).execute({ buildingId: 'bank', turn: 1 });
+    expect(journal.filter((line) => line.type === 'wage_guarantee' || line.type === 'deposit_guarantee').map((line) => line.type)).toEqual(['wage_guarantee', 'deposit_guarantee']);
+  });
 });
 
 describe('the gift of a partner city is money from abroad', () => {

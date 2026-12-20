@@ -1,6 +1,6 @@
 # Plan : la performance par un serveur de simulation en Rust
 
-Statut : **P0 et P1 faites, P2 commencée** (mis à jour le 2026-12-19). Quatre décisions de conception sont **tranchées** (2026-12-17, §10) : un noyau, deux hébergements ;
+Statut : **P0, P1 et P3 faites, P2 commencée** (la comptabilité : journal, pli, clôtures, purge) (mis à jour le 2026-12-19). Quatre décisions de conception sont **tranchées** (2026-12-17, §10) : un noyau, deux hébergements ;
 hors-ligne conservé ; catalogues écrits en JS et exportés en JSON ; virgule fixe. Les points marqués **À trancher** attendent une décision du joueur-concepteur, au moment de la phase
 concernée. Rust est installé (`rustc` et `cargo` 1.100.1, cible `wasm32-unknown-unknown`, `clippy`, `rustfmt`, `rust-analyzer`) ; pour qu'un shell le voie : `source "$HOME/.cargo/env"`.
 
@@ -10,8 +10,91 @@ concernée. Rust est installé (`rustc` et `cargo` 1.100.1, cible `wasm32-unknow
 
 **P2, premier morceau**. Fait : le workspace `anoria-rs/`, la crate `anoria-core` (seule dépendance : `serde_json`, pour lire la référence), l'écriture en partie double (`entry.rs`, refusée si elle ne s'équilibre pas) et le pli du
 journal (`fold.rs`), testés (`cargo test` dans `anoria-rs/`). **Fait aussi** : la parité avec le JS sur la référence de 30 jours, au centime, soldes et flux de trésorerie
-(`cargo test -- --ignored`, `tests/reference.rs` ; la référence porte les soldes calculés par le JS). **Reste** : les à-nouveaux (le test les refuse encore), la clôture mensuelle et la purge.
-Les dépendances s'installent par le joueur (`CLAUDE.md`).
+(`cargo test -- --ignored`, `tests/reference.rs` ; la référence porte les soldes calculés par le JS).
+
+**Fait aussi (2026-12-19)** : le refus d'une clé d'idempotence déjà passée (`journal.rs`), la purge et ses à-nouveaux (`closing.rs`). La purge de la référence (année 1) donne les mêmes
+à-nouveaux que celle du JS (jambes dans le même ordre, flux de trésorerie, résumé de l'année) et ne déplace aucun solde. Les types qu'une purge garde sont exportés avec les catalogues
+(`KEPT_BY_PURGE_TYPES`). Pour rejouer la parité : `pnpm catalog:export`, puis `PURGE_REFERENCE=$PWD/tests/parity/reference/anoria-tour-107-30d.json pnpm test tests/parity/purge`, puis
+`cargo test -- --ignored`.
+
+**Fait aussi** : les écritures de fin de mois (`month_closing.rs` : part chômage des cotisations, variation de stock, entrées et sorties d'immobilisations, amortissement). Le noyau ne connaît
+pas encore les bâtiments : la valeur des stocks et la liste des constructions lui sont données. Parité sur un scénario de cinq mois avec une purge au milieu :
+`MONTH_CLOSING_OUT=$PWD/tests/parity/reference/month-closing.json pnpm test tests/parity/monthClosing`. Deux changements du JS au passage : la clôture lit le stock porté par les à-nouveaux
+(après une purge, le stock entier était recompté), et l'amortissement additionne des fractions exactes avant d'arrondir.
+
+**Mesuré (2026-12-19)**, calcul seul sur la référence de 30 jours (2 635 lignes, 32 comptes), moyenne de 200 passages : pli du journal 2,3 ms en JS contre 0,65 ms en Rust ; lecture des soldes
+0,12 ms contre 0,03 ms. Rust va 3 à 4 fois plus vite, mais un jour n'ajoute qu'environ 90 lignes, soit moins de 0,1 ms de pli en JS pour un jour de jeu d'environ 1,7 s : **le gain de P2 est
+imperceptible**. La mesure ne compte ni la base ni l'affichage. Refaire : `node scripts/perf/measureAccounting.mjs tests/parity/reference/anoria-tour-107-30d.json` et, depuis `anoria-rs/`,
+`cargo run --release --example measure`. **Tranché par le joueur (2026-12-19) : la migration vers Rust se fait de toute façon**, pour d'autres raisons aussi que la vitesse ; la décision 8 (§10, s'arrêter faute de gain) ne s'applique plus.
+
+**P3 commencée** par la chaîne des prix : `money.rs` (arithmétique de `fixedPoint.js`) et `price.rs` (prix à chaque étage, prix sur coût, livraison d'import), catalogue lu strictement depuis
+l'export. Parité : `PRICES_OUT=$PWD/tests/parity/reference/prices.json pnpm test tests/parity/prices`, puis `cargo test -- --ignored`. **Fait aussi** : le carnet de prix (`book.rs` : coût standard des producteurs, coût moyen des
+livraisons, risque d'invendu, rareté, fraîcheur) et l'âge des stocks (`ages.rs`). Parité : `BOOK_OUT=$PWD/tests/parity/reference/price-book.json pnpm test tests/parity/priceBook`.
+**Fait aussi** : les bâtiments en mémoire (`world.rs`) et la récolte (`harvest.rs` : calendrier, route et effectifs, gisements, réservoirs, recettes et cycles). Parité sur 30 mois de
+production de tous les producteurs du catalogue : `HARVEST_OUT=$PWD/tests/parity/reference/harvest.json pnpm test tests/parity/harvest`. Le JS départage désormais les bâtiments à égale
+distance caractère par caractère (`compareIds`), et non par `localeCompare`, que Rust ne reproduit pas.
+
+**Fait aussi** : la façon dont un entrepôt sert ses clients (`serving.rs` : lots par provenance, priorités de chaque producteur, lot le moins cher d'abord, demande mémorisée, livraisons et
+transferts). Parité sur 6 000 opérations tirées au sort (graine fixe) :
+`SERVING_OUT=$PWD/tests/parity/reference/serving.json pnpm test tests/parity/hubServing`. La récolte s'en sert. Le prix d'un lot et les acheteurs extérieurs sont fournis au noyau (trait
+`Market`) : le prix d'une importation n'est pas encore relié au `PriceBook` du noyau.
+
+**Fait aussi** : la collecte d'un entrepôt chez ses producteurs (`collect.rs` : calendrier, route et portée, fenêtre de vente, ordres de stockage, argent disponible, âge des stocks,
+motifs de refus). Parité sur des tirages pour tous les entrepôts du catalogue : `COLLECT_OUT=$PWD/tests/parity/reference/collect.json pnpm test tests/parity/collect`. Le prix de vente
+et l'argent disponible sont fournis au noyau.
+
+**Fait aussi** : la distribution (marchandises au tour par tour, services à capacité, manques relevés) et la consommation (`distribute.rs`). Parité :
+`DISTRIBUTE_OUT=$PWD/tests/parity/reference/distribute.json pnpm test tests/parity/distribute`. L'argent des foyers, les coupures pour impayé et l'ordre de la file d'un service sont
+fournis au noyau. Une erreur du JS corrigée au passage : l'argent d'un foyer se soustrayait en virgule flottante (0,30 € ne payait que deux unités à 0,10 €).
+
+**Fait aussi** : un tour entier d'approvisionnement (`turn.rs` : vieillissement, production, collecte et ce qui l'entoure dans `surplus.rs`, achats des marchés dans `transfer.rs`,
+distribution, portée, consommation), les liens entre entrepôts et distributeurs (`links.rs`) et les ventes en attente d'une maison de négociants démolie. Parité sur 200 tours d'une ville tirée,
+avec démolitions et constructions : `TURN_OUT=$PWD/tests/parity/reference/turn.json pnpm test tests/parity/turn`. La trace (achats, livraisons, pertes) est rendue en événements. Une erreur
+du JS corrigée au passage : le budget d'achat d'un marché se soustrayait en virgule flottante.
+
+**Fait aussi** : les achats de terrains du mois et la croissance des forêts (`land.rs`). Parité sur 120 mois : `LAND_OUT=$PWD/tests/parity/reference/land.json pnpm test tests/parity/land`. La vente
+d'un terrain (prix et écritures), le type d'une pièce de la carte et l'identifiant d'un arbre planté sont fournis au noyau.
+
+**Fait aussi** : l'emploi (`employment.rs`) et le logement (`housing.rs` : croissance, famine, niveaux, départs ; `health.rs` : santé, invalidité, morts ; `people.rs` : les habitants). Parité sur 90 mois
+d'une ville tirée : `TOWN_OUT=$PWD/tests/parity/reference/town.json pnpm test tests/parity/town`. L'ordre de priorité des métiers, les nouveaux habitants et les tirages sont fournis au noyau. Les codes
+de triche (niveaux ouverts, population imposée) sont portés sans parité. **P3 est faite** pour la simulation ; les synthèses affichées (emploi, famine, santé) restent en JS jusqu'à P5.
+
+**Fait aussi** : les salaires, le climat, les cours mondiaux, l'usure et les effondrements (`rules.rs`). Parité :
+`RULES_OUT=$PWD/tests/parity/reference/rules.json pnpm test tests/parity/rules`. L'ordre de tirage des phases du climat est désormais déclaré (`CLIMATE_DRAW_ORDER`). Les cours passent par `exp` et `ln`,
+que Rust et V8 ne garantissent pas identiques au dernier bit : un écart d'un millième reste possible à une demi-unité près.
+
+**Fait aussi** : la première tranche des écritures du mois. Écrire une ligne (`ledger.rs` : les jambes selon le type, la clé d'unicité, le plancher du Trésor), les dettes d'exploitation (`debts.rs`), les loyers
+et ceux des locaux (`rents.rs`), les fonds propres des entreprises nouvelles (`founding.rs`). La table des types est exportée avec les catalogues (`ledgerTypes`). Parité ligne à ligne sur 96 mois :
+`LEDGER_OUT=$PWD/tests/parity/reference/ledger.json pnpm test tests/parity/ledger`. Le loyer demandé, le loyer des locaux, les besoins des entreprises et la politique d'aide sont fournis au noyau.
+
+**Fait aussi** : les charges des producteurs (`producer.rs`, `pay.rs` : ventes, factures de services et coupures, salaires et retenues, cotisations, dettes, impôts, partage des coopératives, assurances,
+arriérés de l'État). Parité sur 60 mois d'une petite ville tirée : `PRODUCER_OUT=$PWD/tests/parity/reference/producer.json pnpm test tests/parity/producer`. La banque (ce qu'elle prête à une entreprise)
+et les états financiers d'une année (résultat, revenu du foyer) sont demandés à l'hôte (`Treasurer`). Deux arrondis du JS corrigés : une facture payée au centime près, et l'épargne de précaution de
+l'assurance.
+
+**Fait aussi** : l'aide aux entreprises (`aid.rs` : intérêts et remboursements, dividendes), l'épargne des ménages et ses intérêts annuels (`savings.rs`), la banque et la banque centrale
+(`bank.rs`, `rates.rs` : refinancement, centralisation des comptes, garantie des dépôts, crédit aux entreprises). Parité sur 72 mois tirés :
+`BANK_OUT=$PWD/tests/parity/reference/bank.json pnpm test tests/parity/bank`. Le verdict sur les fonds propres de la banque et le coût d'un mois d'entreprise sont fournis par l'hôte ;
+l'identifiant d'un flux est le tour et la place de sa première ligne (le JS en tire un au hasard).
+
+**Fait aussi** : le reste de la comptabilité du mois. Les arriérés de l'État (`arrears.rs`), l'apport ponctuel à une entreprise et la vente de parts (`aid.rs`), la liquidation d'un bâtiment démoli, tout ou rien
+(`liquidation.rs`), le résultat d'une entreprise et le revenu d'un foyer sur l'année (`statements.rs`, qui répond désormais seul aux charges des producteurs avec la banque : `Books`). Parité sur 300 petits
+livres tirés : `LIQUIDATION_OUT=$PWD/tests/parity/reference/liquidation.json pnpm test tests/parity/liquidation`. Les bâtiments, la valeur des stocks et les prêts de la ville à la banque sont fournis au
+noyau. Un bug du JS corrigé au passage : la garantie des salaires et celle des dépôts d'une même maison portaient la même clé, et une telle banque ne pouvait pas être démolie.
+
+**P4 commencée** : un premier serveur (`main.rs`, dans `anoria-core` pour l'instant ; `import.rs` lit les lignes du journal JS) charge la ville et son journal en mémoire et répond sur `/tresorerie`.
+Lancement : `pnpm catalog:export`, puis `cargo ville` depuis `anoria-rs/` (`.cargo/config.toml` : la ville de départ à son premier tour). `/batiments` donne ce qui est debout et l'argent de chaque foyer,
+`/prix` ce que demande chaque vendeur (`city_prices.rs`, égal au jeu au centime : `tests/parity/prefabPrices.test.js`, réglages et salaires par défaut).
+`city_economy.rs` répond au tour (`Economy`) : argent, pouvoir d'achat, coupures, ordre de service, prix des lots, égaux au jeu au tour de départ. L'indice mondial et les droits de douane lui sont donnés par l'hôte
+(le serveur ne les a pas encore : l'indice est tiré au hasard par le jeu).
+Ce qu'un jour dépense est retiré (`Economy::note`) et les plafonds de stock viennent du catalogue. **L'approvisionnement des deux derniers jours du mois de départ donne le même résultat qu'au jeu** (bâtiments, livraisons, argent des foyers ; maisons vidées pour
+qu'il y ait des ventes : `tests/parity/prefabSupplyDay.test.js`).
+**Le serveur joue des jours** (`game.rs`, `POST /jour`, bouton sur `/`) : les ventes aux foyers sont écrites au journal, les mêmes lignes qu'au jeu. Les conditions du mois viennent de l'enregistrement du jeu (`prefab-day.json`, à produire avant `cargo ville`).
+Il manque : le changement de mois (comptes du mois : salaires, factures ; il est refusé) ; les tirages du jeu (climat, cours mondial, affaires ouvertes) ; l'emploi et le logement ; une sauvegarde.
+Restent aussi : les salaires négociés et les réglages du joueur ; l'enchaînement avec l'emploi, le logement et la comptabilité.
+Un bug du JS corrigé au passage : la liste des prix ne prenait que la première entrée d'un rôle tenu plusieurs fois (le marché sans ses poteries, ses meubles ni son huile).
+
+**Suite** : assembler un jour de jeu complet sur une vraie ville, pour que le serveur la fasse avancer. Restent aussi en JS, avant la bascule (P5) : le commerce entre villes, la construction, les événements et l'insolvabilité, les dépêches. L'échelle par habitant (`scale`), qu'aucun bâtiment n'emploie, n'est pas portée (le noyau la refuse).
 
 P1 est **validée sur 30 jours** (2026-12-19) : référence régénérée et rejeu vert (`tests/parity/reference/anoria-tour-107-30d.json`, journal 4 495 → 7 130 lignes, 2 309 tirages, environ
 10 minutes par passage). Les 100 jours sont gardés pour la validation finale du noyau (§9). La référence et `catalogs/` sont ignorés par git : ils se régénèrent

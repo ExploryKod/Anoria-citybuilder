@@ -1,0 +1,3 @@
+# `cargo ville`, from anoria-rs/ (after `pnpm catalog:export`): the server on the starter city at its first turn.
+[alias]
+ville = "run -- ../catalogs/anoria-catalogs.json ../src/shared/prefabs/anoria-tour-107/city-2026-10-25-132501.json ../src/shared/prefabs/anoria-tour-107/transactions-2026-10-25-132501.json ../tests/parity/reference/prefab-day.json ../src/shared/prefabs/anoria-tour-107/journal-2026-10-25-132501.json ../src/shared/prefabs/anoria-tour-107/flux-prives-2026-10-25-132501.json"

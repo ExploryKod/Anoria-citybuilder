@@ -3,6 +3,11 @@
  * this only serializes their data. A module's exported functions are rules, not data, and are left out; a value JSON cannot carry throws, naming its path.
  */
 import * as buildings from '../../src/shared/building-catalog/buildingCatalog.js';
+import { getAnnualHarvestSchedule } from '../../src/shared/building-catalog/resourceRoleQueries.js';
+import { buildingMaintenanceCost } from '../../src/contexts/accounting/domain/policies/BuildingMaintenanceBreakdownPolicy.js';
+import { wageFloorOf } from '../../src/contexts/accounting/domain/policies/WageRatePolicy.js';
+import { createWorldReferencePrices } from '../../src/composition/createWorldReferencePrices.js';
+import { MONTH_IDS, SEASON_IDS, getTimeInfo } from '../../src/shared/time/TimeCalendar.js';
 import * as bank from '../../src/contexts/accounting/domain/catalogs/BankCatalog.js';
 import * as benefactorGift from '../../src/contexts/accounting/domain/catalogs/BenefactorGiftCatalog.js';
 import * as companyAid from '../../src/contexts/accounting/domain/catalogs/CompanyAidCatalog.js';
@@ -15,6 +20,7 @@ import * as payables from '../../src/contexts/accounting/domain/catalogs/Payable
 import * as producerCharges from '../../src/contexts/accounting/domain/catalogs/ProducerChargeCatalog.js';
 import * as publicDebt from '../../src/contexts/accounting/domain/catalogs/PublicDebtCatalog.js';
 import * as treasury from '../../src/contexts/accounting/domain/catalogs/TreasuryCatalog.js';
+import * as yearClosing from '../../src/contexts/accounting/domain/policies/YearClosingPolicy.js';
 import * as employmentSectors from '../../src/contexts/employment/domain/catalogs/EmploymentSectorCatalog.js';
 import * as disasters from '../../src/contexts/gameplay/domain/catalogs/DisasterEventCatalog.js';
 import * as worldCities from '../../src/contexts/geography/domain/catalogs/WorldCityCatalog.js';
@@ -48,11 +54,47 @@ import * as trade from '../../src/shared/trade-catalog/TradeCatalog.js';
 /** Raised when the shape of the document changes, so that a reader refuses a document it was not written for. */
 export const CATALOG_EXPORT_VERSION = 1;
 
+/** How one type of écriture is booked: its journal, whether another account books the other side, and its two legs in each chart of accounts that books it. */
+function bookingOf(type) {
+  const booked = { journal: pcgJournal.journalCodeOf(type), counterpart: pcgJournal.hasCounterpart(type) };
+  // An opération diverse has the same two legs whoever books it.
+  if (pcgJournal.isOperationDiverse(type)) {
+    const { debit, credit } = pcgJournal.odLegsOf(type);
+    return { ...booked, pcg: { debit, credit }, m57: { debit, credit } };
+  }
+  const { plans } = pcgJournal.pcgOfJournalType(type);
+  return { ...booked, ...Object.fromEntries(Object.entries(plans).map(([plan, { legs }]) => [plan, { ...legs }])) };
+}
+
+/** The table the journal books by, resolved: the catalog keeps it behind functions. */
+const ledgerTypes = Object.freeze({
+  ENTRY_TYPES: Object.fromEntries([...pcgJournal.JOURNAL_TYPES, ...Object.keys(pcgJournal.OPERATIONS_DIVERSES)].map((type) => [type, bookingOf(type)])),
+  // A prefix's family is read through the prefix itself: every type that starts with it is booked the same way.
+  ENTRY_PREFIXES: Object.fromEntries(pcgJournal.JOURNAL_PREFIXES.map((prefix) => [prefix, bookingOf(prefix)])),
+});
+
+/** What the price book reads that the catalogs keep behind functions, for a city with its default settings. */
+const derived = Object.freeze({
+  maintenanceByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, buildingMaintenanceCost(type)])),
+  annualHarvestSchedule: getAnnualHarvestSchedule(),
+  // What the world sells each good a city offers at, read from the catalogs alone.
+  worldReferencePrices: Object.fromEntries(
+    trade.TRADE_CATALOG.flatMap((city) => city.offers).map((offer) => [offer.good, createWorldReferencePrices().referencePriceOf(offer.good)])
+  ),
+  monthIds: [...MONTH_IDS],
+  // The season of each month, in the calendar's order.
+  // With months of one day, a turn is a month.
+  seasonByMonth: MONTH_IDS.map((_, month) => SEASON_IDS[getTimeInfo(month, 1).seasonIndex]),
+  minimumWageFloor: wageFloorOf({ minimumWageMode: fiscalRates.DEFAULT_MINIMUM_WAGE_MODE, minimumWage: fiscalRates.DEFAULT_HAMLET_FISCAL_RATES.minimumWage }),
+});
+
 export const CATALOG_MODULES = Object.freeze({
+  ledgerTypes,
+  derived,
   buildings, bank, benefactorGift, companyAid, depreciation, externalLenders, fiscalRates, labourMarket, objectives, payables, producerCharges, publicDebt, treasury,
   employmentSectors, disasters, worldCities, demographics, insurance, legalForms, pcgJournal, sicknessCover, socialFunds, stateArrears, climate, hamlets, landUses, citizens,
   citizenStatuses, departureCauses, development, healthFactors, hungerCauses, skills, socialCategories, collectionRefusals, resourceCategories, scarcity, valueChain,
-  vatCategories, solidity, terrain, trade,
+  vatCategories, solidity, terrain, trade, yearClosing,
 });
 
 /**

@@ -297,7 +297,7 @@ const BY_PREFIX = Object.freeze([
  * `household`: a line of a household's account, outside the PCG (a household is no entity of the plan), as for the `entry` types above.
  * @type {Readonly<Record<string, { debit: string, credit: string, label: string, tone: JournalTone, detail: string, household?: boolean }>>}
  */
-const OPERATIONS_DIVERSES = Object.freeze({
+export const OPERATIONS_DIVERSES = Object.freeze({
   // What the State could not pay when it fell due is booked all the same against what it owes (401); when the one it owes is gone, the debt is released (7718).
   ...Object.fromEntries(Object.entries(STATE_ARREARS_KINDS).flatMap(([kind, facts]) => [
     [stateArrearsTypesOf(kind).payable, Object.freeze({ debit: facts.expenseAccount, credit: '401', label: facts.label, tone: 'personnel', detail: `${facts.label} dus par l’État, pas encore payés` })],
@@ -562,6 +562,9 @@ export function accountLabelOf(account) {
   if (!named) throw new Error(`[PcgJournalCatalog] the account ${account} has no title: no line type posts to it`);
   return named.label.replace(/ \(.*\)$/, '');
 }
+
+/** The starts of the types that carry their good in their name (`import_coal`): the Rust core reads their entries through the catalog export. */
+export const JOURNAL_PREFIXES = Object.freeze(BY_PREFIX.map(([prefix]) => prefix));
 
 /**
  * @param {string} type A journal line's type.

@@ -203,7 +203,7 @@ export function getResourceBaseValue(category) {
  * Every good that can sit in a stock must be here: `getShelfLifeMonths` throws for one that is not. First values, to tune with a play-through: a year's
  * food has to keep from one harvest to the next in a granary, so the crops that feed the citizens live a quarter of that unprotected.
  */
-const SHELF_LIFE_MONTHS = Object.freeze({
+export const SHELF_LIFE_MONTHS = Object.freeze({
   wheat: 6, carrot: 3, cabbage: 2, dattes: 6, olive: 1, oil: 18, carrotCake: 1, bread: 1, cabbageSoup: 1, wood: 36,
   coal: Infinity, petrol: Infinity, uranium: Infinity, exoticWood: Infinity, candle: Infinity,
   decoratedPot: Infinity, decoratedPlate: Infinity, gildedPot: Infinity, gildedPlate: Infinity, book: Infinity, furniture: Infinity, plate: Infinity, pot: Infinity, amphora: Infinity,
@@ -217,10 +217,10 @@ const SHELF_LIFE_MONTHS = Object.freeze({
  * How the price of a unit follows its freshness: the full price while more than `fullPriceAboveLifeShare` of its life is left, then falling in a straight line to `floor` times the
  * price on the day it goes bad. What is about to rot is sold off, so it is bought first by whoever has little to spend. First values, to tune with a play-through.
  */
-const FRESHNESS_PRICE_DEFAULT = Object.freeze({ fullPriceAboveLifeShare: 0.5, floor: 0.4 });
+export const FRESHNESS_PRICE_DEFAULT = Object.freeze({ fullPriceAboveLifeShare: 0.5, floor: 0.4 });
 
 /** The goods whose curve is not the default (none yet). */
-const FRESHNESS_PRICE_BY_CATEGORY = Object.freeze({});
+export const FRESHNESS_PRICE_BY_CATEGORY = Object.freeze({});
 
 /**
  * @param {string} category
@@ -238,7 +238,7 @@ export function getFreshnessPriceCurve(category) {
  * part of it goes bad before it is sold, and sells cheaper for it. The cut is `maxDiscount` for a stock that keeps no time and falls in a straight line to nothing at the horizon: it
  * is derived from the shelf life, never declared per good. A good that keeps a year or more carries none. First values, to tune with a play-through.
  */
-const UNSOLD_RISK = Object.freeze({ horizonMonths: 12, maxDiscount: 0.2 });
+export const UNSOLD_RISK = Object.freeze({ horizonMonths: 12, maxDiscount: 0.2 });
 
 /**
  * @param {number} shelfLifeMonths how long the seller's stock keeps the good (`Infinity`: it never goes bad)

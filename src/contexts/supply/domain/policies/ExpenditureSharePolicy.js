@@ -1,3 +1,5 @@
+import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
+
 /**
  * How a buyer spreads its purchase over the goods a seller holds: by what it SPENDS on each, not by how many units.
  * Each unit is bought from the good that has had the smallest spend so far (ties: the cheaper next unit, then the order of
@@ -25,8 +27,9 @@ export function shareByExpenditure({ caps, units, priceOf, budget }) {
       if (pick < 0 || spent[index] < spent[pick] || (spent[index] === spent[pick] && nextPrice[index] < nextPrice[pick])) pick = index;
     }
     if (pick < 0) break;
-    spent[pick] += nextPrice[pick];
-    budgetLeft -= nextPrice[pick];
+    // Counted to the centime: 0.30 € left after two units at 0.10 € must still buy the third.
+    spent[pick] = roundToCentime(spent[pick] + nextPrice[pick]);
+    budgetLeft = roundToCentime(budgetLeft - nextPrice[pick]);
     amounts[pick] += 1;
     nextPrice[pick] = amounts[pick] < caps[pick] ? priceOf(pick, amounts[pick]) : Infinity;
   }

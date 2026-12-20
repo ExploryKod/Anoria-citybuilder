@@ -21,6 +21,28 @@ struct MonthFold {
 /// Year, then month (0 for the à-nouveaux).
 type Period = (u32, u8);
 
+/// Which months of the books are read. Months are 1 to 12; the à-nouveaux of a closed year are month 0.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Span {
+    All,
+    Year(u32),
+    /// That fiscal year and every earlier one.
+    Until(u32),
+    /// One month of a year.
+    Month(u32, u8),
+}
+
+impl Span {
+    fn holds(self, (year, month): Period) -> bool {
+        match self {
+            Self::All => true,
+            Self::Year(of) => year == of,
+            Self::Until(limit) => year <= limit,
+            Self::Month(of, one) => year == of && month == one,
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct LegsFold {
     scopes: BTreeMap<(Option<String>, String), BTreeMap<Period, MonthFold>>,
@@ -87,11 +109,30 @@ impl LegsFold {
         self.totals_of(account_key, hamlet_id, until).get(account).map_or(0, |total| total.debit - total.credit)
     }
 
-    /// What moved the cash of one account in one fiscal year, by the account the money came from or went to.
-    pub fn cash_flows_of<'s>(&'s self, account_key: Option<&str>, hamlet_id: Option<&str>, year: u32) -> BTreeMap<&'s str, CashFlow> {
+    /// The totals of every compte of every account of one hamlet over a span, by account key (`None`: the city's), then by compte.
+    pub fn totals_by_account<'s>(&'s self, hamlet_id: &str, span: Span) -> BTreeMap<Option<&'s str>, BTreeMap<&'s str, Total>> {
+        let mut by_account: BTreeMap<Option<&str>, BTreeMap<&str, Total>> = BTreeMap::new();
+        for ((account, _), months) in self.scopes.iter().filter(|((_, hamlet), _)| hamlet == hamlet_id) {
+            let sum = by_account.entry(account.as_deref()).or_default();
+            for (period, fold) in months {
+                if !span.holds(*period) {
+                    continue;
+                }
+                for (compte, total) in &fold.totals {
+                    let running = sum.entry(compte.as_str()).or_default();
+                    running.debit += total.debit;
+                    running.credit += total.credit;
+                }
+            }
+        }
+        by_account
+    }
+
+    /// What moved the cash of one account over a span, by the account the money came from or went to.
+    pub fn cash_flows_of<'s>(&'s self, account_key: Option<&str>, hamlet_id: Option<&str>, span: Span) -> BTreeMap<&'s str, CashFlow> {
         let mut sum: BTreeMap<&str, CashFlow> = BTreeMap::new();
         for (period, fold) in self.months(account_key, hamlet_id) {
-            if period.0 != year {
+            if !span.holds(*period) {
                 continue;
             }
             for (account, flow) in &fold.flows {

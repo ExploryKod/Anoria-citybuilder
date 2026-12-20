@@ -12,7 +12,7 @@ import { booked } from '../../helpers/booked.js';
 // months in a row, indemnifies its sick workers, never more than it holds. The social security and the insurance never pay the same absence.
 const HAMLET = 'hamlet-1';
 
-async function runMonths(months, { sicknessCover = 'none', reserve = 1e9, canPay = () => true, cash = 1e9, insuranceMandatory = false, staffedInsurer = false } = {}) {
+async function runMonths(months, { sicknessCover = 'none', reserve = 1e9, canPay = () => true, cash = 1e9, insuranceMandatory = false, staffedInsurer = false, wage = 100 } = {}) {
   const journal = [];
   // A month is 10 turns; a settlement runs on the first turn of the next month and dates its lines there (ProcessTurnBudget.js).
   const getTimeInfo = (turn) => {
@@ -52,7 +52,7 @@ async function runMonths(months, { sicknessCover = 'none', reserve = 1e9, canPay
       sumOtherExpensesByBuilding: async () => [],
       listHouses: async () => [{ id: 'house-1', pop: 4, salaried: 0, invalid: 0 }, { id: 'house-2', pop: 1, salaried: 0, invalid: 0 }],
       getPublicPay: async () => ({ benefitBase: 100, unemploymentBenefitRate: 0, employerContributionRate: 0, employeeContributionRate: 0.1, administratorStipend: 0, sicknessCover, insuranceMandatory }),
-      getWageRateOf: async () => () => 100,
+      getWageRateOf: async () => () => wage,
       getSalaryTax: async () => ({ threshold1: 1e6, rate1: 0, threshold2: 1e6, rate2: 0 }),
       getCorporateTaxRate: async () => 0,
       getHouseMaintenanceSubsidyRate: async () => 1,
@@ -111,6 +111,13 @@ describe('insurance is the household\'s choice unless the law makes it compulsor
     const { premiumMonths } = await runMonths(3, { cash: 20 });
 
     expect(premiumMonths).toEqual([]);
+  });
+
+  // Regression: 281.03 − 10.81 is a hair under 270.22 in floating point, so a household holding exactly its buffer was left uninsured.
+  test('a household that keeps exactly a month of net wages, to the centime, takes the insurance', async () => {
+    const { premiumMonths } = await runMonths(3, { wage: 100.08, cash: 281.03 });
+
+    expect(premiumMonths).toEqual([0, 1, 2]);
   });
 
   test('with the law in force, it pays its premium as soon as it can', async () => {

@@ -396,7 +396,8 @@ export function createSupplyContext({
     const prices = [];
     for (const role of ['producer', 'hub', 'distributor']) {
       for (const building of await supplyBuildingRepositoryImpl.findByResourceRole(role)) {
-        for (const category of getCategoriesForRole(building.type, role)) {
+        // Every entry of the role: a market holds one per thing it sells (food, pottery…).
+        for (const category of new Set(listRoleEntries(building.type, role).flatMap((entry) => entry.categories))) {
           if (serviceCategories.includes(category) !== wantServices) continue;
           // A good with no reference value (a trade deal, bandwidth…) has no price to list: nothing to mark up, nothing to read.
           if (!wantServices && !(getResourceBaseValue(category) > 0)) continue;
@@ -431,6 +432,10 @@ export function createSupplyContext({
     },
     supplyBuildingRepository: supplyBuildingRepositoryImpl,
     hubServing,
+    // What a buyer may still spend with its suppliers and what a lot costs at its hub: read by the Rust parity (tests/parity/prefabPrices.test.js).
+    purchasingPowerOf,
+    lotUnitPrice,
+    isDealOpen: (category) => dealGate.isOpen(category),
     transferHubToHub,
     assignDistributorToHub,
     detachDistributorFromHub,

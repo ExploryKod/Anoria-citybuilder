@@ -15,6 +15,12 @@ describe('service solvency — an insolvent house is cut off from its services f
     expect(payableServiceBills(bills, (houseId) => funds[houseId])).toEqual([true, false, false, false]);
   });
 
+  test('bills that add up to the money to the centime are all paid', () => {
+    const bills = [{ houseId: 'house', amount: 0.1 }, { houseId: 'house', amount: 0.2 }];
+
+    expect(payableServiceBills(bills, () => 0.3)).toEqual([true, true]);
+  });
+
   test('a fully subsidised service is always paid, even by a house with no money', () => {
     const bills = [{ houseId: 'poor', amount: 0 }];
 

@@ -653,7 +653,8 @@ export class SettleProducerCharges {
       const cash = await this.deps.fundsOf(household.id);
       if (premium <= 0 || cash < premium) continue;
       // Insurance is the household's choice unless the law makes it compulsory: it keeps a month of its net wages in cash beyond the premium, or it goes without.
-      if (!law.inForce && cash - premium < (net / 100) * INSURANCE_VOLUNTARY_BUFFER_MONTHS) continue;
+      // In centimes: a subtraction of euros is not exact, and a household holding exactly its buffer must be insured.
+      if (!law.inForce && toCentimes(cash - premium) < net * INSURANCE_VOLUNTARY_BUFFER_MONTHS) continue;
       if (!current) members.set(companyId, members.get(companyId) + 1);
       for (const line of serviceSaleLines({ sellerId: companyId, buyerId: household.id, service: INSURANCE_SERVICE, ttc: premium, ht: premium, vat: 0 })) {
         await this.#record(line, {

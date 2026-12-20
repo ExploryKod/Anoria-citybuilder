@@ -114,7 +114,8 @@ impl Entry {
         {
             return Err(EntryError::BadMonth { kind: kind_owned(), month });
         }
-        if legs.len() < 2 {
+        // A closed year whose lines net to nothing on every balance-sheet account has an à-nouveaux with no leg.
+        if legs.len() < 2 && !(legs.is_empty() && matches!(stamp, Stamp::Opening { .. })) {
             return Err(EntryError::TooFewLegs { kind: kind_owned() });
         }
         let (mut debit, mut credit) = (0i64, 0i64);
