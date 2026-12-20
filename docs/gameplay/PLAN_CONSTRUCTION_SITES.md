@@ -50,9 +50,43 @@ et on suit l'ordre des dépendances ci-dessous sans s'arrêter à chaque étape.
 - Interface : mobile d'abord pour le tooltip et la répartition des ouvriers.
 - Performance : peu de chantiers × peu d'ouvriers, calcul négligeable ; le coût est l'affichage, déjà couvert par les calques instanciés.
 
-## Décisions encore ouvertes
+## Décisions prises (2026-12-20, selon les recommandations)
 
-1. Valeur du bois et de la pierre pris sur la carte dans les comptes : prix de référence (recommandé) ou gratuits.
-2. Argent des fondateurs au départ : travail et matériaux seulement (recommandé), l'argent venant avec le premier loyer, ou aussi de l'argent.
-3. Nombre de fondateurs / d'ouvriers au départ (ordre de grandeur, par exemple 5).
-4. Comment les arbres et rochers de la carte sont stockés aujourd'hui, et s'il existe déjà un rôle de ramassage dans le catalogue : à lire avant l'étape 3.
+1. Le bois et la pierre pris sur la carte sont valorisés à un **prix de référence** dans les comptes (production immobilisée).
+2. La première maison ne coûte que du **travail et des matériaux** ; l'argent apparaît avec le premier loyer.
+3. **5 fondateurs** au départ (valeur de départ du catalogue, réglable).
+
+4. **Les ouvriers passent par le moteur d'emploi** : un chantier est un poste de travail comme un autre, avec une particularité : **seuls des inoccupés le prennent, et seulement
+   s'ils sont nourris**. Les 5 fondateurs sont les seuls dispensés d'être nourris ; ils restent **identifiables** dans le jeu (statut propre, lisible sur leur fiche).
+5. **Le départ à zéro vaut pour toutes les parties** : une seule règle, toute construction passe par un chantier. La ville de départ actuelle garde ses bâtiments finis
+   et reçoit ses fondateurs ; les missions aussi.
+
+6. **L'entreprise de chantier** (maison d'artisans de niveau 2) : elle **recrute automatiquement des chômeurs** quand il y a des chantiers, puis les **libère** (retour au
+   chômage) quand ils sont finis. Avant elle, seuls les 5 fondateurs construisent ; après elle, le travail est celui d'une entreprise, avec ses salaires au journal (PA) payés
+   par le client du chantier (la ville ou une entreprise), qui lui achète le travail. Lancer de grands chantiers fait donc baisser le chômage (effet keynésien) par les flux
+   d'argent déjà existants : salaires, cotisations, consommation des ménages, allocations chômage économisées. Il n'y a pas de règle spéciale à écrire pour l'effet.
+   Conséquences : le besoin en ouvriers de cette entreprise **n'est pas fixe** (il suit les chantiers ouverts, plafonné par les chômeurs disponibles) ; un chantier peut attendre
+   faute d'ouvriers ; l'entreprise est une entreprise comme les autres (capital de fondation, crédit, difficultés de trésorerie), payée par étapes d'avancement pour ne pas se
+   mettre en difficulté entre la commande et la livraison.
+
+7. **Qui l'entreprise peut embaucher** : tous les chômeurs nourris, toutes catégories sociales. Les postes de manœuvre du chantier ne demandent **aucune compétence** (c'est ce
+   qui les rend ouverts à tous ; la règle « une compétence, une catégorie » ne s'applique pas à un poste sans compétence). Un éventuel chef de chantier demanderait, lui, une
+   compétence accordée par la seule maison d'artisans de niveau 2. À vérifier dans le moteur d'emploi : un poste sans compétence n'y existe peut-être pas encore, et les
+   écrans de chômage par catégorie devront dire à qui ces postes sont attribués.
+
+8. **Le noyau permanent de l'entreprise de chantier : 2 artisans, avec la compétence `constructeur`.** Compétence nouvelle, à un seul niveau, accordée par la seule maison
+   d'artisans de niveau 2 (aujourd'hui `artisanat` et `energie` y sont accordées : `socialCategoryCatalog.js`), donc une catégorie, comme la règle l'exige. Ces 2 postes sont fixes
+   et déclarés au catalogue comme ceux de toute entreprise (`workerNeed: 2`, `requiredSkill: 'constructeur'`) : le moteur d'emploi actuel les sait pourvoir. Seule la part des
+   manœuvres (point 7) est variable. Sans ces 2 artisans l'entreprise ne mène aucun chantier, et ne peut donc pas embaucher de manœuvres.
+
+## Ce que le code actuel impose (lu le 2026-12-20)
+
+- Pose : `PlaceBuildingAtTile` valide l'empreinte, paie (`PlaceBuildingWithPayment`, une dépense au journal) puis écrit la ligne du bâtiment et marque les tuiles. C'est ce chemin
+  que la fin d'un chantier doit emprunter ; la commande, elle, paie et réserve l'empreinte sans écrire de bâtiment.
+- Emploi : un poste est un bâtiment avec `employment.workerNeed > 0` et, pour la plupart, une route (`roadCount > 0`) ; la redistribution lit les maisons avec route. Un chantier n'a
+  ni route ni maison : le moteur doit apprendre le poste de chantier (sans route, sans compétence de catégorie, réservé aux inoccupés nourris) et le serveur Rust, qui lit
+  l'emploi, doit le connaître aussi.
+- Les fondateurs sont des citoyens : ils ont besoin d'un logement de départ (un campement posé au démarrage, comme la maison du maire l'est aujourd'hui), sinon tout ce qui lit
+  « un citoyen a une maison » (hameau, impôts, nourriture, import serveur) casse.
+- Nature : les dépôts de la carte (bois d'un arbre, roche d'un rocher) sont déjà des faits du catalogue (`naturalResource`, `deposits`, `depositQueries.js`) et un rôle de bûcheron existe
+  (`lumberjack`, `buildingEconomy.js`) : le ramassage des chantiers se lit de là, il ne s'invente pas.
