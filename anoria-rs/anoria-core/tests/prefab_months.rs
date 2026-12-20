@@ -129,7 +129,8 @@ fn the_server_plays_a_provoked_trade_as_the_game_does() {
 
 fn plays_as_recorded(file: &str) {
     let recorded = read(&format!("{ROOT}/tests/parity/reference/{file}"));
-    let city = read(&format!("{ROOT}/{PREFAB}/city-2026-10-25-132501.json"));
+    let mut city = read(&format!("{ROOT}/{PREFAB}/city-2026-10-25-132501.json"));
+    city["config"]["hamletId"] = city["citizens"][0]["hamletId"].clone();
     let transactions = read(&format!("{ROOT}/{PREFAB}/transactions-2026-10-25-132501.json"));
     let catalogs = catalogs();
     let catalog = PriceCatalog::from_export(&catalogs).expect("a complete catalog");

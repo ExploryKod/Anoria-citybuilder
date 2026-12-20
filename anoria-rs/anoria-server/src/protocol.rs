@@ -2,16 +2,22 @@
 //! with its reason out. JSON, with a protocol version that is refused when unknown.
 //!
 //! - in first: `{"version":1,"type":"login","pseudo":…,"password":…}` or `{…"type":"resume","pseudo":…,"token":…}`
-//! - out, once logged in (with the `token` after a `login`): `{"version":1,"type":"snapshot","turn":…,"buildings":{all},"stateCash":{hamlet: centimes}}`
+//! - out, once logged in: `{"version":1,"type":"ready"}` (with the `token` after a `login`)
+//! - in: `{"version":1,"type":"open","hamletId":…,"city":…,"transactions":[…],"entries":[…],"conditions":…,"settings":…,"choices":…,"trade":…}`, the client's own game
+//! - out: `{"version":1,"type":"snapshot","turn":…}`, the game is open
 //! - in: `{"version":1,"type":"advance"}`
-//! - out: `{"version":1,"type":"day","turn":…,"deliveries":[…],"buildings":{the changed ones},"removed":[ids],"stateCash":{hamlet: centimes}}`
-//! - out: `{"version":1,"type":"refused","reason":"malformed"|"unknown_version"|"unknown_command"|"day_refused","detail":…}`
+//! - out: `{"version":1,"type":"day","turn":…,…}`, everything the day changed (`export.rs`); a later `open` replaces the game
+//! - out: `{"version":1,"type":"refused","reason":"malformed"|"unknown_version"|"unknown_command"|"open_refused"|"day_refused","detail":…}`
 
-use anoria_core::game::Game;
-use anoria_core::ledger::state_cash;
-use serde_json::{Map, Value, json};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use crate::views::{buildings_of, hamlets_of};
+use anoria_core::chance::Seeded;
+use anoria_core::game::{Game, Month};
+use anoria_core::import::line_from_json;
+use anoria_core::journal::Journal;
+use serde_json::{Value, json};
+
+use crate::export::{buildings_changed, citizens_changed, line_json, wages};
 
 pub const VERSION: u64 = 1;
 
@@ -19,17 +25,10 @@ pub fn refused(reason: &str, detail: impl Into<String>) -> Value {
     json!({ "version": VERSION, "type": "refused", "reason": reason, "detail": detail.into() })
 }
 
-/// The cash of each hamlet's State.
-fn state_cash_of(game: &Game) -> Map<String, Value> {
-    hamlets_of(&game.journal).into_iter().map(|hamlet| (hamlet.to_owned(), json!(state_cash(&game.journal, hamlet)))).collect()
-}
 
-/// The whole of what a client is shown, sent once when it connects: the diffs apply to it.
+/// Said once the game a client sent is open.
 pub fn snapshot(game: &Game) -> Value {
-    json!({
-        "version": VERSION, "type": "snapshot", "turn": game.turn,
-        "buildings": buildings_of(&game.world, &game.journal), "stateCash": state_cash_of(game),
-    })
+    json!({ "version": VERSION, "type": "snapshot", "turn": game.turn })
 }
 
 /// Answers one message; a refused one leaves the game as it was.
@@ -47,19 +46,78 @@ pub fn answer(game: &mut Game, message: &str) -> Value {
     }
 }
 
-/// Plays a day and tells only what it changed.
+/// Plays a day and tells everything it changed.
 fn advance(game: &mut Game) -> Value {
-    let before = buildings_of(&game.world, &game.journal);
-    let deliveries = match game.play_day() {
-        Ok(rows) => rows,
-        Err(message) => return refused("day_refused", message),
-    };
-    let after = buildings_of(&game.world, &game.journal);
-    let removed: Vec<&String> = before.keys().filter(|id| !after.contains_key(*id)).collect();
-    let buildings: Map<String, Value> =
-        after.iter().filter(|(id, seen)| before.get(*id) != Some(*seen)).map(|(id, seen)| (id.clone(), seen.clone())).collect();
-    json!({
-        "version": VERSION, "type": "day", "turn": game.turn, "deliveries": deliveries,
-        "buildings": buildings, "removed": removed, "stateCash": state_cash_of(game),
-    })
+    let (world, citizens) = (game.world.clone(), game.citizens.clone());
+    let (lines, rows) = (game.journal.lines().len(), game.transactions().len());
+    let (relations, events) = game.trade().map_or_else(Default::default, |trade| (trade.relations.clone(), trade.events.len()));
+    let drawn = game.drawn();
+    if let Err(message) = game.play_day() {
+        return refused("day_refused", message);
+    }
+    let removed: Vec<&String> = world.buildings.keys().filter(|id| !game.world.buildings.contains_key(*id)).collect();
+    let mut day = json!({
+        "version": VERSION, "type": "day", "turn": game.turn,
+        "buildings": buildings_changed(&world, &game.world), "removed": removed,
+        "citizens": citizens_changed(&citizens, &game.citizens),
+        "lines": game.journal.lines()[lines..]
+            .iter()
+            .zip(lines..)
+            .map(|(line, at)| {
+                let mut row = line_json(line);
+                if let Some(partner) = game.partners.get(&at) {
+                    row["partnerId"] = partner.as_str().into();
+                }
+                row
+            })
+            .collect::<Vec<_>>(),
+        "deliveries": &game.transactions()[rows..],
+        "wages": wages(&game.wage_moves, &game.wage_market),
+        "neglected": game.neglected,
+        "stateUnpaid": game.state_unpaid.iter().map(|(kind, amount)| (kind.clone(), json!(*amount as f64 / 100.0))).collect::<serde_json::Map<_, _>>(),
+        "taxUncollectedYear": game.tax_uncollected,
+        "deaths": { "famine": game.famine_deaths, "health": game.health_deaths, "suicide": game.suicides },
+    });
+    if let Some(trade) = game.trade() {
+        if trade.relations != relations {
+            day["relations"] = trade.relations.clone().into();
+        }
+        day["relationEvents"] = trade.events[events..].to_vec().into();
+    }
+    // Only what a month has just drawn.
+    let now = game.drawn();
+    if now != drawn {
+        day["drawn"] = now.unwrap_or_default();
+    }
+    day
+}
+
+/// Builds the game a client sends, or says why it cannot be played here.
+pub fn open(catalogs: &Value, message: &str, seed: u64) -> Result<Game, Value> {
+    let mut command: Value = serde_json::from_str(message).map_err(|error| refused("malformed", error.to_string()))?;
+    if command["version"].as_u64() != Some(VERSION) {
+        return Err(refused("unknown_version", format!("this server speaks version {VERSION}")));
+    }
+    if command["type"].as_str() != Some("open") {
+        return Err(refused("unknown_command", "open a game first"));
+    }
+    // A row of the wrong shape stops the core with a panic, which names it in the server's log.
+    catch_unwind(AssertUnwindSafe(|| build(catalogs, &mut command, seed)))
+        .unwrap_or_else(|_| Err("a building of this game cannot be read, see the server's log".to_owned()))
+        .map_err(|reason| refused("open_refused", reason))
+}
+
+fn build(catalogs: &Value, command: &mut Value, seed: u64) -> Result<Game, String> {
+    let mut journal = Journal::default();
+    for line in command["entries"].as_array().ok_or("the game has no journal")? {
+        if !journal.record(line_from_json(line)?) {
+            return Err(format!("a business key written twice: {line}"));
+        }
+    }
+    let month = Month::from_json(&command["conditions"])?;
+    let mut settings = command["settings"].take();
+    settings["choices"] = command["choices"].take();
+    Game::new(catalogs.clone(), command["city"].take(), command["transactions"].take(), journal, month, Box::new(Seeded::new(seed)))?
+        .with_choices(&settings)?
+        .with_trade(&command["trade"])
 }

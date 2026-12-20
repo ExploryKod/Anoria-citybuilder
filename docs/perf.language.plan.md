@@ -8,6 +8,14 @@ concernée. Rust est installé (`rustc` et `cargo` 1.100.1, cible `wasm32-unknow
 
 ### Prochaines étapes
 
+**Décision du joueur (2026-12-20)** : **toute partie** est calculée par Rust, et se sauvegarde dans les deux modes. **Fait** : le serveur ouvre la partie que le jeu lui envoie
+(commande `open`, `src/composition/rustGameInputs.js`) et **renvoie tout ce qu’un jour change** (`anoria-server/src/export.rs`), que le jeu écrit dans sa base
+(`src/composition/applyServerDay.js`) : la partie du navigateur reste entière et se sauvegarde. Les gestes du joueur restent en JS ; quand la base change (ou quand un mois
+s’ouvre), la partie est renvoyée au serveur. Rien n’est refusé ni perdu : ce que le mois laisse au jeu (usure, dépêches « État impayé » et « impôt non perçu »,
+capital des nouvelles entreprises, compaction, revalorisation de janvier, purge des vieilles années) est rendu par le serveur ou fait par le jeu
+(`processHostedTurn`) ; les assureurs et les parties purgées sont joués. Restent en JS, par choix, les gestes et ce qu’ils déclenchent (accès aux routes,
+événements, insolvabilité, dépêches, terrains, échéances des emprunts). Les paragraphes ci-dessous décrivent l’état d’avant la commande `open`.
+
 **Où l'on en est** : `cargo ville` (depuis `anoria-rs/`) sert la ville de départ sur `http://127.0.0.1:3000/` ; « Jouer un jour » ouvre ses mois lui-même, fins d'année comprises, avec
 `prefab-month.json` (`PREFAB_MONTH_OUT=$PWD/tests/parity/reference/prefab-month.json pnpm test tests/parity/prefabMonth`, à régénérer depuis que le climat y figure).
 Branche `perf/rust`, dernier commit `27e72230`. Avant de lancer : `pnpm catalog:export` et, si `tests/parity/reference/prefab-day.json` manque,

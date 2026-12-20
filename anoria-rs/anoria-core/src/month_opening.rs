@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use crate::arrears::{ArrearsCatalog, settle_state_arrears};
-use crate::citizen_tax::{Levy, Taxpayer, collect_citizen_taxes};
+use crate::citizen_tax::{Collection, Levy, Taxpayer, collect_citizen_taxes};
 use crate::journal::Journal;
 use crate::ledger::{Chart, Date};
 use crate::people::skill_level;
@@ -26,7 +26,7 @@ pub struct Opening<'a> {
     pub deposit_rate: f64,
 }
 
-pub fn open_month(journal: &mut Journal, chart: &Chart, catalog: &PriceCatalog, arrears: &ArrearsCatalog, world: &World, opening: &Opening) -> Result<(), String> {
+pub fn open_month(journal: &mut Journal, chart: &Chart, catalog: &PriceCatalog, arrears: &ArrearsCatalog, world: &World, opening: &Opening) -> Result<bool, String> {
     let failed = |error: &dyn std::fmt::Debug| format!("{error:?}");
     let figure = |name: &str, key: &str| catalog.figure(name, key).map_err(|error| failed(&error));
     let collection_skill = figure("socialCategories", "TAX_COLLECTION_SKILLS")?["citizen"].as_str().ok_or("no skill collects the citizen tax")?;
@@ -53,8 +53,8 @@ pub fn open_month(journal: &mut Journal, chart: &Chart, catalog: &PriceCatalog, 
     }
 
     let levy = Levy { per_capita: opening.citizen_tax_per_capita, residents_owe, has_collector };
-    collect_citizen_taxes(journal, chart, opening.hamlet_id, opening.date, &levy, &houses).map_err(|error| failed(&error))?;
+    let collection = collect_citizen_taxes(journal, chart, opening.hamlet_id, opening.date, &levy, &houses).map_err(|error| failed(&error))?;
     settle_deposit_interest(journal, chart, opening.hamlet_id, opening.delivered, opening.deposit_rate, &standing).map_err(|error| failed(&error))?;
     settle_state_arrears(journal, chart, arrears, opening.hamlet_id, opening.date, opening.month_name, &standing).map_err(|error| failed(&error))?;
-    Ok(())
+    Ok(matches!(collection, Collection::NoCollector))
 }

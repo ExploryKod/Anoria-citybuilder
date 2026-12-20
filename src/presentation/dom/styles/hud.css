@@ -357,7 +357,8 @@
 }
 
 /* What the construction mode built is being digested: a small spinner at the end of the date pill, nothing hidden. */
-.info-panel > .info-box.infos-time.infos-time--settling::after {
+.info-panel > .info-box.infos-time.infos-time--settling::after,
+.info-panel > .info-box.infos-time.infos-time--roads-pending::after {
   content: "";
   flex: 0 0 auto;
   align-self: center;
@@ -376,7 +377,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .info-panel > .info-box.infos-time.infos-time--settling::after {
+  .info-panel > .info-box.infos-time.infos-time--settling::after,
+  .info-panel > .info-box.infos-time.infos-time--roads-pending::after {
     animation: none;
     border-top-color: rgba(255, 255, 255, 0.35);
   }

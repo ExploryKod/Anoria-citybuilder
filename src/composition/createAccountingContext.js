@@ -51,7 +51,7 @@ import {
 } from '../contexts/accounting/domain/catalogs/TreasuryCatalog.js';
 import { CollectCitizenTaxes } from '../contexts/accounting/application/services/game/CollectCitizenTaxes.js';
 import { GameTreasuryRecording } from '../contexts/accounting/application/services/game/GameTreasuryRecording.js';
-import { ProcessTurnBudget } from '../contexts/accounting/application/services/ProcessTurnBudget.js';
+import { JOURNAL_KEPT_FULL_YEARS, ProcessTurnBudget } from '../contexts/accounting/application/services/ProcessTurnBudget.js';
 import { RecordConsumerPurchases } from '../contexts/accounting/application/services/RecordConsumerPurchases.js';
 import { GetProducerRevenues } from '../contexts/accounting/application/queries/GetProducerRevenues.js';
 import { buildingAccountTrace } from '../contexts/accounting/domain/policies/BuildingAccountTracePolicy.js';
@@ -1022,6 +1022,15 @@ export function createAccountingContext(deps = {}) {
     getOwner: findPropertyOwner,
   });
 
+  const processLoanPayments =
+    deps.processLoanPayments ??
+    (async () => {
+      const session = getSessionProcessLoanPayments();
+      if (session) {
+        await session();
+      }
+    });
+
   const processTurnBudget = new ProcessTurnBudget({
     collectCitizenTaxes: (time) => collectCitizenTaxes.execute({ time }),
     getTimeInfo: (time) => gameTimePort.getTimeInfo(time),
@@ -1046,14 +1055,7 @@ export function createAccountingContext(deps = {}) {
       if (typeof deps.getLabourMarket !== 'function') throw new Error('[accounting] the labour market was not wired (deps.getLabourMarket): the wages could not be settled');
       return adjustWageRates.execute({ time, market: deps.getLabourMarket() });
     },
-    processLoanPayments:
-      deps.processLoanPayments ??
-      (async () => {
-        const processLoanPayments = getSessionProcessLoanPayments();
-        if (processLoanPayments) {
-          await processLoanPayments();
-        }
-      }),
+    processLoanPayments,
     cleanupOldJournalYears: (keepYears) =>
       sessionJournalStoreInstance.cleanupOldJournalYears(keepYears),
     flushJournalSessionToDexie: () => flushJournalSession.execute(),
@@ -2521,6 +2523,38 @@ export function createAccountingContext(deps = {}) {
     /** @param {Parameters<ProcessTurnBudget['execute']>[0]} params */
     async processTurnBudget(params) {
       return processTurnBudget.execute(params);
+    },
+
+    /** The capital of the companies created since the last month, written to the database: what the server reads before it settles their first one. */
+    async fundNewCompanies({ time }) {
+      const founding = await fundNewCompanies.execute({ time });
+      await flushJournalSession.execute();
+      return founding;
+    },
+
+    /**
+     * The turn of a day the Rust server computed: what it leaves to the game (the city's loan instalments, the compaction of the month's movements, the
+     * revaluation of an indexed minimum wage, the purge of old years), and what its month left to act on. `day` is what `serverMode.playDay` returned,
+     * null for a turn the server did not compute.
+     * @param {{ time: number, day: { neglected: string[], stateUnpaid: Record<string, number>, taxUncollectedYear: number | null } | null }} params
+     */
+    async processHostedTurn({ time, day }) {
+      await processLoanPayments();
+      const monthSettled = day !== null && time > 0 && gameTimePort.getTimeInfo(time).dayInMonth === 1;
+      if (monthSettled) {
+        const settled = gameTimePort.getTimeInfo(time - 1);
+        await supplyTraceabilityRepository.compactFlowsOfMonth(settled.year, settled.monthIndex);
+        if (gameTimePort.getTimeInfo(time).monthIndex === 0) await revalueMinimumWage.execute();
+      }
+      if (time % 3 === 0 && time > 0) await sessionJournalStoreInstance.cleanupOldJournalYears(JOURNAL_KEPT_FULL_YEARS);
+      await flushJournalSession.execute();
+      if (day === null) return { monthSettled: false };
+      return {
+        monthSettled,
+        neglectedBuildings: day.neglected,
+        stateUnpaid: Object.keys(day.stateUnpaid).length > 0 ? day.stateUnpaid : undefined,
+        citizenTaxUncollectedYear: day.taxUncollectedYear,
+      };
     },
 
     resetProcessTurnBudget() {

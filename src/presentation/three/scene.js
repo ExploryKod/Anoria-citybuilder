@@ -154,6 +154,9 @@ export function createScene(_gameStore, assetManager, deps) {
     // The land of the plots a company has bought, in dark green: it stands out from the plots still for sale (the fences alone)
     const OWNED_PLOT_COLOR = 0x1b5e20;
     const ownedPlotTint = createRoadPaintPreview({ scene, getGroundPose: groundPoseAt, validColor: OWNED_PLOT_COLOR });
+    // The roads laid and paid whose surroundings (icons, access) are still being brought up to date: amber, until the sweep that covers them is done
+    const ROAD_PENDING_COLOR = 0xf0b429;
+    const roadPendingTint = createRoadPaintPreview({ scene, getGroundPose: groundPoseAt, validColor: ROAD_PENDING_COLOR });
 
     // Initialize managers
     const lightingManager = new LightingManager(scene);
@@ -738,8 +741,7 @@ export function createScene(_gameStore, assetManager, deps) {
     /**
      * @param {object} city
      * @param {number} [time]
-     * @param {{ meshAt?: { x: number, y: number }, only?: { tiles: Array<[number, number]>, rows: Map<string, object> } }} [_options] `meshAt`: draw only the building
-     *   just placed on that tile (see below), not the whole city. `only`: redraw only those tiles, `rows` being every building row, held in memory (server mode)
+     * @param {{ meshAt?: { x: number, y: number } }} [_options] `meshAt`: draw only the building just placed on that tile (see below), not the whole city
      */
     async function runUpdate(city, time = 0, _options = {}) {
         // A one-tile draw is not a day: it must not move the scene's clock
@@ -771,16 +773,8 @@ export function createScene(_gameStore, assetManager, deps) {
          * whole table for every tile of every house, which is what made each update (and so each placement) take seconds.
          */
         let residentialTileIndex = null;
-        const only = _options.only;
-        /** The tiles this update looks at: those asked for, or the whole map. */
-        const tilesToDraw = () => only?.tiles ?? Array.from({ length: city.size * city.size }, (_, index) => [Math.floor(index / city.size), index % city.size]);
         async function residentialHouseAt(x, y) {
-            residentialTileIndex ??= only
-                ? new Map(only.tiles.flatMap(([tx, ty]) => {
-                    const row = only.rows.get(city.tiles[tx][ty].instanceId);
-                    return row && houses.includes(row.type) ? [[`${tx},${ty}`, { id: row.instanceId, type: row.type, level: row.level }]] : [];
-                }))
-                : await housing.getResidentialHouseTileIndex();
+            residentialTileIndex ??= await housing.getResidentialHouseTileIndex();
             return residentialTileIndex.get(`${x},${y}`) ?? null;
         }
 
@@ -986,14 +980,21 @@ export function createScene(_gameStore, assetManager, deps) {
             return;
         }
 
+        // Population for HUD / citizens (gameplay persist + turn budget owned by game tick)
+        const popSummary = await housing.getCityPopulationSummary();
+        const totalPop = popSummary.totalPop;
+        lap('population');
+
         // --- BOUCLE SUR LA VILLE ----
         // UUID on meshes so the grid scan the walkers use (zoneBordersBuildings) resolves each building
-        for (const [sx, sy] of tilesToDraw()) {
-            const inst = city.tiles[sx]?.[sy]?.instanceId;
-            if (!inst) continue;
-            const mesh = buildings[sx]?.[sy];
-            if (mesh?.userData) {
-                mesh.userData.instanceId = inst;
+        for (let sx = 0; sx < city.size; sx++) {
+            for (let sy = 0; sy < city.size; sy++) {
+                const inst = city.tiles[sx]?.[sy]?.instanceId;
+                if (!inst) continue;
+                const mesh = buildings[sx]?.[sy];
+                if (mesh?.userData) {
+                    mesh.userData.instanceId = inst;
+                }
             }
         }
 
@@ -1010,11 +1011,10 @@ export function createScene(_gameStore, assetManager, deps) {
         };
 
         // The buildings that exist, from ONE read of the table: asking for the building of each tile cost a read per tile at every update.
-        const existingBuildingIds = only
-            ? new Set(only.rows.keys())
-            : new Set((await timed('listRows', () => listAllBuildingRows())).map((row) => row.instanceId));
+        const existingBuildingIds = new Set((await timed('listRows', () => listAllBuildingRows())).map((row) => row.instanceId));
 
-        for (const [x, y] of tilesToDraw()) {
+        for(let x = 0; x < city.size; x++) {
+            for(let y = 0; y < city.size; y++) {
                 // Processing city tile
               // A mesh's logical identity (see resolveBuildingMesh.js), NOT its type / id: those are the visual
               // ones, and a mesh built from a shared kit wears the kit piece's.
@@ -1321,50 +1321,52 @@ export function createScene(_gameStore, assetManager, deps) {
 
               }
 
+            }
+
         }
 
         lap('tiles');
 
         // Sync residential road icons once every tile mesh is up to date (evolution may have run in ECS)
-        for (const [nx, ny] of tilesToDraw()) {
-            const tileType = city.tiles[nx]?.[ny]?.buildingId;
-            const instanceId = city.tiles[nx]?.[ny]?.instanceId;
-            if (!instanceId || !tileType) continue;
-            const isResidential = houses.includes(tileType);
-            if (!isResidential) continue;
-            const meshType = buildings[nx]?.[ny]?.userData?.type || buildings[nx]?.[ny]?.userData?.id;
-            await syncResidentialHouseMeshFromDb(nx, ny, meshType || tileType);
-            const mesh = buildings[nx]?.[ny];
-            if (!mesh?.userData) continue;
-            const residentialRoadIcon = resolveIconAppearance(mesh, 'road', statutsIconsMeta.road.position, statutsIconsMeta.road.scale);
-            await syncRoadAccess({
-                instanceId,
-                mesh,
-                position: residentialRoadIcon.position,
-                scale: residentialRoadIcon.scale,
-            });
+        for (let nx = 0; nx < city.size; nx++) {
+            for (let ny = 0; ny < city.size; ny++) {
+                const tileType = city.tiles[nx]?.[ny]?.buildingId;
+                const instanceId = city.tiles[nx]?.[ny]?.instanceId;
+                if (!instanceId || !tileType) continue;
+                const isResidential = houses.includes(tileType);
+                if (!isResidential) continue;
+                const meshType = buildings[nx]?.[ny]?.userData?.type || buildings[nx]?.[ny]?.userData?.id;
+                await syncResidentialHouseMeshFromDb(nx, ny, meshType || tileType);
+                const mesh = buildings[nx]?.[ny];
+                if (!mesh?.userData) continue;
+                const residentialRoadIcon = resolveIconAppearance(mesh, 'road', statutsIconsMeta.road.position, statutsIconsMeta.road.scale);
+                await syncRoadAccess({
+                    instanceId,
+                    mesh,
+                    position: residentialRoadIcon.position,
+                    scale: residentialRoadIcon.scale,
+                });
+            }
         }
 
         lap('houseRoadIcons');
 
-        // Cleanup: Remove orphaned house records from IndexedDB. Not in a partial redraw: nothing is placed or bulldozed then.
-        if (!only) {
-            try {
-                await cleanupOrphanedBuildings({
-                    city,
-                    buildings,
-                    listAllBuildingRows,
-                    syncRemovedBuilding: (params) => parcels.syncRemovedBuilding(params),
-                });
-            } catch (error) {
-                console.warn('[Scene] Error during orphaned house cleanup:', error);
-            }
-            lap('cleanup');
+        // Cleanup: Remove orphaned house records from IndexedDB
+        try {
+            await cleanupOrphanedBuildings({
+                city,
+                buildings,
+                listAllBuildingRows,
+                syncRemovedBuilding: (params) => parcels.syncRemovedBuilding(params),
+            });
+        } catch (error) {
+            console.warn('[Scene] Error during orphaned house cleanup:', error);
         }
+        lap('cleanup');
 
         // A piece of nature stands while its record does: one used up (a tree a lumberjack took whole) leaves the grid with it
         if (!isEditorMode()) {
-            const pieceRows = (only ? [...only.rows.values()] : await listAllBuildingRows()).filter((row) => row.piece);
+            const pieceRows = (await listAllBuildingRows()).filter((row) => row.piece);
             const rowAtTile = new Map(pieceRows.map((row) => [`${row.x},${row.y}`, row]));
             for (const piece of getEditorStackObjects().filter((obj) => propRecordSpec(obj.assetId) !== null)) {
                 const row = rowAtTile.get(`${piece.x},${piece.y}`);
@@ -2914,6 +2916,7 @@ function onTouchEnd(event) {
         placementGhost,
         reachOverlay,
         roadPaintPreview,
+        roadPendingTint,
         /** Live mesh grid for turn-budget maintenance input. */
         get buildings() { return buildings; },
         setTileGridVisible(visible) {

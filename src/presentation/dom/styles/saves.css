@@ -111,27 +111,23 @@
   grid-template-columns: 1fr auto;
 }
 
-.site-account {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin: 8px 0 0;
-}
-
-.site-account button {
-  min-height: 40px;
-  padding: 0 14px;
-  border: 1px solid currentColor;
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
 /* The settings are opened from the game's menu (Escape), no longer from the bar. */
 #parameters-btn {
   display: none !important;
+}
+
+/* The server's explanation: left-aligned, short blocks, a heading per part. */
+.server-help {
+  text-align: left;
+  overflow-y: auto;
+}
+
+.server-help h3 {
+  margin: 14px 0 4px;
+  font-size: 1rem;
+}
+
+.server-help p {
+  margin: 0 0 8px;
+  line-height: 1.5;
 }

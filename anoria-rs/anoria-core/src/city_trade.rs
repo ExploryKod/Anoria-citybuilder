@@ -99,6 +99,8 @@ pub struct Trading<'a, M> {
 /// A line the trade writes: on a merchant house's business account, or on the city's.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TradeLine {
+    /// The partner city of the deal.
+    pub partner: String,
     pub kind: String,
     /// In centimes.
     pub amount: i64,
@@ -380,6 +382,7 @@ impl<M: Market + Sellers> Trading<'_, M> {
             let mut relation = state.relations[index].clone();
             let city_id = text(&relation["cityId"], "partner id")?.to_owned();
             let Some(entry) = self.entry(&city_id)? else { continue };
+            let first_line = traded.lines.len();
             if !self.partner_policy(state, &mut relation, entry, random)? {
                 let frequency = number(&entry["trade"]["frequencyMonths"], "order rhythm")? as i64;
                 let last = relation["lastOrderMonth"].as_i64().unwrap_or(order_month - frequency);
@@ -394,6 +397,10 @@ impl<M: Market + Sellers> Trading<'_, M> {
                     }
                     relation["lastOrderMonth"] = json!(order_month);
                 }
+            }
+            // Every line of this relation is a deal with that city.
+            for line in &mut traded.lines[first_line..] {
+                line.partner.clone_from(&city_id);
             }
             state.relations[index] = relation;
         }
@@ -735,7 +742,7 @@ impl<M: Market + Sellers> Trading<'_, M> {
     fn line(traded: &mut Traded, kind: String, amount: f64, house: Option<(&str, &str)>, description: String) {
         if amount > 0.0 {
             let house = house.map(|(id, account)| (id.to_owned(), account.to_owned()));
-            traded.lines.push(TradeLine { kind, amount: to_centimes(amount), house, description });
+            traded.lines.push(TradeLine { partner: String::new(), kind, amount: to_centimes(amount), house, description });
         }
     }
 
@@ -816,6 +823,9 @@ impl<M: Market + Sellers> Trading<'_, M> {
         for hub in &receiving {
             room += self.hub_room(world, hub, good)?;
         }
+        // The deals taken from a warehouse that also receives the good leave their room to it.
+        let shared: Vec<String> = dealing.iter().filter(|hub| receiving.contains(hub)).cloned().collect();
+        let freed = Self::waiting(world, &shared, deal);
         let reasons = [
             ("no_merchants", !receiving.is_empty() && room > 0),
             ("no_warehouse", receiving.is_empty()),
@@ -825,7 +835,8 @@ impl<M: Market + Sellers> Trading<'_, M> {
 
         let share = order_share(self.catalogs, satisfaction(relation, "import", good)?)?;
         let ordered = (order * share).ceil() as i64;
-        let planned = ordered.min(waiting).min(Self::room_under_limit(state, used, "import", good)?);
+        // What the warehouses can take bounds the delivery (the filing below counts on it); the law's limit and the deals on offer bound it too.
+        let planned = ordered.min(waiting).min(room + freed).min(Self::room_under_limit(state, used, "import", good)?);
         let rate = self.duty(&self.duties.import, good)?;
         self.watch_customs(state, entry, &city_id, "import", good, rate)?;
         let ready = (waiting as f64 / order).min(1.0);

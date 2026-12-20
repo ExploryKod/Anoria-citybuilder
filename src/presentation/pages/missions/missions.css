@@ -252,34 +252,55 @@
   border-top: 1px solid var(--site-border-light);
 }
 
-.mission-profile-modes {
+.mission-profile h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.mission-profile-list {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.mission-profile-list li {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--site-border-light);
+}
+
+.mission-profile-pick,
+.mission-profile-delete {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--site-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.mission-profile-pick {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.mission-profile-pick[aria-pressed='true'] {
+  background: var(--cta-tint);
+  box-shadow: inset 3px 0 0 var(--cta);
+  font-weight: 600;
+}
+
+.mission-profile-delete {
+  min-width: 44px;
+}
+
+.mission-profile-new {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 20px;
-  margin-bottom: 6px;
-}
-
-.mission-profile-mode {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  color: var(--site-text);
-  font-size: 0.95rem;
-}
-
-.mission-profile-mode input {
-  accent-color: var(--cta);
-}
-
-.mission-profile-modes-hint {
-  margin: 0 0 12px;
-  font-size: 0.8rem;
-  color: var(--site-text-muted, #667);
-}
-
-.mission-profile-panel {
-  margin-top: 8px;
+  gap: 8px;
 }
 
 .mission-profile-input {
@@ -296,12 +317,6 @@
 .mission-profile-input:focus {
   outline: none;
   border-color: var(--cta);
-}
-
-.mission-profile-selected {
-  margin: 8px 0 0;
-  color: var(--cta);
-  font-weight: 600;
 }
 
 /* Why the name typed is refused: under the field, wrapping on a narrow screen. */
@@ -539,11 +554,6 @@
     padding: 0 0 0 16px;
     border-top: none;
     border-left: 1px solid var(--site-border-light);
-  }
-
-  /* The hint speaks of the keyboard's arrows: of no use on a touch screen */
-  .mission-profile-modes-hint {
-    display: none;
   }
 
   .missions-actions {

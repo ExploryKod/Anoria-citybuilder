@@ -2,7 +2,7 @@
 //! deliveries, the service cut-offs and the citizens' health. What the turn then spends is taken off (`note`).
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use serde_json::Value;
 
@@ -123,18 +123,15 @@ impl<'a> CityEconomy<'a> {
         let deliveries = files.transactions.as_array().ok_or("the deliveries are not a list")?;
 
         let mut health: BTreeMap<String, (f64, u32)> = BTreeMap::new();
-        let mut hamlets = BTreeSet::new();
         for citizen in files.city["citizens"].as_array().ok_or("the city export lists no citizen")? {
-            let wrong = || format!("a citizen has no home, hamlet or health: {citizen}");
+            let wrong = || format!("a citizen has no home or health: {citizen}");
             let house = citizen["houseId"].as_str().ok_or_else(wrong)?;
-            hamlets.insert(citizen["hamletId"].as_str().ok_or_else(wrong)?);
             let sum = health.entry(house.to_owned()).or_default();
             sum.0 += citizen["health"].as_f64().ok_or_else(wrong)?;
             sum.1 += 1;
         }
-        let [hamlet_id] = hamlets.into_iter().collect::<Vec<_>>()[..] else {
-            return Err("a turn is read for one hamlet, the city's citizens live in several or none".to_owned());
-        };
+        // The hamlet is the city's own: a city nobody lives in yet has one too.
+        let hamlet_id = config["hamletId"].as_str().ok_or("the city names no hamlet")?;
         Ok(Self {
             catalogs: files.catalogs,
             prices,

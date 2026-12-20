@@ -1,5 +1,5 @@
-# `cargo ville`, from anoria-rs/ (after `pnpm catalog:export`): the server on the starter city at its first turn.
+# From anoria-rs/, after `pnpm catalog:export`. The server plays the days of the game the player has open.
 [alias]
-# `cargo play`: the same, built optimised, to play on it (the game's "Rust server" setting).
-play ="run --release -p anoria-server -- ../catalogs/anoria-catalogs.json ../src/shared/prefabs/anoria-tour-107/city-2026-10-25-132501.json ../src/shared/prefabs/anoria-tour-107/transactions-2026-10-25-132501.json ../tests/parity/reference/prefab-day.json ../src/shared/prefabs/anoria-tour-107/journal-2026-10-25-132501.json ../src/shared/prefabs/anoria-tour-107/flux-prives-2026-10-25-132501.json --choices ../tests/parity/reference/prefab-month.json --db ../saves/anoria.db"
-ville = "run -p anoria-server -- ../catalogs/anoria-catalogs.json ../src/shared/prefabs/anoria-tour-107/city-2026-10-25-132501.json ../src/shared/prefabs/anoria-tour-107/transactions-2026-10-25-132501.json ../tests/parity/reference/prefab-day.json ../src/shared/prefabs/anoria-tour-107/journal-2026-10-25-132501.json ../src/shared/prefabs/anoria-tour-107/flux-prives-2026-10-25-132501.json --choices ../tests/parity/reference/prefab-month.json --db ../saves/anoria.db"
+# `cargo play`: built optimised, to play (the game's "Rust server" setting). `cargo ville`: the same, for debugging.
+play = "run --release -p anoria-server -- ../catalogs/anoria-catalogs.json --db ../saves/anoria.db"
+ville = "run -p anoria-server -- ../catalogs/anoria-catalogs.json --db ../saves/anoria.db"

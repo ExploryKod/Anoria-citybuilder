@@ -477,6 +477,14 @@ class GameUI {
     }
 
     /**
+     * Roads laid are being brought up to date (icons, access): the same small spinner on the date pill, and nothing is disabled: the player may go on laying roads.
+     * @param {boolean} on
+     */
+    setRoadsPending(on) {
+        document.querySelector('.info-panel .info-box.infos-time')?.classList.toggle('infos-time--roads-pending', on);
+    }
+
+    /**
      * What the construction mode built is being digested: a small spinner turns on the date pill (nothing is hidden), and the construction button
      * waits (a new construction cannot start while the previous one is not settled).
      * @param {boolean} on

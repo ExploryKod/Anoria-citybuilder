@@ -1,35 +1,51 @@
-//! The protocol on the starter city. On demand, like the core's parity tests: `pnpm catalog:export` and the recorded month first, then
-//! `cargo test -- --ignored`.
+//! The protocol on the starter city, opened as a client opens its own game. On demand, like the core's parity tests: `pnpm catalog:export` and
+//! the recorded months first, then `cargo test -- --ignored`.
 
-use anoria_core::chance::Seeded;
-use anoria_core::game::{Game, Month};
-use anoria_core::journal::Journal;
-use anoria_server::files::{load, read};
-use anoria_server::protocol::{answer, snapshot};
+use anoria_core::city::{citizens_from_export, world_from_export};
+use anoria_core::import::line_from_json;
+use anoria_core::price::PriceCatalog;
+use anoria_server::files::read;
+use anoria_server::protocol::{answer, open, snapshot};
+use serde_json::{Value, json};
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 const PREFAB: &str = "src/shared/prefabs/anoria-tour-107";
 const ADVANCE: &str = r#"{"version":1,"type":"advance"}"#;
 
-fn game() -> Game {
-    let file = |path: String| read(&format!("{ROOT}/{path}")).expect("a file of the game");
-    let prefab = |name: &str| format!("{PREFAB}/{name}-2026-10-25-132501.json");
-    let mut journal = Journal::default();
-    for name in ["journal", "flux-prives"] {
-        load(&mut journal, &format!("{ROOT}/{}", prefab(name))).expect("the journal");
-    }
-    let month = Month::from_json(&file("tests/parity/reference/prefab-day.json".to_owned())).expect("the month");
-    let catalogs = file("catalogs/anoria-catalogs.json".to_owned())["catalogs"].take();
-    Game::new(catalogs, file(prefab("city")), file(prefab("transactions")), journal, month, Box::new(Seeded::new(1))).expect("a game")
+fn file(path: &str) -> Value {
+    read(&format!("{ROOT}/{path}")).expect("a file of the game")
+}
+
+fn prefab(name: &str) -> Value {
+    file(&format!("{PREFAB}/{name}-2026-10-25-132501.json"))
+}
+
+/// The message a client opens its game with (`rustGameInputs.js`), made of the starter city's files and the game's recording of its month.
+fn opening(catalogs: &Value) -> Value {
+    let recorded = file("tests/parity/reference/prefab-month.json");
+    let mut city = prefab("city");
+    let hamlet = city["citizens"][0]["hamletId"].clone();
+    city["config"]["hamletId"] = hamlet.clone();
+    let mut entries = prefab("journal")["entries"].as_array().expect("the journal").clone();
+    entries.extend(prefab("flux-prives")["entries"].as_array().expect("the private flows").clone());
+    assert!(catalogs.is_object());
+    json!({
+        "version": 1, "type": "open", "hamletId": hamlet, "city": city, "transactions": prefab("transactions"), "entries": entries,
+        "conditions": file("tests/parity/reference/prefab-day.json"), "settings": recorded.clone(), "choices": recorded["choices"].clone(),
+        "trade": recorded["trade"].clone(),
+    })
 }
 
 #[test]
 #[ignore = "needs the generated month and the catalogs"]
-fn a_command_is_answered_by_a_diff_or_a_refusal() {
-    let mut game = game();
+fn an_opened_game_is_answered_by_a_diff_or_a_refusal() {
+    let catalogs = file("catalogs/anoria-catalogs.json")["catalogs"].take();
+    let refused = open(&catalogs, r#"{"version":1,"type":"open"}"#, 1).err().expect("a game with nothing in it");
+    assert_eq!(refused["reason"], "open_refused");
+
+    let mut game = open(&catalogs, &opening(&catalogs).to_string(), 1).expect("the starter city opens");
     let start = game.turn;
-    let opening = snapshot(&game);
-    assert_eq!(opening["buildings"].as_object().expect("every building").len(), game.world.buildings.len());
+    assert_eq!(snapshot(&game)["turn"], start);
     for (message, reason) in [
         ("advance", "malformed"),
         (r#"{"version":2,"type":"advance"}"#, "unknown_version"),
@@ -45,50 +61,55 @@ fn a_command_is_answered_by_a_diff_or_a_refusal() {
     let changed = day["buildings"].as_object().expect("the changed buildings").len();
     assert!(changed > 0 && changed < game.world.buildings.len(), "only what changed, not {changed} buildings");
 
-    // The next month is not played yet: refused, and the game stays where it was.
-    let mut last = day;
-    while last["type"] == "day" {
-        last = answer(&mut game, ADVANCE);
+    // Across several months, what the days tell, laid on the game as it was sent, gives the server's game back: that is what a client saves.
+    let message = opening(&catalogs);
+    let mut game = open(&catalogs, &message.to_string(), 2).expect("the starter city opens");
+    let mut city = message["city"].clone();
+    for _ in 0..20 {
+        let before = game.journal.lines().len();
+        let day = answer(&mut game, ADVANCE);
+        assert_eq!(day["type"], "day", "{day}");
+        apply(&mut city, &day);
+        let told: Vec<_> = day["lines"].as_array().expect("the lines").iter().map(|line| line_from_json(line).expect("a line")).collect();
+        assert_eq!(told, game.journal.lines()[before..]);
     }
-    assert_eq!(last["reason"], "day_refused");
-    assert_eq!(last["version"], 1);
+    let catalog = PriceCatalog::from_export(&catalogs).expect("the catalog");
+    let rebuilt = world_from_export(&city, &catalog).expect("the patched city");
+    for (id, building) in &game.world.buildings {
+        assert_eq!(&rebuilt.buildings[id], building, "{id}");
+    }
+    assert_eq!(rebuilt.buildings.len(), game.world.buildings.len());
+    let mut citizens = citizens_from_export(&city).expect("the patched citizens");
+    citizens.retain(|_, residents| !residents.is_empty());
+    let mut held = game.citizens.clone();
+    held.retain(|_, residents| !residents.is_empty());
+    assert_eq!(citizens, held);
 }
 
-/// With the hamlet's choices recorded, the server settles the starting month on the next one's first day, then opens the following
-/// month by itself, across the year's end.
-#[test]
-#[ignore = "needs the generated months and the catalogs"]
-fn the_server_opens_its_months_past_the_years_end() {
-    let recorded = read(&format!("{ROOT}/tests/parity/reference/prefab-month.json")).expect("the month's opening");
-    let mut game = game().with_choices(&recorded).expect("the choices").with_trade(&recorded["trade"]).expect("the trade");
-    let opening_turn = recorded["turn"].as_i64().expect("a turn");
-    while game.turn + 1 < opening_turn {
-        game.play_day().expect("a day of the starting month");
+/// Lays a day on a city as the client does (`applyServerDay.js`).
+fn apply(city: &mut Value, day: &Value) {
+    let removed: Vec<&Value> = day["removed"].as_array().expect("the removed").iter().collect();
+    let buildings = city["buildings"].as_array_mut().expect("the buildings");
+    buildings.retain(|row| !removed.contains(&&row["instanceId"]));
+    for row in buildings {
+        let id = row["instanceId"].as_str().expect("an id").to_owned();
+        for (field, value) in day["buildings"][&id].as_object().into_iter().flatten() {
+            if field == "employees" {
+                for (part, figure) in value.as_object().expect("the employees") {
+                    row["employees"][part] = figure.clone();
+                }
+            } else {
+                row[field] = value.clone();
+            }
+        }
     }
-    let before = game.journal.lines().len();
-    game.play_day().expect("the month is settled");
-    let written = &game.journal.lines()[before..];
-    for kind in ["citizen_tax_paid", "household_wage", "deposit", "od_stock", "od_depreciation"] {
-        assert!(written.iter().any(|line| line.kind.starts_with(kind)), "no {kind} line among {}", written.len());
+    let citizens = city["citizens"].as_array_mut().expect("the citizens");
+    for (house, residents) in day["citizens"].as_object().expect("the changed houses") {
+        citizens.retain(|citizen| citizen["houseId"] != house.as_str());
+        for resident in residents.as_array().expect("residents") {
+            let mut resident = resident.clone();
+            resident["houseId"] = house.as_str().into();
+            citizens.push(resident);
+        }
     }
-    println!("{} lines written by turn {opening_turn}", written.len());
-    let days = recorded["daysPerMonth"].as_i64().expect("days");
-    while game.turn + 1 < opening_turn + days {
-        game.play_day().expect("a day of the recorded month");
-    }
-    // December opens without any recording: November is settled.
-    let before = game.journal.lines().len();
-    game.play_day().expect("a month the server opens by itself");
-    let written = &game.journal.lines()[before..];
-    println!("{} lines written by turn {}", written.len(), game.turn);
-    for kind in ["household_wage", "producer_wage", "od_depreciation"] {
-        assert!(written.iter().any(|line| line.kind.starts_with(kind)), "no {kind} line among {}", written.len());
-    }
-    // The citizen tax is once a year: November already charged it.
-    assert!(!written.iter().any(|line| line.kind.starts_with("citizen_tax")));
-    while game.turn + 1 < opening_turn + 2 * days {
-        game.play_day().expect("a day of December");
-    }
-    // January opens: December is settled across the year's end.
-    game.play_day().expect("the year's end");
 }

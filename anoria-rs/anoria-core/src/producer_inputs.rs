@@ -35,6 +35,8 @@ pub struct Settings {
 /// A building as an employer; the houses of its workers, each with their number.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Workplace {
+    /// An insurance company's premium, a share of a household's net wages.
+    pub premium_rate: Option<f64>,
     pub id: String,
     pub name: String,
     /// A company is lucrative: it pays wages.
@@ -239,9 +241,18 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
             }
             _ => None,
         };
-        if !row["companyId"].is_null() {
-            return Err(format!("{id} is one company of a list (an insurer): its name and premium are not derived yet"));
-        }
+        // A type that lists companies (the insurers) is one company per building: its name and premium are the company's.
+        let insurer = match definition["companies"].as_array() {
+            Some(companies) => {
+                let listed = companies.iter().find(|company| company["id"] == row["companyId"]);
+                Some(listed.ok_or_else(|| format!("\"{kind}\" lists no company {} ({id})", row["companyId"]))?)
+            }
+            None => None,
+        };
+        let premium_rate = match insurer {
+            Some(insurer) => Some(insurer["premiumRate"].as_f64().filter(|rate| (0.0..=1.0).contains(rate)).ok_or_else(|| format!("the company of {id} has no premium rate"))?),
+            None => None,
+        };
         let maintenance = to_centimes(upkeep[kind].as_f64().ok_or_else(|| format!("the catalog gives no upkeep for \"{kind}\""))?);
         let monthly_need = match wage {
             Some(wage) => {
@@ -278,7 +289,8 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
         };
         workplaces.push(Workplace {
             id: id.to_owned(),
-            name: definition["displayName"].as_str().ok_or_else(|| format!("\"{kind}\" has no catalog name"))?.to_owned(),
+            name: insurer.map_or(&definition["displayName"], |insurer| &insurer["name"]).as_str().ok_or_else(|| format!("\"{kind}\" has no catalog name"))?.to_owned(),
+            premium_rate,
             nature,
             maintenance,
             monthly_need,

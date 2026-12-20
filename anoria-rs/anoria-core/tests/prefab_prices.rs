@@ -22,8 +22,9 @@ const PREFAB: &str = "src/shared/prefabs/anoria-tour-107";
 #[ignore = "needs the generated prices and the catalogs"]
 fn the_starter_city_charges_what_the_js_charges() {
     let reference = read(&format!("{ROOT}/tests/parity/reference/prefab-prices.json"));
-    let city = read(&format!("{ROOT}/{PREFAB}/city-2026-10-25-132501.json"));
+    let mut city = read(&format!("{ROOT}/{PREFAB}/city-2026-10-25-132501.json"));
     let transactions = read(&format!("{ROOT}/{PREFAB}/transactions-2026-10-25-132501.json"));
+    city["config"]["hamletId"] = city["citizens"][0]["hamletId"].clone();
     let world = world_from_export(&city, &PriceCatalog::from_export(&catalogs()).expect("a complete catalog")).expect("a city");
     let prices = city_prices(&catalogs(), &world, &transactions, whole(&reference["turn"]), whole(&city["config"]["daysPerMonth"])).expect("prices");
 

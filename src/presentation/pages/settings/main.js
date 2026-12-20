@@ -3,7 +3,8 @@ import { isTouchModeEnabled, setTouchModeEnabled } from '../../../config/touchMo
 import { isCameraDpadEnabled, setCameraDpadEnabled } from '../../../config/cameraDpad.js';
 import { isCheatCodesAllowed, setCheatCodesAllowed } from '../../../config/cheatCodes.js';
 import { isWebGpuEnabled, isWebGpuExposed, setWebGpuEnabled } from '../../../config/renderBackend.js';
-import { getSimulationMode, setSimulationMode, SIMULATION_MODES } from '../../../config/simulationMode.js';
+import { serverState, switchServer } from '../../../composition/serverStatus.js';
+import { serverSwitch } from '../../dom/shell/serverSwitch.js';
 import { bootSiteChrome } from '../site/bootSiteChrome.js';
 
 bootSiteChrome();
@@ -55,8 +56,11 @@ const cameraDpadToggle = document.getElementById('settings-camera-dpad');
 const cheatCodesToggle = document.getElementById('settings-cheat-codes');
 const webGpuToggle = document.getElementById('settings-webgpu');
 const webGpuNote = document.getElementById('settings-webgpu-note');
-const serverSimulationToggle = document.getElementById('settings-server-simulation');
+const serverSwitchSlot = document.getElementById('settings-server-switch');
 const saveBtn = document.getElementById('settings-save-btn');
+
+/** The switch applies at once (it asks the server, once, when it is switched on); the other settings wait for « Enregistrer ». */
+const showServer = (state) => serverSwitchSlot.replaceChildren(serverSwitch({ state, onToggle: (on) => void switchServer(on).then(showServer) }));
 
 /** Days per month: editable only before a game exists; frozen once it does. */
 async function loadCalendar() {
@@ -74,7 +78,7 @@ async function loadCalendar() {
 }
 
 function loadValues() {
-  serverSimulationToggle.checked = getSimulationMode() === SIMULATION_MODES.SERVER;
+  void serverState().then(showServer);
   if (eventsToggle) {
     eventsToggle.checked = eventsConfig.isEventsEnabled();
   }
@@ -111,7 +115,6 @@ function loadValues() {
 }
 
 function saveValues() {
-  setSimulationMode(serverSimulationToggle.checked ? SIMULATION_MODES.SERVER : SIMULATION_MODES.JS);
   if (eventsToggle) {
     eventsConfig.setEventsEnabled(eventsToggle.checked);
   }

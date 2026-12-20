@@ -9,6 +9,18 @@ A substitute value misleads: it hides the defect and sends the investigation in 
 
 When you meet an existing silent fallback while working on something, say so and propose making it strict.
 
+## Go straight to the target design: no stopgap path, no "first version"
+
+The game is not on sale: there is no deadline that a half-way version would serve. When the design we mean to reach is known (a mechanism that already exists and that
+the feature will end up using, a data shape, a layer), build it **on that target at once**. Never propose, never build, a derived or temporary path "for now"
+(a small separate logistics beside the supply chain, a virtual shortcut, a first version to be migrated later): it is a second thing to write, to test and then to
+tear down, and it hides the real problems of the target until late. Do not cut a feature into slices to offer one at a time either: lay out the order of the
+dependencies, then do the work in that order without asking for permission at each step. Example: if goods will travel on the supply chain, the construction sites
+take their goods from the supply chain from the first line, on the JS side and on the Rust side (the server plays the supply), not from a private delivery that is
+replaced later.
+
+What stays allowed: cosmetic placeholders that the design itself names (a coloured plot until the 3D asset exists), and a decision the user has to take, asked once.
+
 ## Player wording comes from the catalog
 
 Any word the player reads that the catalog decides must be read from the catalog, never written by hand in UI

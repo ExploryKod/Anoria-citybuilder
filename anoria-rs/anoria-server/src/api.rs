@@ -83,6 +83,24 @@ async fn list(State(saves): State<Saves>, headers: HeaderMap) -> Answer {
     signed(&saves, &headers, |store, pseudo| Ok(Json(json!({ "saves": store.list(pseudo).map_err(broken)? }))))
 }
 
+async fn profiles(State(saves): State<Saves>, headers: HeaderMap) -> Answer {
+    signed(&saves, &headers, |store, pseudo| Ok(Json(json!({ "profiles": store.profiles(pseudo).map_err(broken)? }))))
+}
+
+async fn add_profile(State(saves): State<Saves>, headers: HeaderMap, Json(body): Json<Value>) -> Answer {
+    signed(&saves, &headers, |store, pseudo| match store.add_profile(pseudo, name(&body)?).map_err(broken)? {
+        true => Ok(Json(json!({}))),
+        false => Err(refused(StatusCode::CONFLICT, "a profile of that name exists")),
+    })
+}
+
+async fn delete_profile(State(saves): State<Saves>, headers: HeaderMap, Path(profile): Path<String>) -> Answer {
+    signed(&saves, &headers, |store, pseudo| match store.delete_profile(pseudo, &profile).map_err(broken)? {
+        true => Ok(Json(json!({}))),
+        false => Err(refused(StatusCode::NOT_FOUND, "no such profile")),
+    })
+}
+
 async fn create(State(saves): State<Saves>, headers: HeaderMap, Json(body): Json<Value>) -> Answer {
     signed(&saves, &headers, |store, pseudo| {
         let (turn, data) = content(&body)?;
@@ -115,6 +133,8 @@ async fn delete(State(saves): State<Saves>, headers: HeaderMap, Path(id): Path<S
 pub fn routes(saves: Saves) -> Router {
     Router::new()
         .route("/api/session", post(login).get(whoami))
+        .route("/api/profiles", get(profiles).post(add_profile))
+        .route("/api/profiles/{name}", axum::routing::delete(delete_profile))
         .route("/api/saves", get(list).post(create))
         .route("/api/saves/{id}", get(read).put(overwrite).patch(rename).delete(delete))
         .layer(DefaultBodyLimit::max(LARGEST_SAVE))

@@ -4,4 +4,4 @@ pub mod api;
 pub mod files;
 pub mod protocol;
 pub mod store;
-pub mod views;
+pub mod export;

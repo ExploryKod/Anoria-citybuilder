@@ -185,8 +185,20 @@ pub fn holdings(catalog: &PriceCatalog, rows: &[Value], journal: &Journal, owner
     // Building, type, net cost, the month it was built; in the order the journal first names them.
     let mut built: Vec<(String, Option<String>, i64, Option<u32>)> = Vec::new();
     for line in newest_first(journal.lines()) {
-        if line.kind == crate::closing::YEAR_CLOSING {
-            return Err("the constructions a purged year keeps are not derived yet".to_owned());
+        // A purged year keeps what each building cost: the lines themselves are gone.
+        if let crate::journal::Body::Closed(_, digest) = &line.body {
+            for (id, kept) in &digest.constructions {
+                let at = built.iter().position(|building| &building.0 == id).unwrap_or_else(|| {
+                    built.push((id.clone(), standing.get(id.as_str()).map(|kind| (*kind).to_owned()), 0, None));
+                    built.len() - 1
+                });
+                built[at].2 += kept.cost;
+                built[at].3 = Some(built[at].3.map_or(kept.built_key, |key| key.min(kept.built_key)));
+                if built[at].1.is_none() {
+                    built[at].1.clone_from(&kept.building_type);
+                }
+            }
+            continue;
         }
         let sign = match line.kind.as_str() {
             "construction" => 1,

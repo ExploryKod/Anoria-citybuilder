@@ -96,7 +96,7 @@ fn the_month_is_written_as_in_js() {
     let prices = choices.world_prices(&catalog, month_key, &mut || unreachable!("no draw"), &mut || unreachable!("no draw")).expect("the world prices");
     assert_eq!(prices, figures(&month["conditions"]["worldIndex"]), "the world prices");
     settings.apply(&force);
-    let moves = play_month(
+    let outcome = play_month(
         &mut journal,
         &catalogs,
         &closing,
@@ -111,12 +111,12 @@ fn the_month_is_written_as_in_js() {
 
     // The wages the market moved are the game's.
     let mut wages: BTreeMap<String, i64> = object(&month["wageRates"]).iter().map(|(key, rate)| (key.clone(), centimes(rate))).collect();
-    for moved in &moves {
+    for moved in &outcome.wages {
         wages.insert(format!("{}:{}", moved.skill, moved.level), moved.amount);
     }
     let theirs: BTreeMap<String, i64> = object(&month["wageRatesAfter"]).iter().map(|(key, rate)| (key.clone(), centimes(rate))).collect();
     assert_eq!(wages, theirs, "the wages after the month");
-    println!("{} wages moved", moves.len());
+    println!("{} wages moved", outcome.wages.len());
 
     // The game draws the id that ties the two lines of a deposit or a withdrawal: the same lines must be tied together, not by the same id.
     let mut drawn = BTreeMap::new();

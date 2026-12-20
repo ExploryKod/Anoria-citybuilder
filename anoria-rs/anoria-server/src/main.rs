@@ -1,17 +1,12 @@
-//! The server: keeps the account and its saved games in SQLite (`api.rs`, `store.rs`), and holds a game in memory whose days it plays when asked.
-//! `cargo run -p anoria-server -- <catalogs.json> <city.json> <transactions.json> <month.json> <journal.json>... --db <saves.db>` from
-//! `anoria-rs/`, `month.json` being the game's recording of the month's conditions, the journal files the whole journal, oldest first. With
-//! `--choices <prefab-month.json>`, the game's recording of the hamlet's settings, the server opens the following months itself.
+//! The server: keeps the account and its saved games in SQLite (`api.rs`, `store.rs`), and plays the days of the game each player opens on a
+//! WebSocket (`protocol.rs`). `cargo run -p anoria-server -- <catalogs.json> --db <saves.db>` from `anoria-rs/`.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use anoria_core::chance::Seeded;
-use anoria_core::game::{Game, Month};
-use anoria_core::journal::Journal;
 use anoria_server::api::{Saves, routes};
-use anoria_server::files::{load, read};
-use anoria_server::protocol::{VERSION, answer, refused, snapshot};
+use anoria_server::files::read;
+use anoria_server::protocol::{VERSION, answer, open, refused, snapshot};
 use anoria_server::store::Store;
 use axum::Router;
 use axum::extract::State;
@@ -20,19 +15,19 @@ use axum::http::header::ORIGIN;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const ADDRESS: &str = "127.0.0.1:3000";
-const USAGE: &str =
-    "usage: cargo run -p anoria-server -- <catalogs.json> <city.json> <transactions.json> <month.json> <journal.json>... --db <saves.db> [--choices <prefab-month.json>]";
+const USAGE: &str = "usage: cargo run -p anoria-server -- <catalogs.json> --db <saves.db>";
+/// A long game's journal and deliveries come in one message.
+const MAX_MESSAGE: usize = 256 * 1024 * 1024;
 
 struct Server {
-    game: Game,
-    /// The account a player of the server's game logs in to.
+    catalogs: Value,
     saves: Saves,
 }
 
-type Shared = Arc<Mutex<Server>>;
+type Shared = Arc<Server>;
 
 /// A browser says which page opens the socket: only one served by this machine is let in. A program that is no browser says nothing.
 fn from_this_machine(headers: &HeaderMap) -> bool {
@@ -41,17 +36,16 @@ fn from_this_machine(headers: &HeaderMap) -> bool {
     matches!(host, Some(Some("localhost" | "127.0.0.1")))
 }
 
-/// The game's messages (`protocol.rs`) over a WebSocket: one answer for each command received, once the player is known.
+/// The game's messages over a WebSocket: one answer for each command received, once the player is known.
 async fn socket(upgrade: WebSocketUpgrade, headers: HeaderMap, State(server): State<Shared>) -> Response {
     if !from_this_machine(&headers) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    // A command is a few bytes: nothing bigger is read.
-    upgrade.max_message_size(64 * 1024).on_upgrade(move |socket| converse(socket, server))
+    upgrade.max_message_size(MAX_MESSAGE).max_frame_size(MAX_MESSAGE).on_upgrade(move |socket| converse(socket, server))
 }
 
-/// The first message: `{"type":"login","pseudo","password"}` or `{"type":"resume","pseudo","token"}`. The answer is the game's snapshot, with
-/// the session's token when the password was given.
+/// The first message: `{"type":"login","pseudo","password"}` or `{"type":"resume","pseudo","token"}`. The answer is `ready`, with the
+/// session's token when the password was given.
 fn welcome(server: &Server, message: &str) -> Result<Value, Value> {
     let command: Value = serde_json::from_str(message).map_err(|error| refused("malformed", error.to_string()))?;
     if command["version"].as_u64() != Some(VERSION) {
@@ -59,11 +53,11 @@ fn welcome(server: &Server, message: &str) -> Result<Value, Value> {
     }
     let text = |name: &str| command[name].as_str().ok_or_else(|| refused("malformed", format!("no {name}")));
     let failed = |error: String| refused("save_failed", error);
-    let mut opening = snapshot(&server.game);
+    let mut ready = json!({ "version": VERSION, "type": "ready" });
     match text("type")? {
         "login" => {
             let token = server.saves.lock().map_err(|error| failed(error.to_string()))?.login(text("pseudo")?, text("password")?).map_err(failed)?;
-            opening["token"] = token.ok_or_else(|| refused("bad_login", "wrong pseudo or password"))?.into();
+            ready["token"] = token.ok_or_else(|| refused("bad_login", "wrong pseudo or password"))?.into();
         }
         "resume" => {
             if !server.saves.lock().map_err(|error| failed(error.to_string()))?.resume(text("pseudo")?, text("token")?).map_err(failed)? {
@@ -72,43 +66,70 @@ fn welcome(server: &Server, message: &str) -> Result<Value, Value> {
         }
         _ => return Err(refused("bad_login", "log in first")),
     }
-    Ok(opening)
+    Ok(ready)
 }
 
 async fn send(socket: &mut WebSocket, message: Value) -> bool {
     socket.send(Message::Text(message.to_string().into())).await.is_ok()
 }
 
-async fn converse(mut socket: WebSocket, server: Shared) {
-    let Some(Ok(Message::Text(first))) = socket.recv().await else { return };
-    let opening = match server.lock() {
-        Ok(server) => welcome(&server, &first),
-        Err(error) => {
-            eprintln!("the game cannot be reached, the connection is closed: {error}");
-            return;
+async fn receive(socket: &mut WebSocket) -> Option<String> {
+    while let Some(Ok(message)) = socket.recv().await {
+        if let Message::Text(text) = message {
+            return Some(text.to_string());
         }
-    };
-    let opening = match opening {
-        Ok(opening) => opening,
+    }
+    None
+}
+
+async fn converse(mut socket: WebSocket, server: Shared) {
+    let Some(first) = receive(&mut socket).await else { return };
+    match welcome(&server, &first) {
+        Ok(ready) => {
+            if !send(&mut socket, ready).await {
+                return;
+            }
+        }
         Err(refusal) => {
             // Slows down who tries passwords one after another.
             tokio::time::sleep(Duration::from_secs(1)).await;
             send(&mut socket, refusal).await;
             return;
         }
+    }
+    // A game's arrivals and deaths are its own: drawn from the clock.
+    let seed = match SystemTime::now().duration_since(UNIX_EPOCH) {
+        Ok(since) => since.as_nanos() as u64,
+        Err(error) => {
+            eprintln!("the clock is before 1970, the connection is closed: {error}");
+            return;
+        }
     };
-    if !send(&mut socket, opening).await {
+    let Some(opening) = receive(&mut socket).await else { return };
+    let mut game = match open(&server.catalogs, &opening, seed) {
+        Ok(game) => game,
+        Err(refusal) => {
+            eprintln!("a game was not opened: {}", refusal["detail"]);
+            send(&mut socket, refusal).await;
+            return;
+        }
+    };
+    if !send(&mut socket, snapshot(&game)).await {
         return;
     }
-    while let Some(Ok(message)) = socket.recv().await {
-        let Message::Text(command) = message else { continue };
-        // The lock is let go before the answer is sent.
-        let reply = match server.lock() {
-            Ok(mut server) => answer(&mut server.game, &command),
-            Err(error) => {
-                eprintln!("the game cannot be reached, the connection is closed: {error}");
-                return;
+    while let Some(command) = receive(&mut socket).await {
+        // The game again, after the player changed it: it replaces the one held. Commands are short, a game is not.
+        let reopens = command.len() > 1024 || command.contains("\"open\"");
+        let reply = if reopens {
+            match open(&server.catalogs, &command, seed) {
+                Ok(opened) => {
+                    game = opened;
+                    snapshot(&game)
+                }
+                Err(refusal) => refusal,
             }
+        } else {
+            answer(&mut game, &command)
         };
         // A client that is gone ends the conversation.
         if !send(&mut socket, reply).await {
@@ -117,57 +138,25 @@ async fn converse(mut socket: WebSocket, server: Shared) {
     }
 }
 
-/// Takes `name value` out of the arguments.
-fn option(arguments: &mut Vec<String>, name: &str) -> Result<Option<String>, String> {
-    let Some(at) = arguments.iter().position(|argument| argument == name) else { return Ok(None) };
-    if at + 1 >= arguments.len() {
-        return Err(USAGE.to_owned());
-    }
-    Ok(arguments.drain(at..=at + 1).nth(1))
-}
-
 #[tokio::main]
 async fn main() -> Result<(), String> {
-    let mut paths: Vec<String> = std::env::args().skip(1).collect();
-    let choices = option(&mut paths, "--choices")?;
-    let database = option(&mut paths, "--db")?.ok_or(USAGE)?;
-    let [catalogs, city, transactions, month, journals @ ..] = paths.as_slice() else {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let [catalogs, flag, database] = arguments.as_slice() else { return Err(USAGE.to_owned()) };
+    if flag != "--db" {
         return Err(USAGE.to_owned());
-    };
-    if journals.is_empty() {
-        return Err(format!("no journal given. {USAGE}"));
     }
     // The export is a versioned document; an unknown shape is refused.
-    let mut export = read(catalogs)?;
+    let mut export = read(catalogs).map_err(|error| format!("{error}. Export the catalogs first: pnpm catalog:export"))?;
     if export["version"] != 1 {
         return Err(format!("{catalogs} is not a catalog export of version 1: run `pnpm catalog:export`"));
     }
-    let catalogs = export["catalogs"].take();
-    let month = read(month).map_err(|error| {
-        format!("{error}. Record the month first: PREFAB_DAY_OUT=$PWD/tests/parity/reference/prefab-day.json pnpm test tests/parity/prefabSupplyDay")
-    })?;
-    let month = Month::from_json(&month)?;
-    let city = read(city)?;
-    let transactions = read(transactions)?;
-    let mut journal = Journal::default();
-    for path in journals {
-        load(&mut journal, path)?;
-    }
-    if let Some(folder) = std::path::Path::new(&database).parent().filter(|folder| !folder.as_os_str().is_empty()) {
+    if let Some(folder) = std::path::Path::new(database).parent().filter(|folder| !folder.as_os_str().is_empty()) {
         std::fs::create_dir_all(folder).map_err(|error| format!("cannot create {}: {error}", folder.display()))?;
     }
-    let saves: Saves = Arc::new(Mutex::new(Store::open(&database)?));
-    // A game's arrivals and deaths are its own: drawn from the clock.
-    let seed = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|error| error.to_string())?.as_nanos() as u64;
-    let mut game = Game::new(catalogs, city, transactions, journal, month, Box::new(Seeded::new(seed)))?;
-    if let Some(path) = choices {
-        let recorded = read(&path)?;
-        game = game.with_choices(&recorded)?.with_trade(&recorded["trade"])?;
-    }
-    println!("the Rust server's game is at turn {}; saves are in {database}", game.turn);
-    let server = Arc::new(Mutex::new(Server { game, saves: saves.clone() }));
+    let saves: Saves = Arc::new(Mutex::new(Store::open(database)?));
+    let server = Arc::new(Server { catalogs: export["catalogs"].take(), saves: saves.clone() });
     let app = Router::new().route("/ws", get(socket)).with_state(server).merge(routes(saves));
     let listener = tokio::net::TcpListener::bind(ADDRESS).await.map_err(|error| format!("cannot listen on {ADDRESS}: {error}"))?;
-    println!("listening on {ADDRESS}");
+    println!("listening on {ADDRESS}; saves are in {database}");
     axum::serve(listener, app).await.map_err(|error| error.to_string())
 }

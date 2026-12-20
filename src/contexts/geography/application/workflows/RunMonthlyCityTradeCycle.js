@@ -445,7 +445,9 @@ export class RunMonthlyCityTradeCycle {
     // A cold partner delivers less: the order is the offer's quantity times the share its satisfaction allows.
     const ordered = Math.ceil(offer.quantityPerOrder * orderShare(goodSatisfactionOf(relation, 'import', good)));
     // The city's law may leave less room this month than the partner delivers: the orders placed first fill it.
-    const planned = Math.min(ordered, waiting, await this.#roomUnderLimit(used, 'import', good));
+    // What the warehouses can take bounds the delivery too (the filing below counts on it); the deals taken from a warehouse that also receives the good leave their room to it.
+    const freed = dealHubs.filter((hub) => receiving.includes(hub)).reduce((sum, hub) => sum + (hub.stocks[offer.merchantGood] ?? 0), 0);
+    const planned = Math.min(ordered, waiting, room + freed, await this.#roomUnderLimit(used, 'import', good));
     const dutyRate = await this.getCustomsDuty('anoria', 'import', good, turn);
     await this.#watchCustoms({ relation, entry, flow: 'import', good, dutyRate, turn, monthIndex, year });
     const review = (delivered) => this.#review({ relation, entry, flow: 'import', good, sold: delivered, ready: Math.min(1, waiting / offer.quantityPerOrder), dutyRate });

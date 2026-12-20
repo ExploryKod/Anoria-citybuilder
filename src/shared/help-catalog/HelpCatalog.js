@@ -479,6 +479,19 @@ export const HELP = Object.freeze({
       { label: 'Un loyer impayé', text: 'Une entreprise qui ne peut pas payer son loyer ne le perd pas : il devient une dette, réglée plus tard quand elle a l’argent.' },
     ],
   },
+  // The home page's "?" after the server switch: what the server does, and why the player may choose.
+  'server.role': {
+    about: 'le serveur',
+    title: 'À quoi sert le serveur ?',
+    message: 'Le **serveur** est un programme lancé à part, qui aide le jeu.\n\nVous choisissez de l’utiliser **ou non**, avant une partie : le jeu reste **complet** dans les deux cas.',
+    items: [
+      { label: 'Avec le serveur', text: 'Il **calcule les jours** de la ville (production, commerce, habitants, comptes) bien plus vite que le navigateur. Il **garde vos sauvegardes** sur votre compte, et vos **profils**.' },
+      { label: 'Sans le serveur', text: 'Tout se calcule **dans votre navigateur**, sans connexion : le jeu se joue partout, même hors ligne. C’est **plus lent** quand la ville grandit, et **la partie ne se sauvegarde pas** ; les missions se jouent avec le profil Alekso.' },
+      { label: 'Pourquoi un choix', text: 'Le serveur demande d’être lancé et de se connecter. Certains joueurs veulent jouer simplement et tout de suite ; d’autres veulent une grande ville et des sauvegardes.' },
+      { label: 'Les voyants', text: '**Vert** : le serveur répond. **Orange** : il est activé mais ne répond pas (lancez-le, puis « Réessayer »). **Rond barré** : vous l’avez désactivé.' },
+      { label: 'Quand le changer', text: 'Le choix compte pour la **prochaine partie** ouverte. Il ne se change pas en pleine partie.' },
+    ],
+  },
   'city.ownership.shareholders': {
     about: 'les actionnaires',
     title: 'Les entreprises et leurs actionnaires',

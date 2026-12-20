@@ -1,11 +1,13 @@
-/**
- * A game whose days the Rust server computes: what the turn does in that case, and the bar that says so. Building is closed (the server takes no
- * gesture yet) and the money panels do not move.
- */
+/** A game whose days the Rust server computes: what the turn does in that case, and the line that says how long the server took. */
 import { createRemoteSimulation } from '../../composition/remoteSimulation.js';
-import { lockConstruction } from '../dom/tools/ConstructionMode.js';
+import { readGame } from '../../composition/rustGameInputs.js';
+import { applyServerDay, fundCompaniesBeforeMonth } from '../../composition/applyServerDay.js';
+import { watchGame } from '../../composition/serverGameWatch.js';
+import { ServerUnreachable, reportReachability, serverSession } from '../../composition/savesApi.js';
+import { serverIndicator } from '../dom/shell/serverIndicator.js';
 import db from '../../core/persistence/dexie/db.js';
-import { serverSession } from '../../composition/savesApi.js';
+import { requireActiveHamletId } from '../../core/persistence/hamlet/hamletSession.js';
+import { TimeManager } from '../../shared/time/TimeManager.js';
 import { openLogin } from '../dom/saves/loginDialog.js';
 import '../dom/styles/server-mode.css';
 
@@ -13,39 +15,53 @@ export function createServerMode() {
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const remote = createRemoteSimulation({
     url: `${protocol}//${location.host}/anoria-ws`,
-    table: db.houses,
+    readGame,
     askLogin: openLogin,
     session: serverSession,
+    watch: watchGame(db),
+    applyDay: applyServerDay,
   });
 
   const bar = document.createElement('p');
   bar.className = 'server-mode-bar';
   bar.setAttribute('role', 'status');
-  bar.textContent = 'Serveur Rust : seule la carte évolue (argent, emploi et construction sont figés).';
   document.body.append(bar);
-  lockConstruction();
+
+  /** The server's light and what it last did. */
+  const tell = (reachable, text) => {
+    reportReachability(reachable);
+    bar.replaceChildren(serverIndicator(reachable ? 'online' : 'offline'), ` · ${text}`);
+  };
+  /** Runs a call to the server: one that fails turns the light orange, and the failure is the turn's. */
+  const asked = async (work) => {
+    try {
+      return await work();
+    } catch (error) {
+      // A server that answers and refuses is there: the light says so, and the bar says why.
+      tell(!(error instanceof ServerUnreachable), `aucun jour calculé : ${error.message}`);
+      throw error;
+    }
+  };
 
   return {
-    /** Connects and brings the city up to the saved game; returns the turn it has reached. */
-    join: (turn) => remote.join(turn),
+    /** Connects and has the server open this game, standing at `turn`. */
+    join: (turn) => asked(() => remote.join(turn)),
 
-    /** The day `time`, played by the server and drawn. */
-    async runDay({ time, city, scene, gameUI }) {
-      const started = performance.now();
-      gameUI.updateTimeDisplay(time);
-      const { serverMs, changed, removed, rows } = await remote.advance();
-      // Only what changed is redrawn: the tiles of the buildings the day touched.
-      const touched = new Set([...changed.map((row) => row.instanceId), ...removed]);
-      const tiles = [];
-      for (let x = 0; x < city.size; x += 1) {
-        for (let y = 0; y < city.size; y += 1) {
-          if (touched.has(city.tiles[x][y].instanceId)) tiles.push([x, y]);
-        }
-      }
-      await scene.update(city, time, { only: { tiles, rows } });
-      const total = performance.now() - started;
-      bar.textContent = `Serveur Rust : jour ${time}, réponse en ${Math.round(serverMs)} ms, affiché en ${Math.round(total)} ms (${changed.length} bâtiments redessinés). `
-        + 'Seule la carte évolue (argent, emploi et construction sont figés).';
+    /**
+     * Day `turn`, computed by the server and written into the game. Returns what the turn still has to act on.
+     * @returns {Promise<{ neglected: string[], stateUnpaid: Record<string, number>, taxUncollectedYear: number | null }>}
+     */
+    async playDay(turn) {
+      const opensMonth = TimeManager.getTimeInfo(turn).dayInMonth === 1;
+      // A company created since the last month receives its founding capital before the server settles its first one.
+      const { waiting } = opensMonth ? await fundCompaniesBeforeMonth(turn) : { waiting: 0 };
+      const { serverMs, day } = await asked(() => remote.advance({ turn, hamletId: requireActiveHamletId(), opensMonth }));
+      tell(true, `jour ${turn} calculé en ${Math.round(serverMs)} ms`);
+      return {
+        neglected: day.neglected,
+        stateUnpaid: waiting > 0 ? { ...day.stateUnpaid, company_capital_paid: waiting } : day.stateUnpaid,
+        taxUncollectedYear: day.taxUncollectedYear,
+      };
     },
   };
 }

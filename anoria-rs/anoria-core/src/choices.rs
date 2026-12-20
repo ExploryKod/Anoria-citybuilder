@@ -36,6 +36,8 @@ pub struct Choices {
     /// The last year the city's climate was drawn for, and its phase.
     climate_year: i64,
     climate_phase: String,
+    /// The harvest factor of the last year drawn here; none while the climate is the one given.
+    climate_factor: Option<f64>,
 }
 
 /// The values in force in a month.
@@ -69,6 +71,7 @@ impl Choices {
             world_phase: phase("worldClimate")?,
             climate_year: year("climate")?,
             climate_phase: phase("climate")?,
+            climate_factor: None,
             vat_rates: table(&recorded["vatRates"], "vatRates")?,
             import_duty: table(&recorded["importDuty"], "importDuty")?,
             export_duty: table(&recorded["exportDuty"], "exportDuty")?,
@@ -83,6 +86,15 @@ impl Choices {
         })
     }
 
+    /// What has been drawn and the game keeps: the world market and the climates (`gameSettings`).
+    pub fn drawn(&self) -> Value {
+        serde_json::json!({
+            "worldMarket": { "monthKey": self.world_month, "indices": self.world_indices },
+            "climate": { "year": self.climate_year, "phase": self.climate_phase, "harvestFactor": self.climate_factor },
+            "worldClimate": { "year": self.world_year, "phase": self.world_phase, "harvestFactor": self.world_harvest },
+        })
+    }
+
     /// The city's harvest factor of a year whose climate was not drawn yet: the years are drawn in order (`YearClimate.js`). None for
     /// a year already drawn.
     pub fn new_climate(&mut self, catalog: &PriceCatalog, year: i64, random: &mut Random) -> Result<Option<f64>, PriceError> {
@@ -92,6 +104,7 @@ impl Choices {
             self.climate_phase = drawn.phase;
             self.climate_year += 1;
             factor = Some(drawn.harvest_factor);
+            self.climate_factor = factor;
         }
         Ok(factor)
     }

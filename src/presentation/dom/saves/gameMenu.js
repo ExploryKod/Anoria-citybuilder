@@ -5,7 +5,8 @@
 import { NotLoggedIn, whoAmI } from '../../../composition/savesApi.js';
 import { getSessionGame } from '../../../composition/sessionRuntime.js';
 import { getDeathsByCause } from '../../../composition/gameplayMortalityState.js';
-import { getSimulationMode, SIMULATION_MODES } from '../../../config/simulationMode.js';
+import { isServerOn, serverState } from '../../../composition/serverStatus.js';
+import { serverIndicator } from '../shell/serverIndicator.js';
 import { isEditorMode } from '../../../shared/gameplay/gameMode.js';
 import db from '../../../core/persistence/dexie/db.js';
 import { takeSnapshot } from '../../../core/persistence/saves/gameSnapshot.js';
@@ -19,7 +20,7 @@ let open = false;
 /** Why this game cannot be saved, or null. */
 function savingRefused() {
   if (isEditorMode()) return 'L’éditeur ne se sauvegarde pas ici : exportez la carte.';
-  if (getSimulationMode() === SIMULATION_MODES.SERVER) return 'Jours calculés par le serveur Rust : cette partie ne peut pas encore être sauvegardée.';
+  if (!isServerOn()) return 'Serveur non activé : activez-le depuis l’accueil pour sauvegarder.';
   return null;
 }
 
@@ -55,6 +56,7 @@ export async function openGameMenu({ leave }) {
     const saveAndLeave = button('Sauvegarder et quitter', choose('saveAndLeave'));
     save.disabled = saveAndLeave.disabled = Boolean(refusal);
     view.body.append(
+      serverIndicator(await serverState()),
       button('Reprendre', view.close, 'saves-dialog__primary'),
       button('Paramètres', choose('settings')),
       save,

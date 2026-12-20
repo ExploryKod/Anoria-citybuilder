@@ -1,136 +1,107 @@
 /**
- * The days computed by the Rust server (anoria-rs/anoria-server/src/protocol.rs). The buildings' rows are held in memory: each day, those
- * that changed are written back in one go (the panels and status icons read them) and handed to the scene to redraw. Only the buildings are
- * fed: nothing is written in the journal, so every money view stays where it was. The server saves the game: joining it brings the local
- * city up to the day it has reached.
+ * The days computed by the Rust server (anoria-rs/anoria-server/src/protocol.rs). The server holds its own copy of the game: the game is sent to
+ * it when joining, when it changed in the browser (the player built, set something) and when a month opens, so that what is in force is current.
+ * Each day, everything the server changed is written into the browser's database, which stays the whole game: it saves as any game.
  */
 
-const VERSION = 1;
+import { ServerUnreachable } from './savesApi.js';
 
-/** What the server says of a building, laid on its row; null when the row already says it. */
-function changedRow(row, seen) {
-  // The server names only the goods the building holds: the others are at nothing.
-  const stocks = { ...Object.fromEntries(Object.keys(row.stocks ?? {}).map((good) => [good, 0])), ...seen.stocks };
-  const next = { ...row, type: seen.type, stocks };
-  if (seen.level !== undefined) {
-    next.level = seen.level;
-    next.pop = seen.residents;
-  }
-  const same = next.type === row.type && next.level === row.level && next.pop === row.pop
-    && Object.entries(stocks).every(([good, units]) => (row.stocks?.[good] ?? 0) === units);
-  return same ? null : next;
-}
+const VERSION = 1;
+/** A game changed again while its day was computed is sent again; this many times in a row means something writes all the time. */
+const MAX_TRIES = 5;
 
 /**
  * @param {object} params
  * @param {string} params.url the server's WebSocket
- * @param {{ toArray: () => Promise<object[]>, bulkPut: (rows: object[]) => Promise<unknown>, bulkDelete: (ids: string[]) => Promise<unknown> }} params.table
  * @param {{ load: () => ({ pseudo: string, token: string } | null), save: (session: object) => void, clear: () => void }} params.session
  * @param {() => Promise<void>} params.askLogin asks the player to log in; the session is then in `session`
+ * @param {(turn: number) => Promise<{ hamletId: string }>} params.readGame the game in the browser, as the server opens it
+ * @param {{ changed: () => boolean, reset: () => void, applying: (work: () => Promise<void>) => Promise<void> }} params.watch
+ * @param {(day: object) => Promise<void>} params.applyDay writes a day into the game
  */
-export function createRemoteSimulation({ url, table, session, askLogin }) {
+export function createRemoteSimulation({ url, session, askLogin, readGame, watch, applyDay }) {
   let socket = null;
   let waiting = null;
-  let rows = null;
-  let turn = null;
-  /** What joining changed, drawn with the next day. */
-  let caughtUp = { changed: [], removed: [] };
+  /** The turn and hamlet of the server's copy. */
+  let held = null;
 
   const exchange = (message) => new Promise((resolve, reject) => {
     waiting = { resolve, reject };
     socket.send(JSON.stringify({ version: VERSION, ...message }));
   });
 
-  /** Lays the server's buildings on the rows in memory, and returns the rows that changed. */
-  function apply(buildings) {
-    const changed = [];
-    for (const [id, seen] of Object.entries(buildings)) {
-      const row = rows.get(id);
-      if (!row) {
-        throw new Error(`[server] Le serveur tient un bâtiment (${seen.type}) que cette partie n'a pas. Choisissez « Prefab » au menu, ou décochez le serveur Rust dans les paramètres.`);
-      }
-      const next = changedRow(row, seen);
-      if (!next) continue;
-      rows.set(id, next);
-      changed.push(next);
-    }
-    return changed;
-  }
-
-  function open() {
+  function connect() {
     return new Promise((resolve, reject) => {
       const opened = new WebSocket(url);
-      const gone = () => new Error(`[server] Le serveur Rust ne répond pas (${url}) : est-il lancé ? Rechargez la page une fois lancé.`);
+      const gone = () => new ServerUnreachable(`[server] Le serveur Rust ne répond pas (${url}) : est-il lancé ? Rechargez la page une fois lancé.`);
       opened.onopen = () => resolve(opened);
       opened.onmessage = (event) => waiting?.resolve(JSON.parse(event.data));
       opened.onclose = () => {
         if (socket === opened) socket = null;
+        held = null;
         waiting?.reject(gone());
         reject(gone());
       };
     });
   }
 
-  /** Opens the session the player logged in with, asking them to when there is none or the server ended it; returns the snapshot. */
+  /** Opens the session the player logged in with, asking them to when there is none or the server ended it. */
   async function logIn() {
     for (;;) {
       if (!session.load()) await askLogin();
-      const held = session.load();
-      if (!held) throw new Error('[server] Connexion annulée : rechargez la page pour vous connecter, ou décochez le serveur Rust dans les paramètres.');
-      socket = await open();
-      const reply = await exchange({ type: 'resume', ...held });
-      if (reply.type === 'snapshot') return reply;
+      const known = session.load();
+      if (!known) throw new Error('[server] Connexion annulée : rechargez la page pour vous connecter, ou décochez le serveur Rust dans les paramètres.');
+      socket = await connect();
+      const reply = await exchange({ type: 'resume', ...known });
+      if (reply.type === 'ready') {
+        if (reply.version !== VERSION) throw new Error(`[server] unknown protocol version ${reply.version}`);
+        return;
+      }
       if (reply.reason !== 'bad_login') throw new Error(`[server] ${reply.reason}: ${reply.detail}`);
       session.clear();
     }
   }
 
-  async function join(localTurn) {
-    if (socket) return turn;
-    rows = new Map((await table.toArray()).map((row) => [row.instanceId, row]));
-    const snapshot = await logIn();
-    if (snapshot.version !== VERSION) throw new Error(`[server] unknown protocol version ${snapshot.version}`);
-    if (snapshot.turn < localTurn) {
-      socket.close();
-      throw new Error(`[server] Le serveur est au jour ${snapshot.turn}, cette partie au jour ${localTurn}. Choisissez « Prefab » au menu pour repartir de la sauvegarde du serveur.`);
-    }
-    const changed = apply(snapshot.buildings);
-    // What the saved game no longer holds (a felled tree) leaves this one.
-    const removed = [...rows.keys()].filter((id) => !(id in snapshot.buildings));
-    for (const id of removed) rows.delete(id);
-    await table.bulkDelete(removed);
-    await table.bulkPut(changed);
-    caughtUp = { changed, removed };
-    turn = snapshot.turn;
-    return turn;
+  /** Sends the game as it stands at `turn`. */
+  async function send(turn) {
+    watch.reset();
+    const game = await readGame(turn);
+    const reply = await exchange({ type: 'open', ...game });
+    if (reply.type !== 'snapshot') throw new Error(`[server] Le serveur Rust ne sait pas encore jouer cette partie : ${reply.detail}`);
+    held = { turn: reply.turn, hamletId: game.hamletId };
   }
 
   return {
-    /** Connects (once) and brings the city up to the saved game. `localTurn`: the turn this game is at. Returns the server's turn. */
-    join,
+    /** Connects (once) and has the server open the game, which stands at `turn`. */
+    async join(turn) {
+      if (socket) return;
+      await logIn();
+      await send(turn);
+    },
 
     /**
-     * Plays the next day.
-     * @returns {Promise<{ serverMs: number, turn: number, changed: object[], removed: string[], rows: Map<string, object> }>} `serverMs`: from the
-     *   question to the answer, network included; `changed`: the rows to redraw; `rows`: every row, by instance id
+     * Plays day `turn` and writes it into the game.
+     * @param {{ turn: number, hamletId: string, opensMonth: boolean }} params
+     * @returns {Promise<{ serverMs: number, day: object }>} `serverMs`: from the question to the answer, network included; `day`: the server's answer
      */
-    async advance() {
-      if (!socket) throw new Error('[server] La connexion au serveur Rust est perdue : rechargez la page.');
-      const asked = performance.now();
-      const day = await exchange({ type: 'advance' });
-      const serverMs = performance.now() - asked;
-      if (day.type === 'refused') throw new Error(`[server] the day was refused (${day.reason}): ${day.detail}`);
-      if (day.turn !== turn + 1) throw new Error(`[server] the server played turn ${day.turn}, the game expected ${turn + 1}`);
-      turn = day.turn;
-      for (const id of day.removed) rows.delete(id);
-      // A row changed twice (on joining, then by the day) is redrawn once, as it now is.
-      const changed = new Map([...caughtUp.changed, ...apply(day.buildings)].map((row) => [row.instanceId, row]));
-      const drawn = [...changed.values()].filter((row) => rows.has(row.instanceId));
-      const removed = [...caughtUp.removed, ...day.removed];
-      caughtUp = { changed: [], removed: [] };
-      await table.bulkDelete(day.removed);
-      await table.bulkPut(drawn);
-      return { serverMs, turn, changed: drawn, removed, rows };
+    async advance({ turn, hamletId, opensMonth }) {
+      if (!socket) throw new ServerUnreachable('[server] La connexion au serveur Rust est perdue : rechargez la page.');
+      let stale = opensMonth || watch.changed() || held?.turn !== turn - 1 || held?.hamletId !== hamletId;
+      for (let tries = 0; tries < MAX_TRIES; tries += 1) {
+        if (stale) await send(turn - 1);
+        const asked = performance.now();
+        const day = await exchange({ type: 'advance' });
+        const serverMs = performance.now() - asked;
+        if (day.type === 'refused') throw new Error(`[server] the day was refused (${day.reason}): ${day.detail}`);
+        if (day.turn !== turn) throw new Error(`[server] the server played turn ${day.turn}, the game expected ${turn}`);
+        // The player changed the game while the day was computed: that day is dropped and played again on the game as it is.
+        stale = watch.changed();
+        if (stale) continue;
+        await watch.applying(() => applyDay(day));
+        held = { turn, hamletId };
+        return { serverMs, day };
+      }
+      throw new Error('[server] the game changes all the time: no day can be computed from it');
     },
   };
 }

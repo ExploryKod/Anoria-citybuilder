@@ -21,6 +21,7 @@ const hudRefresh = createCoalescedRefresh({ minIntervalMs: HUD_REFRESH_MS });
 /**
  * @param {object} params
  * @param {number} params.time
+ * @param {boolean} [params.hosted] the Rust server computed this day: only what it does not compute runs here
  * @param {() => boolean} params.shouldAbort
  * @param {object} params.city
  * @param {object} params.scene
@@ -65,6 +66,7 @@ export async function runGameTick({
   showTutorialObjective,
   syncLimitedBuildingButtonsOnHamletChange,
   silent = false,
+  hosted = false,
 }) {
   if (shouldAbort()) {
     return;
@@ -92,7 +94,7 @@ export async function runGameTick({
   // No scene update before the simulation: the ECS never reads the scene (the interim days of a fast-forward batch run it with no scene update at all), a
   // placement or a demolition by the player runs its own update, and the one after the simulation draws the same day. A second one here only redid the whole city's work.
   try {
-    await runtime.runSimulation({ city, time });
+    await runtime.runSimulation({ city, time, hosted });
     lap('ecs');
   } catch (err) {
     // The Error object itself, not just its message — `err.stack` is the one thing that says
@@ -120,6 +122,7 @@ export async function runGameTick({
     buildings: scene.buildings,
     time,
     totalPop,
+    hosted,
   });
   lap('budget');
   if (shouldAbort()) {

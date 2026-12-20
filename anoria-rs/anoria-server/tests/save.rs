@@ -24,6 +24,13 @@ fn a_saved_game_is_kept_changed_and_deleted_by_its_account_only() {
     let left = store.list("demo").expect("read");
     assert_eq!((left.len(), left[0]["name"].as_str(), left[0]["turn"].as_i64()), (1, Some("Autre nom"), Some(9)));
 
+    // Profiles: the default one at first, one per name, the account's own.
+    assert_eq!(store.profiles("demo").expect("read"), ["Alekso"]);
+    assert!(store.add_profile("demo", "Cléo").expect("written"));
+    assert!(!store.add_profile("demo", "Cléo").expect("kept"));
+    assert!(store.profiles("intrus").expect("read").is_empty());
+    assert!(store.delete_profile("demo", "Cléo").expect("deleted"));
+
     assert_eq!(name_of("  Ma ville "), Some("Ma ville"));
     assert_eq!(name_of("   "), None);
     assert_eq!(name_of(&"x".repeat(61)), None);

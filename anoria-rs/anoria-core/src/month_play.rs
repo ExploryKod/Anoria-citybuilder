@@ -2,8 +2,8 @@
 //! interest and the arrears, the producers' charges, the rents, the company aid, the households' savings, the companies' credit, the bank's
 //! month and the closing; then the labour market moves the wages. The hamlet's settings are given, and so is what the price book knows.
 //! January settles December with the year's totals (income tax, company tax, dividends, the central bank's result).
-//! Not played: a company's founding capital, an indexed minimum wage's revaluation, the purge of old years, the flows' compaction (it
-//! writes nothing).
+//! Left to the game: a company's founding capital, an indexed minimum wage's revaluation, the purge of old years and the flows'
+//! compaction.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -22,7 +22,7 @@ use crate::month_end_inputs::{holdings, rentals, spoilage, stock_accounts};
 use crate::month_opening::{Opening, open_month};
 use crate::pay::Bands;
 use crate::price::PriceCatalog;
-use crate::producer::{Building, Month as ProducerMonth, Nature, Rates, settle_producer_charges};
+use crate::producer::{Building, Month as ProducerMonth, Nature, Rates, Settlement, settle_producer_charges};
 use crate::statements::{Books, IncomeStatement};
 use crate::producer_inputs::{Settings, goods_pairs, pay_inputs, service_flows};
 use crate::rates::BankRules;
@@ -36,7 +36,6 @@ use crate::world::World;
 pub struct MonthSettings {
     pay: Settings,
     /// Whether the minimum wage follows the cost of living.
-    indexed_wage: bool,
     subsidies: BTreeMap<String, f64>,
     vat_rates: BTreeMap<String, f64>,
     corporate_tax_rate: f64,
@@ -86,7 +85,6 @@ impl MonthSettings {
         };
         Ok(Self {
             pay,
-            indexed_wage: salary["minimumWageMode"] == "indexed",
             subsidies: table("subsidies")?,
             vat_rates: table("vatRates")?,
             corporate_tax_rate: number(recorded, "corporateTaxRate")?,
@@ -200,6 +198,15 @@ pub fn write_off_vacant_rents(
     Ok(())
 }
 
+/// What a month settled left for the game to act on.
+pub struct MonthOutcome {
+    /// The wages the labour market moved.
+    pub wages: Vec<WageMove>,
+    pub settlement: Settlement,
+    /// November came and nobody collects the citizen tax.
+    pub tax_uncollected: bool,
+}
+
 /// `rows` are the city's buildings, `world` the same city as it stands, `deliveries` those of the month settled at least, `market` what
 /// the last distribution of the workers left. Returns the wages the market moved. A month that fails may leave lines behind: play it
 /// inside `Journal::atomically`.
@@ -213,12 +220,8 @@ pub fn play_month(
     market: &[SkillMarket],
     settings: &mut MonthSettings,
     prices: &dyn MonthPrices,
-) -> Result<Vec<WageMove>, String> {
+) -> Result<MonthOutcome, String> {
     let (date, delivered) = (month.written, month.delivered);
-    // In January the game revalues an indexed minimum wage on the cost of living, which is not worked out here.
-    if delivered.month_index == 11 && settings.indexed_wage {
-        return Err("the January revaluation of an indexed minimum wage is not played yet".to_owned());
-    }
     let chart = Chart::from_json(catalogs).map_err(ledger)?;
     let catalog = PriceCatalog::from_export(catalogs).map_err(|error| format!("{error:?}"))?;
     let arrears = ArrearsCatalog::from_json(catalogs).map_err(ledger)?;
@@ -258,7 +261,7 @@ pub fn play_month(
         citizen_tax_per_capita: settings.citizen_tax_per_capita,
         deposit_rate: settings.deposit_rate,
     };
-    open_month(journal, &chart, &catalog, &arrears, world, &opening).map_err(|error| format!("{error:?}"))?;
+    let tax_uncollected = open_month(journal, &chart, &catalog, &arrears, world, &opening)?;
 
     let needs = pay.workplaces.iter().filter_map(|workplace| Some((workplace.id.clone(), workplace.monthly_need?))).collect();
     let buildings = pay
@@ -273,7 +276,7 @@ pub fn play_month(
             sick_absent: workplace.absent.clone(),
             assigned: workplace.assigned,
             absent: workplace.absent,
-            premium_rate: None,
+            premium_rate: workplace.premium_rate,
             enterprises: workplace.enterprises,
         })
         .collect();
@@ -308,7 +311,8 @@ pub fn play_month(
     };
     let statement = IncomeStatement::from_json(catalogs).map_err(ledger)?;
     let mut treasurer = Books { banking: &banking, chart: &chart, date, statement: &statement, monthly_needs: &needs };
-    settle_producer_charges(journal, &chart, &payables, &rates, month.hamlet_id, &producers, &mut treasurer).map_err(|error| format!("{error:?}"))?;
+    let settlement =
+        settle_producer_charges(journal, &chart, &payables, &rates, month.hamlet_id, &producers, &mut treasurer).map_err(|error| format!("{error:?}"))?;
 
     if let Some(rentals) = &owner_rentals {
         let settled = Settled { year: delivered.year, month_index: delivered.month_index, label: month.delivered_label.to_owned() };
@@ -335,5 +339,5 @@ pub fn play_month(
     let held = owner_rentals.as_ref().map(|rentals| holdings(&catalog, rows, journal, &rentals.owner_id, &rentals.owner_account)).transpose()?;
     let closing_catalog = ClosingCatalog::from_json(catalogs)?;
     close_month(journal, &closing_catalog, &closed, &stocks, held.as_ref()).map_err(|error| error.to_string())?;
-    settings.move_wages(&catalog, market)
+    Ok(MonthOutcome { wages: settings.move_wages(&catalog, market)?, settlement, tax_uncollected })
 }

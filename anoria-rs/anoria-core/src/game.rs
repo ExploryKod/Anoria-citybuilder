@@ -20,7 +20,7 @@ use crate::month_play::write_off_vacant_rents;
 use crate::price::PriceError;
 use crate::rents::rent_arrears_months;
 use crate::collect::Sellers;
-use crate::employment::distribute_workers;
+use crate::employment::{SkillMarket, distribute_workers};
 use crate::people::Citizens;
 use crate::rules::{WageMove, crop_harvest_factor};
 use crate::harvest::Conditions;
@@ -127,6 +127,19 @@ pub struct Game {
     pub journal: Journal,
     /// The wages the labour market moved at the last month settled.
     pub wage_moves: Vec<WageMove>,
+    /// The labour market those moves answer.
+    pub wage_market: Vec<SkillMarket>,
+    /// Who died or left the world in the last day played.
+    pub famine_deaths: i64,
+    pub health_deaths: i64,
+    pub suicides: i64,
+    /// The partner city of the day's trade lines, by their place in the journal.
+    pub partners: BTreeMap<usize, String>,
+    /// What the last day's month left for the game: the buildings whose upkeep was not paid, what the State left unpaid (centimes),
+    /// and the year the citizen tax had no collector.
+    pub neglected: Vec<String>,
+    pub state_unpaid: BTreeMap<String, i64>,
+    pub tax_uncollected: Option<i64>,
     /// The last turn played (the city's own before any).
     pub turn: i64,
 }
@@ -152,10 +165,10 @@ impl Game {
         let world = world_from_export(&city, &catalog)?;
         let prices = open_prices(&catalogs, &world, &transactions, turn, days_per_month, None)?;
         let chart = Chart::from_json(&catalogs).map_err(|error| format!("{error:?}"))?;
-        let hamlet_id = city["citizens"][0]["hamletId"].as_str().ok_or("the city's citizens name no hamlet")?.to_owned();
+        let hamlet_id = city["config"]["hamletId"].as_str().ok_or("the city names no hamlet")?.to_owned();
         let citizens = citizens_from_export(&city)?;
         let wage_moves = Vec::new();
-        Ok(Self { catalogs, city, transactions, month, standing: None, trade: None, prices, chart, hamlet_id, days_per_month, world, citizens, chance: RefCell::new(chance), journal, wage_moves, turn })
+        Ok(Self { catalogs, city, transactions, month, standing: None, trade: None, prices, chart, hamlet_id, days_per_month, world, citizens, chance: RefCell::new(chance), journal, wage_moves, wage_market: Vec::new(), famine_deaths: 0, health_deaths: 0, suicides: 0, partners: BTreeMap::new(), neglected: Vec::new(), state_unpaid: BTreeMap::new(), tax_uncollected: None, turn })
     }
 
     /// Takes what the game recorded of the hamlet at a month's opening (`tests/parity/prefabMonth.test.js`), so that the game can leave
@@ -163,6 +176,9 @@ impl Game {
     pub fn with_choices(mut self, recorded: &Value) -> Result<Self, String> {
         self.standing =
             Some(Standing { choices: Choices::from_json(&recorded["choices"])?, settings: MonthSettings::from_json(recorded)? });
+        // The book of the running month, at the wages the market has moved.
+        let pay = self.standing.as_ref().map(|standing| standing.settings.pay());
+        self.prices = open_prices(&self.catalogs, &self.world, &self.transactions, self.turn, self.days_per_month, pay)?;
         Ok(self)
     }
 
@@ -174,6 +190,16 @@ impl Game {
         }
         self.trade = Some(TradeState::from_json(recorded)?);
         Ok(self)
+    }
+
+    /// The deliveries, those of the days played last.
+    pub fn transactions(&self) -> &[Value] {
+        self.transactions.as_array().map_or(&[], Vec::as_slice)
+    }
+
+    /// What the months have drawn that the game keeps (`Choices::drawn`).
+    pub fn drawn(&self) -> Option<Value> {
+        self.standing.as_ref().map(|standing| standing.choices.drawn())
     }
 
     pub fn trade(&self) -> Option<&TradeState> {
@@ -189,6 +215,9 @@ impl Game {
     /// Plays the next day; returns the rows of its deliveries.
     pub fn play_day(&mut self) -> Result<Vec<Value>, String> {
         let turn = self.turn + 1;
+        (self.wage_moves, self.wage_market) = (Vec::new(), Vec::new());
+        self.partners.clear();
+        (self.neglected, self.state_unpaid, self.tax_uncollected) = (Vec::new(), BTreeMap::new(), None);
         let date = calendar_of(&self.catalogs, turn, self.days_per_month)?;
         let opens = (date.year, date.month_index) != (i64::from(self.prices.period.year), i64::from(self.prices.period.month_index));
         if opens && self.standing.is_none() {
@@ -275,14 +304,16 @@ impl Game {
         let month_index = date.month_index;
         let growth = Growth { month_index, famine_limits: month.lose_mode, held_at: None };
         let mut arrive = |house: &str| chance.borrow_mut().newcomer(&prices.catalog, house, turn);
-        grow_population(&prices.catalog, &mut world, &mut citizens, &growth, &mut arrive)
+        let famine_deaths = grow_population(&prices.catalog, &mut world, &mut citizens, &growth, &mut arrive)
             .map_err(failed)?;
         let evolution = Evolution { month_index, levels_unlocked: false, held_at: None };
         evolve_houses(&prices.catalog, &mut world, &mut citizens, &evolution, &mut arrive)
             .map_err(failed)?;
+        let (mut health_deaths, mut suicides) = (0, 0);
         if day.day_in_month == self.days_per_month {
             let judged = HealthMonth { month_key: turn / self.days_per_month + 1, period: month_index, deaths_enabled: month.lose_mode };
-            evolve_health(&prices.catalog, &mut world, &mut citizens, &judged, &mut || Ok(chance.borrow_mut().draw())).map_err(failed)?;
+            let found = evolve_health(&prices.catalog, &mut world, &mut citizens, &judged, &mut || Ok(chance.borrow_mut().draw())).map_err(failed)?;
+            (health_deaths, suicides) = (found.deaths, found.suicides);
         }
         let distribution = distribute_workers(&prices.catalog, &mut world, &mut citizens, &month.skill_order)
             .map_err(|error| format!("turn {turn}: {error:?}"))?;
@@ -318,9 +349,10 @@ impl Game {
 
         // The day's sales and trade, then the month it closes: all their lines, or none.
         let mut journal = std::mem::take(&mut self.journal);
+        let mut partners = BTreeMap::new();
         let written = journal.atomically(|journal| {
             self.book_sales(journal, &prices.catalog, &month.given.vat_rates, &events, stamp)?;
-            self.book_trade(journal, &traded.lines, stamp)?;
+            partners = self.book_trade(journal, &traded.lines, stamp)?;
             let (true, Some(standing), Some(choices)) = (opens, &self.standing, &choices) else { return Ok::<_, String>(None) };
             let left = calendar_of(&self.catalogs, turn - 1, self.days_per_month)?;
             let closing = Closing {
@@ -335,7 +367,7 @@ impl Game {
             let mut settings = standing.settings.clone();
             settings.apply(&choices.in_force(&prices.catalog, &world, journal).map_err(failed)?);
             let booked = Booked { prices: &self.prices, world: &world };
-            let moves =
+            let outcome =
                 play_month(journal, &self.catalogs, &closing, rows, &world, deliveries, &distribution.labour_market, &mut settings, &booked)?;
 
             // Then those the month's debts drive away leave, and what the emptied houses owed is abandoned.
@@ -347,11 +379,23 @@ impl Game {
             let mut arrive = |house: &str| chance.borrow_mut().newcomer(&prices.catalog, house, turn);
             run_departures(&prices.catalog, &mut world, &mut citizens, month_key, &causes, &signals, &mut arrive).map_err(failed)?;
             write_off_vacant_rents(journal, &self.catalogs, &closing, rows, &world, &settings)?;
-            Ok(Some((moves, settings)))
+            Ok(Some((outcome, settings)))
         });
         self.journal = journal;
-        if let Some((moves, settings)) = written? {
-            self.wage_moves = moves;
+        let mut cut_offs = Vec::new();
+        if let Some((outcome, settings)) = written? {
+            self.neglected = outcome.settlement.neglected;
+            self.state_unpaid = outcome.settlement.state_unpaid;
+            self.tax_uncollected = outcome.tax_uncollected.then_some(date.year);
+            // A house that did not pay its bill is not served that month.
+            for (house, service) in outcome.settlement.cut_offs {
+                cut_offs.push(json!({
+                    "transactionType": "service_cutoff", "fromId": Value::Null, "toId": house, "foodType": service,
+                    "quantity": 1, "price": 0, "year": date.year, "month": date.month_index,
+                }));
+            }
+            self.wage_moves = outcome.wages;
+            self.wage_market = distribution.labour_market.clone();
             if let Some(standing) = self.standing.as_mut() {
                 standing.settings = settings;
             }
@@ -359,9 +403,13 @@ impl Game {
         if let (Some(standing), Some(choices)) = (self.standing.as_mut(), choices) {
             standing.choices = choices;
         }
+        self.partners = partners;
         self.citizens = citizens;
+        (self.famine_deaths, self.health_deaths, self.suicides) = (famine_deaths, health_deaths, suicides);
 
         let kept = self.transactions.as_array_mut().ok_or("the deliveries are not a list")?;
+        let mut rows = rows;
+        rows.extend(cut_offs);
         kept.extend(rows.iter().cloned());
         kept.extend(spoiled);
         kept.extend(traded.rows);
@@ -376,7 +424,8 @@ impl Game {
     }
 
     /// Writes the trade's lines: a merchant house's on its business account, the customs on the city's.
-    fn book_trade(&self, journal: &mut Journal, lines: &[TradeLine], stamp: Date) -> Result<(), String> {
+    fn book_trade(&self, journal: &mut Journal, lines: &[TradeLine], stamp: Date) -> Result<BTreeMap<usize, String>, String> {
+        let mut partners = BTreeMap::new();
         for line in lines {
             let request = Request {
                 kind: line.kind.clone(),
@@ -390,8 +439,11 @@ impl Game {
             if outcome != Outcome::Written {
                 return Err(format!("the journal refused {}: {outcome:?}", line.kind));
             }
+            if !line.partner.is_empty() {
+                partners.insert(journal.lines().len() - 1, line.partner.clone());
+            }
         }
-        Ok(())
+        Ok(partners)
     }
 
     /// The deliveries of a day, as the game traces them.

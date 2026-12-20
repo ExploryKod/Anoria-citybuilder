@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 
 /// The one account's pseudo and password.
 const DEMO: &str = "demo";
+/// The profile the account starts with.
+const DEFAULT_PROFILE: &str = "Alekso";
 /// The longest name a saved game takes, in characters.
 const NAME_LENGTH: usize = 60;
 
@@ -56,7 +58,8 @@ impl Store {
                 "PRAGMA journal_mode = WAL;
                  CREATE TABLE IF NOT EXISTS account (pseudo TEXT PRIMARY KEY, password TEXT NOT NULL, session TEXT);
                  CREATE TABLE IF NOT EXISTS save (id TEXT PRIMARY KEY, pseudo TEXT NOT NULL, name TEXT NOT NULL, turn INTEGER NOT NULL,
-                     updated TEXT NOT NULL, data TEXT NOT NULL);",
+                     updated TEXT NOT NULL, data TEXT NOT NULL);
+                 CREATE TABLE IF NOT EXISTS profile (pseudo TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (pseudo, name));",
             )
             .map_err(failed)?;
         // While the game is being built there is one account and no sign-up. Its password is public: the server must stay reachable from
@@ -65,6 +68,9 @@ impl Store {
         if held == 0 {
             connection.execute("INSERT INTO account (pseudo, password) VALUES (?1, ?2)", params![DEMO, hashed(DEMO)?]).map_err(failed)?;
         }
+        connection
+            .execute("INSERT INTO profile (pseudo, name) SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM profile WHERE pseudo = ?1)", [DEMO, DEFAULT_PROFILE])
+            .map_err(failed)?;
         Ok(Self(connection))
     }
 
@@ -94,6 +100,23 @@ impl Store {
             .optional()
             .map_err(failed)?;
         Ok(held.flatten().is_some_and(|hash| matches(token, &hash)))
+    }
+
+    /// The players the account has made, by name.
+    pub fn profiles(&self, pseudo: &str) -> Result<Vec<String>, String> {
+        let mut query = self.0.prepare("SELECT name FROM profile WHERE pseudo = ?1 ORDER BY name").map_err(failed)?;
+        let rows = query.query_map([pseudo], |row| row.get(0)).map_err(failed)?;
+        rows.collect::<Result<_, _>>().map_err(failed)
+    }
+
+    /// A new profile; false when the account already has one of that name.
+    pub fn add_profile(&self, pseudo: &str, name: &str) -> Result<bool, String> {
+        let added = self.0.execute("INSERT OR IGNORE INTO profile (pseudo, name) VALUES (?1, ?2)", [pseudo, name]);
+        Ok(added.map_err(failed)? == 1)
+    }
+
+    pub fn delete_profile(&self, pseudo: &str, name: &str) -> Result<bool, String> {
+        Ok(self.0.execute("DELETE FROM profile WHERE pseudo = ?1 AND name = ?2", [pseudo, name]).map_err(failed)? == 1)
     }
 
     /// The account's saved games, the last written first, without what they hold.
