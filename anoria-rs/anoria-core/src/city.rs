@@ -6,8 +6,35 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::city_row::building_of;
+use crate::people::{Citizen, Citizens};
 use crate::price::PriceCatalog;
 use crate::world::World;
+
+/// The inhabitants of an export, house by house, in the order a house keeps them (arrival, then id).
+pub fn citizens_from_export(export: &Value) -> Result<Citizens, String> {
+    let mut citizens = Citizens::new();
+    for row in export["citizens"].as_array().ok_or("the city export carries no `citizens`")? {
+        let wrong = |what: &str| format!("a citizen without {what}: {row}");
+        let text = |field: &str| row[field].as_str().ok_or_else(|| wrong(field));
+        let figure = |value: &Value, field: &str| value.as_f64().ok_or_else(|| wrong(field));
+        let whole = |field: &str| row[field].as_i64().ok_or_else(|| wrong(field));
+        citizens.entry(text("houseId")?.to_owned()).or_default().push(Citizen {
+            id: text("id")?.to_owned(),
+            arrival_turn: whole("arrivalTurn")?,
+            convergence: figure(&row["constitution"]["convergence"], "convergence")?,
+            sensitivity: figure(&row["constitution"]["sensitivity"], "sensitivity")?,
+            workplace_id: if row["workplaceId"].is_null() { None } else { Some(text("workplaceId")?.to_owned()) },
+            health: figure(&row["health"], "health")?,
+            mental_health: figure(&row["mentalHealth"], "mentalHealth")?,
+            severe_months: whole("severeMonths")?,
+            invalid: row["invalid"].as_bool().ok_or_else(|| wrong("invalid"))?,
+        });
+    }
+    for residents in citizens.values_mut() {
+        residents.sort_by(|a, b| (a.arrival_turn, &a.id).cmp(&(b.arrival_turn, &b.id)));
+    }
+    Ok(citizens)
+}
 
 pub fn world_from_export(export: &Value, catalog: &PriceCatalog) -> Result<World, String> {
     let citizens = export["citizens"].as_array().ok_or("the city export carries no `citizens`")?;
@@ -37,6 +64,8 @@ pub fn world_from_export(export: &Value, catalog: &PriceCatalog) -> Result<World
         row["maxStock"] = ceiling.filter(|ceiling| ceiling.is_finite() && *ceiling > 0.0).map(|ceiling| ceiling as i64).into();
         row["workerNeed"] = employees["worker_need"].clone();
         row["workerSources"] = employees["workerSources"].clone();
+        row["absentSources"] = employees["absentSources"].clone();
+        row["appointedFrom"] = employees["appointedFrom"].clone();
         if house {
             row["pop"] = residents.remove(id).unwrap_or(0).into();
         }

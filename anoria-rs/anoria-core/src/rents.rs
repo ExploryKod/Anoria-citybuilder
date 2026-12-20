@@ -62,6 +62,33 @@ pub fn rent_debts<'l>(lines: impl IntoIterator<Item = &'l Line>) -> BTreeMap<Str
     debts
 }
 
+/// How many months in a row each house has ended owing rent (`rentArrearsMonthsByHouse`); a house that owes nothing is left out.
+pub fn rent_arrears_months(lines: &[Line], turns_per_year: u32) -> BTreeMap<String, i64> {
+    let mut changes: BTreeMap<String, BTreeMap<(u32, Option<u8>), i64>> = BTreeMap::new();
+    for line in lines {
+        let (house, change) = match line.kind.as_str() {
+            "info_rent_due" => (line.counterparty.as_deref(), line.amount),
+            "rent_paid" => (holder_of(line).map(|(house, _)| house), -line.amount),
+            "info_rent_written_off" => (line.counterparty.as_deref(), -line.amount),
+            _ => continue,
+        };
+        if let Some(house) = house {
+            *changes.entry(house.to_owned()).or_default().entry((line.turn / turns_per_year, line.month)).or_default() += change;
+        }
+    }
+    changes
+        .into_iter()
+        .filter_map(|(house, months)| {
+            let (mut balance, mut running) = (0, 0);
+            for change in months.values() {
+                balance += change;
+                running = if balance > 0 { running + 1 } else { 0 };
+            }
+            (running > 0).then_some((house, running))
+        })
+        .collect()
+}
+
 struct Books<'a> {
     journal: &'a mut Journal,
     chart: &'a Chart,

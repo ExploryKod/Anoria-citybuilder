@@ -428,15 +428,15 @@ impl Banking<'_> {
         -self.balance(journal, company, COMPANY_CREDIT_ACCOUNT, year)
     }
 
-    /// A company short of cash for its month borrows the shortfall, up to its ceiling. `monthly_need`: what its month costs at full staffing.
+    /// A company short of cash for its month borrows the shortfall, up to its ceiling. `monthly_need`: what its month costs at full staffing, in euros, unrounded as the JS keeps it.
     /// Returns what it borrowed.
-    pub fn lend(&self, journal: &mut Journal, chart: &Chart, date: Date, company: &str, shortfall: i64, monthly_need: i64) -> Result<i64, LedgerError> {
+    pub fn lend(&self, journal: &mut Journal, chart: &Chart, date: Date, company: &str, shortfall: i64, monthly_need: f64) -> Result<i64, LedgerError> {
         let Some(bank) = self.bank.filter(|bank| *bank != company && shortfall > 0) else {
             return Ok(0);
         };
         let appetite = self.rules.company_credit_appetite(self.rules.company_credit_rate(self.policy_rate));
         // In euros, as the JS multiplies it.
-        let ceiling = round_half_up(monthly_need as f64 / 100.0 * self.rules.company_credit_ceiling_months * appetite * 100.0);
+        let ceiling = round_half_up(monthly_need * self.rules.company_credit_ceiling_months * appetite * 100.0);
         let amount = shortfall.min(ceiling - self.credit_outstanding(journal, company, date.year));
         if amount <= 0 {
             return Ok(0);

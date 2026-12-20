@@ -94,3 +94,6 @@ assets-src/
 /.mcp.json
 /.ripgreprc
 /.vscode
+
+# The Rust server's saves
+/saves/

@@ -90,6 +90,15 @@ pub struct Journal {
     fold: LegsFold,
 }
 
+/// The lines as the game reads its journal (`filterAndSortJournalEntries`): the latest turn first, and within a turn the last written
+/// first. Who is paid first among equals, and in which order the lines of a settlement are written, follows from it.
+pub fn newest_first<'l>(lines: impl IntoIterator<Item = &'l Line>) -> Vec<&'l Line> {
+    let mut ordered: Vec<&Line> = lines.into_iter().collect();
+    ordered.reverse();
+    ordered.sort_by(|a, b| b.turn.cmp(&a.turn));
+    ordered
+}
+
 impl Journal {
     pub fn lines(&self) -> &[Line] {
         &self.lines

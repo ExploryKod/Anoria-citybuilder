@@ -4,9 +4,120 @@ Statut : **P0, P1 et P3 faites, P2 commencée** (la comptabilité : journal, pli
 hors-ligne conservé ; catalogues écrits en JS et exportés en JSON ; virgule fixe. Les points marqués **À trancher** attendent une décision du joueur-concepteur, au moment de la phase
 concernée. Rust est installé (`rustc` et `cargo` 1.100.1, cible `wasm32-unknown-unknown`, `clippy`, `rustfmt`, `rust-analyzer`) ; pour qu'un shell le voie : `source "$HOME/.cargo/env"`.
 
-## À lire en premier : où l'on en est et ce qu'il reste à faire (2026-12-19)
+## À lire en premier : où l'on en est et ce qu'il reste à faire (2026-12-20)
 
-### Prochaine étape
+### Prochaines étapes
+
+**Où l'on en est** : `cargo ville` (depuis `anoria-rs/`) sert la ville de départ sur `http://127.0.0.1:3000/` ; « Jouer un jour » ouvre ses mois lui-même, fins d'année comprises, avec
+`prefab-month.json` (`PREFAB_MONTH_OUT=$PWD/tests/parity/reference/prefab-month.json pnpm test tests/parity/prefabMonth`, à régénérer depuis que le climat y figure).
+Branche `perf/rust`, dernier commit `27e72230`. Avant de lancer : `pnpm catalog:export` et, si `tests/parity/reference/prefab-day.json` manque,
+`PREFAB_DAY_OUT=$PWD/tests/parity/reference/prefab-day.json pnpm test tests/parity/prefabSupplyDay` (depuis la racine). Façon de travailler : une tranche à la fois, proposée puis validée
+par « go » ; rester simple.
+
+**Protocole tranché (2026-12-20) : WebSocket** (§5.2). **Fait** : la crate `anoria-server` (`anoria-core` est sans réseau), les messages (`protocol.rs` : la commande
+`advance`, son diff, les refus, l'instantané envoyé à l'ouverture ; `tests/protocol.rs`) et la route `GET /ws`. **Manquent** : le diff n'est envoyé qu'au client qui a
+demandé ; l'origine d'une connexion n'est pas vérifiée (à faire avant les comptes).
+Avant de choisir entre affichage et serveur, mesurer un jour de jeu actuel dans le navigateur (simulation, base, scène, HUD) : les mesures du §1.1 peuvent être périmées.
+
+**Trois modes au choix (demande du joueur, 2026-12-20)** : JS (le jeu actuel), WASM (hors-ligne) et serveur Rust. Le choix se fait dans les **paramètres globaux**, avant
+une partie, jamais dans les paramètres d'une partie en cours. Il faut pour cela **une seule interface** entre le jeu et la simulation (commandes et diffs), le JS en étant la
+première implémentation. Tant que le JS reste, une règle corrigée ou modifiée s'écrit deux fois (JS et Rust, tenus par la parité) ; un chiffre de catalogue, une seule
+(`pnpm catalog:export`). Supprimer un jour la simulation JS reste **ouvert** : cela remplace le « le JS de simulation est retiré » de P5 (§6).
+
+**Sauvegarde (choix du joueur, 2026-12-20)** : **un seul format pour les trois modes**, gardé dans **SQLite sur le serveur**. Pour sauvegarder, il faut donc se connecter,
+même en mode JS ou WASM ; sans connexion on peut jouer, mais pas sauvegarder. **Tranché** : **un compte**, pour les sauvegardes, les scores et le profil du joueur ; pour commencer, un **pseudo** et un **mot de passe**. Chaque partie a un UUID et
+appartient à un compte, qui seul peut la lister, la charger ou la supprimer (l'UUID n'est pas une clé d'accès). Le pseudo suit `PlayerNamePolicy.js`, vérifié aussi par le
+serveur ; le mot de passe n'est gardé que haché (Argon2) et ne circule qu'en HTTPS/WSS. Sans courriel, **un mot de passe oublié ne se récupère pas**.
+**Le classement et ce qui s'y rattache (scores) sont réservés au mode serveur**, le seul où le joueur ne peut pas les falsifier.
+
+**1. Passer au mois suivant** (la prochaine tranche, en plusieurs fois). Dans `game.rs`, au premier jour d'un mois, enchaîner les comptes dans l'ordre de `ProcessTurnBudget.js` :
+
+| Étape du jeu | En Rust |
+| --- | --- |
+| Impôts des citoyens | `citizen_tax::collect_citizen_taxes` (parité : `TAX_OUT=$PWD/tests/parity/reference/citizen-tax.json pnpm test tests/parity/citizenTax`) ; pas encore branché dans `game.rs` |
+| Capital des entreprises nouvelles | `founding::fund_new_companies` |
+| Intérêts des dépôts | `savings::settle_deposit_interest` |
+| Arriérés de l'État | `arrears::settle_state_arrears` |
+| Charges des producteurs (salaires, factures, impôts) | `producer::settle_producer_charges` |
+| Loyers | `rents::settle_house_rents` |
+| Aide aux entreprises | `aid::settle_company_aid` |
+| Épargne des ménages | `savings::settle_household_savings` |
+| Crédit aux entreprises, puis banque | `bank.rs` : `settle_company_credit`, puis `settle_month` |
+| Clôture du mois | `month_closing::close_month` |
+| Revalorisation du salaire minimum (janvier) | `rules::revalued_minimum_wage` (le coût de la vie est donné par l'hôte ; parité : `LOANS_OUT=$PWD/tests/parity/reference/city-loans.json pnpm test tests/parity/cityLoans`) |
+| Marché du travail | `rules::settle_wages` |
+| Échéances des emprunts de la ville (à **chaque tour**, pas seulement au mois) | `city_loans::pay_city_loans` (même test `cityLoans`) ; le serveur ne sait pas encore lire les contrats en cours dans le journal : `journal::Line` ne garde pas le contrat d'un emprunt de la ville |
+
+Ces fonctions demandent des valeurs « fournies par l'hôte » (loyers, besoins des entreprises, politique d'aide, valeur des stocks, etc.) que `game.rs` devra tirer de la ville et des
+catalogues.
+
+**Début du branchement** : `month_opening::open_month` enchaîne l'impôt des citoyens, l'intérêt de l'épargne et les arriérés, avec leurs valeurs tirées de la ville (pas encore le
+capital des nouvelles entreprises) ; `game.rs` ne l'appelle pas, le mois restant incomplet. Il est comparé au premier mois que le jeu ouvre sur la ville de départ (tour 110,
+novembre, 375 lignes ; `PREFAB_MONTH_OUT=$PWD/tests/parity/reference/prefab-month.json pnpm test tests/parity/prefabMonth`) : les 7 premières lignes, celles de l'impôt, sont
+identiques.
+
+**Charges des producteurs** (`producer::settle_producer_charges`, déjà porté : il reste à tirer ses entrées de la ville) : `producer_inputs` donne les foyers, les postes
+occupés, les salaires des entreprises, la paie de l'État, le barème, les ventes entre bâtiments, les services livrés aux foyers, les entreprises des foyers, l'entretien et le
+propriétaire des maisons ; avec le prêt de la banque aux entreprises à court d'argent, tout le mois des producteurs est identique. **La fin du mois** aussi (`month_end_inputs` :
+denrées gâtées, loyers, stocks et constructions à la clôture ; puis aide aux entreprises, épargne, crédit aux entreprises, mois de la banque, clôture) : **les 375 lignes du tour 110
+sur 375** sont celles du jeu, à l'identifiant tiré au hasard près qui relie les deux écritures d'un dépôt. Dans cette comparaison, les réglages du hameau, les salaires du marché, les prix (services,
+denrées gâtées) et la valeur des stocks viennent de l'enregistrement. Non tirés de la ville : les
+assureurs (`producer_inputs` les refuse : la ville de départ n'en a pas), les constructions gardées par une année purgée (refusées aussi), le capital de départ d'une entreprise
+neuve.
+
+**Le serveur passe le tour 110** (`month_play.rs`, l'enchaînement comparé ligne à ligne au jeu, appelé par `game.rs`) : avec l'enregistrement de l'ouverture du mois suivant
+(`--next prefab-month.json` : réglages du hameau, salaires du marché, banque, climat, cours mondiaux, offres), il règle le mois écoulé avec les prix et les stocks de **son** carnet de
+prix, puis joue jusqu'au tour 114 ; le 115 est refusé. **L'emploi est joué** : après
+l'approvisionnement de chaque jour, les travailleurs sont répartis (`employment.rs`), la paie se lit sur ces postes, et à la clôture du mois le marché du travail déplace les
+salaires (`rules::settle_wages`). Sur la vraie ville, la répartition et les salaires déplacés sont ceux du jeu. Les salaires déplacés ne servent pas encore : ils comptent au mois
+suivant, qui n'est pas jouable. **Le logement et la santé sont joués** : chaque jour les maisons grandissent et changent de niveau, la santé est jugée le dernier jour du mois, et
+après la clôture les habitants chassés par les loyers impayés s'en vont, la dette des maisons vidées étant abandonnée. Sur les derniers jours du mois de la vraie ville, bâtiments et
+habitants sont ceux du jeu. Les nouveaux venus et les morts sont tirés au hasard (`chance.rs`) d'une graine prise à l'horloge ; la comparaison redonne au serveur les arrivées du jeu.
+Non comparés sur la ville : les départs pour loyer impayé et l'abandon de dette (elle n'en a pas ; les départs le sont sur des villes tirées au hasard). Les habitants arrivés au
+serveur n'ont pas encore de prénom, qu'une sauvegarde demandera. Sans l'option `float_roundtrip` de `serde_json`, un décimal relu d'un JSON peut différer d'un bit : la santé est
+comparée à 1e-9 près.
+
+**Le serveur ouvre ses mois lui-même** (`choices.rs`) : d'un seul enregistrement des réglages bruts du joueur (`--choices prefab-month.json`), il déduit à chaque mois les taxes
+en vigueur selon les percepteurs, le taux directeur selon la banque centrale, le gel de la banque selon ses fonds propres, et tire les cours mondiaux du mois. Ces valeurs
+déduites sont celles du jeu au tour 110. En janvier il tire le nouveau climat, de la ville et du monde. Reste reportée telle quelle d'un mois à l'autre l'obligation
+d'assurance.
+
+**Deux mois d'affilée sont ceux du jeu** (tours 108 à 125, `tests/prefab_months.rs` ; `PREFAB_MONTHS_OUT=$PWD/tests/parity/reference/prefab-months.json pnpm test tests/parity/prefabMonths`,
+environ 8 min) : mêmes lignes de journal, mêmes bâtiments et mêmes habitants à chaque tour. Trois écarts corrigés : une affaire est ouverte tant que le stock en attente est
+inférieur à ce qu'une commande prend (le serveur la jugeait ouverte une fois pour toutes) ; le carnet de prix d'un nouveau mois suit les salaires que le marché a déplacés ; un mois
+se règle dans l'ordre des identifiants des bâtiments (les centimes restants d'un impôt partagé vont au dernier payeur).
+
+**Le commerce entre villes est joué** (`city_trade.rs`) : ouverture des relations, initiatives des partenaires (embargos, rupture), exportations, importations et douanes,
+satisfaction par bien, et les affaires ouvertes. La comparaison le joue jusqu'au tour 125 : mêmes relations et mêmes événements à chaque tour. Les relations, leur journal et les
+limites de volume sont donnés par l'enregistrement (`trade`). Un second enregistrement fabrique ce que la ville de départ ne rencontre pas (`PREFAB_MONTHS_SCENARIO=trade`,
+`PREFAB_MONTHS_OUT=.../prefab-months-trade.json`) : nos embargos et la riposte, un embargo déjà subi, des embargos spontanés, une rupture, des limites de volume, des douanes
+à nouveau tolérées, une vente à l'étranger avec droit de douane. Il concorde aussi. La limite à l'exportation n'a rien à brider dans ces deux enregistrements (seule la limite
+à l'importation mord). Non portés : les dépêches qu'annonce un partenaire, les gestes du joueur (don, renouer, décréter un embargo, fixer une limite), et une condition
+d'ouverture d'une relation (le catalogue n'en déclare aucune ; le serveur la refuserait).
+
+**La fin d’année est jouée** : impôts réglés sur les totaux de l’année, dividendes aux propriétaires, décembre puis janvier identiques au jeu. La ville de départ n’a ni banque centrale ni capital d’actionnaire de la ville : le résultat de la banque centrale et les dividendes de l’État ne sont pas comparés sur une partie (ils le sont dans les scénarios de comptabilité).
+
+Ce que le serveur ne joue pas encore : les échéances des emprunts, la revalorisation de janvier d'un salaire minimum indexé (il refuse), la purge des années anciennes (au-delà de cinq), l'usure et l'effondrement des bâtiments. Les réglages viennent d'un enregistrement et
+non d'une partie : ce sera le rôle des sauvegardes du serveur.
+
+**Ordre du journal** : le jeu lit son journal du plus récent au plus ancien (`filterAndSortJournalEntries`) ; l'ordre des règlements en découle. Le cœur Rust lit dans le même
+ordre (`journal::newest_first`), et les scénarios de parité aussi (`tests/helpers/journalOrder.js`).
+
+Vérifier aussi dans `runGameTurnEconomy.js` l'ordre entre la simulation du jour et ces comptes. Un nouveau mois ouvre aussi un nouveau carnet de prix (`open_prices`).
+Parité : prolonger `prefabSupplyDay.test.js` jusqu'au tour 110 et comparer les lignes de journal, tranche par tranche.
+
+**2. Les tirages du mois** : climat, cours mondial, affaires ouvertes viennent aujourd'hui de l'enregistrement du jeu (`prefab-day.json`, valable pour un seul mois). Le serveur doit les
+faire lui-même (`rules.rs` a le climat et les cours).
+
+**3. Le jour complet** : brancher l'emploi (`employment.rs`), le logement et la santé (`housing.rs`, `health.rs`) dans l'ordre de `createGameRuntime.js`. On peut alors jouer sans limite.
+
+**4. Sauvegarde** sur le serveur. Base conseillée : SQLite plutôt que PostgreSQL (**à trancher** par le joueur).
+
+**5. Avant la bascule (P5)**, encore seulement en JS : commerce entre villes, construction, événements et insolvabilité, dépêches, réglages du joueur, synthèses affichées.
+
+**Non comparé au jeu** : les coupures de service pendant un jour (branchées, jamais vérifiées), une partie dont les réglages ont été modifiés.
+
+### Ce qui est fait
 
 **P2, premier morceau**. Fait : le workspace `anoria-rs/`, la crate `anoria-core` (seule dépendance : `serde_json`, pour lire la référence), l'écriture en partie double (`entry.rs`, refusée si elle ne s'équilibre pas) et le pli du
 journal (`fold.rs`), testés (`cargo test` dans `anoria-rs/`). **Fait aussi** : la parité avec le JS sur la référence de 30 jours, au centime, soldes et flux de trésorerie
@@ -94,7 +205,7 @@ Il manque : le changement de mois (comptes du mois : salaires, factures ; il est
 Restent aussi : les salaires négociés et les réglages du joueur ; l'enchaînement avec l'emploi, le logement et la comptabilité.
 Un bug du JS corrigé au passage : la liste des prix ne prenait que la première entrée d'un rôle tenu plusieurs fois (le marché sans ses poteries, ses meubles ni son huile).
 
-**Suite** : assembler un jour de jeu complet sur une vraie ville, pour que le serveur la fasse avancer. Restent aussi en JS, avant la bascule (P5) : le commerce entre villes, la construction, les événements et l'insolvabilité, les dépêches. L'échelle par habitant (`scale`), qu'aucun bâtiment n'emploie, n'est pas portée (le noyau la refuse).
+La suite est en tête de cette section. L'échelle par habitant (`scale`), qu'aucun bâtiment n'emploie, n'est pas portée (le noyau la refuse).
 
 P1 est **validée sur 30 jours** (2026-12-19) : référence régénérée et rejeu vert (`tests/parity/reference/anoria-tour-107-30d.json`, journal 4 495 → 7 130 lignes, 2 309 tirages, environ
 10 minutes par passage). Les 100 jours sont gardés pour la validation finale du noyau (§9). La référence et `catalogs/` sont ignorés par git : ils se régénèrent
@@ -104,8 +215,8 @@ le rejeu fait après ce changement est vert (le journal ne bouge pas).
 Le reste de cette section est écrit pour la session suivante, qui ne garde aucune mémoire de celle-ci. Lire aussi `CLAUDE.md` (règles du projet : jamais de commit sans demande explicite, pas de
 repli silencieux, pas de `sed -i`, un seul plan par sujet) et la fin du §7 (inventaire des arrondis, règles de P1, hasard).
 
-**Branche** : `perf/rust`. Derniers commits : `6f5ee4c0` et `680e1a3b` (démolition, poussés), `49f29a31` (calcul sur entiers et export des catalogues, non poussé). Suite verte sur ce code :
-330 suites, 2 124 tests. Le joueur lance lui-même les tests et les commandes `pnpm`.
+**Branche** : `perf/rust` (commits en tête de section). Dernière suite JS complète : 331 suites, 2 131 tests verts ; tests Rust : `cargo test --manifest-path anoria-rs/Cargo.toml --offline --
+--include-ignored`.
 
 **Le banc de référence** (`tests/helpers/prefabBench.js`, `tests/parity/prefabOneDay.test.js`) joue le prefab `anoria-tour-107` jour par jour avec la vraie simulation, sans écran, comme le
 démarrage du jeu (`GameSessionBootstrap`) : calendrier, hameaux, droits de douane, politique monétaire de la fédération, taux fiscaux, priorités d'emploi, puis par jour l'horloge
@@ -258,9 +369,13 @@ Deux copies écrites à la main dans deux langages divergeraient.
 
 ### 5.2 Protocole client ↔ serveur
 
-- Le client envoie des **commandes** (poser, démolir, changer une politique, injecter une aide, avancer, mettre en pause) et reçoit des **diffs** ou des instantanés.
-  Un tour est un jour : pas de contrainte de temps réel, pas de prédiction côté client à écrire.
-- Encodage binaire (MessagePack ou bincode) ; un numéro de version du protocole refusé s'il est inconnu.
+- **Tranché par le joueur (2026-12-20) : WebSocket**, et non une API REST. Le serveur tient l'horloge (vitesse, pause, plusieurs joueurs) et envoie les changements sans
+  qu'on les demande. Le transport pèse peu sur la performance : le gain vient de l'état en mémoire, des diffs et d'un affichage qui ne redessine que ce qui a changé.
+- Le client envoie des **commandes** (poser, démolir, changer une politique, injecter une aide, avancer, mettre en pause) et reçoit des **diffs** (un instantané à
+  l'ouverture), jamais la ville ou le journal entiers à chaque tour. Un tour est un jour : pas de contrainte de temps réel, pas de prédiction côté client à écrire.
+- **Les messages sont indépendants du transport** : les mêmes commandes, diffs et refus passent par WebSocket avec le serveur, ou par un Web Worker en solo hors-ligne (P7).
+- **Quelques routes HTTP** seulement pour ce qui s'y prête : créer ou charger une partie, exporter.
+- **JSON d'abord** (plus facile à déboguer), binaire (MessagePack ou bincode) si une mesure montre que l'encodage pèse ; un numéro de version du protocole refusé s'il est inconnu.
 - Une commande que le serveur refuse revient avec une **raison** (`insufficient_funds`, `treasury_insufficient`…) que le client traduit en phrase à partir du catalogue.
 - Le dossier `server/` existant (Node, WebSocket, salles) est un point de départ pour le déploiement (nginx, Docker, PM2) ; sa conception « plusieurs joueurs dans
   le même hameau » n'est **pas** reprise.
@@ -282,7 +397,7 @@ Une règle : **chaque phase se termine par un test de parité** (§7) et par une
 | P2 | **Pilote : la comptabilité** (journal, validation d'équilibre, pli, trésorerie, clôture mensuelle idempotente, purge) | la plus autonome, règles écrites dans `CLAUDE.md`, tests de non-régression déjà là (`yearClosing.regression`, `balanceSheet`) ; 14 341 lignes JS |
 | P3 | **Approvisionnement** (`supply`, 9 203 lignes, premier poste de l'ECS), puis emploi (1 655) et logement (2 697) | c'est le poste qui pèse ; l'état en mémoire en change le coût |
 | P4 | **Coque serveur** : tokio, protocole, persistance, cadence des tours par hameau | avant la bascule, pour mesurer le coût réel d'un hameau-jour |
-| P5 | **Bascule du client** (commandes et diffs) ; le JS de simulation est retiré, pas gardé en double | une seule vérité |
+| P5 | **Bascule du client** (commandes et diffs) ; le JS de simulation reste un mode au choix, son retrait est ouvert (tête du document) | comparer les modes en direct |
 | P6 | **Ordonnancement multi-hameaux** : un travail par hameau, pool de threads ; **chaque hameau garde sa simulation complète** (l'agrégation L7 du plan gameplay est écartée pour fidélité économique) | le coût de N hameaux se répartit |
 | P7 | **WASM hors-ligne** (option) : le même noyau dans un Web Worker, tableaux typés partagés | garde le solo sans serveur |
 

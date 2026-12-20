@@ -52,7 +52,7 @@ fn goods(entry: &Value) -> Vec<&str> {
     entry["categories"].as_array().into_iter().flatten().filter_map(Value::as_str).collect()
 }
 
-fn total_key_of<'e>(entry: &'e Value, kind: &str) -> Result<&'e str, PriceError> {
+pub(crate) fn total_key_of<'e>(entry: &'e Value, kind: &str) -> Result<&'e str, PriceError> {
     match (entry["totalKey"].as_str(), goods(entry).as_slice()) {
         (Some(key), _) => Ok(key),
         (None, [only]) => Ok(only),

@@ -86,6 +86,19 @@ pub fn settle_wages(
     Ok(moves)
 }
 
+/// The January revaluation of an indexed minimum wage (`RevalueMinimumWage.js`): `ratio` times what a citizen's month costs, in centimes.
+/// `None` when it stays: the cost of living is unknown (a good nobody sells), or it gives the same wage.
+pub fn revalued_minimum_wage(current: i64, cost_of_living: Option<f64>, ratio: f64) -> Result<Option<i64>, PriceError> {
+    let Some(cost) = cost_of_living else {
+        return Ok(None);
+    };
+    if cost <= 0.0 || ratio <= 0.0 {
+        return Err(error(format!("the minimum wage is indexed on a cost of living and a ratio above zero, got {cost} and {ratio}")));
+    }
+    let wage = round_half_up(cost * ratio * 100.0);
+    Ok((wage != current).then_some(wage))
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ClimateYear {
     pub phase: String,

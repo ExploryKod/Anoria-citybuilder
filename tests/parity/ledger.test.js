@@ -1,6 +1,7 @@
 import { describe, test, expect } from '@jest/globals';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { newestFirst } from '../helpers/journalOrder.js';
 import { RecordLedgerEntry } from '../../src/contexts/accounting/application/commands/journal/RecordLedgerEntry.js';
 import { SettleHouseRents } from '../../src/contexts/accounting/application/services/SettleHouseRents.js';
 import { FundNewCompanies } from '../../src/contexts/accounting/application/services/FundNewCompanies.js';
@@ -81,7 +82,7 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
         loanInterestRate: draw.below(10) / 100, interestStartsAfterMonths: draw.below(13),
       };
       const founding = await new FundNewCompanies({
-        getTimeInfo, requireActiveHamletId: () => 'h1', listFoundingNeeds: async () => needs, getJournalEntries: async () => [...lines],
+        getTimeInfo, requireActiveHamletId: () => 'h1', listFoundingNeeds: async () => needs, getJournalEntries: async () => newestFirst(lines),
         recordLedgerEntry, getCompanyAidPolicy: async () => policy, treasuryHeld: async () => cashOf(null),
       }).execute({ time });
 
@@ -94,7 +95,7 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
         getRentQuote: async () => ({ rent }),
         getPremisesRent: async (rentals, type) => premisesRents[type],
         businessFundsOf: async (houseId, account) => cashOf(`${houseId}/${account}`) / 100,
-        getJournalEntries: async () => [...lines],
+        getJournalEntries: async () => newestFirst(lines),
         fundsOf: async (houseId) => cashOf(`${houseId}/particulier`) / 100,
         recordLedgerEntry,
       }).execute({ time, deliveredTime: time - 1 });

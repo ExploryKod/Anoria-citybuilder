@@ -1,6 +1,7 @@
 import { describe, test, expect } from '@jest/globals';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { newestFirst } from '../helpers/journalOrder.js';
 import { RecordLedgerEntry } from '../../src/contexts/accounting/application/commands/journal/RecordLedgerEntry.js';
 import { BankRefinancing } from '../../src/contexts/accounting/application/services/BankRefinancing.js';
 import { InjectCompanyAid } from '../../src/contexts/accounting/application/services/InjectCompanyAid.js';
@@ -176,7 +177,7 @@ const ACCOUNTS = {
 
       const demolished = bank ? pick(['c01', 'c02', 'bk', 'bk', 'h01', 'h02', 'own']) : pick(['c01', 'c02', 'h01', 'h02', 'own']);
       const standing = Object.keys(TYPES);
-      const common = { requireActiveHamletId: () => 'h1', getTimeInfo, recordLedgerEntry, getJournalEntries: async () => [...lines], getLegsFold: async () => fold };
+      const common = { requireActiveHamletId: () => 'h1', getTimeInfo, recordLedgerEntry, getJournalEntries: async () => newestFirst(lines), getLegsFold: async () => fold };
       const listBuildings = async () => standing.map((id) => ({ id, type: TYPES[id] }));
       const ops = [];
       // A payment the State cannot make stops the player's action.
@@ -220,7 +221,7 @@ const ACCOUNTS = {
         ...common, findBankBuildingId: async () => bank, findCentralBankId: async () => central,
         getPolicyRateStatus: async () => ({ rate: 0.14, reserveRatio: 0.1, refinancingAvailable: true }), getCapitalStatus: async () => ({ status: 'sound' }),
       });
-      const cityLoans = deriveLoanPortfolio(lines).loans.filter((loan) => loan.lenderBuildingId === demolished).map((loan) => ({ loanId: loan.id, amount: loan.amount }));
+      const cityLoans = deriveLoanPortfolio(newestFirst(lines)).loans.filter((loan) => loan.lenderBuildingId === demolished).map((loan) => ({ loanId: loan.id, amount: loan.amount }));
       const liquidated = await attempted(() => new LiquidateDemolishedBuilding({
         ...common, inJournalBatch, listBuildings,
         getAccountsOf: async (id) => ACCOUNTS[id],

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-use crate::journal::Line;
+use crate::journal::{Line, newest_first};
 use crate::ledger::{LedgerError, holder_of};
 
 const MONTHS_PER_YEAR: u32 = 12;
@@ -94,7 +94,7 @@ impl Payables {
     pub fn open<'l>(&self, lines: impl IntoIterator<Item = &'l Line>) -> Result<OpenDebts, LedgerError> {
         let mut debts = OpenDebts::new();
         let mut index: BTreeMap<(String, Option<String>, String), usize> = BTreeMap::new();
-        for line in lines {
+        for line in newest_first(lines) {
             let Some((kind, raises)) = self.kind_of(&line.kind) else {
                 continue;
             };

@@ -48,7 +48,7 @@ fn the_starter_city_charges_what_the_js_charges() {
     let given = Given { world_index: figures("worldIndex"), import_duty: figures("importDuty"), vat_rates: BTreeMap::new() };
     let catalogs = catalogs();
     let files = CityFiles { catalogs: &catalogs, city: &city, transactions: &transactions };
-    let prices = open_prices(&catalogs, &world, &transactions, whole(&city["config"]["turn"]), whole(&city["config"]["daysPerMonth"])).expect("prices");
+    let prices = open_prices(&catalogs, &world, &transactions, whole(&city["config"]["turn"]), whole(&city["config"]["daysPerMonth"]), None).expect("prices");
     let economy = CityEconomy::new(&files, &world, &journal, given, &prices).expect("an economy");
 
     for (house, funds) in reference["funds"].as_object().expect("funds") {

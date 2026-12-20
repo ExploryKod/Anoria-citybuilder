@@ -104,7 +104,7 @@ pub struct Books<'a> {
     pub date: Date,
     pub statement: &'a IncomeStatement,
     /// What each company's month costs at full staffing.
-    pub monthly_needs: &'a BTreeMap<String, i64>,
+    pub monthly_needs: &'a BTreeMap<String, f64>,
 }
 
 impl Treasurer for Books<'_> {

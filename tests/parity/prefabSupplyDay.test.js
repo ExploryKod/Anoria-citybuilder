@@ -12,11 +12,16 @@ import { createEmptyStocks, getSuppliedCategories, listQuantityConsumerNeeds } f
 import { getGoodCategories } from '../../src/shared/resource-catalog/ResourceCategoryCatalog.js';
 import { isClimateCrop, cropHarvestFactor } from '../../src/shared/climate/ClimatePolicy.js';
 import { TRADE_CATALOG } from '../../src/shared/trade-catalog/TradeCatalog.js';
+import { getOrCreateEmploymentContext } from '../../src/composition/createEmploymentContext.js';
+import { orderSkillsByPriority } from '../../src/contexts/employment/domain/policies/WorkerAllocationPolicy.js';
+import { allWorkplaceEmploymentSkills } from '../../src/contexts/employment/domain/policies/WorkplaceSkillRequirementPolicy.js';
 import { startPrefabBench } from '../helpers/prefabBench.js';
+import { getOrCreateHousingContext } from '../../src/composition/createHousingContext.js';
+import { readDealVolumes } from '../helpers/rustRecording.js';
+import { isLoseMode } from '../../src/config/loseMode.js';
 
 /**
- * One real day of supply on the starter city, the supply cycle alone (no employment, housing or month's accounts), for the Rust core to play
- * again (`anoria-rs/anoria-core/tests/prefab_day.rs`). PREFAB_DAY_OUT=<file> writes it.
+ * The days left in the starter city's month (supply, housing, health, sharing of the workers; no month's accounts), for the Rust core to play again (`anoria-rs/anoria-core/tests/prefab_day.rs`). PREFAB_DAY_OUT=<file> writes it.
  */
 const file = process.env.PREFAB_DAY_OUT;
 
@@ -43,9 +48,7 @@ const file = process.env.PREFAB_DAY_OUT;
       const before = await buildings();
       const year = await supply.getClimateOfYear(timeInfo.year);
       const yieldFactors = Object.fromEntries(getGoodCategories().filter(isClimateCrop).map((category) => [category, cropHarvestFactor({ category, yearFactor: year.harvestFactor })]));
-      const dealGoods = [...new Set(TRADE_CATALOG.flatMap((entry) => [...entry.wants, ...entry.offers].map((line) => line.merchantGood).filter(Boolean)))];
-      const openDeals = [];
-      for (const good of dealGoods) if (await supply.isDealOpen(good)) openDeals.push(good);
+      const dealVolumes = await readDealVolumes();
       const vatRates = await accounting.getVatRates();
       const worldIndex = await getOrCreateTradeContext().getWorldPrices(timeInfo);
       const importDuty = {};
@@ -58,6 +61,16 @@ const file = process.env.PREFAB_DAY_OUT;
         useGameTurnForTests(day);
         const info = TimeManager.getTimeInfo(day);
         await supply.runMonthlyResourceCycle({ season, month, timeInfo: info });
+        // As in a game's turn, once the supply is done: people arrive, houses change tier, on the month's last day health is judged,
+        // then the workers are shared out.
+        const housing = getOrCreateHousingContext();
+        await housing.growAllHousePopulation({ monthIndex: info.monthIndex, applyFamineLimits: isLoseMode() });
+        await housing.evolveAllHouseBuildings({ periodKey: info.monthIndex });
+        if (info.dayInMonth === TimeManager.DAYS_PER_MONTH) {
+          await housing.evolveHealthOfHouses({ monthKey: info.monthNumber, periodKey: info.monthIndex, deathsEnabled: isLoseMode() });
+        }
+        const employment = getOrCreateEmploymentContext();
+        await employment.distributeCityWorkers({ skillPriorities: employment.getAllSkillPriorities() });
         days.push({ turn: day, dayInMonth: info.dayInMonth });
       }
 
@@ -73,10 +86,11 @@ const file = process.env.PREFAB_DAY_OUT;
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, JSON.stringify({
         days, season, month, year: timeInfo.year, monthIndex: timeInfo.monthIndex, daysPerMonth: TimeManager.DAYS_PER_MONTH,
-        stored, before, after, moves,
+        stored, before, after, moves, loseMode: isLoseMode(), citizens: await db.citizens.toArray(),
         // The journal lines the days wrote (their wording is not compared).
-        lines: (await bench.journalWritten()).map((line) => ({ ...line, description: '' })), funds, yieldFactors, openDeals, vatRates, worldIndex, importDuty,
+        lines: (await bench.journalWritten()).map((line) => ({ ...line, description: '' })), funds, yieldFactors, dealVolumes, vatRates, worldIndex, importDuty,
         reachCategories: getSuppliedCategories(), needs: listQuantityConsumerNeeds().map((need) => need.categories),
+        skillOrder: orderSkillsByPriority(allWorkplaceEmploymentSkills(), getOrCreateEmploymentContext().getAllSkillPriorities()),
       }));
     } finally {
       bench.stop();

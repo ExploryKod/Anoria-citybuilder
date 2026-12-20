@@ -113,5 +113,7 @@ describe('SettleCompanyAid', () => {
 
     expect(aid.outstanding).toBe(120000);
     expect(aid.loans.map((loan) => [loan.outstanding, loan.terms.interestRate])).toEqual([[70000, 0.12], [50000, 0.06]]);
+    // Regression: the game's journal gives the latest lines first.
+    expect(companyAidOf([repaid, second, ...journal], 'mill').loans).toEqual(aid.loans);
   });
 });

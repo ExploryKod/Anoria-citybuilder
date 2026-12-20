@@ -3,11 +3,11 @@
  * this only serializes their data. A module's exported functions are rules, not data, and are left out; a value JSON cannot carry throws, naming its path.
  */
 import * as buildings from '../../src/shared/building-catalog/buildingCatalog.js';
-import { getAnnualHarvestSchedule } from '../../src/shared/building-catalog/resourceRoleQueries.js';
-import { buildingMaintenanceCost } from '../../src/contexts/accounting/domain/policies/BuildingMaintenanceBreakdownPolicy.js';
+import { getAnnualHarvestSchedule, salesNatureOf } from '../../src/shared/building-catalog/resourceRoleQueries.js';
+import { buildingMaintenanceCost, maintenanceCategoryOf } from '../../src/contexts/accounting/domain/policies/BuildingMaintenanceBreakdownPolicy.js';
 import { wageFloorOf } from '../../src/contexts/accounting/domain/policies/WageRatePolicy.js';
 import { createWorldReferencePrices } from '../../src/composition/createWorldReferencePrices.js';
-import { MONTH_IDS, SEASON_IDS, getTimeInfo } from '../../src/shared/time/TimeCalendar.js';
+import { MONTHS, MONTH_IDS, SEASON_IDS, getTimeInfo } from '../../src/shared/time/TimeCalendar.js';
 import * as bank from '../../src/contexts/accounting/domain/catalogs/BankCatalog.js';
 import * as benefactorGift from '../../src/contexts/accounting/domain/catalogs/BenefactorGiftCatalog.js';
 import * as companyAid from '../../src/contexts/accounting/domain/catalogs/CompanyAidCatalog.js';
@@ -75,13 +75,21 @@ const ledgerTypes = Object.freeze({
 
 /** What the price book reads that the catalogs keep behind functions, for a city with its default settings. */
 const derived = Object.freeze({
+  // The goods that cross a border, in the order the world market draws them.
+  tradedGoods: trade.listTradedGoodIds(),
   maintenanceByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, buildingMaintenanceCost(type)])),
+  maintenanceCategoryByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, maintenanceCategoryOf(type)])),
+  // Null: the building sells nothing, so it carries no stock.
+  salesNatureByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, salesNatureOf(type)])),
   annualHarvestSchedule: getAnnualHarvestSchedule(),
-  // What the world sells each good a city offers at, read from the catalogs alone.
+  // What the world sells each good a city trades at, read from the catalogs alone.
   worldReferencePrices: Object.fromEntries(
-    trade.TRADE_CATALOG.flatMap((city) => city.offers).map((offer) => [offer.good, createWorldReferencePrices().referencePriceOf(offer.good)])
+    trade.TRADE_CATALOG.flatMap((city) => [...city.offers, ...city.wants.filter((want) => want.merchantGood)])
+      .map((line) => [line.good, createWorldReferencePrices().referencePriceOf(line.good)])
   ),
   monthIds: [...MONTH_IDS],
+  // What the journal's lines call each month.
+  monthNames: [...MONTHS],
   // The season of each month, in the calendar's order.
   // With months of one day, a turn is a month.
   seasonByMonth: MONTH_IDS.map((_, month) => SEASON_IDS[getTimeInfo(month, 1).seasonIndex]),

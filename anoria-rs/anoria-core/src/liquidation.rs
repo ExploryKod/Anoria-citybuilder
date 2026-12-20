@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::aid::company_aid_of;
 use crate::bank::Banking;
 use crate::debts::{Claim, Debt, Payables, plan_company_payments, pay_by_rank};
-use crate::journal::{Journal, Line};
+use crate::journal::{Journal, Line, newest_first};
 use crate::ledger::{Chart, Date, LedgerError, Outcome, Request, cash_of, holder_of, record};
 use crate::money::rate_of;
 use crate::month_closing::{ClosingCatalog, Nature, posted_stock};
@@ -156,10 +156,10 @@ fn claim_id(debt: &Debt) -> String {
     format!("{}|{}", debt.kind, debt.creditor_id.as_deref().unwrap_or(""))
 }
 
-/// The savings each house holds at a bank, in the order they first saved.
+/// The savings each house holds at a bank, the last one to have saved first.
 fn depositors(lines: &[Line], bank: &str) -> Vec<(String, i64)> {
     let mut houses: Vec<String> = Vec::new();
-    for line in lines {
+    for line in newest_first(lines) {
         if line.counterparty.as_deref() == Some(bank)
             && matches!(line.kind.as_str(), "deposit" | "od_deposit_interest_credited")
             && let Some((house, _)) = holder_of(line)

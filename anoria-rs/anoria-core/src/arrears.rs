@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::debts::{Claim, pay_by_rank};
-use crate::journal::{Journal, Line};
+use crate::journal::{Journal, Line, newest_first};
 use crate::ledger::{Chart, Date, LedgerError, Outcome, Request, record, state_cash};
 
 #[derive(Debug, Clone)]
@@ -51,10 +51,10 @@ impl ArrearsCatalog {
             .map(Self)
     }
 
-    /// The arrears still open, by kind and creditor, in the order they were first raised.
+    /// The arrears still open, by kind and creditor, the one last written about first.
     pub fn open<'l>(&self, lines: impl IntoIterator<Item = &'l Line>) -> Result<Vec<Arrear>, LedgerError> {
         let mut open: Vec<Arrear> = Vec::new();
-        for line in lines {
+        for line in newest_first(lines) {
             let Some((kind, facts, sign)) = self.0.iter().find_map(|(kind, facts)| {
                 let sign = if line.kind.strip_prefix("od_state_arrears_abandoned_") == Some(kind)
                     || line.kind.strip_prefix("state_arrears_paid_") == Some(kind)

@@ -4,6 +4,8 @@
 
 use std::collections::BTreeMap;
 
+use serde_json::Value;
+
 use crate::closing::YEAR_CLOSING;
 use crate::entry::{Entry, EntryError, Leg, Stamp, account_key};
 use crate::journal::{Body, Journal, Line};
@@ -24,6 +26,30 @@ pub struct ClosingCatalog {
     /// The fraction of the month's contributions that goes to the unemployment fund.
     pub unemployment_share: (i64, i64),
     pub health_account: String,
+}
+
+impl ClosingCatalog {
+    pub fn from_json(catalogs: &Value) -> Result<Self, String> {
+        let missing = |what: &str| format!("the catalogs give no {what}");
+        let table = |module: &str, name: &str| catalogs[module][name].as_object().ok_or_else(|| missing(name));
+        let text = |value: &Value, what: &str| value.as_str().map(str::to_owned).ok_or_else(|| missing(what));
+        let whole = |value: &Value, what: &str| value.as_i64().ok_or_else(|| missing(what));
+        let operations = table("pcgJournal", "OPERATIONS_DIVERSES")?
+            .iter()
+            .map(|(kind, legs)| Ok((kind.clone(), (text(&legs["debit"], kind)?, text(&legs["credit"], kind)?))))
+            .collect::<Result<_, String>>()?;
+        let depreciation_years = table("depreciation", "DEPRECIATION_YEARS")?
+            .iter()
+            .map(|(family, years)| Ok((family.clone(), u32::try_from(whole(years, family)?).map_err(|_| missing(family))?)))
+            .collect::<Result<_, String>>()?;
+        let share = &catalogs["socialFunds"]["UNEMPLOYMENT_CONTRIBUTION_SHARE"];
+        Ok(Self {
+            operations,
+            depreciation_years,
+            unemployment_share: (whole(&share["parts"], "unemployment share")?, whole(&share["of"], "unemployment share")?),
+            health_account: text(&catalogs["socialFunds"]["HEALTH_FUND_ACCOUNT"], "health fund account")?,
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

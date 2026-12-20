@@ -56,6 +56,8 @@ import {
 } from '../../core/persistence/hamlet/hamletSession.js';
 import { HAMLET_ACCESS_CHANGED_EVENT, canTravelToHamlet } from '../../core/persistence/hamlet/hamletAccess.js';
 import { runGameTick } from '../../composition/runGameTick.js';
+import { getSimulationMode, SIMULATION_MODES } from '../../config/simulationMode.js';
+import { createServerMode } from './serverMode.js';
 import { onNewsModalClosed, presentIncomingNewsEvents, waitForNewsModalClosed } from '../dom/intelligence/NewsEventModal.js';
 import { createHudTicker } from '../dom/shell/HudTicker.js';
 import { gatherReminderFacts, readRentDebts } from '../../composition/reminderFacts.js';
@@ -65,7 +67,8 @@ import { staffFigureOf } from '../../shared/building-catalog/staffingFigures.js'
 import { formatEuro } from '../../contexts/accounting/presentation/formatMoney.js';
 import { bindSessionRuntime } from '../../composition/sessionRuntime.js';
 import { syncSessionHud } from '../../composition/syncSessionHud.js';
-import { resetCumulativeDeaths } from '../../composition/gameplayMortalityState.js';
+import { recordDeaths, resetCumulativeDeaths } from '../../composition/gameplayMortalityState.js';
+import { PENDING_DEATHS_KEY } from '../../core/persistence/saves/gameSnapshot.js';
 import { computeBuildingReach, listPlacedBuildings } from '../../shared/building-catalog/buildingReach.js';
 import { buildingCatalog, getBuildingDefinition, isUndemolishable } from '../../shared/building-catalog/buildingCatalog.js';
 import { BUILDING_ASSETS } from './assets/buildingAssets.js';
@@ -177,6 +180,12 @@ let stopPlotsChanged = null;
 
 export function createGame(gameStore, assetManager, citySize = null) {
   resetCumulativeDeaths();
+  // A loaded game starts with the deaths it was saved with.
+  const loadedDeaths = sessionStorage.getItem(PENDING_DEATHS_KEY);
+  if (loadedDeaths !== null) {
+    sessionStorage.removeItem(PENDING_DEATHS_KEY);
+    for (const [cause, count] of Object.entries(JSON.parse(loadedDeaths))) recordDeaths(count, cause);
+  }
 
   let activeToolId = '';
   /** How many times S was pressed for the active tool — see resolveSelectedMeshId. */
@@ -2517,6 +2526,9 @@ export function createGame(gameStore, assetManager, citySize = null) {
     game.play();
   });
 
+  // Read once: the mode is chosen before the game is opened (settings page).
+  const serverMode = !isEditorMode() && getSimulationMode() === SIMULATION_MODES.SERVER ? createServerMode() : null;
+
   game = {
     scene,
     city,
@@ -2525,6 +2537,10 @@ export function createGame(gameStore, assetManager, citySize = null) {
     getActiveHamletId,
 
     async update(tick, { silent = false } = {}) {
+      if (serverMode) {
+        await serverMode.runDay({ time: tick, city, scene, gameUI });
+        return;
+      }
       await runGameTick({
         time: tick,
         shouldAbort: () => isPause || isOver,
@@ -2628,6 +2644,22 @@ export function createGame(gameStore, assetManager, citySize = null) {
       }
     },
 
+    get paused() {
+      return isPause;
+    },
+
+    /** Whether something on screen is waiting for Escape: a panel, a dialog, or a tool to put down. */
+    escapeTaken() {
+      return isModalBlockingEscapeToSelect()
+        || document.querySelector('.mobile-build-bar--open') !== null
+        || shouldReturnToSelectOnEscape(activeToolId, behaviorModeOptions);
+    },
+
+    /** Resolves once no day is being played: the game's records are then whole. */
+    async whenDayDone() {
+      while (gameLoop?.isTickInFlight) await new Promise((resolve) => setTimeout(resolve, 50));
+    },
+
     get activeToolId() {
       return activeToolId;
     },
@@ -2713,6 +2745,19 @@ export function createGame(gameStore, assetManager, citySize = null) {
       if (isPause || isOver) {
         return;
       }
+      // The server's game may be further than this one (it is the saved one): join it before counting a day.
+      if (serverMode) {
+        try {
+          const reached = await serverMode.join(time);
+          if (reached !== time) {
+            time = reached;
+            await writeGameClock(time);
+          }
+        } catch (error) {
+          gameLoop.stop();
+          throw error;
+        }
+      }
       // Fast-forward (speed levels 10-13): batch several simulated days into this one
       // tick fire, rendering only the batch's last day — see SPEED_LEVELS_DAYS.
       const days = getDaysPerTick();
@@ -2720,7 +2765,17 @@ export function createGame(gameStore, assetManager, citySize = null) {
         time += 1;
         await writeGameClock(time);
         const silent = day < days - 1;
-        await game.update(time, { silent });
+        try {
+          await game.update(time, { silent });
+        } catch (error) {
+          if (serverMode) {
+            // The server did not play this day: the game's clock stays on the last one it did, and no further day is asked for.
+            time -= 1;
+            await writeGameClock(time);
+            gameLoop.stop();
+          }
+          throw error;
+        }
         const stopping = isPause || isOver;
         // The panels that follow the turn (shelf-life bars, finances board) read the journal or the supply again on this event: a silent day of a batch is never shown,
         // so it does not announce itself. The day the batch stops on (pause, game over) is announced, so the screen ends on the latest state.

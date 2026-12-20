@@ -11,6 +11,7 @@ use crate::collect::Sellers;
 use crate::distribute::{Handed, Households};
 use crate::journal::Journal;
 use crate::ledger::cash_of;
+use crate::people::Citizens;
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving::Market;
 use crate::turn::{Economy, Event};
@@ -43,7 +44,6 @@ pub struct CityEconomy<'a> {
     prices: &'a Prices,
     journal: &'a Journal,
     hamlet_id: String,
-    turn: i64,
     days_per_month: i64,
     kinds: BTreeMap<String, String>,
     deliveries: &'a [Value],
@@ -106,11 +106,20 @@ fn error(message: impl Into<String>) -> PriceError {
 }
 
 impl<'a> CityEconomy<'a> {
+    /// The health of the people who live in the city today, in place of the export's.
+    pub fn with_health(mut self, citizens: &Citizens) -> Self {
+        self.health = citizens
+            .iter()
+            .filter(|(_, residents)| !residents.is_empty())
+            .map(|(house, residents)| (house.clone(), (residents.iter().map(|citizen| citizen.health).sum(), residents.len() as u32)))
+            .collect();
+        self
+    }
+
     pub fn new(files: &CityFiles<'a>, world: &World, journal: &'a Journal, given: Given, prices: &'a Prices) -> Result<Self, String> {
         let config = &files.city["config"];
         let figure = |name: &str| config[name].as_i64().ok_or_else(|| format!("the city export gives no {name}"));
-        // The turn of the city's files: any turn of the same month reads the same prices.
-        let (turn, days_per_month) = (figure("turn")?, figure("daysPerMonth")?);
+        let days_per_month = figure("daysPerMonth")?;
         let deliveries = files.transactions.as_array().ok_or("the deliveries are not a list")?;
 
         let mut health: BTreeMap<String, (f64, u32)> = BTreeMap::new();
@@ -131,7 +140,6 @@ impl<'a> CityEconomy<'a> {
             prices,
             journal,
             hamlet_id: hamlet_id.to_owned(),
-            turn,
             days_per_month,
             kinds: world.buildings.iter().map(|(id, building)| (id.clone(), building.kind.clone())).collect(),
             deliveries,
@@ -210,8 +218,9 @@ impl Sellers for CityEconomy<'_> {
 
 impl Market for CityEconomy<'_> {
     fn lot_price(&self, world: &World, lot_key: &str, category: &str, turn: i64) -> Result<Option<f64>, PriceError> {
-        if turn / self.days_per_month != self.turn / self.days_per_month {
-            return Err(error(format!("the prices are those of turn {}'s month, turn {turn} is in another", self.turn)));
+        // A turn's month, counted from the start of the game, is the price book's.
+        if turn / self.days_per_month != i64::from(self.prices.period.key()) {
+            return Err(error(format!("turn {turn} is not in the month the price book is open for")));
         }
         let producer = lot_key.split('|').next().unwrap_or("");
         if let Some(city_id) = producer.strip_prefix("city:") {

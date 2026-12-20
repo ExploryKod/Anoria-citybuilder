@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::fold::{Span, Total};
-use crate::journal::{Journal, Line, LoanTerms};
+use crate::journal::{Journal, Line, LoanTerms, newest_first};
 use crate::ledger::{Chart, Date, LedgerError, Outcome, Request, cash_of, holder_of, must_record, record};
 use crate::money::{rate_of, round_half_up, round_quotient};
 use crate::rates::MONTHS_PER_YEAR;
@@ -101,6 +101,8 @@ pub fn company_aid_of<'l>(lines: impl IntoIterator<Item = &'l Line>, company: &s
             _ => {}
         }
     }
+    // What is paid back takes off the oldest loan first, whatever order the lines come in.
+    aid.loans.sort_by_key(|loan| loan.lent_key);
     for loan in &mut aid.loans {
         let taken = loan.outstanding.min(paid_back);
         loan.outstanding -= taken;
@@ -114,7 +116,7 @@ pub fn company_aid_of<'l>(lines: impl IntoIterator<Item = &'l Line>, company: &s
 pub fn shares_held_in(lines: &[Line], company: &str, nominal: f64) -> Result<(i64, Vec<Holder>), LedgerError> {
     let mut city = company_aid_of(lines, company, nominal)?.shareholder_shares;
     let mut holders: Vec<Holder> = Vec::new();
-    for line in lines.iter().filter(|line| line.counterparty.as_deref() == Some(company)) {
+    for line in newest_first(lines).into_iter().filter(|line| line.counterparty.as_deref() == Some(company)) {
         match line.kind.as_str() {
             "stake_sold" => city -= shares_of(line)?,
             "stake_bought" => {

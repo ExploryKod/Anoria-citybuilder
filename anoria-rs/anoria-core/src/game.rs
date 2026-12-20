@@ -1,32 +1,51 @@
 //! A game the server holds: the city, its journal and deliveries, and the days played on them. A day is the supply's turn; what it sold is
-//! written to the journal as the game writes it (`RecordConsumerPurchases.js`) and its deliveries are kept. Wages, bills and the month's
-//! accounts are not played: a day past the starting month is refused.
+//! written to the journal as the game writes it (`RecordConsumerPurchases.js`) and its deliveries are kept. With the hamlet's choices
+//! (`choices.rs`), the first day of a month opens it and settles the month before (`month_play.rs`), across a year's end too. After its supply, each
+//! day grows the houses, judges their health on the month's last day and shares the workers out again. Not played yet: the loans' instalments.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
-use crate::city::world_from_export;
+use crate::city::{citizens_from_export, world_from_export};
 use crate::city_economy::{CityEconomy, CityFiles, Given, Purchased, purchases_of};
-use crate::city_prices::{Prices, calendar_of, open_prices};
+use crate::chance::Chance;
+use crate::choices::Choices;
+use crate::city_trade::{Duties, TradeLine, TradeState, Traded, Trading};
+use crate::city_prices::{Prices, calendar_of, open_prices, stock_value};
+use crate::health::{Month as HealthMonth, evolve_health};
+use crate::housing::{Evolution, Growth, evolve_houses, grow_population, run_departures};
+use crate::month_play::write_off_vacant_rents;
+use crate::price::PriceError;
+use crate::rents::rent_arrears_months;
 use crate::collect::Sellers;
+use crate::employment::distribute_workers;
+use crate::people::Citizens;
+use crate::rules::{WageMove, crop_harvest_factor};
 use crate::harvest::Conditions;
 use crate::journal::Journal;
 use crate::ledger::{Chart, Date, Outcome, Request, record};
+use crate::month_play::{Closing, MonthPrices, MonthSettings, play_month};
 use crate::price::PriceCatalog;
 use crate::turn::{Event, Turn, run};
 use crate::world::World;
 
-/// What the game draws or derives for one month and the server cannot yet: read from the game's recording of that month.
+/// What a month is played under. The starting one is read from the game's recording; the server then derives the taxes and draws the
+/// world's prices itself (`choices.rs`), and keeps the rest.
 #[derive(Debug, Clone)]
 pub struct Month {
     pub given: Given,
     pub yield_factors: BTreeMap<String, f64>,
-    pub open_deals: Vec<String>,
+    pub deal_volumes: BTreeMap<String, i64>,
     /// The goods whose lack of a seller nearby a house is told of.
     pub reach_categories: Vec<String>,
     /// The goods of each need the houses use up.
     pub needs: Vec<Vec<String>>,
+    /// The skills the workplaces ask, the player's first ones first.
+    pub skill_order: Vec<String>,
+    /// The mode that has defeat: hunger and poor health kill.
+    pub lose_mode: bool,
 }
 
 impl Month {
@@ -44,10 +63,48 @@ impl Month {
         Ok(Self {
             given: Given { world_index: figures("worldIndex")?, import_duty: figures("importDuty")?, vat_rates: figures("vatRates")? },
             yield_factors: figures("yieldFactors")?,
-            open_deals: names(&recorded["openDeals"], "openDeals")?,
+            deal_volumes: figures("dealVolumes")?.into_iter().map(|(good, volume)| (good, volume as i64)).collect(),
             reach_categories: names(&recorded["reachCategories"], "reachCategories")?,
             needs: needs.iter().map(|need| names(need, "needs")).collect::<Result<_, _>>()?,
+            skill_order: names(&recorded["skillOrder"], "skillOrder")?,
+            lose_mode: recorded["loseMode"].as_bool().ok_or_else(|| missing("loseMode"))?,
         })
+    }
+}
+
+/// What the game recorded of the player's hamlet: with it the server opens its months by itself.
+struct Standing {
+    choices: Choices,
+    /// The settings a month is settled with, the wages the market has moved included.
+    settings: MonthSettings,
+}
+
+/// The price book of the month being settled.
+struct Booked<'a> {
+    prices: &'a Prices,
+    world: &'a World,
+}
+
+impl Booked<'_> {
+    fn price(&self, building: &str, category: &str) -> Result<f64, String> {
+        let found = self.world.buildings.get(building).ok_or_else(|| format!("no building {building} to price {category}"))?;
+        let Prices { catalog, book, period } = self.prices;
+        let centimes = book.selling_price(catalog, building, &found.kind, category, *period).map_err(|error| format!("{error:?}"))?;
+        Ok(centimes as f64 / 100.0)
+    }
+}
+
+impl MonthPrices for Booked<'_> {
+    fn service(&self, building: &str, service: &str) -> Result<f64, String> {
+        self.price(building, service)
+    }
+
+    fn spoiled(&self, building: &str, good: &str) -> Result<f64, String> {
+        self.price(building, good)
+    }
+
+    fn stock_value(&self, building: &str) -> Result<i64, String> {
+        stock_value(self.prices, self.world, building)
     }
 }
 
@@ -57,62 +114,284 @@ pub struct Game {
     /// The deliveries, the city's and those of the days played.
     transactions: Value,
     month: Month,
+    standing: Option<Standing>,
+    /// The hamlet's trade with the partner cities; none while it was not given.
+    trade: Option<TradeState>,
     prices: Prices,
     chart: Chart,
     hamlet_id: String,
     days_per_month: i64,
     pub world: World,
+    pub citizens: Citizens,
+    chance: RefCell<Box<dyn Chance>>,
     pub journal: Journal,
+    /// The wages the labour market moved at the last month settled.
+    pub wage_moves: Vec<WageMove>,
     /// The last turn played (the city's own before any).
     pub turn: i64,
 }
 
 impl Game {
-    pub fn new(catalogs: Value, city: Value, transactions: Value, journal: Journal, month: Month) -> Result<Self, String> {
+    pub fn new(
+        catalogs: Value,
+        mut city: Value,
+        transactions: Value,
+        journal: Journal,
+        month: Month,
+        chance: Box<dyn Chance>,
+    ) -> Result<Self, String> {
+        // The game lists its buildings by instance id (their key in its database), and a month is settled in that order: the centimes a
+        // share leaves over go to the last payer. A saved city lists them in any order.
+        city["buildings"]
+            .as_array_mut()
+            .ok_or("the city's buildings are not a list")?
+            .sort_by(|left, right| left["instanceId"].as_str().cmp(&right["instanceId"].as_str()));
         let figure = |name: &str| city["config"][name].as_i64().ok_or_else(|| format!("the city export gives no {name}"));
         let (turn, days_per_month) = (figure("turn")?, figure("daysPerMonth")?);
         let catalog = PriceCatalog::from_export(&catalogs).map_err(|error| format!("{error:?}"))?;
         let world = world_from_export(&city, &catalog)?;
-        let prices = open_prices(&catalogs, &world, &transactions, turn, days_per_month)?;
+        let prices = open_prices(&catalogs, &world, &transactions, turn, days_per_month, None)?;
         let chart = Chart::from_json(&catalogs).map_err(|error| format!("{error:?}"))?;
         let hamlet_id = city["citizens"][0]["hamletId"].as_str().ok_or("the city's citizens name no hamlet")?.to_owned();
-        Ok(Self { catalogs, city, transactions, month, prices, chart, hamlet_id, days_per_month, world, journal, turn })
+        let citizens = citizens_from_export(&city)?;
+        let wage_moves = Vec::new();
+        Ok(Self { catalogs, city, transactions, month, standing: None, trade: None, prices, chart, hamlet_id, days_per_month, world, citizens, chance: RefCell::new(chance), journal, wage_moves, turn })
+    }
+
+    /// Takes what the game recorded of the hamlet at a month's opening (`tests/parity/prefabMonth.test.js`), so that the game can leave
+    /// its starting month.
+    pub fn with_choices(mut self, recorded: &Value) -> Result<Self, String> {
+        self.standing =
+            Some(Standing { choices: Choices::from_json(&recorded["choices"])?, settings: MonthSettings::from_json(recorded)? });
+        Ok(self)
+    }
+
+    /// Takes the hamlet's trade with the partner cities: it is played on each month's last day, and says which deals are open. It reads the
+    /// customs the player set, so it comes with their choices.
+    pub fn with_trade(mut self, recorded: &Value) -> Result<Self, String> {
+        if self.standing.is_none() {
+            return Err("the trade needs the hamlet's choices: its customs duties".to_owned());
+        }
+        self.trade = Some(TradeState::from_json(recorded)?);
+        Ok(self)
+    }
+
+    pub fn trade(&self) -> Option<&TradeState> {
+        self.trade.as_ref()
+    }
+
+    /// The name a month's journal lines give it.
+    fn month_name(&self, month_index: i64) -> Result<&str, String> {
+        let name = usize::try_from(month_index).ok().and_then(|at| self.catalogs["derived"]["monthNames"][at].as_str());
+        name.ok_or_else(|| format!("the catalogs name no month {month_index}"))
     }
 
     /// Plays the next day; returns the rows of its deliveries.
     pub fn play_day(&mut self) -> Result<Vec<Value>, String> {
         let turn = self.turn + 1;
         let date = calendar_of(&self.catalogs, turn, self.days_per_month)?;
-        if (date.year, date.month_index) != (i64::from(self.prices.period.year), i64::from(self.prices.period.month_index)) {
-            return Err(format!("turn {turn} opens a new month: the server does not play the month's accounts (wages, bills) yet"));
+        let opens = (date.year, date.month_index) != (i64::from(self.prices.period.year), i64::from(self.prices.period.month_index));
+        if opens && self.standing.is_none() {
+            return Err(format!("turn {turn} opens a month and the hamlet's choices were not recorded: the server cannot play it"));
+        }
+        // The month that opens has its own price book; the one being left still prices what is settled.
+        let pay = self.standing.as_ref().map(|standing| standing.settings.pay());
+        let opened = if opens {
+            Some(open_prices(&self.catalogs, &self.world, &self.transactions, turn, self.days_per_month, pay)?)
+        } else {
+            None
+        };
+        let prices = opened.as_ref().unwrap_or(&self.prices);
+        // The taxes in force follow the city; the world's prices move when a month opens.
+        let mut month = self.month.clone();
+        let mut choices = self.standing.as_ref().map(|standing| standing.choices.clone());
+        let mut duties = None;
+        if let Some(choices) = choices.as_mut() {
+            let failed = |error: PriceError| format!("turn {turn}: {error:?}");
+            if opens {
+                let month_key = date.year * 12 + date.month_index;
+                let mut random = || Ok(self.chance.borrow_mut().draw());
+                let mut world_climate = || Ok(self.chance.borrow_mut().world_climate_draw());
+                month.given.world_index = choices.world_prices(&prices.catalog, month_key, &mut random, &mut world_climate).map_err(failed)?;
+                // A new year has its own climate, and the crops yield what it lets them.
+                let mut climate = || Ok(self.chance.borrow_mut().climate_draw());
+                if let Some(year_factor) = choices.new_climate(&prices.catalog, date.year, &mut climate).map_err(failed)? {
+                    for (good, factor) in month.yield_factors.iter_mut() {
+                        *factor = crop_harvest_factor(&prices.catalog, good, year_factor).map_err(failed)?;
+                    }
+                }
+            }
+            let force = choices.in_force(&prices.catalog, &self.world, &self.journal).map_err(failed)?;
+            month.given.vat_rates = force.vat_rates;
+            month.given.import_duty = force.import_duty;
+            duties = Some(Duties { export: force.export_duty, import: month.given.import_duty.clone() });
+        }
+        // With the trade given, which deals are open is told by the partners; without it, the month says.
+        let mut deal_volumes = month.deal_volumes.clone();
+        if let (Some(state), Some(duties)) = (&self.trade, &duties) {
+            let files = CityFiles { catalogs: &self.catalogs, city: &self.city, transactions: &self.transactions };
+            let economy = CityEconomy::new(&files, &self.world, &self.journal, month.given.clone(), prices)?;
+            let trading = Trading {
+                catalogs: &self.catalogs,
+                catalog: &prices.catalog,
+                market: &economy,
+                duties,
+                world_index: &month.given.world_index,
+                calendar: &date,
+                turn,
+                days_per_month: self.days_per_month,
+            };
+            deal_volumes = trading.deal_volumes(&self.world, state).map_err(|error| format!("turn {turn}: {error:?}"))?;
         }
         let conditions = Conditions {
-            yield_factors: self.month.yield_factors.iter().map(|(good, factor)| (("climate".to_owned(), good.clone()), *factor)).collect(),
-            open_deals: self.month.open_deals.iter().cloned().collect(),
+            yield_factors: month.yield_factors.iter().map(|(good, factor)| (("climate".to_owned(), good.clone()), *factor)).collect(),
+            deal_volumes,
         };
         let day = Turn {
             calendar: &date,
             day_in_month: turn % self.days_per_month + 1,
             days_per_month: self.days_per_month as u32,
             conditions: &conditions,
-            reach_categories: &self.month.reach_categories,
-            needs: &self.month.needs,
+            reach_categories: &month.reach_categories,
+            needs: &month.needs,
         };
         // Played on a copy: a day that fails leaves the city as it was.
         let mut world = self.world.clone();
         let (events, rows) = {
             let files = CityFiles { catalogs: &self.catalogs, city: &self.city, transactions: &self.transactions };
-            let economy = CityEconomy::new(&files, &world, &self.journal, self.month.given.clone(), &self.prices)?;
-            let events = run(&self.prices.catalog, &mut world, &economy, &day).map_err(|error| format!("turn {turn}: {error:?}"))?;
+            let economy = CityEconomy::new(&files, &world, &self.journal, month.given.clone(), prices)?.with_health(&self.citizens);
+            let events = run(&prices.catalog, &mut world, &economy, &day).map_err(|error| format!("turn {turn}: {error:?}"))?;
             let rows = self.rows_of(&events, &economy, &world, date.year, date.month_index)?;
             (events, rows)
         };
         let stamp = Date { turn: turn as u32, year: date.year as u32, month_index: date.month_index as u8 };
-        self.book_sales(&events, stamp)?;
-        self.transactions.as_array_mut().ok_or("the deliveries are not a list")?.extend(rows.iter().cloned());
+        let spoiled = spoiled_rows(&events, date.year, date.month_index);
+
+        // Once the day's supply is done, as in the game: people arrive, houses change tier, on the month's last day health is judged,
+        // then the workers are shared out.
+        let mut citizens = self.citizens.clone();
+        let chance = &self.chance;
+        let failed = |error: PriceError| format!("turn {turn}: {error:?}");
+        let month_index = date.month_index;
+        let growth = Growth { month_index, famine_limits: month.lose_mode, held_at: None };
+        let mut arrive = |house: &str| chance.borrow_mut().newcomer(&prices.catalog, house, turn);
+        grow_population(&prices.catalog, &mut world, &mut citizens, &growth, &mut arrive)
+            .map_err(failed)?;
+        let evolution = Evolution { month_index, levels_unlocked: false, held_at: None };
+        evolve_houses(&prices.catalog, &mut world, &mut citizens, &evolution, &mut arrive)
+            .map_err(failed)?;
+        if day.day_in_month == self.days_per_month {
+            let judged = HealthMonth { month_key: turn / self.days_per_month + 1, period: month_index, deaths_enabled: month.lose_mode };
+            evolve_health(&prices.catalog, &mut world, &mut citizens, &judged, &mut || Ok(chance.borrow_mut().draw())).map_err(failed)?;
+        }
+        let distribution = distribute_workers(&prices.catalog, &mut world, &mut citizens, &month.skill_order)
+            .map_err(|error| format!("turn {turn}: {error:?}"))?;
+        // The supply counts the workers who are there: the sick stay at home.
+        for building in world.buildings.values_mut() {
+            let absent: i64 = building.absent_sources.values().sum();
+            if let Some(workers) = building.workers.as_mut() {
+                *workers -= absent.min(*workers);
+            }
+        }
+
+        // On the month's last day, the trade with the partner cities.
+        let mut trade = self.trade.clone();
+        let mut traded = Traded::default();
+        if let (1, Some(state)) = (day.day_in_month, trade.as_mut()) {
+            state.open_new_relations(&self.catalogs, date.month_index).map_err(failed)?;
+        }
+        if let (true, Some(state), Some(duties)) = (day.day_in_month == self.days_per_month, trade.as_mut(), &duties) {
+            let files = CityFiles { catalogs: &self.catalogs, city: &self.city, transactions: &self.transactions };
+            let economy = CityEconomy::new(&files, &world, &self.journal, month.given.clone(), prices)?;
+            let trading = Trading {
+                catalogs: &self.catalogs,
+                catalog: &prices.catalog,
+                market: &economy,
+                duties,
+                world_index: &month.given.world_index,
+                calendar: &date,
+                turn,
+                days_per_month: self.days_per_month,
+            };
+            traded = trading.run(&mut world, state, &mut || chance.borrow_mut().trade_draw()).map_err(failed)?;
+        }
+
+        // The day's sales and trade, then the month it closes: all their lines, or none.
+        let mut journal = std::mem::take(&mut self.journal);
+        let written = journal.atomically(|journal| {
+            self.book_sales(journal, &prices.catalog, &month.given.vat_rates, &events, stamp)?;
+            self.book_trade(journal, &traded.lines, stamp)?;
+            let (true, Some(standing), Some(choices)) = (opens, &self.standing, &choices) else { return Ok::<_, String>(None) };
+            let left = calendar_of(&self.catalogs, turn - 1, self.days_per_month)?;
+            let closing = Closing {
+                hamlet_id: &self.hamlet_id,
+                written: stamp,
+                delivered: Date { turn: stamp.turn - 1, year: left.year as u32, month_index: left.month_index as u8 },
+                month_name: self.month_name(date.month_index)?,
+                delivered_label: &format!("{} {}", self.month_name(left.month_index)?, left.year),
+            };
+            let rows = self.city["buildings"].as_array().ok_or("the city's buildings are not a list")?;
+            let deliveries = self.transactions.as_array().ok_or("the deliveries are not a list")?;
+            let mut settings = standing.settings.clone();
+            settings.apply(&choices.in_force(&prices.catalog, &world, journal).map_err(failed)?);
+            let booked = Booked { prices: &self.prices, world: &world };
+            let moves =
+                play_month(journal, &self.catalogs, &closing, rows, &world, deliveries, &distribution.labour_market, &mut settings, &booked)?;
+
+            // Then those the month's debts drive away leave, and what the emptied houses owed is abandoned.
+            let turns_per_year = (self.days_per_month * 12) as u32;
+            let signals = BTreeMap::from([("rentUnpaid".to_owned(), rent_arrears_months(journal.lines(), turns_per_year))]);
+            let causes = self.catalogs["departureCauses"]["DEPARTURE_CAUSES"].as_object().ok_or("the catalogs declare no departure cause")?;
+            let causes: Vec<String> = causes.keys().cloned().collect();
+            let month_key = date.year * 12 + month_index;
+            let mut arrive = |house: &str| chance.borrow_mut().newcomer(&prices.catalog, house, turn);
+            run_departures(&prices.catalog, &mut world, &mut citizens, month_key, &causes, &signals, &mut arrive).map_err(failed)?;
+            write_off_vacant_rents(journal, &self.catalogs, &closing, rows, &world, &settings)?;
+            Ok(Some((moves, settings)))
+        });
+        self.journal = journal;
+        if let Some((moves, settings)) = written? {
+            self.wage_moves = moves;
+            if let Some(standing) = self.standing.as_mut() {
+                standing.settings = settings;
+            }
+        }
+        if let (Some(standing), Some(choices)) = (self.standing.as_mut(), choices) {
+            standing.choices = choices;
+        }
+        self.citizens = citizens;
+
+        let kept = self.transactions.as_array_mut().ok_or("the deliveries are not a list")?;
+        kept.extend(rows.iter().cloned());
+        kept.extend(spoiled);
+        kept.extend(traded.rows);
+        self.trade = trade;
+        if let Some(opened) = opened {
+            self.prices = opened;
+        }
+        self.month = month;
         self.world = world;
         self.turn = turn;
         Ok(rows)
+    }
+
+    /// Writes the trade's lines: a merchant house's on its business account, the customs on the city's.
+    fn book_trade(&self, journal: &mut Journal, lines: &[TradeLine], stamp: Date) -> Result<(), String> {
+        for line in lines {
+            let request = Request {
+                kind: line.kind.clone(),
+                amount: line.amount,
+                description: line.description.clone(),
+                account_building_id: line.house.as_ref().map(|(house, _)| house.clone()),
+                account_kind: line.house.as_ref().map(|(_, account)| account.clone()),
+                ..Request::default()
+            };
+            let outcome = record(journal, &self.chart, &self.hamlet_id, stamp, request).map_err(|error| error.to_string())?;
+            if outcome != Outcome::Written {
+                return Err(format!("the journal refused {}: {outcome:?}", line.kind));
+            }
+        }
+        Ok(())
     }
 
     /// The deliveries of a day, as the game traces them.
@@ -158,10 +437,17 @@ impl Game {
     }
 
     /// Each good a house received is paid: the house the shelf price, the seller the price without VAT, the State the VAT.
-    fn book_sales(&mut self, events: &[Event], date: Date) -> Result<(), String> {
+    fn book_sales(
+        &self,
+        journal: &mut Journal,
+        catalog: &PriceCatalog,
+        vat_rates: &BTreeMap<String, f64>,
+        events: &[Event],
+        date: Date,
+    ) -> Result<(), String> {
         for event in events {
             let Event::Delivered { distributor_id, transfers } = event else { continue };
-            let purchases = purchases_of(&self.prices.catalog, &self.month.given.vat_rates, transfers).map_err(|error| format!("{error:?}"))?;
+            let purchases = purchases_of(catalog, vat_rates, transfers).map_err(|error| format!("{error:?}"))?;
             for Purchased { house, good, units, paid, vat } in purchases {
                 let key = format!("{}:{distributor_id}:{house}:{good}:{}", date.turn, self.hamlet_id);
                 let seller = Some(distributor_id.clone());
@@ -189,7 +475,7 @@ impl Game {
                         resource,
                         ..Request::default()
                     };
-                    match record(&mut self.journal, &self.chart, &self.hamlet_id, date, request).map_err(|error| format!("{error:?}"))? {
+                    match record(journal, &self.chart, &self.hamlet_id, date, request).map_err(|error| format!("{error:?}"))? {
                         // A second delivery of the same good to the same house in a day has the same key: written once, as in the game.
                         Outcome::Written | Outcome::Duplicate => {}
                         Outcome::TreasuryInsufficient => return Err(format!("the {kind} line of {key} was refused by the Treasury")),
@@ -199,4 +485,18 @@ impl Game {
         }
         Ok(())
     }
+}
+
+/// The goods a day saw thrown away, as the game traces them: not deliveries, kept for what the month says they cost.
+fn spoiled_rows(events: &[Event], year: i64, month: i64) -> Vec<Value> {
+    events
+        .iter()
+        .filter_map(|event| {
+            let Event::Spoiled { building_id, category, quantity } = event else { return None };
+            Some(json!({
+                "transactionType": "game_event", "event": "goods_spoiled", "fromId": building_id, "quantity": quantity,
+                "details": { "good": category }, "year": year, "month": month,
+            }))
+        })
+        .collect()
 }

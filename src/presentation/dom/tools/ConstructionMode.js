@@ -15,6 +15,14 @@ const MODE_TOOLS_SELECTOR = '.construction-tool-fab';
 let active = false;
 /** The game the mode paused: a mode left running when that game was left belongs to a game that no longer exists. */
 let pausedGame = null;
+/** Set for a game that takes no player's gesture (its days come from the Rust server): neither the hammer nor the building buttons show. */
+let locked = false;
+
+export function lockConstruction() {
+  locked = true;
+  exitConstructionMode();
+  syncModeButtons();
+}
 
 export function isConstructionModeActive() {
   return active && getSessionGame() === pausedGame;
@@ -35,10 +43,10 @@ function syncModeButtons() {
   const modeEnabled = isConstructionPauseEnabled();
   const hammer = document.getElementById(MODE_BUTTON_ID);
   if (!hammer) throw new Error(`[ConstructionMode] #${MODE_BUTTON_ID} is missing from game.html`);
-  hammer.closest('.legend-btns').hidden = !modeEnabled;
+  hammer.closest('.legend-btns').hidden = locked || !modeEnabled;
   hammer.classList.toggle('active', active);
   hammer.setAttribute('aria-pressed', active ? 'true' : 'false');
-  const toolsShown = !modeEnabled || active;
+  const toolsShown = !locked && (!modeEnabled || active);
   for (const wrapper of document.querySelectorAll(MODE_TOOLS_SELECTOR)) wrapper.hidden = !toolsShown;
 }
 
@@ -58,7 +66,7 @@ export function initConstructionMode({ onToggle }) {
 /** Called when the hammer is hit. Nothing happens when the setting is off or the mode already runs. */
 export function enterConstructionMode() {
   dropModeOfGoneGame();
-  if (!isConstructionPauseEnabled() || active) return;
+  if (locked || !isConstructionPauseEnabled() || active) return;
   const game = getSessionGame();
   if (!game) throw new Error('[ConstructionMode] no game is running: the construction pause cannot start');
   active = true;

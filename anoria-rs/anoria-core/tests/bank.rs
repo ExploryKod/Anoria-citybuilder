@@ -86,7 +86,7 @@ fn a_month_of_the_bank_is_settled_as_in_js() {
         for lend in list(&month["lends"]) {
             let company = text(lend, "company");
             let borrowed = banking
-                .lend(&mut journal, &chart, written, company, whole(&lend["shortfall"]), centimes(&lend["need"]))
+                .lend(&mut journal, &chart, written, company, whole(&lend["shortfall"]), lend["need"].as_f64().expect("a need"))
                 .unwrap_or_else(|error| panic!("month {turn}: {error}"));
             assert_eq!(borrowed, whole(&lend["borrowed"]), "what {company} borrows in month {turn}");
         }

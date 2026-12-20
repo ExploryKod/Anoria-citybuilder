@@ -32,7 +32,8 @@ fn the_harvest_does_what_the_js_does() {
     let mut world = World { buildings: list(&scenario["start"]).iter().map(building_of).collect() };
     let order: Vec<&str> = list(&scenario["order"]).iter().map(|id| id.as_str().expect("an id")).collect();
     let mut conditions = Conditions::default();
-    conditions.open_deals = list(&scenario["deals"]).iter().map(|good| good.as_str().expect("a good").to_owned()).collect();
+    // The scenario says which deals are open, whatever waits.
+    conditions.deal_volumes = list(&scenario["deals"]).iter().map(|good| (good.as_str().expect("a good").to_owned(), i64::MAX)).collect();
     let climate = scenario["yields"]["climate"].as_f64().expect("the climate");
 
     for month in list(&scenario["months"]) {

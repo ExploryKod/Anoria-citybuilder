@@ -1,6 +1,7 @@
 import { describe, test, expect } from '@jest/globals';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { newestFirst } from '../helpers/journalOrder.js';
 import { CloseMonthAccounts } from '../../src/contexts/accounting/application/services/CloseMonthAccounts.js';
 import { accountKeyOf } from '../../src/contexts/accounting/domain/policies/AccountKeyPolicy.js';
 import { entryLegsOf } from '../../src/contexts/accounting/domain/policies/EntryLegsPolicy.js';
@@ -68,7 +69,7 @@ function steps() {
         listStockAccounts: async () => step.stocks,
         valueStock: async (buildingId) => step.stocks.filter((stock) => stock.buildingId === buildingId).map((stock) => ({ value: stock.live })),
         getOwnerHoldings: async () => ({ ownerId: 'sci', businessAccount: 'entreprise:rent', constructions: step.constructions }),
-        getJournalEntries: async () => [...journal],
+        getJournalEntries: async () => newestFirst(journal),
         recordLedgerEntry: async (line) => {
           if (journal.some((kept) => kept.businessKey === line.businessKey)) return { recorded: false, reason: 'duplicate_business_key' };
           const booked = lineOf(line);

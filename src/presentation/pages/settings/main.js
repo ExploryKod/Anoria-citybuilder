@@ -3,6 +3,7 @@ import { isTouchModeEnabled, setTouchModeEnabled } from '../../../config/touchMo
 import { isCameraDpadEnabled, setCameraDpadEnabled } from '../../../config/cameraDpad.js';
 import { isCheatCodesAllowed, setCheatCodesAllowed } from '../../../config/cheatCodes.js';
 import { isWebGpuEnabled, isWebGpuExposed, setWebGpuEnabled } from '../../../config/renderBackend.js';
+import { getSimulationMode, setSimulationMode, SIMULATION_MODES } from '../../../config/simulationMode.js';
 import { bootSiteChrome } from '../site/bootSiteChrome.js';
 
 bootSiteChrome();
@@ -54,6 +55,7 @@ const cameraDpadToggle = document.getElementById('settings-camera-dpad');
 const cheatCodesToggle = document.getElementById('settings-cheat-codes');
 const webGpuToggle = document.getElementById('settings-webgpu');
 const webGpuNote = document.getElementById('settings-webgpu-note');
+const serverSimulationToggle = document.getElementById('settings-server-simulation');
 const saveBtn = document.getElementById('settings-save-btn');
 
 /** Days per month: editable only before a game exists; frozen once it does. */
@@ -72,6 +74,7 @@ async function loadCalendar() {
 }
 
 function loadValues() {
+  serverSimulationToggle.checked = getSimulationMode() === SIMULATION_MODES.SERVER;
   if (eventsToggle) {
     eventsToggle.checked = eventsConfig.isEventsEnabled();
   }
@@ -108,6 +111,7 @@ function loadValues() {
 }
 
 function saveValues() {
+  setSimulationMode(serverSimulationToggle.checked ? SIMULATION_MODES.SERVER : SIMULATION_MODES.JS);
   if (eventsToggle) {
     eventsConfig.setEventsEnabled(eventsToggle.checked);
   }

@@ -20,7 +20,7 @@ export function aidEntriesOf(entries) {
 const CAPITAL_IN = Object.freeze(['company_capital_received', 'shareholder_capital_received']);
 
 /**
- * @param {Array<{ type: string, amount: number, year: number, month: number, loan?: { interestRate: number, interestStartsAfterMonths: number }, accountBuildingId?: string | null, accountKind?: string | null }>} entries the journal lines, in the order they were written
+ * @param {Array<{ type: string, amount: number, year: number, month: number, loan?: { interestRate: number, interestStartsAfterMonths: number }, accountBuildingId?: string | null, accountKind?: string | null }>} entries the journal lines, in any order
  * @param {string} buildingId
  * @param {string | null} [accountKind]
  * @returns {{
@@ -58,6 +58,8 @@ export function companyAidOf(entries, buildingId, accountKind = null) {
     if (entry.type === 'shareholder_capital_received') shareholderCapital += amount;
     if (entry.type === 'liquidation_surplus_paid') totalCapital -= amount;
   }
+  // The journal is read latest first: the order of the loans is their own month's, not the lines'.
+  loans.sort((a, b) => a.lentKey - b.lentKey);
   let toTakeOff = paidBack;
   for (const loan of loans) {
     const taken = Math.min(loan.outstanding, toTakeOff);

@@ -1,4 +1,5 @@
 import { setBootMode } from '../site/bootSession.js';
+import { bootAccount } from './account.js';
 import { bootSiteChrome } from '../site/bootSiteChrome.js';
 import { ABOUT_PARAM } from '../site/siteLegalLinks.js';
 
@@ -49,9 +50,13 @@ if (!appVersion) {
   throw new Error('[landing] data-app-version is missing from the <body> of index.html');
 }
 
+const welcome = showWelcomeNoticeOnce();
+// The login comes over the home page once the welcome message has been read.
+void welcome.then(bootAccount);
+
 bootSiteChrome({
   cookieAutoOpen: true,
-  beforeCookies: showWelcomeNoticeOnce(),
+  beforeCookies: welcome,
   infoLines: ['City Builder de démonstration', `Version ${appVersion}`],
 });
 

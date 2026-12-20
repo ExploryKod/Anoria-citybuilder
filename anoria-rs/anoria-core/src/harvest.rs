@@ -1,7 +1,7 @@
 //! A building produces into its own stock (`ProduceResource.js`): what, how much and when are all facts of its catalog entries.
 //! A recipe drawing on a hub is served as any client of it (`serving.rs`).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use serde_json::Value;
 
@@ -15,8 +15,8 @@ use crate::world::{Building, Calendar, CycleState, InputsTaken, World, add, amou
 pub struct Conditions {
     /// Multiplier of a yield, by the factor's name and the good.
     pub yield_factors: BTreeMap<(String, String), f64>,
-    /// The goods a deal is open for.
-    pub open_deals: BTreeSet<String>,
+    /// What one order takes of each deal's good: the deal is open while less than that waits in the city.
+    pub deal_volumes: BTreeMap<String, i64>,
 }
 
 /// An input bought from a hub.
@@ -415,8 +415,12 @@ pub fn produce(
     let mut harvest = Harvest { catalog, world, market, calendar, id: building_id, purchases: Vec::new() };
     for entry in catalog.roles(&kind)?.iter().filter(|role| role["role"] == "producer") {
         let category = good(&entry["categories"][0])?;
-        if entry["requiresOpenDeal"] == true && !conditions.open_deals.contains(category) {
-            continue;
+        if entry["requiresOpenDeal"] == true {
+            // Read at each ask: the merchant house before this one may just have made some.
+            let waiting: i64 = harvest.world.buildings.values().filter_map(|building| building.stocks.get(category)).sum();
+            if !conditions.deal_volumes.get(category).is_some_and(|&volume| waiting < volume) {
+                continue;
+            }
         }
         let source = &entry["source"];
         let mut sources = Vec::new();

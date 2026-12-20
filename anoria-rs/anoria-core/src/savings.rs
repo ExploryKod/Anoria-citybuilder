@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::debts::Payables;
 use crate::fold::Span;
-use crate::journal::{Journal, Line};
+use crate::journal::{Journal, Line, newest_first};
 use crate::ledger::{Chart, Date, LedgerError, Outcome, Request, cash_of, holder_of, must_record, record};
 use crate::money::{rate_of, round_half_up};
 use crate::rates::{BankRules, MONTHS_PER_YEAR};
@@ -184,7 +184,7 @@ pub fn deposit_interests(lines: &[Line], year: u32, rate: f64) -> Vec<(String, S
         months: [i64; MONTHS_PER_YEAR as usize],
     }
     let mut pairs: Vec<Pair> = Vec::new();
-    for line in lines {
+    for line in newest_first(lines) {
         let sign = sign_of(&line.kind);
         let (Some((house, _)), Some(bank), true) = (holder_of(line), &line.counterparty, sign != 0 && line.year() <= year) else {
             continue;

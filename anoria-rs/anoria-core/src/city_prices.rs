@@ -1,6 +1,6 @@
 //! What every seller of a city charges at a turn (`listPrices` of `createSupplyContext.js`): the price book opened on what the city's deliveries
-//! cost, the wages and upkeep, and the scarcity of the needs. The wages, the minimum wage and the contribution rate are the catalog's defaults:
-//! those of a city whose settings were never moved and whose labour market has not settled a month, as the starter city is when it starts.
+//! cost, the wages and upkeep, and the scarcity of the needs. Without the hamlet's settings, the wages, the minimum wage and the contribution
+//! rate are the catalog's defaults: those of a city whose settings were never moved and whose labour market has not settled a month.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use crate::book::{Costing, Inflow, Period, PriceBook, scarcity_factor};
 use crate::price::{PriceCatalog, Stage};
+use crate::producer_inputs::Settings;
 use crate::world::{Calendar, World, matches};
 
 const MONTHS_PER_YEAR: i64 = 12;
@@ -31,21 +32,29 @@ fn goods(catalogs: &Value) -> Result<BTreeSet<&str>, String> {
     Ok(all.iter().filter(|(_, good)| good["kind"] != "service").map(|(name, _)| name.as_str()).collect())
 }
 
-fn costing(catalogs: &Value, catalog: &PriceCatalog) -> Result<Costing, String> {
+/// `pay`: the hamlet's settings and the wages its market has moved; `None` for a city that has none of its own yet.
+fn costing(catalogs: &Value, catalog: &PriceCatalog, pay: Option<&Settings>) -> Result<Costing, String> {
     let market = &catalogs["labourMarket"];
-    let floor = &catalogs["derived"]["minimumWageFloor"];
-    let floor = if floor.is_null() { None } else { Some(number(floor, "minimum wage")?) };
-    let mut costing = Costing {
-        employer_contribution_rate: number(&catalogs["fiscalRates"]["DEFAULT_HAMLET_FISCAL_RATES"]["employerContributionRate"], "contribution rate")?,
-        ..Costing::default()
+    let (floor, employer_contribution_rate) = match pay {
+        Some(pay) => (pay.floor, pay.employer_rate),
+        None => {
+            let floor = &catalogs["derived"]["minimumWageFloor"];
+            let floor = if floor.is_null() { None } else { Some(number(floor, "minimum wage")?) };
+            let rates = &catalogs["fiscalRates"]["DEFAULT_HAMLET_FISCAL_RATES"];
+            (floor, number(&rates["employerContributionRate"], "contribution rate")?)
+        }
     };
+    let mut costing = Costing { employer_contribution_rate, ..Costing::default() };
     for building_type in catalog.building_types() {
         let upkeep = number(&catalogs["derived"]["maintenanceByType"][building_type], &format!("upkeep of {building_type}"))?;
         costing.maintenance_by_type.insert(building_type.to_owned(), upkeep);
         if let Some(workforce) = catalog.workforce(building_type).map_err(|error| format!("{error:?}"))? {
             let listed = &market["START_WAGE_BY_SKILL"][workforce.skill];
             let start = number(if listed.is_null() { &market["START_WAGE_BASE"] } else { listed }, &format!("first wage of {}", workforce.skill))?;
-            costing.wage_by_skill.insert(workforce.skill.to_owned(), floor.map_or(start, |floor| floor.max(start)));
+            // The rate in force: the one the market last moved, or the trade's first wage while it never did (a skill has one level).
+            let moved = pay.and_then(|pay| pay.wage_rates.get(&format!("{}:1", workforce.skill)));
+            let wage = moved.copied().unwrap_or(start);
+            costing.wage_by_skill.insert(workforce.skill.to_owned(), floor.map_or(wage, |floor| floor.max(wage)));
         }
     }
     Ok(costing)
@@ -108,11 +117,15 @@ fn months_to_harvest(catalogs: &Value, turn: i64, days_per_month: i64) -> Result
     Err("the catalog declares no annual harvest within a year".to_owned())
 }
 
-/// The factor on each good's retail price: the scarce needs' from the city's stock, 1 for the others.
-fn scarcity(catalogs: &Value, catalog: &PriceCatalog, world: &World, months_to_harvest: i64) -> Result<BTreeMap<String, f64>, String> {
-    let mut factors: BTreeMap<String, f64> = goods(catalogs)?.into_iter().map(|good| (good.to_owned(), 1.0)).collect();
-    let response = &catalogs["scarcity"]["SCARCITY_RESPONSE"];
-    let figure = |name: &str| number(&response[name], name);
+/// A need whose price follows its stock: its goods, what the city holds of it and what its houses use up.
+pub(crate) struct Need<'c> {
+    pub(crate) categories: BTreeSet<&'c str>,
+    stock: f64,
+    demand: f64,
+}
+
+pub(crate) fn scarce_needs<'c>(catalogs: &Value, catalog: &'c PriceCatalog, world: &World) -> Result<Vec<Need<'c>>, String> {
+    let mut needs = Vec::new();
     for need in catalogs["scarcity"]["SCARCE_NEEDS"].as_array().ok_or("the catalogs give no scarce needs")? {
         let need = need.as_str().ok_or("a scarce need has no name")?;
         let mut categories = BTreeSet::new();
@@ -130,6 +143,17 @@ fn scarcity(catalogs: &Value, catalog: &PriceCatalog, world: &World, months_to_h
                 demand += building.inhabitants as f64 * number(&role["amount"], "what a house uses up")?;
             }
         }
+        needs.push(Need { categories, stock, demand });
+    }
+    Ok(needs)
+}
+
+/// The factor on each good's retail price: the scarce needs' from the city's stock, 1 for the others.
+fn scarcity(catalogs: &Value, catalog: &PriceCatalog, world: &World, months_to_harvest: i64) -> Result<BTreeMap<String, f64>, String> {
+    let mut factors: BTreeMap<String, f64> = goods(catalogs)?.into_iter().map(|good| (good.to_owned(), 1.0)).collect();
+    let response = &catalogs["scarcity"]["SCARCITY_RESPONSE"];
+    let figure = |name: &str| number(&response[name], name);
+    for Need { categories, stock, demand } in scarce_needs(catalogs, catalog, world)? {
         let cover = if demand > 0.0 { stock / demand } else { months_to_harvest as f64 };
         let factor =
             scarcity_factor(cover - months_to_harvest as f64, figure("slopeShort")?, figure("slopeGlut")?, figure("floor")?, figure("cap")?);
@@ -146,7 +170,14 @@ pub struct Prices {
 }
 
 /// The price book of a city, opened for the month of a turn on the city as it stands.
-pub fn open_prices(catalogs: &Value, world: &World, transactions: &Value, turn: i64, days_per_month: i64) -> Result<Prices, String> {
+pub fn open_prices(
+    catalogs: &Value,
+    world: &World,
+    transactions: &Value,
+    turn: i64,
+    days_per_month: i64,
+    pay: Option<&Settings>,
+) -> Result<Prices, String> {
     let rows = transactions.as_array().ok_or("the deliveries are not a list")?;
     let catalog = PriceCatalog::from_export(catalogs).map_err(|error| format!("{error:?}"))?;
     let date = calendar_of(catalogs, turn, days_per_month)?;
@@ -157,15 +188,40 @@ pub fn open_prices(catalogs: &Value, world: &World, transactions: &Value, turn: 
     book.open(
         period,
         &inflows(rows, &goods(catalogs)?, window)?,
-        costing(catalogs, &catalog)?,
+        costing(catalogs, &catalog, pay)?,
         scarcity(catalogs, &catalog, world, harvest)?,
     );
     Ok(Prices { catalog, book, period })
 }
 
+/// What a building's stock of goods is worth at cost, in centimes (`valueStockOf`).
+pub fn stock_value(prices: &Prices, world: &World, building_id: &str) -> Result<i64, String> {
+    let Prices { catalog, book, period } = prices;
+    let building = world.buildings.get(building_id).ok_or_else(|| format!("no building {building_id} to value the stock of"))?;
+    let roles = catalog.roles(&building.kind).map_err(|error| format!("{error:?}"))?;
+    let categories: BTreeSet<&str> = roles
+        .iter()
+        .filter(|role| matches!(role["role"].as_str(), Some("producer" | "hub" | "distributor")))
+        .flat_map(|role| role["categories"].as_array().into_iter().flatten())
+        .filter_map(Value::as_str)
+        .collect();
+    let mut value = 0;
+    for category in categories {
+        let held = building.stocks.get(category).copied().unwrap_or(0);
+        if held <= 0 || catalog.is_service(category).map_err(|error| format!("{error:?}"))? {
+            continue;
+        }
+        let cost = book
+            .stock_unit_cost(catalog, building_id, &building.kind, category, *period)
+            .map_err(|error| format!("the cost of {category} at {building_id}: {error:?}"))?;
+        value += held * cost;
+    }
+    Ok(value)
+}
+
 /// The price of every good with a value and every service, seller by seller.
 pub fn city_prices(catalogs: &Value, world: &World, transactions: &Value, turn: i64, days_per_month: i64) -> Result<Vec<SellerPrice>, String> {
-    let Prices { catalog, book, period } = open_prices(catalogs, world, transactions, turn, days_per_month)?;
+    let Prices { catalog, book, period } = open_prices(catalogs, world, transactions, turn, days_per_month, None)?;
 
     let mut prices = Vec::new();
     for stage in ["producer", "hub", "distributor"] {

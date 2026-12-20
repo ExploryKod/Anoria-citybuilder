@@ -1,6 +1,7 @@
 import { describe, test, expect } from '@jest/globals';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { newestFirst } from '../helpers/journalOrder.js';
 import { RecordLedgerEntry } from '../../src/contexts/accounting/application/commands/journal/RecordLedgerEntry.js';
 import { SettleProducerCharges } from '../../src/contexts/accounting/application/services/SettleProducerCharges.js';
 import { entryLegsOf, isEcriture, cashChangeOfLegs } from '../../src/contexts/accounting/domain/policies/EntryLegsPolicy.js';
@@ -157,7 +158,7 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
         fundsOf: async (houseId) => cashOf(`${houseId}/particulier`) / 100,
         businessFundsOf: async (houseId, account) => cashOf(`${houseId}/${account}`) / 100,
         companyFundsOf: async (id) => cashOf(id) / 100,
-        getJournalEntries: async () => [...lines],
+        getJournalEntries: async () => newestFirst(lines),
         recordServiceCutOff: async (cutOff) => cutOffs.push({ house: cutOff.houseId, service: cutOff.service }),
         readHouseholdYear: async () => {
           const year = { incomeYearToDate: cents(2000), taxWithheldYearToDate: cents(200) };

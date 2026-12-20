@@ -1,6 +1,7 @@
 import { describe, test, expect } from '@jest/globals';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { newestFirst } from '../helpers/journalOrder.js';
 import { RecordLedgerEntry } from '../../src/contexts/accounting/application/commands/journal/RecordLedgerEntry.js';
 import { BankCompanyCredit } from '../../src/contexts/accounting/application/services/BankCompanyCredit.js';
 import { BankRefinancing } from '../../src/contexts/accounting/application/services/BankRefinancing.js';
@@ -136,7 +137,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-/;
       await new SettleBankDepositInterest({
         getTimeInfo, recordLedgerEntry,
         listBuildings: async () => [...names.keys()].map((id) => ({ id, type: id })),
-        listDepositInterests: async (year, annualRate) => depositInterestsOf(lines, { year, annualRate }),
+        listDepositInterests: async (year, annualRate) => depositInterestsOf(newestFirst(lines), { year, annualRate }),
         getDepositBalance: async (houseId, bankId) => depositBalanceOf(lines, houseId, bankId),
         getDepositInterestRate: async () => savingsRateOf(rates.rate),
         getBuildingDisplayName: (type) => names.get(type),
@@ -145,7 +146,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-/;
       await new SettleCompanyAid({
         ...common,
         listCompanies: async () => companies,
-        getJournalEntries: async () => [...lines],
+        getJournalEntries: async () => newestFirst(lines),
         companyFundsOf: async (id) => cashOf(id) / 100,
         getCompanyAidPolicy: async () => ({ dividendPayoutRate: rates.payoutRate }),
       }).execute({ time });
@@ -157,7 +158,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-/;
         listHouseholds: async () => HOUSES.map((houseId) => ({ houseId })),
         getSavingsRate: async () => savingsRateOf(rates.rate),
         cashOf: async (id) => cashOf(`${id}/particulier`) / 100,
-        getJournalEntries: async () => [...lines],
+        getJournalEntries: async () => newestFirst(lines),
         recordDeposit: (params) => deposit.execute(params),
         recordWithdrawal: (params) => withdrawal.execute(params),
       }).execute({ time });

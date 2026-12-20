@@ -180,7 +180,8 @@ fn a_turn_does_what_the_js_does() {
                             (("climate".to_owned(), good.clone()), factor)
                         })
                         .collect(),
-                    open_deals: goods.iter().filter(|good| hash(&format!("d {good} {}", calendar.turn)) % 3 != 0).cloned().collect(),
+                    // As the recorded scenario: a deal is open whatever waits, or closed.
+                    deal_volumes: goods.iter().filter(|good| hash(&format!("d {good} {}", calendar.turn)) % 3 != 0).map(|good| (good.clone(), i64::MAX)).collect(),
                 };
                 let turn = Turn {
                     calendar: &calendar,

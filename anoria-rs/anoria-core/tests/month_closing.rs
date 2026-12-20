@@ -12,19 +12,6 @@ use anoria_core::month_closing::{Building, ClosingCatalog, Holdings, Month, Natu
 use common::*;
 use serde_json::Value;
 
-fn catalog_of(catalogs: &Value) -> ClosingCatalog {
-    let share = &catalogs["socialFunds"]["UNEMPLOYMENT_CONTRIBUTION_SHARE"];
-    ClosingCatalog {
-        operations: object(&catalogs["pcgJournal"]["OPERATIONS_DIVERSES"])
-            .iter()
-            .map(|(kind, legs)| (kind.clone(), (text(legs, "debit").to_owned(), text(legs, "credit").to_owned())))
-            .collect(),
-        depreciation_years: object(&catalogs["depreciation"]["DEPRECIATION_YEARS"]).iter().map(|(family, years)| (family.clone(), count(years))).collect(),
-        unemployment_share: (whole(&share["parts"]), whole(&share["of"])),
-        health_account: text(&catalogs["socialFunds"], "HEALTH_FUND_ACCOUNT").to_owned(),
-    }
-}
-
 fn stock_of(stock: &Value) -> StockAccount {
     let nature = match text(stock, "nature") {
         "merchandise" => Nature::Merchandise,
@@ -54,7 +41,7 @@ fn building_of(building: &Value) -> Building {
 fn the_month_closing_writes_what_the_js_writes() {
     let scenario = read(&format!("{ROOT}/tests/parity/reference/month-closing.json"));
     let catalogs = catalogs();
-    let catalog = catalog_of(&catalogs);
+    let catalog = ClosingCatalog::from_json(&catalogs).expect("the closing's catalog");
     let kept: BTreeSet<String> =
         list(&catalogs["yearClosing"]["KEPT_BY_PURGE_TYPES"]).iter().map(|kind| kind.as_str().expect("a type").to_owned()).collect();
     let hamlet = text(&scenario, "hamletId");
