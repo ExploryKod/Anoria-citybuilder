@@ -7,7 +7,7 @@ import { COMPANY_AID_BOUNDS, DEFAULT_COMPANY_AID } from '../contexts/accounting/
 import { SettleCompanyAid } from '../contexts/accounting/application/services/SettleCompanyAid.js';
 import { MINIMUM_MEASURED_MONTHS, domesticProductOf, externalInterestOf, privateDebtOf, publicDebtOf as hamletPublicDebtOf } from '../contexts/accounting/domain/policies/HamletEconomyPolicy.js';
 import { getSessionGameTime, getSessionProcessLoanPayments } from './sessionRuntime.js';
-import { LocalStorageFiscalSettingsRepository } from '../contexts/accounting/infrastructure/persistence/LocalStorageFiscalSettingsRepository.js';
+import { CustomsDutyRepository } from '../contexts/accounting/infrastructure/persistence/CustomsDutyRepository.js';
 import { HamletFiscalRateRepository } from '../contexts/accounting/infrastructure/persistence/HamletFiscalRateRepository.js';
 import { GetTreasuryBalance } from '../contexts/accounting/application/queries/treasury/GetTreasuryBalance.js';
 import { GetTreasurySnapshot } from '../contexts/accounting/application/queries/treasury/GetTreasurySnapshot.js';
@@ -162,7 +162,7 @@ import { houseLevelOf } from '../shared/building-identity/houseLevel.js';
  * @param {import('dexie').Dexie} [deps.db]
  * @param {import('../contexts/accounting/infrastructure/dexie/DexieObjectiveHistoryRepository.js').DexieObjectiveHistoryRepository} [deps.objectiveHistoryRepository]
  * @param {(turn: number) => object} [deps.getTimeInfo]
- * @param {import('../contexts/accounting/infrastructure/persistence/LocalStorageFiscalSettingsRepository.js').LocalStorageFiscalSettingsRepository} [deps.fiscalSettingsRepository]
+ * @param {import('../contexts/accounting/infrastructure/persistence/CustomsDutyRepository.js').CustomsDutyRepository} [deps.fiscalSettingsRepository]
  * @param {() => number} [deps.getCitizenTaxPerCapita]
  * @param {() => { minimumWage: number, salaryTaxThreshold1: number, salaryTaxRate1: number, salaryTaxThreshold2: number, salaryTaxRate2: number }} [deps.getSalarySettings]
  * @param {(building: { id: string, type: string }, category: string, period: { year: number, monthIndex: number }) => Promise<number>} [deps.getSellingPrice]
@@ -209,9 +209,9 @@ export function createAccountingContext(deps = {}) {
   const defaultInitialFunds = deps.defaultInitialFunds ?? readInitialFundsFromImportMeta();
   const objectiveHistoryRepository =
     deps.objectiveHistoryRepository ?? new DexieObjectiveHistoryRepository(dexieDb);
-  // The customs rate is the city's (localStorage); the other rates are each hamlet's (its own row in the database).
+  // The customs rate is the city's (one row of the game's database); the other rates are each hamlet's (its own row).
   const fiscalSettingsRepository =
-    deps.fiscalSettingsRepository ?? new LocalStorageFiscalSettingsRepository();
+    deps.fiscalSettingsRepository ?? new CustomsDutyRepository(dexieDb);
   const hamletFiscalRates = deps.hamletFiscalRateRepository ?? new HamletFiscalRateRepository(dexieDb);
   // The federation's monetary policy: one policy rate and one reserve ratio for every State, held once for the game.
   const federalMonetaryPolicy = deps.federalMonetaryPolicyRepository ?? new FederalMonetaryPolicyRepository(dexieDb);
@@ -372,7 +372,7 @@ export function createAccountingContext(deps = {}) {
   const corporateTaxRateInForce = async () =>
     (await taxIsCollected(TAX_COLLECTION_SKILLS.corporate)) ? hamletFiscalRates.getCorporateTaxRate() : 0;
   const customsDutyInForce = async (authority, flow, good, turn) =>
-    (await taxIsCollected(TAX_COLLECTION_SKILLS.customs)) ? fiscalSettingsRepository.getCustomsDuty(authority, flow, good, turn) : 0;
+    (await taxIsCollected(TAX_COLLECTION_SKILLS.customs)) ? fiscalSettingsRepository.get(authority, flow, good, turn) : 0;
 
   const collectCitizenTaxes = new CollectCitizenTaxes({
     requireActiveHamletId,
@@ -2460,12 +2460,12 @@ export function createAccountingContext(deps = {}) {
 
     /** Boot: gives every traded good its customs duty for each flow it takes, unless one is stored (from the catalog). */
     ensureCustomsDuties() {
-      fiscalSettingsRepository.ensureCustomsDuties(listTradedGoods());
+      return fiscalSettingsRepository.ensure(listTradedGoods());
     },
 
-    /** @returns {number} the duty a customs authority charges on one good, for one flow, at a turn, in [0, 1] */
+    /** @returns {Promise<number>} the duty a customs authority charges on one good, for one flow, at a turn, in [0, 1] */
     getCustomsDuty(authority, flow, good, turn) {
-      return fiscalSettingsRepository.getCustomsDuty(authority, flow, good, turn);
+      return fiscalSettingsRepository.get(authority, flow, good, turn);
     },
 
     /**
@@ -2490,7 +2490,7 @@ export function createAccountingContext(deps = {}) {
      */
     async readCustomsDutiesInForce() {
       const collected = await taxIsCollected(TAX_COLLECTION_SKILLS.customs);
-      return (authority, flow, good, turn) => (collected ? fiscalSettingsRepository.getCustomsDuty(authority, flow, good, turn) : 0);
+      return collected ? fiscalSettingsRepository.reader() : () => 0;
     },
 
     /**
@@ -2500,15 +2500,15 @@ export function createAccountingContext(deps = {}) {
      */
     async setCustomsDuty(flow, good, rate) {
       const turn = getSessionGameTime();
-      const from = fiscalSettingsRepository.getCustomsDuty('anoria', flow, good, turn);
-      const stored = fiscalSettingsRepository.setCustomsDuty(flow, good, rate);
+      const from = await fiscalSettingsRepository.get('anoria', flow, good, turn);
+      const stored = await fiscalSettingsRepository.set(flow, good, rate);
       await dexieDb.tradePolicyEvents.add({ turn, authority: 'anoria', flow, good, from, to: stored, cause: 'player' });
       return stored;
     },
 
-    /** @returns {Array<{ good: string, import?: number, export?: number }>} every traded good with the duties of the flows it takes */
-    listCustomsDuties() {
-      const duties = fiscalSettingsRepository.listCustomsDuties();
+    /** @returns {Promise<Array<{ good: string, import?: number, export?: number }>>} every traded good with the duties of the flows it takes */
+    async listCustomsDuties() {
+      const duties = await fiscalSettingsRepository.list();
       return listTradedGoods().map(({ good, flows }) => ({
         good,
         ...Object.fromEntries(flows.map((flow) => [flow, duties[flow][good]])),

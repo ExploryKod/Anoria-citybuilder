@@ -9,6 +9,11 @@ const TAB_KEYS = ['anoria.gameMode', 'anoria.missionId', 'anoria.missionMapLayou
 /** Deaths are counted in memory: a loaded game finds them here as it starts. */
 export const PENDING_DEATHS_KEY = 'anoria.pendingDeaths';
 
+/** Leaving a game: what the tab held of it goes with its database. */
+export function forgetTabGame(tab) {
+  for (const key of [...TAB_KEYS, PENDING_DEATHS_KEY]) tab.removeItem(key);
+}
+
 /** A value a JSON cannot hold as it is would come back changed: the save is refused, naming it. */
 function assertJson(value, path) {
   if (value === null || typeof value === 'string' || typeof value === 'boolean' || value === undefined) return;

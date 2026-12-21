@@ -49,7 +49,7 @@ export async function startPrefabBench(prefabId, { replay = null, disasters = fa
   await ensureHamletCatalog({ requestedId: prefab.hamletId });
   const { runtime, accounting, employment, housing } = bootGameContexts();
   await employment.loadSkillPriorities(prefab.hamletId);
-  accounting.ensureCustomsDuties();
+  await accounting.ensureCustomsDuties();
   await accounting.ensureFederalMonetaryPolicy();
   for (const hamlet of await listHamlets()) await accounting.ensureHamletFiscalRates(hamlet.id);
   // The city grid the game keeps in memory: what stands on each tile (its type, its instance). A demolition (a collapse, a disaster) finds the building by it. It is rebuilt from the

@@ -104,9 +104,9 @@ export async function readChoices(turn) {
   const policy = await accounting.getPolicyRate();
   const rates = new HamletFiscalRateRepository(db);
   const duties = {};
-  for (const offer of importOffers()) duties[offer.good] = accounting.getCustomsDuty('anoria', 'import', offer.good, turn);
+  for (const offer of importOffers()) duties[offer.good] = await accounting.getCustomsDuty('anoria', 'import', offer.good, turn);
   const exportDuty = {};
-  for (const want of exportWants()) exportDuty[want.good] = accounting.getCustomsDuty('anoria', 'export', want.good, turn);
+  for (const want of exportWants()) exportDuty[want.good] = await accounting.getCustomsDuty('anoria', 'export', want.good, turn);
   return {
     vatRates: await rates.getVatRates(),
     importDuty: duties,

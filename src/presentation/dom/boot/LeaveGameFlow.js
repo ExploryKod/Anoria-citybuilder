@@ -1,4 +1,5 @@
 import { deleteGameDatabase } from '../../../core/persistence/dexie/db.js';
+import { forgetTabGame } from '../../../core/persistence/saves/gameSnapshot.js';
 import loaderManager from '../shell/LoaderManager.js';
 import { initGameMenuKey, openGameMenu } from '../saves/gameMenu.js';
 
@@ -25,6 +26,7 @@ export function initLeaveGame({ pauseGame, playGame }) {
     pauseGame();
     try {
       await deleteGameDatabase();
+      forgetTabGame(sessionStorage);
     } catch (error) {
       leaving = false;
       loaderManager.hide();

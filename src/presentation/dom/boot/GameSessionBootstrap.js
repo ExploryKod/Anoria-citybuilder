@@ -292,7 +292,7 @@ export async function bootstrapGameSession(assetManager) {
   if (!sessionApi) {
     throw new Error('sessionApi is not bound after createGame');
   }
-  sessionApi.accounting.ensureCustomsDuties();
+  await sessionApi.accounting.ensureCustomsDuties();
   // The federation's monetary policy (one policy rate and one reserve ratio for every State), held once for the game.
   await sessionApi.accounting.ensureFederalMonetaryPolicy();
   // Every hamlet carries its fiscal rates (written once, at creation): a hamlet unlocked later already has them.
