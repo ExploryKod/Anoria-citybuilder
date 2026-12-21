@@ -1,5 +1,5 @@
 /** Who plays the mission: the account's profiles, to choose, make or delete. With the server switched off, the mission is played as Alekso. */
-import { createProfile, deleteProfile, listProfiles, serverSession } from '../../../composition/savesApi.js';
+import { accountLimits, createProfile, deleteProfile, listProfiles, serverSession } from '../../../composition/savesApi.js';
 import { SERVER_STATES, isServerOn, serverState } from '../../../composition/serverStatus.js';
 import { serverIndicator } from '../../dom/shell/serverIndicator.js';
 import { playerNameProblem } from '../../../shared/player-identity/PlayerNamePolicy.js';
@@ -21,6 +21,9 @@ export function createProfilePanel(onChange) {
   let selected = '';
   let problem = '';
   let offline = false;
+  /** How many profiles the account may keep, and whether it holds them all. */
+  let most = 0;
+  let full = false;
   let state = SERVER_STATES.OFF;
   let container = null;
 
@@ -40,7 +43,10 @@ export function createProfilePanel(onChange) {
       try {
         if ((await serverState({ again: true })) === SERVER_STATES.ONLINE && !serverSession.load()) await openLogin();
         // A name read back is as untrusted as one typed (PlayerNamePolicy.js).
-        names = (await listProfiles()).filter((name) => playerNameProblem(name) === null);
+        const held = await listProfiles();
+        ({ profiles: most } = await accountLimits());
+        full = held.length >= most;
+        names = held.filter((name) => playerNameProblem(name) === null);
       } catch (error) {
         names = null;
         problem = error.message;
@@ -98,7 +104,8 @@ export function createProfilePanel(onChange) {
       void change(() => createProfile(name), name);
     });
     const empty = element('p', { textContent: 'Aucun profil : créez le vôtre pour jouer.' });
-    container.replaceChildren(title, rows.length > 0 ? element('ul', { className: 'mission-profile-list' }, ...rows) : empty, form, error);
+    const quota = element('p', { textContent: full ? `${most} profils au plus pour ce compte : supprimez-en un pour en créer un autre.` : `${most} profils au plus pour ce compte.` });
+    container.replaceChildren(title, rows.length > 0 ? element('ul', { className: 'mission-profile-list' }, ...rows) : empty, ...(full ? [] : [form]), quota, error);
   }
 
   return {

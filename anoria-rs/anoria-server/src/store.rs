@@ -3,6 +3,7 @@
 //! (`main.rs`, `account`), and one demonstration account is open to anyone who wants to try.
 
 use std::sync::LazyLock;
+use std::time::Duration;
 
 use argon2::{Algorithm, Argon2, Params, PasswordHasher, PasswordVerifier, Version};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -17,10 +18,35 @@ const DEFAULT_PROFILE: &str = "Alekso";
 const NAME_LENGTH: usize = 60;
 /// The longest pseudo, and the characters it takes: the rule of `PlayerNamePolicy.js`.
 const PSEUDO_LENGTH: usize = 32;
-/// The shortest password an account is given.
-const PASSWORD_LENGTH: usize = 10;
-/// The saved games one account keeps at most: the demonstration account is anyone's, the disk is not.
-pub const SAVES_PER_ACCOUNT: usize = 20;
+/// The shortest password an account is given: with the four kinds of characters, what a password manager draws at random and no one types from memory.
+const PASSWORD_LENGTH: usize = 20;
+
+/// What one account may take of the machine.
+pub struct Limits {
+    /// The saved games it keeps at most.
+    pub saves: usize,
+    /// The player names it keeps at most.
+    pub profiles: usize,
+    /// The largest saved game it writes, in bytes.
+    pub save_bytes: usize,
+    /// The largest game it opens on the server, in bytes.
+    pub message_bytes: usize,
+    /// How long an open game may say nothing before it is closed (the player's game reconnects by itself at its next day); none: for ever.
+    pub idle: Option<Duration>,
+}
+
+const MEGABYTE: usize = 1024 * 1024;
+/// What all the saved games together may take of the disk. The database file is somewhat larger (its log, the accounts), and a copy of it as much again.
+pub const TOTAL_SAVE_BYTES: usize = 2048 * MEGABYTE;
+
+/// The demonstration account is anyone's: it is held tight. The others were made by whoever runs the server.
+pub fn limits_of(pseudo: &str) -> Limits {
+    if pseudo == DEMO {
+        Limits { saves: 3, profiles: 5, save_bytes: 16 * MEGABYTE, message_bytes: 32 * MEGABYTE, idle: Some(Duration::from_secs(10 * 60)) }
+    } else {
+        Limits { saves: 20, profiles: 20, save_bytes: 64 * MEGABYTE, message_bytes: 256 * MEGABYTE, idle: None }
+    }
+}
 /// The open sessions one account keeps, the oldest closed first.
 const SESSIONS_PER_ACCOUNT: i64 = 50;
 /// A session nothing has used for this long is over, in seconds.
@@ -121,8 +147,9 @@ impl Store {
         if pseudo == DEMO {
             return Err("the demonstration account is set by the server itself".to_owned());
         }
-        if password.chars().count() < PASSWORD_LENGTH || password.len() > 256 {
-            return Err(format!("a password of {PASSWORD_LENGTH} characters at least is needed"));
+        let kinds: [fn(char) -> bool; 4] = [char::is_lowercase, char::is_uppercase, |c| c.is_ascii_digit(), |c| !c.is_alphanumeric()];
+        if password.chars().count() < PASSWORD_LENGTH || password.len() > 256 || !kinds.iter().all(|kind| password.chars().any(kind)) {
+            return Err(format!("a password of {PASSWORD_LENGTH} characters at least is needed, with lowercase and uppercase letters, digits and symbols (draw it in a password manager)"));
         }
         self.write_account(pseudo, password)
     }
@@ -218,14 +245,34 @@ impl Store {
     pub fn list(&self, pseudo: &str) -> Result<Vec<Value>, String> {
         let mut query = self
             .0
-            .prepare("SELECT id, name, turn, updated FROM save WHERE pseudo = ?1 ORDER BY updated DESC, rowid DESC")
+            .prepare("SELECT id, name, turn, updated, length(CAST(data AS BLOB)) FROM save WHERE pseudo = ?1 ORDER BY updated DESC, rowid DESC")
             .map_err(failed)?;
         let rows = query
             .query_map([pseudo], |row| {
-                Ok(json!({ "id": row.get::<_, String>(0)?, "name": row.get::<_, String>(1)?, "turn": row.get::<_, i64>(2)?, "updated": row.get::<_, String>(3)? }))
+                Ok(json!({ "id": row.get::<_, String>(0)?, "name": row.get::<_, String>(1)?, "turn": row.get::<_, i64>(2)?, "updated": row.get::<_, String>(3)?, "size": row.get::<_, i64>(4)? }))
             })
             .map_err(failed)?;
         rows.collect::<Result<_, _>>().map_err(failed)
+    }
+
+    /// The bytes all the saved games of all the accounts hold.
+    pub fn used(&self) -> Result<usize, String> {
+        let bytes: i64 = self.0.query_row("SELECT COALESCE(SUM(length(CAST(data AS BLOB))), 0) FROM save", [], |row| row.get(0)).map_err(failed)?;
+        usize::try_from(bytes).map_err(failed)
+    }
+
+    /// Whether `bytes` still fit under `total`, the account's saved game they would replace being given back.
+    pub fn fits(&self, pseudo: &str, replaced: Option<&str>, bytes: usize, total: usize) -> Result<bool, String> {
+        let back: i64 = match replaced {
+            Some(id) => self
+                .0
+                .query_row("SELECT length(CAST(data AS BLOB)) FROM save WHERE id = ?1 AND pseudo = ?2", [id, pseudo], |row| row.get(0))
+                .optional()
+                .map_err(failed)?
+                .unwrap_or(0),
+            None => 0,
+        };
+        Ok(self.used()? - usize::try_from(back).map_err(failed)? + bytes <= total)
     }
 
     /// A new saved game; returns its uuid.

@@ -24,7 +24,7 @@ export function openLogin() {
       view.status(error instanceof NotLoggedIn ? 'Pseudo ou mot de passe refusé.' : error.message);
     }
   });
-  const hint = element('p', { textContent: 'Pour essayer : pseudo demo, mot de passe demonstration@1234. Ce compte est partagé : ses parties sont visibles et supprimables par tous.' });
+  const hint = element('p', { textContent: 'Pour essayer : pseudo demo, mot de passe demonstration@1234. Ce compte est partagé : ses parties sont visibles et supprimables par tous, et il a des limites (nombre et taille des sauvegardes, places de jeu), indiquées quand elles comptent.' });
   view.body.append(form, hint);
   return view.closed;
 }

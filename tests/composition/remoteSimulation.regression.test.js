@@ -15,7 +15,7 @@ function fakeServer() {
       const { type } = JSON.parse(text);
       received.push(`${this.number}:${type}`);
       if (type === 'advance' && this.number === 1) return queueMicrotask(() => this.onclose());
-      const reply = { resume: { type: 'ready', version: 1 }, open: { type: 'snapshot', turn: 4 }, advance: { type: 'diff', turn: 5 } }[type];
+      const reply = { resume: { type: 'ready', version: 1, limits: { messageBytes: 1024 } },open: { type: 'snapshot', turn: 4 }, advance: { type: 'diff', turn: 5 } }[type];
       return queueMicrotask(() => this.onmessage({ data: JSON.stringify(reply) }));
     }
 
@@ -44,6 +44,7 @@ describe('the days computed by the server', () => {
       watch: { changed: () => false, reset: () => {}, applying: (work) => work() },
       applyDay,
       onLost,
+      onSize: () => {},
     });
 
     const played = remote.advance({ turn: 5, hamletId: 'h', opensMonth: false });

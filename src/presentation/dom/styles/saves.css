@@ -76,6 +76,37 @@
   margin: 10px 0 0;
 }
 
+.saves-dialog__quota {
+  margin: 0;
+  color: #5b6675;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* The place taken on the server: a bar that turns darker as it fills, then red. */
+.saves-gauge {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #e3e7ed;
+}
+
+.saves-gauge span {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 5px;
+  background: #2e7d32;
+}
+
+.saves-gauge[data-level='high'] span {
+  background: #e8720c;
+}
+
+.saves-gauge[data-level='full'] span {
+  background: #c62828;
+}
+
 .saves-list {
   margin: 0;
   padding: 0;

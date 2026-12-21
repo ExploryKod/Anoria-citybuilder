@@ -2,7 +2,7 @@
  * The saved games: a list to load from, or to save into. Each can be renamed and deleted (the bin, hit twice); saving writes a new one under a
  * name, or over one already there.
  */
-import { createSave, deleteSave, listSaves, overwriteSave, renameSave } from '../../../composition/savesApi.js';
+import { accountLimits, createSave, deleteSave, inMegabytes, listSaves, overwriteSave, renameSave } from '../../../composition/savesApi.js';
 import { button, confirmButton, element, openDialog } from './dialog.js';
 
 const when = (updated) => new Date(updated).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
@@ -35,8 +35,28 @@ export async function openSaves({ onLoad, capture }) {
     }
   };
 
+  const quota = element('p', { className: 'saves-dialog__quota' });
+  const fill = element('span');
+  const gauge = element('div', { className: 'saves-gauge', role: 'meter', ariaLabel: 'Place occupée sur le serveur' }, fill);
+  const room = element('p', { className: 'saves-dialog__quota' });
+  /** The place taken on the server by the saved games of every account. */
+  const showRoom = ({ used, total }) => {
+    const share = Math.min(used / total, 1);
+    fill.style.width = `${share * 100}%`;
+    gauge.dataset.level = share >= 0.9 ? 'full' : share >= 0.7 ? 'high' : 'low';
+    gauge.setAttribute('aria-valuemin', '0');
+    gauge.setAttribute('aria-valuemax', '100');
+    gauge.setAttribute('aria-valuenow', String(Math.round(share * 100)));
+    room.textContent = `Serveur : ${inMegabytes(used)} occupés sur ${inMegabytes(total)}, reste ${inMegabytes(Math.max(total - used, 0))}.`;
+  };
+  let limits = null;
+  let newSave = null;
+
   const write = async (id, name) => {
     const { turn, data } = await capture();
+    // Said here, before the game is sent for nothing.
+    const size = new Blob([JSON.stringify({ name, turn, data })]).size;
+    if (size > limits.saveBytes) throw new Error(`Cette partie pèse ${inMegabytes(size)} : ce compte ne garde pas de sauvegarde de plus de ${inMegabytes(limits.saveBytes)}. Elle reste dans ce navigateur.`);
     if (id) await overwriteSave(id, turn, data);
     else await createSave(name, turn, data);
     saved = true;
@@ -61,7 +81,7 @@ export async function openSaves({ onLoad, capture }) {
     const row = element('li');
     const label = element('span', { className: 'saves-list__name' },
       element('strong', { textContent: save.name }),
-      element('small', { textContent: `Jour ${save.turn} · ${when(save.updated)}` }));
+      element('small', { textContent: `Jour ${save.turn} · ${when(save.updated)} · ${inMegabytes(save.size)}` }));
     const act = capture
       ? confirmButton('Écraser', 'Confirmer ?', () => void run(() => write(save.id)))
       : button('Charger', () => void run(() => onLoad(save)), 'saves-dialog__primary');
@@ -74,7 +94,13 @@ export async function openSaves({ onLoad, capture }) {
   };
 
   async function refresh() {
-    const saves = await listSaves();
+    limits = await accountLimits();
+    const { saves, storage } = await listSaves();
+    showRoom(storage);
+    const full = saves.length >= limits.saves;
+    quota.textContent = `${saves.length} sauvegarde${saves.length > 1 ? 's' : ''} sur ${limits.saves}, de ${inMegabytes(limits.saveBytes)} au plus chacune.`
+      + (full && capture ? ' Limite atteinte : écrasez-en une ou supprimez-en une.' : '');
+    for (const control of newSave?.elements ?? []) control.disabled = full;
     list.replaceChildren(...(saves.length ? saves.map(rowOf) : [element('li', { textContent: 'Aucune sauvegarde.' })]));
   }
 
@@ -86,8 +112,9 @@ export async function openSaves({ onLoad, capture }) {
       void run(() => write(null, input.value));
     });
     view.body.append(form);
+    newSave = form;
   }
-  view.body.append(list, button('Retour', view.close));
+  view.body.append(quota, list, gauge, room, button('Retour', view.close));
   await run(refresh);
   await view.closed;
   return saved;

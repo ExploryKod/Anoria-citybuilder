@@ -50,7 +50,7 @@ cargo play --origin http://192.168.1.20:5173
 
 ### Les comptes
 
-Il n'y a pas d'inscription : les comptes se créent avec `deploy/account.sh`. Le mot de passe fait au moins 10 caractères. Sans adresse courriel, un mot de passe oublié ne se récupère pas, mais on peut en donner un nouveau avec la même commande.
+Il n'y a pas d'inscription : les comptes se créent avec `deploy/account.sh`. Le mot de passe fait au moins 20 caractères et mêle minuscules, majuscules, chiffres et symboles : le tirer dans un gestionnaire de mots de passe (Proton Pass, par exemple) et le coller à l'invite, où il ne s'affiche pas. Le compte `demo`, public, fait exception. Sans adresse courriel, un mot de passe oublié ne se récupère pas, mais on peut en donner un nouveau avec la même commande.
 
 Le compte de démonstration est ouvert à tous :
 
@@ -216,9 +216,37 @@ Sur le VPS, tout le serveur tient dans `~/anoria-server/` : le binaire, `catalog
 - Un visiteur sans session ne peut envoyer que 4 Ko sur le WebSocket.
 - Les essais de connexion sont limités par adresse, deux fois : par nginx (`deploy/nginx/anoria-limits.conf`) et par le serveur lui-même (`tower_governor` : 5 d'affilée, puis un toutes les 6 secondes, réponse 429). Seule la connexion est comptée.
 - Le serveur connaît l'adresse du visiteur par l'en-tête `X-Real-IP`, que posent nginx et le serveur de développement. **Sans lui, toute connexion est refusée** (erreur 500). Il n'est cru que parce que le serveur n'écoute que sa propre machine.
-- La limite est par adresse, pas par compte : des essais venant de nombreuses adresses passent. La longueur des mots de passe (10 caractères au moins) reste la protection.
+- La limite est par adresse, pas par compte : des essais venant de nombreuses adresses passent. La force des mots de passe (20 caractères au moins, tirés au hasard) reste la protection.
 
-Le compte `demo` est public : qui le connaît a les mêmes droits qu'un autre, y compris l'envoi de gros messages au serveur.
+### Les limites par compte
+
+Le compte `demo` est public : n'importe qui l'utilise. Il est donc tenu serré, pour que le VPS ne puisse pas être vidé de ses ressources. Les valeurs sont dans `limits_of` (`store.rs`), sauf le nombre de parties `demo` ouvertes (`main.rs`).
+
+| Limite | `demo` | Autres comptes |
+|---|---|---|
+| Sauvegardes | 3 | 20 |
+| Taille d'une sauvegarde | 16 Mo | 64 Mo |
+| Noms de joueurs | 5 | 20 |
+| Parties ouvertes en même temps, pour tous | 3 | sans limite |
+| Taille d'une partie envoyée au serveur | 32 Mo | 256 Mo |
+| Partie ouverte sans activité | fermée après 10 minutes, le jeu se reconnecte au jour suivant | gardée |
+
+Pour situer : la ville de départ, au bout de 107 jours, pèse environ 4 Mo.
+
+Le service lui-même est plafonné à 60 % de la mémoire du VPS et passe après le reste (`MemoryMax`, `Nice` dans `anoria-server.service`). nginx limite aussi la cadence des appels et le nombre de connexions par adresse. Un visiteur sans session est refusé avant que ce qu'il envoie soit lu.
+
+**Plafond global** : toutes les sauvegardes réunies ne dépassent pas 2 Go (`TOTAL_SAVE_BYTES`, `store.rs`). Au-delà, le serveur refuse d'en écrire (507). Le fichier SQLite est un peu plus gros, et chaque copie de la base en prend autant : choisir la valeur d'après le disque libre du VPS. La fenêtre des sauvegardes montre la place prise par une barre.
+
+**Ce que voit le joueur** :
+
+- la fenêtre des sauvegardes affiche le nombre gardé, le maximum et la taille permise, et dit quand la limite est atteinte ou la partie trop lourde ;
+- le panneau des profils affiche le maximum et retire le formulaire quand il est atteint ;
+- si le serveur refuse de calculer (places de démonstration prises, partie trop lourde, connexion annulée), le jeu se met en pause avec une fenêtre qui dit pourquoi et quoi faire ;
+- à partir de 80 % de la taille permise, le bandeau du serveur l'indique.
+
+Ces valeurs viennent du serveur (`GET /api/session`, message `ready`) : elles ne sont pas recopiées dans le jeu.
+
+Restent possibles : un visiteur peut occuper les 3 places de démonstration, ou effacer les sauvegardes `demo` des autres. Le VPS n'en souffre pas.
 
 ## Les choix et leurs raisons
 

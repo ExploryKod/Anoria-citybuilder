@@ -42,7 +42,11 @@ async function call(method, path, body) {
   }
   const json = response.headers.get('content-type')?.startsWith('application/json');
   if (!response.ok) {
-    // The server says why in plain text; the development proxy answers an empty error when no server listens.
+    // The server says why in plain text; the development proxy answers an empty error when no server listens. nginx, in front, answers a page of
+    // its own when it is the one that refuses.
+    const ownPage = response.headers.get('content-type')?.startsWith('text/html');
+    if (ownPage && response.status === 429) throw new Error('Trop de demandes à la suite : réessayez dans quelques secondes.');
+    if (ownPage && response.status === 413) throw new Error('Cette partie est trop grosse pour être envoyée au serveur.');
     const reason = await response.text();
     if (!reason) throw unreachable();
     reportReachability(true);
@@ -67,7 +71,22 @@ export async function logout() {
 /** The pseudo logged in; throws `NotLoggedIn` or `ServerUnreachable`. */
 export const whoAmI = async () => (await call('GET', '/session')).pseudo;
 
-export const listSaves = async () => (await call('GET', '/saves')).saves;
+/** What the account logged in may keep, as the server declares it: `{ saves, profiles, saveBytes }`. */
+export async function accountLimits() {
+  const { limits } = await call('GET', '/session');
+  if (!limits) throw new Error('[server] the server declares no limits for this account: it is an older one, publish it again');
+  return limits;
+}
+
+const figure = (value) => value.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+export const inMegabytes = (bytes) => (bytes < 1024 ** 3 ? `${figure(bytes / 1024 ** 2)} Mo` : `${figure(bytes / 1024 ** 3)} Go`);
+
+/** The account's saved games, and the place all the saved games of the server take: `{ saves, storage: { used, total } }`, in bytes. */
+export async function listSaves() {
+  const held = await call('GET', '/saves');
+  if (!held.storage) throw new Error('[server] the server does not say what place is left: it is an older one, publish it again');
+  return held;
+}
 export const createSave = async (name, turn, data) => (await call('POST', '/saves', { name, turn, data })).id;
 export const overwriteSave = (id, turn, data) => call('PUT', `/saves/${encodeURIComponent(id)}`, { turn, data });
 export const renameSave = (id, name) => call('PATCH', `/saves/${encodeURIComponent(id)}`, { name });

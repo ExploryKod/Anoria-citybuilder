@@ -14,6 +14,8 @@ Le but : jouer en ligne sur [urbanicompta.fr](https://www.urbanicompta.fr/), dep
 | Sécurité | cookie de session, expiration, déconnexion, origines autorisées |
 | Déploiement | `deploy/server.sh`, service systemd, configuration nginx |
 | Limite des essais de connexion | dans nginx et dans le serveur (`tower_governor`), essayée sur un serveur temporaire |
+| Limites du compte `demo` | sauvegardes, tailles, parties ouvertes, essayées sur un serveur temporaire ; mémoire du service plafonnée (pas encore essayé sur le VPS) |
+| Mots de passe | 20 caractères au moins, quatre types |
 
 Les tests passent, mais **rien n'a encore été essayé dans un navigateur ni sur le VPS**.
 

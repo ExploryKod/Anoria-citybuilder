@@ -58,6 +58,7 @@ import { HAMLET_ACCESS_CHANGED_EVENT, canTravelToHamlet } from '../../core/persi
 import { runGameTick } from '../../composition/runGameTick.js';
 import { getSimulationMode, SIMULATION_MODES } from '../../config/simulationMode.js';
 import { createServerMode } from './serverMode.js';
+import { ServerRefusal } from '../../composition/remoteSimulation.js';
 import { onNewsModalClosed, presentIncomingNewsEvents, waitForNewsModalClosed } from '../dom/intelligence/NewsEventModal.js';
 import { createHudTicker } from '../dom/shell/HudTicker.js';
 import { gatherReminderFacts, readRentDebts } from '../../composition/reminderFacts.js';
@@ -2801,6 +2802,11 @@ export function createGame(gameStore, assetManager, citySize = null) {
         try {
           await serverMode.join(time);
         } catch (error) {
+          // Told to the player by the server mode: the game waits for them, nothing of the day was played.
+          if (error instanceof ServerRefusal) {
+            game.pause();
+            return;
+          }
           gameLoop.stop();
           throw error;
         }
@@ -2814,6 +2820,10 @@ export function createGame(gameStore, assetManager, citySize = null) {
           try {
             serverDay = await serverMode.playDay(time + 1);
           } catch (error) {
+            if (error instanceof ServerRefusal) {
+              game.pause();
+              return;
+            }
             gameLoop.stop();
             throw error;
           }

@@ -9,6 +9,10 @@ WorkingDirectory=%h/anoria-server
 ExecStart=%h/anoria-server/anoria-server catalogs/anoria-catalogs.json --db saves/anoria.db --origin https://urbanicompta.fr --origin https://www.urbanicompta.fr --origin http://localhost:5173
 Restart=on-failure
 RestartSec=5
+# Whatever it is sent, it stays inside this share of the VPS: past it, it alone is stopped and started again. The site and SSH come first.
+MemoryMax=60%
+MemorySwapMax=256M
+Nice=10
 
 [Install]
 WantedBy=default.target

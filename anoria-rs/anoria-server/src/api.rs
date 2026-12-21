@@ -6,8 +6,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::extract::{DefaultBodyLimit, Path, State};
-use axum::http::header::{COOKIE, ORIGIN, SET_COOKIE};
+use axum::http::header::{CONTENT_LENGTH, COOKIE, ORIGIN, SET_COOKIE};
 use axum::http::{HeaderMap, Request, StatusCode};
+use axum::middleware::{Next, from_fn_with_state};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -16,7 +17,7 @@ use tower_governor::governor::GovernorConfigBuilder;
 use tower_governor::key_extractor::KeyExtractor;
 use tower_governor::{GovernorError, GovernorLayer};
 
-use crate::store::{SAVES_PER_ACCOUNT, Store, name_of, password_matches};
+use crate::store::{Store, TOTAL_SAVE_BYTES, limits_of, name_of, password_matches};
 
 const SESSION_COOKIE: &str = "anoria_session";
 /// How long the browser keeps the cookie, in seconds: the store alone says when a session is over.
@@ -39,9 +40,6 @@ fn session_cookie(request: &HeaderMap, token: &str, age: u32) -> [(axum::http::H
 
 pub type Saves = Arc<Mutex<Store>>;
 type Answer = Result<Json<Value>, (StatusCode, String)>;
-
-/// A saved game is its whole journal: large, and no larger than this.
-const LARGEST_SAVE: usize = 64 * 1024 * 1024;
 
 fn broken(error: impl ToString) -> (StatusCode, String) {
     (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
@@ -113,11 +111,26 @@ async fn logout(State(saves): State<Saves>, headers: HeaderMap) -> Result<impl I
 }
 
 async fn whoami(State(saves): State<Saves>, headers: HeaderMap) -> Answer {
-    signed(&saves, &headers, |_, pseudo| Ok(Json(json!({ "pseudo": pseudo }))))
+    // With what the account may keep, which the pages show the player.
+    signed(&saves, &headers, |_, pseudo| {
+        let limits = limits_of(pseudo);
+        Ok(Json(json!({ "pseudo": pseudo, "limits": { "saves": limits.saves, "profiles": limits.profiles, "saveBytes": limits.save_bytes } })))
+    })
 }
 
 async fn list(State(saves): State<Saves>, headers: HeaderMap) -> Answer {
-    signed(&saves, &headers, |store, pseudo| Ok(Json(json!({ "saves": store.list(pseudo).map_err(broken)? }))))
+    signed(&saves, &headers, |store, pseudo| {
+        let storage = json!({ "used": store.used().map_err(broken)?, "total": TOTAL_SAVE_BYTES });
+        Ok(Json(json!({ "saves": store.list(pseudo).map_err(broken)?, "storage": storage })))
+    })
+}
+
+/// Refuses a saved game the server has no place left for.
+fn room(store: &Store, pseudo: &str, replaced: Option<&str>, data: &str) -> Result<(), (StatusCode, String)> {
+    if store.fits(pseudo, replaced, data.len(), TOTAL_SAVE_BYTES).map_err(broken)? {
+        return Ok(());
+    }
+    Err(refused(StatusCode::INSUFFICIENT_STORAGE, "il n'y a plus de place sur le serveur pour cette sauvegarde : supprimez-en une ancienne"))
 }
 
 async fn profiles(State(saves): State<Saves>, headers: HeaderMap) -> Answer {
@@ -125,9 +138,15 @@ async fn profiles(State(saves): State<Saves>, headers: HeaderMap) -> Answer {
 }
 
 async fn add_profile(State(saves): State<Saves>, headers: HeaderMap, Json(body): Json<Value>) -> Answer {
-    signed(&saves, &headers, |store, pseudo| match store.add_profile(pseudo, name(&body)?).map_err(broken)? {
-        true => Ok(Json(json!({}))),
-        false => Err(refused(StatusCode::CONFLICT, "a profile of that name exists")),
+    signed(&saves, &headers, |store, pseudo| {
+        let most = limits_of(pseudo).profiles;
+        if store.profiles(pseudo).map_err(broken)?.len() >= most {
+            return Err((StatusCode::CONFLICT, format!("ce compte a déjà {most} joueurs : supprimez-en un")));
+        }
+        match store.add_profile(pseudo, name(&body)?).map_err(broken)? {
+            true => Ok(Json(json!({}))),
+            false => Err(refused(StatusCode::CONFLICT, "a profile of that name exists")),
+        }
     })
 }
 
@@ -141,9 +160,11 @@ async fn delete_profile(State(saves): State<Saves>, headers: HeaderMap, Path(pro
 async fn create(State(saves): State<Saves>, headers: HeaderMap, Json(body): Json<Value>) -> Answer {
     signed(&saves, &headers, |store, pseudo| {
         let (turn, data) = content(&body)?;
-        if store.list(pseudo).map_err(broken)?.len() >= SAVES_PER_ACCOUNT {
-            return Err((StatusCode::CONFLICT, format!("ce compte a déjà {SAVES_PER_ACCOUNT} parties : supprimez-en une ou écrivez par-dessus")));
+        let most = limits_of(pseudo).saves;
+        if store.list(pseudo).map_err(broken)?.len() >= most {
+            return Err((StatusCode::CONFLICT, format!("ce compte a déjà {most} parties : supprimez-en une ou écrivez par-dessus")));
         }
+        room(store, pseudo, None, &data)?;
         Ok(Json(json!({ "id": store.create(pseudo, name(&body)?, turn, &data).map_err(broken)? })))
     })
 }
@@ -158,6 +179,7 @@ async fn read(State(saves): State<Saves>, headers: HeaderMap, Path(id): Path<Str
 async fn overwrite(State(saves): State<Saves>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Answer {
     signed(&saves, &headers, |store, pseudo| {
         let (turn, data) = content(&body)?;
+        room(store, pseudo, Some(&id), &data)?;
         found(store.overwrite(pseudo, &id, turn, &data).map_err(broken)?)
     })
 }
@@ -214,13 +236,27 @@ pub fn routes(saves: Saves) -> Router {
     });
     // Only the login is counted: the layer is laid before the other methods are added.
     let session = post(login).layer(GovernorLayer::new(config).error_handler(limited)).get(whoami).delete(logout);
-    Router::new()
-        // Read before anyone is known: a pseudo and a password, nothing larger.
-        .route("/api/session", session.layer(DefaultBodyLimit::max(4 * 1024)))
+    let account = Router::new()
         .route("/api/profiles", get(profiles).post(add_profile))
         .route("/api/profiles/{name}", axum::routing::delete(delete_profile))
         .route("/api/saves", get(list).post(create))
         .route("/api/saves/{id}", get(read).put(overwrite).patch(rename).delete(delete))
-        .layer(DefaultBodyLimit::max(LARGEST_SAVE))
+        .route_layer(from_fn_with_state(saves.clone(), gate));
+    Router::new()
+        // Read before anyone is known: a pseudo and a password, nothing larger.
+        .route("/api/session", session.layer(DefaultBodyLimit::max(4 * 1024)))
+        .merge(account)
         .with_state(saves)
+}
+
+/// Who asks is known before anything of what they send is read: a stranger is refused unread, and an account reads no more than its limit.
+async fn gate(State(saves): State<Saves>, mut request: axum::extract::Request, next: Next) -> Result<axum::response::Response, (StatusCode, String)> {
+    let limit = signed(&saves, request.headers(), |_, pseudo| Ok(limits_of(pseudo).save_bytes))?;
+    let announced = request.headers().get(CONTENT_LENGTH).and_then(|length| length.to_str().ok()?.parse::<usize>().ok());
+    if announced.is_some_and(|length| length > limit) {
+        return Err((StatusCode::PAYLOAD_TOO_LARGE, format!("cette partie dépasse la taille permise à ce compte ({} Mo)", limit / (1024 * 1024))));
+    }
+    // A body that does not announce its length is stopped at the limit all the same.
+    DefaultBodyLimit::max(limit).apply(&mut request);
+    Ok(next.run(request).await)
 }

@@ -1,6 +1,6 @@
 //! The saved games: created, listed, written over, renamed, deleted, and only the account reaches them.
 
-use anoria_server::store::{DEMO_PASSWORD, Store, name_of, password_matches};
+use anoria_server::store::{DEMO_PASSWORD, Store, limits_of, name_of, password_matches};
 
 #[test]
 fn a_saved_game_is_kept_changed_and_deleted_by_its_account_only() {
@@ -17,9 +17,12 @@ fn a_saved_game_is_kept_changed_and_deleted_by_its_account_only() {
     assert_eq!(store.resume(&token).expect("read"), None);
     assert_eq!(store.resume(&other).expect("read").as_deref(), Some("demo"));
     assert_eq!(store.resume("not.a token").expect("read"), None);
-    store.set_account("Cléo", "un long secret").expect("made");
-    assert!(right("Cléo", "un long secret"));
-    assert!(store.set_account("Cléo", "court").is_err());
+    let strong = "k7#Qv!2mZp9@Lr4$Xw8&Nd";
+    store.set_account("Cléo", strong).expect("made");
+    assert!(right("Cléo", strong));
+    // Too short, or long but of letters alone.
+    assert!(store.set_account("Cléo", "k7#Qv!2mZp9@").is_err());
+    assert!(store.set_account("Cléo", "un long secret sans chiffre ni rien").is_err());
 
     let first = store.create("demo", "Première", 3, r#"{"a":1}"#).expect("saved");
     let second = store.create("demo", "Seconde", 4, r#"{"a":2}"#).expect("saved");
@@ -40,6 +43,17 @@ fn a_saved_game_is_kept_changed_and_deleted_by_its_account_only() {
     assert!(!store.add_profile("demo", "Cléo").expect("kept"));
     assert!(store.profiles("intrus").expect("read").is_empty());
     assert!(store.delete_profile("demo", "Cléo").expect("deleted"));
+
+    // The room left is for all the accounts together; writing over a saved game gives its place back.
+    let used = store.used().expect("counted");
+    assert!(used > 0);
+    assert!(!store.fits("demo", None, 1, used).expect("counted"));
+    assert!(store.fits("demo", Some(&first), 7, used).expect("counted"));
+    assert!(!store.fits("intrus", Some(&first), 7, used).expect("counted"));
+
+    // Anyone's account is held tighter than one made for someone.
+    let (demo, made) = (limits_of("demo"), limits_of("Cléo"));
+    assert!(demo.saves < made.saves && demo.save_bytes < made.save_bytes && demo.message_bytes < made.message_bytes && demo.idle.is_some());
 
     assert_eq!(name_of("  Ma ville "), Some("Ma ville"));
     assert_eq!(name_of("   "), None);

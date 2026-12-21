@@ -8,6 +8,6 @@ DIR=anoria-server
 
 [[ $# -eq 1 ]] || { echo "usage: bash deploy/account.sh <pseudo>" >&2; exit 1; }
 
-read -r -s -p "Mot de passe de $1 (10 caractères au moins) : " PASSWORD
+IFS= read -r -s -p "Mot de passe de $1 (20 caractères au moins, minuscules, majuscules, chiffres et symboles) : " PASSWORD
 echo
 printf '%s\n' "$PASSWORD" | ssh "$HOST" "cd $DIR && ./anoria-server account $(printf %q "$1") --db saves/anoria.db"
