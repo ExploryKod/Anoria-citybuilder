@@ -159,6 +159,10 @@ Host anoria-deploy
 
 ### La première fois
 
+Ces étapes ajoutent le serveur à un site **déjà publié en HTTPS** (nginx, certificat, `/var/www/anoria`, `snippets/anoria-security.conf`). Pour monter ce site : [deploy.plan.md](deploy.plan.md).
+
+Avant de commencer, regarder la place libre du VPS (`df -h`) : les sauvegardes peuvent prendre jusqu'à 2 Go, et chaque copie de la base autant (voir [le plafond global](#les-limites-par-compte)).
+
 1. **Laisser le service tourner une fois déconnecté** (sur le VPS) :
 
    ```bash
@@ -183,6 +187,23 @@ Host anoria-deploy
    bash deploy/server.sh
    bash deploy/deploy.sh
    ```
+
+   `deploy.sh` augmente le numéro de version dans `package.json` à chaque publication.
+
+6. **Créer son compte** : `bash deploy/account.sh <pseudo>`. Le compte `demo` se crée tout seul au démarrage du serveur.
+
+7. **Vérifier** : ouvrir le site, se connecter, ouvrir une partie, la sauvegarder puis la charger.
+
+### Mettre à jour un serveur déjà installé
+
+| Ce qui a changé | À faire |
+|---|---|
+| le jeu (`src/`, les pages) | `bash deploy/deploy.sh` |
+| le serveur, les règles, un catalogue, `anoria-server.service` | `bash deploy/server.sh`, puis `bash deploy/deploy.sh` |
+| `deploy/nginx/anoria-limits.conf` | le recopier dans `/etc/nginx/conf.d/`, puis recharger nginx |
+| `deploy/nginx/anoria.conf` | **reporter à la main les lignes changées** dans le fichier du VPS, puis recharger nginx |
+
+Aucun script ne touche à nginx. La règle des mots de passe s'applique à la création d'un compte ou au changement de mot de passe : un compte plus ancien garde le sien tant qu'on ne relance pas `deploy/account.sh`.
 
 Pour un autre nom de domaine, changer les `--origin` dans `deploy/anoria-server.service` et le `server_name` de nginx.
 
