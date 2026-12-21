@@ -1,6 +1,7 @@
 # Plan — imports, price chain, company funds
 
-Status: reflection done, nothing built. This plan is built step by step; each phase is shippable on its own.
+Status: phases 1, 1b, 2 and 3 built, phase 4 built in part (see the status of each in section 2). Phases 0 and 5 to 7 have no status there; company
+funding was built differently from section 1.6 (a founding capital the city pays, never repaid: `CLAUDE.md`, `FundNewCompanies`). This plan is built step by step; each phase is shippable on its own.
 Goal: decisions (customs duty, VAT, taxes, later diplomacy) have a real economic impact, and every actor answers for its own money.
 
 ## 1. Rules of the model

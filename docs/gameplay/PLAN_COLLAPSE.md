@@ -1,6 +1,6 @@
 # Plan — la solidité des bâtiments et l'effondrement
 
-Décidé avec le joueur le 2026-11-08. Pas encore construit.
+Décidé avec le joueur le 2026-11-08. **Construit** : les trois tranches (voir « Tranches »). L'écran n'a pas encore été vu dans le navigateur à la date de la tranche 3.
 
 ## Pourquoi
 

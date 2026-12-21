@@ -1,34 +1,63 @@
 # Anoria
 
-<p align="center">
-  <img src="./anoria_view.png" width="100%" height="auto" />
-</p>
+Un jeu de gestion de ville dans le navigateur, sur ordinateur et sur téléphone, avec un serveur de simulation en Rust.
 
+En ligne : [urbanicompta.fr](https://www.urbanicompta.fr/)
 
 ## Installation locale
 
+Il faut Node 24, pnpm 12 et, pour le serveur, Rust (`cargo`).
 
-### Imports des packages
-````
-npm install
-````
+```bash
+cp .env.example .env
+pnpm install
+```
 
 ### Lancement du jeu
-```
-npm run dev
+
+Le jeu calcule ses jours sur le serveur Rust (`VITE_SIMULATION_MODE=server` dans `.env`). Dans un premier terminal :
+
+```bash
+pnpm catalog:export
+cd anoria-rs
+cargo play
 ```
 
-Se rendre ensuite sur localhost:5558
+Dans un second :
 
-Il y a aussi une version en ligne : voir sur ce repo en haut à droite.
+```bash
+pnpm dev
+```
+
+Ouvrir `http://localhost:5173` et se connecter avec le compte de démonstration : `demo` / `demonstration@1234`.
+
+Sans Rust, mettre `VITE_SIMULATION_MODE=js` dans `.env` et lancer seulement `pnpm dev`.
+
+### Tests
+
+```bash
+pnpm test
+pnpm lint:security
+cargo test --manifest-path anoria-rs/Cargo.toml
+```
+
+### Documentation
+
+**[Sommaire de toute la documentation](docs/README.md)** : manuel du joueur, architecture, domaines du code, plans, bugs et tests.
+
+### Le serveur
+
+Sauvegardes en ligne, comptes, calcul des jours, commandes de tous les jours et installation sur un VPS : voir [la documentation du serveur](docs/server.md).
 
 ### Codes triche
 
-Ouvrez le champ de saisie avec **`Ctrl + Alt + K`**, tapez un code puis validez avec Entrée ou le bouton OK.
+Une fois les codes autorisés dans les paramètres, ouvrez le champ de saisie avec **`Ctrl + Alt + K`**, tapez un code puis validez avec Entrée ou le bouton OK.
 
 Codes disponibles :
-- `Treasury` — ajoute 5000 € au trésor
-- `HamletsAll` — débloque tous les hameaux accessibles
+- `Treasury` : ajoute 5000 € au trésor
+- `HamletsAll` : débloque tous les hameaux accessibles
+- `GetLastLevel` : toutes les maisons passent au niveau maximum de leur catégorie et le gardent
+- `MaxPop<n>` (par exemple `MaxPop12`) : toutes les maisons sont remplies à ce nombre d'habitants
 
 Les activations sont enregistrées dans IndexedDB (table `cheatCodes`).
 
@@ -84,7 +113,7 @@ Je m'initie avec ce projet au en web 3D via Three JS.
 
 Ce projet est un mini jeu de construction de ville inspiré des jeux qui ont bercés mon adolescence tel que César 3, Pharaon, Sim City 3000, Civilisation III ....
 
-Il a des fonctionnalités minimale afin d'avoir un premier gameplay. Il aurait été plus étoffé s'il avait été fait sur un moteur de jeu. Mais avec Three Js je me suis lancé un défi. 
+Il aurait été plus simple à faire sur un moteur de jeu, mais avec Three JS je me suis lancé un défi.
 
 J'ai donc appris à placer des objets 3D au milieu d'un site fonctionnant sur un browser. On peux trés bien imaginer ici que je pourrais transférer ces compétences pour, par exemple, créer des produits en 3D sur un site e-commerce. 
 
@@ -99,10 +128,10 @@ J'utilise les librairies lowpoly gratuite de sketchFab. Les crédits détaillés
 
 ### Gameplay 
 
-Le gameplay est volontairement minimaliste pour cette version bêta. Une tel jeu gagnerait à être plutôt intégrer sur un moteur de jeu s'il devait évoluer avec un gameplay complexe et de meilleurs performances graphiques.
-
-Ce que l'on peux faire à ce stade :
-- Placer des bâtiments 
-- Voir ce qu'ils ont comme impact sur la population, la nourriture et l'argent
-- Des pages gameover sont déclenchés si vous dépassez un certain niveau de dette ($$) ou s'il y a trop de morts.
-- Un personnage pourrait apparaître si certaines conditions sont réunies.
+Ce que l'on peut faire à ce stade :
+- bâtir une ville et ses hameaux, avec routes, maisons qui évoluent et services ;
+- faire circuler les biens, des fermes aux marchés, et commercer avec d'autres villes ;
+- employer les habitants, avec des salaires fixés par un marché du travail ;
+- tenir une comptabilité en partie double, avec impôts, banques, banque centrale et emprunts ;
+- affronter les crises : climat, prix mondiaux, entreprises en difficulté, bâtiments qui s'usent ;
+- sauvegarder en ligne et reprendre sa partie sur un autre appareil.
