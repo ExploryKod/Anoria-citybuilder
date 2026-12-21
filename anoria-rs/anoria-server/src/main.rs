@@ -1,10 +1,12 @@
-//! The server: keeps the account and its saved games in SQLite (`api.rs`, `store.rs`), and plays the days of the game each player opens on a
-//! WebSocket (`protocol.rs`). `cargo run -p anoria-server -- <catalogs.json> --db <saves.db>` from `anoria-rs/`.
+//! The server: keeps the accounts and their saved games in SQLite (`api.rs`, `store.rs`), and plays the days of the game each player opens on a
+//! WebSocket (`protocol.rs`). From `anoria-rs/`:
+//! - `cargo run -p anoria-server -- <catalogs.json> --db <saves.db> --origin <page address> [--origin ...]` serves;
+//! - `cargo run -p anoria-server -- account <pseudo> --db <saves.db>` makes an account (or changes its password), the password read from the input.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use anoria_server::api::{Saves, routes};
+use anoria_server::api::{Saves, routes, session_token};
 use anoria_server::files::read;
 use anoria_server::protocol::{VERSION, answer, open, refused, snapshot};
 use anoria_server::store::Store;
@@ -18,55 +20,59 @@ use axum::routing::get;
 use serde_json::{Value, json};
 
 const ADDRESS: &str = "127.0.0.1:3000";
-const USAGE: &str = "usage: cargo run -p anoria-server -- <catalogs.json> --db <saves.db>";
+const USAGE: &str = "usage: anoria-server <catalogs.json> --db <saves.db> --origin <page address> [--origin ...]\n       anoria-server account <pseudo> --db <saves.db>";
 /// A long game's journal and deliveries come in one message.
 const MAX_MESSAGE: usize = 256 * 1024 * 1024;
+/// What a socket with no open session may send: enough to be told to log in.
+const MAX_STRANGER_MESSAGE: usize = 4 * 1024;
+/// How long a new connection has to say who it is.
+const LOGIN_TIMEOUT: Duration = Duration::from_secs(10);
 
 struct Server {
     catalogs: Value,
     saves: Saves,
+    /// The pages that may open the socket.
+    origins: Vec<String>,
 }
 
 type Shared = Arc<Server>;
 
-/// A browser says which page opens the socket: only one served by this machine is let in. A program that is no browser says nothing.
-fn from_this_machine(headers: &HeaderMap) -> bool {
+/// A browser says which page opens the socket: only the ones the server was given are let in. A program that is no browser says nothing.
+fn allowed(origins: &[String], headers: &HeaderMap) -> bool {
     let Some(origin) = headers.get(ORIGIN) else { return true };
-    let host = origin.to_str().ok().and_then(|origin| origin.split_once("://")).map(|(_, address)| address.split(':').next());
-    matches!(host, Some(Some("localhost" | "127.0.0.1")))
+    origin.to_str().is_ok_and(|origin| origins.iter().any(|known| known == origin))
 }
 
 /// The game's messages over a WebSocket: one answer for each command received, once the player is known.
 async fn socket(upgrade: WebSocketUpgrade, headers: HeaderMap, State(server): State<Shared>) -> Response {
-    if !from_this_machine(&headers) {
+    if !allowed(&server.origins, &headers) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    upgrade.max_message_size(MAX_MESSAGE).max_frame_size(MAX_MESSAGE).on_upgrade(move |socket| converse(socket, server))
+    // Who it is comes with the upgrade, in the session's cookie: a stranger is heard just enough to be refused.
+    let known = match session_token(&headers) {
+        Some(token) => match server.saves.lock().map_err(|error| error.to_string()).and_then(|store| store.resume(token)) {
+            Ok(pseudo) => pseudo.is_some(),
+            Err(error) => {
+                eprintln!("a session was not read: {error}");
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            }
+        },
+        None => false,
+    };
+    let largest = if known { MAX_MESSAGE } else { MAX_STRANGER_MESSAGE };
+    upgrade.max_message_size(largest).max_frame_size(largest).on_upgrade(move |socket| converse(socket, server, known))
 }
 
-/// The first message: `{"type":"login","pseudo","password"}` or `{"type":"resume","pseudo","token"}`. The answer is `ready`, with the
-/// session's token when the password was given.
-fn welcome(server: &Server, message: &str) -> Result<Value, Value> {
+/// The first message, `{"type":"resume"}`: the answer is `ready` when the socket was opened with an open session.
+fn welcome(known: bool, message: &str) -> Result<Value, Value> {
     let command: Value = serde_json::from_str(message).map_err(|error| refused("malformed", error.to_string()))?;
     if command["version"].as_u64() != Some(VERSION) {
         return Err(refused("unknown_version", format!("this server speaks version {VERSION}")));
     }
-    let text = |name: &str| command[name].as_str().ok_or_else(|| refused("malformed", format!("no {name}")));
-    let failed = |error: String| refused("save_failed", error);
-    let mut ready = json!({ "version": VERSION, "type": "ready" });
-    match text("type")? {
-        "login" => {
-            let token = server.saves.lock().map_err(|error| failed(error.to_string()))?.login(text("pseudo")?, text("password")?).map_err(failed)?;
-            ready["token"] = token.ok_or_else(|| refused("bad_login", "wrong pseudo or password"))?.into();
-        }
-        "resume" => {
-            if !server.saves.lock().map_err(|error| failed(error.to_string()))?.resume(text("pseudo")?, text("token")?).map_err(failed)? {
-                return Err(refused("bad_login", "the session is over"));
-            }
-        }
-        _ => return Err(refused("bad_login", "log in first")),
+    if command["type"] != "resume" || !known {
+        return Err(refused("bad_login", "log in first"));
     }
-    Ok(ready)
+    Ok(json!({ "version": VERSION, "type": "ready" }))
 }
 
 async fn send(socket: &mut WebSocket, message: Value) -> bool {
@@ -82,17 +88,15 @@ async fn receive(socket: &mut WebSocket) -> Option<String> {
     None
 }
 
-async fn converse(mut socket: WebSocket, server: Shared) {
-    let Some(first) = receive(&mut socket).await else { return };
-    match welcome(&server, &first) {
+async fn converse(mut socket: WebSocket, server: Shared, known: bool) {
+    let Ok(Some(first)) = tokio::time::timeout(LOGIN_TIMEOUT, receive(&mut socket)).await else { return };
+    match welcome(known, &first) {
         Ok(ready) => {
             if !send(&mut socket, ready).await {
                 return;
             }
         }
         Err(refusal) => {
-            // Slows down who tries passwords one after another.
-            tokio::time::sleep(Duration::from_secs(1)).await;
             send(&mut socket, refusal).await;
             return;
         }
@@ -138,13 +142,29 @@ async fn converse(mut socket: WebSocket, server: Shared) {
     }
 }
 
+/// Makes the account `pseudo`, or changes its password: the password is the first line of the input.
+fn account(pseudo: &str, database: &str) -> Result<(), String> {
+    let mut password = String::new();
+    std::io::stdin().read_line(&mut password).map_err(|error| format!("cannot read the password: {error}"))?;
+    Store::open(database)?.set_account(pseudo, password.trim_end_matches(['\r', '\n']))?;
+    println!("account {pseudo} is ready");
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> Result<(), String> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let [catalogs, flag, database] = arguments.as_slice() else { return Err(USAGE.to_owned()) };
-    if flag != "--db" {
+    if let [command, pseudo, flag, database] = arguments.as_slice()
+        && command == "account"
+        && flag == "--db"
+    {
+        return account(pseudo, database);
+    }
+    let [catalogs, flag, database, rest @ ..] = arguments.as_slice() else { return Err(USAGE.to_owned()) };
+    if flag != "--db" || rest.is_empty() || rest.len() % 2 != 0 || rest.chunks(2).any(|pair| pair[0] != "--origin") {
         return Err(USAGE.to_owned());
     }
+    let origins = rest.chunks(2).map(|pair| pair[1].clone()).collect();
     // The export is a versioned document; an unknown shape is refused.
     let mut export = read(catalogs).map_err(|error| format!("{error}. Export the catalogs first: pnpm catalog:export"))?;
     if export["version"] != 1 {
@@ -154,7 +174,7 @@ async fn main() -> Result<(), String> {
         std::fs::create_dir_all(folder).map_err(|error| format!("cannot create {}: {error}", folder.display()))?;
     }
     let saves: Saves = Arc::new(Mutex::new(Store::open(database)?));
-    let server = Arc::new(Server { catalogs: export["catalogs"].take(), saves: saves.clone() });
+    let server = Arc::new(Server { catalogs: export["catalogs"].take(), saves: saves.clone(), origins });
     let app = Router::new().route("/ws", get(socket)).with_state(server).merge(routes(saves));
     let listener = tokio::net::TcpListener::bind(ADDRESS).await.map_err(|error| format!("cannot listen on {ADDRESS}: {error}"))?;
     println!("listening on {ADDRESS}; saves are in {database}");

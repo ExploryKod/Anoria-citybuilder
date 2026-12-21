@@ -32,7 +32,8 @@ export default defineConfig(({ mode }) => {
     // games over HTTP, the server-computed days over a WebSocket.
     proxy: {
       '/anoria-ws': { target: 'ws://127.0.0.1:3000', ws: true, rewrite: () => '/ws' },
-      '/anoria-api': { target: 'http://127.0.0.1:3000', rewrite: (path) => path.replace(/^\/anoria-api/, '/api') },
+      // The server counts the login tries by the visitor's address, which the proxy in front gives it (nginx on the VPS).
+      '/anoria-api': { target: 'http://127.0.0.1:3000', rewrite: (path) => path.replace(/^\/anoria-api/, '/api'), headers: { 'X-Real-IP': '127.0.0.1' } },
     },
   },
 

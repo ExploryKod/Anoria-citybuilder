@@ -1,6 +1,6 @@
 /**
- * The account and its saved games on the server (anoria-rs/anoria-server/src/api.rs). The session (pseudo and token) is kept in the browser,
- * the same one the server-computed days use.
+ * The account and its saved games on the server (anoria-rs/anoria-server/src/api.rs). The session is a cookie the page cannot read, which the
+ * browser sends with these calls and with the WebSocket of the server-computed days; only the pseudo logged in is kept here.
  */
 
 const SESSION_KEY = 'anoria.server.session';
@@ -27,9 +27,7 @@ function unreachable(options) {
 }
 
 async function call(method, path, body) {
-  const session = serverSession.load();
   const headers = {};
-  if (session) headers.Authorization = `Bearer ${session.pseudo}:${session.token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   let response;
   try {
@@ -58,6 +56,12 @@ async function call(method, path, body) {
 export async function login(pseudo, password) {
   serverSession.clear();
   serverSession.save(await call('POST', '/session', { pseudo, password }));
+}
+
+/** Ends the session on the server, then forgets it here. */
+export async function logout() {
+  await call('DELETE', '/session');
+  serverSession.clear();
 }
 
 /** The pseudo logged in; throws `NotLoggedIn` or `ServerUnreachable`. */

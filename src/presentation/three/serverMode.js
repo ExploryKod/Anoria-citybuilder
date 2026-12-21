@@ -20,6 +20,7 @@ export function createServerMode() {
     session: serverSession,
     watch: watchGame(db),
     applyDay: applyServerDay,
+    onLost: () => tell(false, 'connexion perdue, reconnexion…'),
   });
 
   const bar = document.createElement('p');

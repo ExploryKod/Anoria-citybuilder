@@ -1,15 +1,25 @@
 //! The saved games: created, listed, written over, renamed, deleted, and only the account reaches them.
 
-use anoria_server::store::{Store, name_of};
+use anoria_server::store::{DEMO_PASSWORD, Store, name_of, password_matches};
 
 #[test]
 fn a_saved_game_is_kept_changed_and_deleted_by_its_account_only() {
     let store = Store::open(":memory:").expect("a store");
-    let token = store.login("demo", "demo").expect("read").expect("the demo account");
-    assert!(store.resume("demo", &token).expect("read"));
-    assert_eq!(store.login("demo", "another").expect("read"), None);
-    assert_eq!(store.login("intrus", "demo").expect("read"), None);
-    assert!(!store.resume("demo", "not the token").expect("read"));
+    let right = |pseudo: &str, password: &str| password_matches(password, store.password_hash(pseudo).expect("read").as_deref()).expect("checked");
+    assert!(right("demo", DEMO_PASSWORD));
+    assert!(!right("demo", "another"));
+    assert!(!right("intrus", DEMO_PASSWORD));
+    // Several players try the demonstration account at once: a new session does not close the others, and logging out closes one's own.
+    let token = store.open_session("demo").expect("opened");
+    let other = store.open_session("demo").expect("opened");
+    assert_eq!(store.resume(&token).expect("read").as_deref(), Some("demo"));
+    store.close_session(&token).expect("closed");
+    assert_eq!(store.resume(&token).expect("read"), None);
+    assert_eq!(store.resume(&other).expect("read").as_deref(), Some("demo"));
+    assert_eq!(store.resume("not.a token").expect("read"), None);
+    store.set_account("Cléo", "un long secret").expect("made");
+    assert!(right("Cléo", "un long secret"));
+    assert!(store.set_account("Cléo", "court").is_err());
 
     let first = store.create("demo", "Première", 3, r#"{"a":1}"#).expect("saved");
     let second = store.create("demo", "Seconde", 4, r#"{"a":2}"#).expect("saved");

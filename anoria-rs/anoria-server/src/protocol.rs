@@ -1,8 +1,8 @@
 //! The messages between a client and the game (docs/perf.language.plan.md §5.2), whatever carries them: a command in, a diff or a refusal
 //! with its reason out. JSON, with a protocol version that is refused when unknown.
 //!
-//! - in first: `{"version":1,"type":"login","pseudo":…,"password":…}` or `{…"type":"resume","pseudo":…,"token":…}`
-//! - out, once logged in: `{"version":1,"type":"ready"}` (with the `token` after a `login`)
+//! - in first: `{"version":1,"type":"resume"}`; who it is was said by the session cookie the socket was opened with (`api.rs`)
+//! - out, once logged in: `{"version":1,"type":"ready"}`
 //! - in: `{"version":1,"type":"open","hamletId":…,"city":…,"transactions":[…],"entries":[…],"conditions":…,"settings":…,"choices":…,"trade":…}`, the client's own game
 //! - out: `{"version":1,"type":"snapshot","turn":…}`, the game is open
 //! - in: `{"version":1,"type":"advance"}`

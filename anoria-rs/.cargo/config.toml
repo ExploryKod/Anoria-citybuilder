@@ -1,5 +1,5 @@
 # From anoria-rs/, after `pnpm catalog:export`. The server plays the days of the game the player has open.
 [alias]
 # `cargo play`: built optimised, to play (the game's "Rust server" setting). `cargo ville`: the same, for debugging.
-play = "run --release -p anoria-server -- ../catalogs/anoria-catalogs.json --db ../saves/anoria.db"
-ville = "run -p anoria-server -- ../catalogs/anoria-catalogs.json --db ../saves/anoria.db"
+play = "run --release -p anoria-server -- ../catalogs/anoria-catalogs.json --db ../saves/anoria.db --origin http://localhost:5173"
+ville = "run -p anoria-server -- ../catalogs/anoria-catalogs.json --db ../saves/anoria.db --origin http://localhost:5173"

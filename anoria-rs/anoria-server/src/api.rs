@@ -1,17 +1,41 @@
-//! The account and its saved games over HTTP, for the home page and the game's menu. Every request but the login carries
-//! `Authorization: Bearer <pseudo>:<token>`: a header another site's page cannot send here.
+//! The accounts and their saved games over HTTP, for the home page and the game's menu. The login answers with the session's cookie, which the
+//! page cannot read (`HttpOnly`) and the browser sends with every request and with the WebSocket, never for another site's page (`SameSite=Strict`).
 
+use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::extract::{DefaultBodyLimit, Path, State};
-use axum::http::header::AUTHORIZATION;
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::header::{COOKIE, ORIGIN, SET_COOKIE};
+use axum::http::{HeaderMap, Request, StatusCode};
+use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
+use tower_governor::governor::GovernorConfigBuilder;
+use tower_governor::key_extractor::KeyExtractor;
+use tower_governor::{GovernorError, GovernorLayer};
 
-use crate::store::{Store, name_of};
+use crate::store::{SAVES_PER_ACCOUNT, Store, name_of, password_matches};
+
+const SESSION_COOKIE: &str = "anoria_session";
+/// How long the browser keeps the cookie, in seconds: the store alone says when a session is over.
+const COOKIE_AGE: u32 = 400 * 24 * 60 * 60;
+/// A password's check takes memory on purpose: one at a time, however many ask.
+static CHECKING: Mutex<()> = Mutex::new(());
+
+/// The session token a request's cookies carry.
+pub fn session_token(headers: &HeaderMap) -> Option<&str> {
+    let cookies = headers.get(COOKIE)?.to_str().ok()?;
+    cookies.split(';').find_map(|cookie| cookie.trim().strip_prefix(SESSION_COOKIE)?.strip_prefix('='))
+}
+
+/// The `Set-Cookie` of a session. `Secure` unless the page that asks is a plain-HTTP one (development), which would drop it.
+fn session_cookie(request: &HeaderMap, token: &str, age: u32) -> [(axum::http::HeaderName, String); 1] {
+    let plain = request.get(ORIGIN).and_then(|origin| origin.to_str().ok()).is_some_and(|origin| origin.starts_with("http://"));
+    let secure = if plain { "" } else { "; Secure" };
+    [(SET_COOKIE, format!("{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={age}{secure}"))]
+}
 
 pub type Saves = Arc<Mutex<Store>>;
 type Answer = Result<Json<Value>, (StatusCode, String)>;
@@ -29,15 +53,14 @@ fn refused(status: StatusCode, message: &str) -> (StatusCode, String) {
 
 /// Runs `work` for the account the request's session names.
 fn signed<T>(saves: &Saves, headers: &HeaderMap, work: impl FnOnce(&Store, &str) -> Result<T, (StatusCode, String)>) -> Result<T, (StatusCode, String)> {
-    let session = headers
-        .get(AUTHORIZATION)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.strip_prefix("Bearer "))
-        .and_then(|value| value.rsplit_once(':'));
     let store = saves.lock().map_err(broken)?;
-    match session {
-        Some((pseudo, token)) if store.resume(pseudo, token).map_err(broken)? => work(&store, pseudo),
-        _ => Err(refused(StatusCode::UNAUTHORIZED, "no open session")),
+    let pseudo = match session_token(headers) {
+        Some(token) => store.resume(token).map_err(broken)?,
+        None => None,
+    };
+    match pseudo {
+        Some(pseudo) => work(&store, &pseudo),
+        None => Err(refused(StatusCode::UNAUTHORIZED, "no open session")),
     }
 }
 
@@ -62,17 +85,31 @@ fn found(found: bool) -> Answer {
     if found { Ok(Json(json!({}))) } else { Err(refused(StatusCode::NOT_FOUND, "no such saved game")) }
 }
 
-async fn login(State(saves): State<Saves>, Json(body): Json<Value>) -> Answer {
-    let (pseudo, password) = (text(&body, "pseudo")?, text(&body, "password")?);
-    let token = saves.lock().map_err(broken)?.login(pseudo, password).map_err(broken)?;
-    match token {
-        Some(token) => Ok(Json(json!({ "pseudo": pseudo, "token": token }))),
-        None => {
-            // Slows down who tries passwords one after another.
-            tokio::time::sleep(Duration::from_secs(1)).await;
-            Err(refused(StatusCode::UNAUTHORIZED, "wrong pseudo or password"))
-        }
+async fn login(State(saves): State<Saves>, headers: HeaderMap, Json(body): Json<Value>) -> Result<impl IntoResponse, (StatusCode, String)> {
+    let (pseudo, password) = (text(&body, "pseudo")?, text(&body, "password")?.to_owned());
+    let hash = saves.lock().map_err(broken)?.password_hash(pseudo).map_err(broken)?;
+    // Checked aside, the store free: the others are not kept waiting.
+    let right = tokio::task::spawn_blocking(move || {
+        let _one = CHECKING.lock().map_err(|error| error.to_string())?;
+        password_matches(&password, hash.as_deref())
+    })
+    .await
+    .map_err(broken)?
+    .map_err(broken)?;
+    if !right {
+        // Slows down who tries passwords one after another.
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        return Err(refused(StatusCode::UNAUTHORIZED, "wrong pseudo or password"));
     }
+    let token = saves.lock().map_err(broken)?.open_session(pseudo).map_err(broken)?;
+    Ok((session_cookie(&headers, &token, COOKIE_AGE), Json(json!({ "pseudo": pseudo }))))
+}
+
+async fn logout(State(saves): State<Saves>, headers: HeaderMap) -> Result<impl IntoResponse, (StatusCode, String)> {
+    if let Some(token) = session_token(&headers) {
+        saves.lock().map_err(broken)?.close_session(token).map_err(broken)?;
+    }
+    Ok((session_cookie(&headers, "", 0), Json(json!({}))))
 }
 
 async fn whoami(State(saves): State<Saves>, headers: HeaderMap) -> Answer {
@@ -104,6 +141,9 @@ async fn delete_profile(State(saves): State<Saves>, headers: HeaderMap, Path(pro
 async fn create(State(saves): State<Saves>, headers: HeaderMap, Json(body): Json<Value>) -> Answer {
     signed(&saves, &headers, |store, pseudo| {
         let (turn, data) = content(&body)?;
+        if store.list(pseudo).map_err(broken)?.len() >= SAVES_PER_ACCOUNT {
+            return Err((StatusCode::CONFLICT, format!("ce compte a déjà {SAVES_PER_ACCOUNT} parties : supprimez-en une ou écrivez par-dessus")));
+        }
         Ok(Json(json!({ "id": store.create(pseudo, name(&body)?, turn, &data).map_err(broken)? })))
     })
 }
@@ -130,9 +170,53 @@ async fn delete(State(saves): State<Saves>, headers: HeaderMap, Path(id): Path<S
     signed(&saves, &headers, |store, pseudo| found(store.delete(pseudo, &id).map_err(broken)?))
 }
 
+/// Logins an address may try at once, then one more every `LOGIN_REFILL`.
+const LOGIN_BURST: u32 = 5;
+const LOGIN_REFILL: Duration = Duration::from_secs(6);
+
+/// The visitor's address as the proxy in front gives it (nginx, or the development server). It is believed only because the server listens to its own
+/// machine alone. A request without it did not come through a proxy set up for it, and is refused.
+#[derive(Clone)]
+struct Visitor;
+
+impl KeyExtractor for Visitor {
+    type Key = IpAddr;
+
+    fn extract<T>(&self, request: &Request<T>) -> Result<IpAddr, GovernorError> {
+        let address = request.headers().get("x-real-ip").and_then(|value| value.to_str().ok()?.parse().ok());
+        address.ok_or(GovernorError::UnableToExtractKey)
+    }
+}
+
+fn limited(error: GovernorError) -> axum::response::Response {
+    match error {
+        GovernorError::TooManyRequests { wait_time, .. } => {
+            (StatusCode::TOO_MANY_REQUESTS, format!("trop d'essais de connexion : réessayez dans {} s", wait_time + 1)).into_response()
+        }
+        other => (StatusCode::INTERNAL_SERVER_ERROR, format!("the proxy gives no X-Real-IP, the login is refused: {other}")).into_response(),
+    }
+}
+
+/// Must be called inside the Tokio runtime: it starts the task that forgets the addresses whose limit is whole again.
 pub fn routes(saves: Saves) -> Router {
+    let config = GovernorConfigBuilder::default()
+        .period(LOGIN_REFILL)
+        .burst_size(LOGIN_BURST)
+        .key_extractor(Visitor)
+        .finish()
+        .expect("a burst and a period above zero");
+    let limiter = config.limiter().clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            limiter.retain_recent();
+        }
+    });
+    // Only the login is counted: the layer is laid before the other methods are added.
+    let session = post(login).layer(GovernorLayer::new(config).error_handler(limited)).get(whoami).delete(logout);
     Router::new()
-        .route("/api/session", post(login).get(whoami))
+        // Read before anyone is known: a pseudo and a password, nothing larger.
+        .route("/api/session", session.layer(DefaultBodyLimit::max(4 * 1024)))
         .route("/api/profiles", get(profiles).post(add_profile))
         .route("/api/profiles/{name}", axum::routing::delete(delete_profile))
         .route("/api/saves", get(list).post(create))

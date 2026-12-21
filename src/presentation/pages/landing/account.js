@@ -1,5 +1,5 @@
 /** The home page's account and "Charger une partie": the login, the pseudo shown under the title, and the saved games. */
-import { NotLoggedIn, readSave, serverSession, whoAmI } from '../../../composition/savesApi.js';
+import { NotLoggedIn, logout, readSave, serverSession, whoAmI } from '../../../composition/savesApi.js';
 import { SERVER_STATES, serverState, switchServer } from '../../../composition/serverStatus.js';
 import { serverHelpButton } from '../../dom/saves/serverHelp.js';
 import { serverIndicator } from '../../dom/shell/serverIndicator.js';
@@ -75,8 +75,8 @@ export async function bootAccount() {
     loadButton.title = pseudo ? '' : 'Connectez-vous pour charger une partie';
     if (pseudo) {
       draw(state, element('strong', { className: 'site-home-bar__pseudo', textContent: pseudo }), link('Déconnexion', () => {
-        serverSession.clear();
-        void show();
+        // A server that cannot be reached leaves the session open: the header then says why, as for any other call.
+        void logout().then(() => show(), async (error) => refuse(await serverState(), error.message));
       }));
     } else {
       draw(state, link('Se connecter', () => void show({ askLogin: true })));

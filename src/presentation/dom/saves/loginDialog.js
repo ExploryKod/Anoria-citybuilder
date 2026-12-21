@@ -24,6 +24,7 @@ export function openLogin() {
       view.status(error instanceof NotLoggedIn ? 'Pseudo ou mot de passe refusé.' : error.message);
     }
   });
-  view.body.append(form);
+  const hint = element('p', { textContent: 'Pour essayer : pseudo demo, mot de passe demonstration@1234. Ce compte est partagé : ses parties sont visibles et supprimables par tous.' });
+  view.body.append(form, hint);
   return view.closed;
 }

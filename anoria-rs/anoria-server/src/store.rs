@@ -1,18 +1,39 @@
-//! What the server keeps in SQLite: the account and its saved games. A saved game is the whole of what the player's browser holds of it: the
-//! server keeps it as it is given, under a name and a uuid.
+//! What the server keeps in SQLite: the accounts, their sessions and their saved games. A saved game is the whole of what the player's browser
+//! holds of it: the server keeps it as it is given, under a name and a uuid. There is no sign-up: whoever runs the server makes the accounts
+//! (`main.rs`, `account`), and one demonstration account is open to anyone who wants to try.
 
-use argon2::{Argon2, PasswordHasher, PasswordVerifier};
+use std::sync::LazyLock;
+
+use argon2::{Algorithm, Argon2, Params, PasswordHasher, PasswordVerifier, Version};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 
-/// The one account's pseudo and password.
-const DEMO: &str = "demo";
-/// The profile the account starts with.
+/// The demonstration account: its password is public, on purpose.
+pub const DEMO: &str = "demo";
+pub const DEMO_PASSWORD: &str = "demonstration@1234";
+/// The profile an account starts with.
 const DEFAULT_PROFILE: &str = "Alekso";
 /// The longest name a saved game takes, in characters.
 const NAME_LENGTH: usize = 60;
+/// The longest pseudo, and the characters it takes: the rule of `PlayerNamePolicy.js`.
+const PSEUDO_LENGTH: usize = 32;
+/// The shortest password an account is given.
+const PASSWORD_LENGTH: usize = 10;
+/// The saved games one account keeps at most: the demonstration account is anyone's, the disk is not.
+pub const SAVES_PER_ACCOUNT: usize = 20;
+/// The open sessions one account keeps, the oldest closed first.
+const SESSIONS_PER_ACCOUNT: i64 = 50;
+/// A session nothing has used for this long is over, in seconds.
+const SESSION_IDLE_SECONDS: i64 = 30 * 24 * 60 * 60;
 
 pub struct Store(Connection);
+
+/// A pseudo as it is accepted; none when it breaks the rule.
+fn pseudo_of(pseudo: &str) -> Option<&str> {
+    let first = pseudo.chars().next()?;
+    let allowed = |c: char| c.is_alphanumeric() || " ._'’-".contains(c);
+    (first.is_alphanumeric() && pseudo.trim() == pseudo && pseudo.chars().count() <= PSEUDO_LENGTH && pseudo.chars().all(allowed)).then_some(pseudo)
+}
 
 fn failed(error: impl ToString) -> String {
     format!("the saves cannot be used: {}", error.to_string())
@@ -40,8 +61,30 @@ fn hashed(secret: &str) -> Result<String, String> {
     Ok(Argon2::default().hash_password(secret.as_bytes()).map_err(failed)?.to_string())
 }
 
+/// A session's secret is 256 random bits, which no one can guess one after another: it is hashed at the least cost, being checked on every
+/// request. A password is what a person chose, and keeps the full cost.
+fn hashed_secret(secret: &str) -> Result<String, String> {
+    let least = Params::new(8, 1, 1, None).map_err(failed)?;
+    Ok(Argon2::new(Algorithm::Argon2id, Version::V0x13, least).hash_password(secret.as_bytes()).map_err(failed)?.to_string())
+}
+
+/// The cost is read from the hash.
 fn matches(secret: &str, hash: &str) -> bool {
     Argon2::default().verify_password(secret.as_bytes(), hash).is_ok()
+}
+
+/// What an unknown pseudo is checked against, so that it takes as long as a wrong password and does not tell which accounts exist.
+static NOBODY: LazyLock<Result<String, String>> = LazyLock::new(|| hashed("nobody"));
+
+/// Whether `password` is the one of this hash; `None` for an unknown pseudo. Slow on purpose: not to be called while the store is held.
+pub fn password_matches(password: &str, hash: Option<&str>) -> Result<bool, String> {
+    Ok(match hash {
+        Some(hash) => matches(password, hash),
+        None => {
+            matches(password, NOBODY.as_ref()?);
+            false
+        }
+    })
 }
 
 /// A saved game's name as it is kept; none when it is empty or too long.
@@ -56,50 +99,102 @@ impl Store {
         connection
             .execute_batch(
                 "PRAGMA journal_mode = WAL;
-                 CREATE TABLE IF NOT EXISTS account (pseudo TEXT PRIMARY KEY, password TEXT NOT NULL, session TEXT);
+                 CREATE TABLE IF NOT EXISTS account (pseudo TEXT PRIMARY KEY, password TEXT NOT NULL);
+                 CREATE TABLE IF NOT EXISTS open_session (id TEXT PRIMARY KEY, pseudo TEXT NOT NULL, secret TEXT NOT NULL, used INTEGER NOT NULL);
                  CREATE TABLE IF NOT EXISTS save (id TEXT PRIMARY KEY, pseudo TEXT NOT NULL, name TEXT NOT NULL, turn INTEGER NOT NULL,
                      updated TEXT NOT NULL, data TEXT NOT NULL);
                  CREATE TABLE IF NOT EXISTS profile (pseudo TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (pseudo, name));",
             )
             .map_err(failed)?;
-        // While the game is being built there is one account and no sign-up. Its password is public: the server must stay reachable from
-        // this machine only (`main.rs`) until accounts are real.
-        let held: i64 = connection.query_row("SELECT COUNT(*) FROM account WHERE pseudo = ?1", [DEMO], |row| row.get(0)).map_err(failed)?;
-        if held == 0 {
-            connection.execute("INSERT INTO account (pseudo, password) VALUES (?1, ?2)", params![DEMO, hashed(DEMO)?]).map_err(failed)?;
+        let store = Self(connection);
+        if !password_matches(DEMO_PASSWORD, store.password_hash(DEMO)?.as_deref())? {
+            store.write_account(DEMO, DEMO_PASSWORD)?;
         }
-        connection
-            .execute("INSERT INTO profile (pseudo, name) SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM profile WHERE pseudo = ?1)", [DEMO, DEFAULT_PROFILE])
-            .map_err(failed)?;
-        Ok(Self(connection))
+        Ok(store)
     }
 
-    /// Opens a session and gives its token; none for a wrong pseudo or password.
-    pub fn login(&self, pseudo: &str, password: &str) -> Result<Option<String>, String> {
-        if password.len() > 256 {
-            return Ok(None);
+    /// Makes an account, or gives an existing one a new password and closes its sessions.
+    pub fn set_account(&self, pseudo: &str, password: &str) -> Result<(), String> {
+        if pseudo_of(pseudo) != Some(pseudo) {
+            return Err(format!("a pseudo is 1 to {PSEUDO_LENGTH} letters, digits, spaces or . _ ' - and starts with a letter or a digit"));
         }
-        let held: Option<String> = self
-            .0
+        if pseudo == DEMO {
+            return Err("the demonstration account is set by the server itself".to_owned());
+        }
+        if password.chars().count() < PASSWORD_LENGTH || password.len() > 256 {
+            return Err(format!("a password of {PASSWORD_LENGTH} characters at least is needed"));
+        }
+        self.write_account(pseudo, password)
+    }
+
+    fn write_account(&self, pseudo: &str, password: &str) -> Result<(), String> {
+        self.0
+            .execute(
+                "INSERT INTO account (pseudo, password) VALUES (?1, ?2) ON CONFLICT (pseudo) DO UPDATE SET password = ?2",
+                params![pseudo, hashed(password)?],
+            )
+            .map_err(failed)?;
+        self.0.execute("DELETE FROM open_session WHERE pseudo = ?1", [pseudo]).map_err(failed)?;
+        self.0
+            .execute("INSERT INTO profile (pseudo, name) SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM profile WHERE pseudo = ?1)", [pseudo, DEFAULT_PROFILE])
+            .map_err(failed)?;
+        Ok(())
+    }
+
+    /// The hash of the account's password; none for an unknown pseudo.
+    pub fn password_hash(&self, pseudo: &str) -> Result<Option<String>, String> {
+        self.0
             .query_row("SELECT password FROM account WHERE pseudo = ?1", [pseudo], |row| row.get(0))
             .optional()
-            .map_err(failed)?;
-        if !held.is_some_and(|hash| matches(password, &hash)) {
-            return Ok(None);
-        }
-        let token = hex(&random::<32>()?);
-        self.0.execute("UPDATE account SET session = ?2 WHERE pseudo = ?1", params![pseudo, hashed(&token)?]).map_err(failed)?;
-        Ok(Some(token))
+            .map_err(failed)
     }
 
-    /// Whether this token is the account's open session.
-    pub fn resume(&self, pseudo: &str, token: &str) -> Result<bool, String> {
-        let held: Option<Option<String>> = self
+    /// Opens a session for an account whose password was checked, and gives its token.
+    pub fn open_session(&self, pseudo: &str) -> Result<String, String> {
+        // The token names its session, so that one secret only is checked when it comes back.
+        let (id, secret) = (hex(&random::<16>()?), hex(&random::<32>()?));
+        self.0
+            .execute(
+                "INSERT INTO open_session (id, pseudo, secret, used) VALUES (?1, ?2, ?3, CAST(strftime('%s', 'now') AS INTEGER))",
+                params![id, pseudo, hashed_secret(&secret)?],
+            )
+            .map_err(failed)?;
+        self.0
+            .execute(
+                "DELETE FROM open_session WHERE pseudo = ?1 AND rowid NOT IN (SELECT rowid FROM open_session WHERE pseudo = ?1 ORDER BY rowid DESC LIMIT ?2)",
+                params![pseudo, SESSIONS_PER_ACCOUNT],
+            )
+            .map_err(failed)?;
+        Ok(format!("{id}.{secret}"))
+    }
+
+    /// The account whose session this token opens, which this use keeps open; none for a token that is wrong, closed or left unused too long.
+    pub fn resume(&self, token: &str) -> Result<Option<String>, String> {
+        self.0
+            .execute("DELETE FROM open_session WHERE used < CAST(strftime('%s', 'now') AS INTEGER) - ?1", [SESSION_IDLE_SECONDS])
+            .map_err(failed)?;
+        let Some((id, secret)) = token.split_once('.') else { return Ok(None) };
+        let held: Option<(String, String)> = self
             .0
-            .query_row("SELECT session FROM account WHERE pseudo = ?1", [pseudo], |row| row.get(0))
+            .query_row("SELECT pseudo, secret FROM open_session WHERE id = ?1", [id], |row| Ok((row.get(0)?, row.get(1)?)))
             .optional()
             .map_err(failed)?;
-        Ok(held.flatten().is_some_and(|hash| matches(token, &hash)))
+        let Some((pseudo, hash)) = held else { return Ok(None) };
+        if !matches(secret, &hash) {
+            return Ok(None);
+        }
+        self.0.execute("UPDATE open_session SET used = CAST(strftime('%s', 'now') AS INTEGER) WHERE id = ?1", [id]).map_err(failed)?;
+        Ok(Some(pseudo))
+    }
+
+    /// Ends the session this token opens.
+    pub fn close_session(&self, token: &str) -> Result<(), String> {
+        if self.resume(token)?.is_some()
+            && let Some((id, _)) = token.split_once('.')
+        {
+            self.0.execute("DELETE FROM open_session WHERE id = ?1", [id]).map_err(failed)?;
+        }
+        Ok(())
     }
 
     /// The players the account has made, by name.
