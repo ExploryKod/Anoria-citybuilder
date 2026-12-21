@@ -1,6 +1,7 @@
 import Dexie from 'dexie';
 import db from '../../core/persistence/dexie/db.js';
 import { createCitizen, drawArrivingCitizen, planHousePopulation, inHouseOrder, withWorkplace } from './Citizen.js';
+import { drawCitizenFirstName } from '../population/CitizenNameCatalog.js';
 
 /**
  * The citizens of the game: the only way in or out of the `citizens` table.
@@ -76,6 +77,31 @@ export class DexieCitizenRegistry {
       drawArrivingCitizen({ houseId, hamletId, turn, random: this.random, newId: this.newId }));
     if (leaving.length > 0) await db.citizens.bulkDelete(leaving.map((citizen) => citizen.id));
     if (arriving.length > 0) await db.citizens.bulkAdd(arriving.map((citizen) => ({ ...citizen })));
+    this.#dropOnCommit(transaction, hamletId);
+  }
+
+  /**
+   * Houses whose residents were decided elsewhere (a day the server played): each house named is left with exactly these. A newcomer has no name
+   * yet and is given one; a resident already known keeps theirs. Must run inside the transaction that writes the house rows.
+   * @param {string} hamletId
+   * @param {Record<string, object[]>} residentsByHouse
+   * @returns {Promise<void>}
+   */
+  async replaceResidents(hamletId, residentsByHouse) {
+    const transaction = Dexie.currentTransaction;
+    if (!transaction) throw new Error('[citizens] residents must be written in the transaction of their houses');
+    const houses = Object.entries(residentsByHouse);
+    if (houses.length === 0) return;
+    for (const [houseId, residents] of houses) {
+      const known = new Map((await db.citizens.where('houseId').equals(houseId).toArray()).map((citizen) => [citizen.id, citizen]));
+      const staying = new Set(residents.map((resident) => resident.id));
+      await db.citizens.bulkDelete([...known.keys()].filter((id) => !staying.has(id)));
+      await db.citizens.bulkPut(residents.map((resident) => {
+        const before = known.get(resident.id);
+        const firstName = before ? before.firstName : drawCitizenFirstName(this.random);
+        return { ...createCitizen({ ...before, ...resident, firstName, houseId, hamletId }) };
+      }));
+    }
     this.#dropOnCommit(transaction, hamletId);
   }
 

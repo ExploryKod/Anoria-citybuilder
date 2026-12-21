@@ -3,7 +3,7 @@ import db from '../core/persistence/dexie/db.js';
 import sessionJournalStore from '../contexts/accounting/infrastructure/session/SessionJournalStore.js';
 import { sessionLedgerBuffer } from '../contexts/accounting/infrastructure/session/SessionLedgerBuffer.js';
 import { journalCodeOf } from '../shared/accounting-catalog/PcgJournalCatalog.js';
-import { drawCitizenFirstName } from '../shared/population/CitizenNameCatalog.js';
+import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
 import { requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
 import { getOrCreateAccountingContext } from './createAccountingContext.js';
 import { recordDeaths } from './gameplayMortalityState.js';
@@ -36,20 +36,6 @@ async function writeBuildings(day) {
     const next = { ...row, ...patch };
     if (patch.employees) next.employees = { ...row.employees, ...patch.employees };
     await db.houses.put(next);
-  }
-}
-
-async function writeCitizens(day, hamletId) {
-  for (const [houseId, residents] of Object.entries(day.citizens)) {
-    const known = new Map((await db.citizens.where('houseId').equals(houseId).toArray()).map((citizen) => [citizen.id, citizen]));
-    const staying = new Set(residents.map((resident) => resident.id));
-    await db.citizens.bulkDelete([...known.keys()].filter((id) => !staying.has(id)));
-    await db.citizens.bulkPut(residents.map((resident) => {
-      const before = known.get(resident.id);
-      // The server draws who arrives; the game names them.
-      const firstName = before ? before.firstName : drawCitizenFirstName(Math.random);
-      return { ...before, ...resident, firstName, houseId, hamletId };
-    }));
   }
 }
 
@@ -106,7 +92,8 @@ export async function applyServerDay(day) {
   const tables = [db.houses, db.citizens, db.journal, db.supplyTraceability, db.cityRelations, db.relationEvents, db.wageRates, db.gameSettings];
   await db.transaction('rw', tables, async () => {
     await writeBuildings(day);
-    await writeCitizens(day, hamletId);
+    // Through the registry: it keeps the residents in memory, and the game is sent back to the server from that memory.
+    await getOrCreateCitizenRegistry().replaceResidents(hamletId, day.citizens);
     for (const line of await withTaxDetail(day.lines)) {
       const row = line.legs ? { ...line, journal: journalCodeOf(line.type) } : line;
       written.push({ row, id: await db.journal.add(row) });
