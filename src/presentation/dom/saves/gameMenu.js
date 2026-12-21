@@ -11,7 +11,7 @@ import { isEditorMode } from '../../../shared/gameplay/gameMode.js';
 import db from '../../../core/persistence/dexie/db.js';
 import { takeSnapshot } from '../../../core/persistence/saves/gameSnapshot.js';
 import { exitConstructionMode } from '../tools/ConstructionMode.js';
-import { button, confirmButton, openDialog } from './dialog.js';
+import { button, confirmButton, element, lonelyButton, openDialog } from './dialog.js';
 import { openLogin } from './loginDialog.js';
 import { openSaves } from './savesDialog.js';
 
@@ -45,7 +45,7 @@ export async function openGameMenu({ leave }) {
     resume = !game.paused;
     game.pause();
 
-    const view = openDialog('Menu');
+    const view = openDialog('Tu nous quittes ?');
     let chosen = null;
     const choose = (action) => () => {
       chosen = action;
@@ -55,13 +55,18 @@ export async function openGameMenu({ leave }) {
     const save = button('Sauvegarder', choose('save'));
     const saveAndLeave = button('Sauvegarder et quitter', choose('saveAndLeave'));
     save.disabled = saveAndLeave.disabled = Boolean(refusal);
+    // A menu is a narrow column of choices, grouped by what they do: space tells the groups apart, not frames.
+    view.dialog.classList.add('saves-dialog--menu');
+    const group = (...buttons) => element('div', { className: 'saves-menu__group' }, ...buttons);
     view.body.append(
       serverIndicator(await serverState()),
-      button('Reprendre', view.close, 'saves-dialog__primary'),
-      button('Paramètres', choose('settings')),
-      save,
-      saveAndLeave,
-      confirmButton('Quitter sans sauvegarder', 'Confirmer : la partie sera perdue', choose('leave')));
+      element(
+        'div',
+        { className: 'saves-menu' },
+        group(button('Non, reprendre !', view.close, 'saves-dialog__primary'), button('Paramètres', choose('settings'))),
+        group(save, saveAndLeave),
+        group(confirmButton('Quitter sans sauvegarder', 'Confirmer : la partie sera perdue', choose('leave'))),
+      ));
     if (refusal) view.status(refusal);
     await view.closed;
 
@@ -82,7 +87,7 @@ export async function openGameMenu({ leave }) {
         if (!(error instanceof NotLoggedIn)) throw error;
         await openLogin();
       }
-      const saved = await openSaves({ capture });
+      const saved = await openSaves({ capture, leaveAfter: chosen === 'saveAndLeave' });
       if (saved && chosen === 'saveAndLeave') {
         resume = false;
         await leave();
@@ -90,9 +95,9 @@ export async function openGameMenu({ leave }) {
     }
   } catch (error) {
     console.error('[menu]', error);
-    const view = openDialog('Menu');
+    const view = openDialog('Erreur');
     view.status(error.message);
-    view.body.append(button('Fermer', view.close));
+    view.body.append(lonelyButton('Fermer', view.close));
     await view.closed;
   } finally {
     open = false;

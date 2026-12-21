@@ -9,6 +9,9 @@ export function element(tag, properties = {}, ...children) {
 
 export const button = (label, onClick, className = '') => element('button', { type: 'button', textContent: label, className, onclick: onClick });
 
+/** The foot of a dialog with one button (Fermer, Retour): as wide as its words, on the left, never the dialog's whole width. */
+export const lonelyButton = (label, onClick, className = '') => element('div', { className: 'saves-dialog__actions saves-dialog__actions--single' }, button(label, onClick, className));
+
 /** A button that asks to be hit twice: its first hit shows `confirmLabel`. Leaving it puts it back. */
 export function confirmButton(label, confirmLabel, onConfirm, { className = '', title = '' } = {}) {
   const node = button(label, () => {

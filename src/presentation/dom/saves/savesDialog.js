@@ -3,7 +3,7 @@
  * name, or over one already there.
  */
 import { accountLimits, createSave, deleteSave, inMegabytes, listSaves, overwriteSave, renameSave } from '../../../composition/savesApi.js';
-import { button, confirmButton, element, openDialog } from './dialog.js';
+import { button, confirmButton, element, lonelyButton, openDialog } from './dialog.js';
 
 const when = (updated) => new Date(updated).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -11,9 +11,10 @@ const when = (updated) => new Date(updated).toLocaleString('fr-FR', { dateStyle:
  * @param {object} params
  * @param {(save: { id: string, name: string }) => Promise<void>} [params.onLoad] load mode: opens the chosen game
  * @param {() => Promise<{ turn: number, data: object }>} [params.capture] save mode: the game to write
+ * @param {boolean} [params.leaveAfter] save mode: the player is leaving, so the window closes once the game is saved; otherwise it stays open
  * @returns {Promise<boolean>} closed: whether a game was saved
  */
-export async function openSaves({ onLoad, capture }) {
+export async function openSaves({ onLoad, capture, leaveAfter = false }) {
   const view = openDialog(capture ? 'Sauvegarder' : 'Charger une partie');
   const list = element('ul', { className: 'saves-list' });
   let saved = false;
@@ -51,6 +52,7 @@ export async function openSaves({ onLoad, capture }) {
   };
   let limits = null;
   let newSave = null;
+  let nameInput = null;
 
   const write = async (id, name) => {
     const { turn, data } = await capture();
@@ -60,7 +62,13 @@ export async function openSaves({ onLoad, capture }) {
     if (id) await overwriteSave(id, turn, data);
     else await createSave(name, turn, data);
     saved = true;
-    view.close();
+    // Saving to carry on playing: the player stays on this list, which shows the new save. Saving to leave: nothing more to do here.
+    if (leaveAfter) {
+      view.close();
+      return;
+    }
+    if (nameInput) nameInput.value = '';
+    await refresh();
   };
 
   const rename = (save, row) => {
@@ -83,9 +91,10 @@ export async function openSaves({ onLoad, capture }) {
       element('strong', { textContent: save.name }),
       element('small', { textContent: `Jour ${save.turn} · ${when(save.updated)} · ${inMegabytes(save.size)}` }));
     const act = capture
-      ? confirmButton('Écraser', 'Confirmer ?', () => void run(() => write(save.id)))
+      ? confirmButton('Écraser', 'Confirmer ?', () => void run(() => write(save.id), 'Partie sauvegardée.'))
       : button('Charger', () => void run(() => onLoad(save)), 'saves-dialog__primary');
-    const remove = confirmButton('🗑', 'Supprimer ?', () => void run(async () => {
+    // No label: the bin is an icon (saves.css), the words show only while it waits for the second hit.
+    const remove = confirmButton('', 'Supprimer ?', () => void run(async () => {
       await deleteSave(save.id);
       await refresh();
     }, 'Sauvegarde supprimée.'), { className: 'saves-list__delete', title: `Supprimer « ${save.name} »` });
@@ -109,12 +118,13 @@ export async function openSaves({ onLoad, capture }) {
     const form = element('form', { className: 'saves-new' }, input, element('button', { type: 'submit', textContent: 'Nouvelle sauvegarde', className: 'saves-dialog__primary' }));
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      void run(() => write(null, input.value));
+      void run(() => write(null, input.value), 'Partie sauvegardée.');
     });
     view.body.append(form);
     newSave = form;
+    nameInput = input;
   }
-  view.body.append(quota, list, gauge, room, button('Retour', view.close));
+  view.body.append(quota, list, gauge, room, lonelyButton('Retour', view.close));
   await run(refresh);
   await view.closed;
   return saved;

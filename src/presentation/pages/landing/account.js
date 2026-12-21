@@ -45,7 +45,7 @@ export async function bootAccount() {
 
   /** The server's block: on one line the switch (and what can be done about the server), on the next its light with what it says. */
   function draw(state, ...actions) {
-    const toggle = serverSwitch({ state, withLight: false, onToggle: (on) => void switchServer(on).then(() => show({ askLogin: true })) });
+    const toggle = serverSwitch({ state, withLight: false, onToggle: (on) => void switchServer(on).then(() => show()) });
     bar.replaceChildren(element('div', { className: 'site-home-bar__main' }, element('div', { className: 'site-home-bar__row' }, toggle, ...actions), serverIndicator(state)), serverHelpButton());
   }
 
@@ -64,7 +64,7 @@ export async function bootAccount() {
   function refuse(state, why) {
     loadButton.disabled = true;
     loadButton.title = why;
-    const again = state === SERVER_STATES.OFFLINE ? [link('Réessayer', () => void serverState({ again: true }).then(() => show({ askLogin: true })))] : [];
+    const again = state === SERVER_STATES.OFFLINE ? [link('Réessayer', () => void serverState({ again: true }).then(() => show()))] : [];
     account.replaceChildren();
     draw(state, ...again);
   }
@@ -95,5 +95,6 @@ export async function bootAccount() {
   loadButton.addEventListener('click', async () => {
     await openSaves({ onLoad: load });
   });
-  await show({ askLogin: true });
+  // The login opens only when the player asks for it ("Se connecter"), never by itself.
+  await show();
 }
