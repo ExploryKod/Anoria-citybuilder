@@ -68,9 +68,3 @@ document.querySelectorAll('[data-boot-mode]').forEach((el) => {
     }
   });
 });
-
-document.querySelectorAll('.site-btn--beta').forEach((btn) => {
-  btn.addEventListener('click', (e) => {
-    e.preventDefault();
-  });
-});

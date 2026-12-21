@@ -38,20 +38,34 @@ async function load(save) {
 export async function bootAccount() {
   const bar = document.getElementById('site-home-bar');
   const loadButton = document.getElementById('site-load-btn');
-  if (!bar || !loadButton) throw new Error('[landing] #site-home-bar or #site-load-btn is missing from index.html');
+  const account = document.getElementById('site-account');
+  if (!bar || !loadButton || !account) throw new Error('[landing] #site-home-bar, #site-load-btn or #site-account is missing from index.html');
 
   const link = (label, onClick) => button(label, onClick, 'site-home-bar__link');
 
-  /** The header: on one line the switch and the account, on the next the server's light with what it says. */
-  function draw(state, ...account) {
+  /** The server's block: on one line the switch (and what can be done about the server), on the next its light with what it says. */
+  function draw(state, ...actions) {
     const toggle = serverSwitch({ state, withLight: false, onToggle: (on) => void switchServer(on).then(() => show({ askLogin: true })) });
-    bar.replaceChildren(element('div', { className: 'site-home-bar__main' }, element('div', { className: 'site-home-bar__row' }, toggle, ...account), serverIndicator(state)), serverHelpButton());
+    bar.replaceChildren(element('div', { className: 'site-home-bar__main' }, element('div', { className: 'site-home-bar__row' }, toggle, ...actions), serverIndicator(state)), serverHelpButton());
+  }
+
+  const headerButton = (label, onClick) => button(label, onClick, 'site-topbar__action');
+
+  /** The header of an account logged in: its crest (the same for everyone, for now) and name, then the way out. */
+  function showPlayer(pseudo) {
+    const crest = element('img', { className: 'site-topbar__crest', src: '/icons/flag_trefle.png', alt: '', width: 32, height: 32 });
+    const who = element('div', { className: 'site-topbar__who' }, crest, element('strong', { className: 'site-topbar__pseudo', textContent: pseudo }));
+    account.replaceChildren(who, headerButton('Déconnexion', () => {
+      // A server that cannot be reached leaves the session open: the server's block then says why, as for any other call.
+      void logout().then(() => show(), async (error) => refuse(await serverState(), error.message));
+    }));
   }
 
   function refuse(state, why) {
     loadButton.disabled = true;
     loadButton.title = why;
     const again = state === SERVER_STATES.OFFLINE ? [link('Réessayer', () => void serverState({ again: true }).then(() => show({ askLogin: true })))] : [];
+    account.replaceChildren();
     draw(state, ...again);
   }
 
@@ -73,14 +87,9 @@ export async function bootAccount() {
     }
     loadButton.disabled = !pseudo;
     loadButton.title = pseudo ? '' : 'Connectez-vous pour charger une partie';
-    if (pseudo) {
-      draw(state, element('strong', { className: 'site-home-bar__pseudo', textContent: pseudo }), link('Déconnexion', () => {
-        // A server that cannot be reached leaves the session open: the header then says why, as for any other call.
-        void logout().then(() => show(), async (error) => refuse(await serverState(), error.message));
-      }));
-    } else {
-      draw(state, link('Se connecter', () => void show({ askLogin: true })));
-    }
+    draw(state);
+    if (pseudo) showPlayer(pseudo);
+    else account.replaceChildren(headerButton('Se connecter', () => void show({ askLogin: true })));
   }
 
   loadButton.addEventListener('click', async () => {
