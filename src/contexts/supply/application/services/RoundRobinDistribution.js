@@ -1,3 +1,5 @@
+import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
+
 /**
  * Splits `available` units between takers so nobody gets more than their cap
  * and nobody is served before the smaller needs are met: the small needs are
@@ -110,7 +112,8 @@ export async function distributeRoundRobin({
       misses = 0;
       source = takeCategory(source, category, 1);
       stock = addCategory(stock, category, 1);
-      funds -= price;
+      // To the centime: in binary floats 0.3 - 0.1 - 0.1 is under 0.1, and the last unit would be told as unpaid.
+      funds = roundToCentime(funds - price);
       handedOut[category] = (handedOut[category] ?? 0) + 1;
       transfers.push({ consumerId: taker.consumerId, category, amount: 1, ...(money ? { unitPrice: price } : {}) });
       units -= 1;

@@ -88,6 +88,7 @@ export function journalEntryTypeLabel(entry) {
     commercial_route: 'Commission Négociants',
     contribution: 'Contribution',
     loan_interest: 'Intérêts',
+    loan_arrears_interest_paid: 'Intérêts en retard',
     loan_repayment: 'Remboursement',
   };
 
@@ -96,30 +97,4 @@ export function journalEntryTypeLabel(entry) {
   if (traded) return traded;
 
   return typeLabels[entry.type] || entry.type;
-}
-
-/**
- * @param {object} params
- * @param {Array<object>} params.entries
- * @param {Array<object>} params.yearlySummary
- */
-export function buildJournalExportPayload({ entries, yearlySummary }) {
-  return {
-    exportDate: new Date().toISOString(),
-    // Every stored field, unchanged (year/month stamp, hamletId, businessKey, partnerId, buildingInstanceId…):
-    // the export is the audit trail, so it must not drop anything the journal holds.
-    entries: entries.map((entry) => ({ ...entry })),
-    yearlySummary: yearlySummary.map((year) => ({
-      year: year.year,
-      income: year.income.total,
-      expenses: year.expenses.total,
-      netFlow: year.netFlow,
-      monthCount: year.monthCount,
-    })),
-  };
-}
-
-/** @param {ReturnType<typeof buildJournalExportPayload>} payload */
-export function serializeJournalExportPayload(payload) {
-  return JSON.stringify(payload, null, 2);
 }

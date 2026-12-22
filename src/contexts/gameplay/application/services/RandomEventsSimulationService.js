@@ -5,7 +5,6 @@ import {
   isHouseBuildingType,
   shouldTriggerDisasterEvent,
 } from '../../domain/policies/RandomEventPolicy.js';
-import { BrowserDisasterNotificationAdapter } from '../../infrastructure/browser/BrowserDisasterNotificationAdapter.js';
 
 export class RandomEventsSimulationService {
   /**
@@ -14,29 +13,30 @@ export class RandomEventsSimulationService {
    * @param {() => number} deps.getEventProbabilityPercent
    * @param {() => number} deps.getDaysPerMonth
    * @param {() => Promise<Array>} deps.listAllBuildingRows
-   * @param {(params: { instanceId: string }) => Promise<unknown>} deps.syncRemovedBuilding
+   * @param {(params: { city: object, x: number, y: number, meshInstanceId: string }) => Promise<{ refused?: string }>} deps.bulldozeBuildingAtTile
+   *   takes the building down as the player's demolition does: its books closed first (a liquidation), its footprint cleared, its row removed
    * @param {(row: object) => string|null} deps.instanceIdFromHouseRow
    * @param {(amount: number, description: string) => Promise<unknown>} deps.recordExceptionalRepairExpense
    * @param {() => object|null} deps.getGameScene
    * @param {() => object|null} deps.getGameCity
    * @param {() => number} deps.getGameTime
    * @param {() => number} [deps.random]
-   * @param {BrowserDisasterNotificationAdapter} [deps.notificationAdapter]
+   * @param {{ show: (event: object, house: { x: number, y: number }) => void }} deps.notificationAdapter how the player is told
    */
   constructor(deps) {
     this.isEventsEnabled = deps.isEventsEnabled;
     this.getEventProbabilityPercent = deps.getEventProbabilityPercent;
     this.getDaysPerMonth = deps.getDaysPerMonth;
     this.listAllBuildingRows = deps.listAllBuildingRows;
-    this.syncRemovedBuilding = deps.syncRemovedBuilding;
+    this.bulldozeBuildingAtTile = deps.bulldozeBuildingAtTile;
     this.instanceIdFromHouseRow = deps.instanceIdFromHouseRow;
     this.recordExceptionalRepairExpense = deps.recordExceptionalRepairExpense;
     this.getGameScene = deps.getGameScene;
     this.getGameCity = deps.getGameCity;
     this.getGameTime = deps.getGameTime;
     this.random = deps.random ?? Math.random;
-    this.notificationAdapter =
-      deps.notificationAdapter ?? new BrowserDisasterNotificationAdapter();
+    if (!deps.notificationAdapter) throw new Error('[disasters] the simulation needs a notification adapter');
+    this.notificationAdapter = deps.notificationAdapter;
 
     this.lastEventTurn = -10;
     this.eventProbability = 0.05;
@@ -66,28 +66,6 @@ export class RandomEventsSimulationService {
     }
   }
 
-  async removeBuildingFromScene(house, city) {
-    try {
-      const { x, y } = house;
-      if (
-        typeof x !== 'number' ||
-        typeof y !== 'number' ||
-        !city.tiles ||
-        !city.tiles[x] ||
-        !city.tiles[x][y]
-      ) {
-        console.warn('[RandomEventsSimulationService] Invalid coordinates:', { x, y });
-        return false;
-      }
-
-      city.tiles[x][y].buildingId = undefined;
-      return true;
-    } catch (error) {
-      console.error('[RandomEventsSimulationService] Error removing building from scene:', error);
-      return false;
-    }
-  }
-
   async triggerEvent(event, city) {
     try {
       const houseToDestroy = await this.findRandomHouse();
@@ -95,17 +73,17 @@ export class RandomEventsSimulationService {
         return false;
       }
 
+      // The house goes down as the player's demolition takes a building down (a liquidation): its books are closed first, so the deals, the lots and the accounts that name it
+      // do not outlive it. A house the catalog says cannot be demolished is not destroyed, and the event does not happen.
+      const houseId = this.instanceIdFromHouseRow(houseToDestroy);
+      if (!houseId) throw new Error('the house drawn has no instance id');
+      const outcome = await this.bulldozeBuildingAtTile({ city, x: houseToDestroy.x, y: houseToDestroy.y, meshInstanceId: houseId });
+      if (outcome.refused) return false;
+
       await this.recordExceptionalRepairExpense(
         event.cost,
         `${event.name}: ${event.description} - Maison détruite et réparations`
       );
-
-      const houseId = this.instanceIdFromHouseRow(houseToDestroy);
-      if (houseId) {
-        await this.syncRemovedBuilding({ instanceId: houseId });
-      }
-
-      await this.removeBuildingFromScene(houseToDestroy, city);
 
       const scene = this.getGameScene();
       const gameCity = this.getGameCity();

@@ -15,7 +15,6 @@ import {
 import { initializeTreasury, resetAccountingContextForTests } from '../../../src/composition/accountingOps.js';
 import { resetSessionLedgerBufferForTests } from '../../../src/composition/accountingSessionJournal.js';
 import { makeHouseRecord } from '../../fixtures/buildingRecord.js';
-import { DEFAULT_INITIAL_FUNDS } from '../../../src/contexts/accounting/domain/catalogs/TreasuryCatalog.js';
 import { getTreasurySnapshot } from '../../../src/composition/accountingOps.js';
 import { recordConstructionExpense, recordConstructionRefund } from '../../../src/composition/budgetOps.js';
 
@@ -27,7 +26,9 @@ async function clearTables() {
   await db.journal.clear();
 }
 
-async function seedBudget(funds = null) {
+const STARTING_FUNDS = 150;
+
+async function seedBudget(funds = STARTING_FUNDS) {
   resetSessionLedgerBufferForTests();
   resetAccountingContextForTests();
   await initializeTreasury(funds);
@@ -70,8 +71,8 @@ describe('Construction — placement with payment (step 2)', () => {
     expect(row?.type).toBe('Farm-Wheat');
 
     const budget = (await getTreasurySnapshot());
-    // Real configured default initial funds (TreasuryCatalog) minus construction price
-    expect(budget.funds).toBe(DEFAULT_INITIAL_FUNDS - 50);
+    // Starting funds minus the construction price
+    expect(budget.funds).toBe(STARTING_FUNDS - 50);
   });
 
   test('placeBuildingWithPayment rejects duplicate instanceId', async () => {
@@ -176,6 +177,6 @@ describe('Construction — placement with payment (step 2)', () => {
 
     const budget = (await getTreasurySnapshot());
     // Debit + refund cancel out — funds must return to the real configured default.
-    expect(budget.funds).toBe(DEFAULT_INITIAL_FUNDS);
+    expect(budget.funds).toBe(STARTING_FUNDS);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, test, expect } from '@jest/globals';
 import { asksPublicAid, formatProblemsModel, PUBLIC_AID_REQUEST_EMOJI } from '../../../../src/presentation/dom/info/presenters/formats/problemsInfoFormat.js';
 
-const hubRow = (extra = {}) => ({ type: 'Windmill-001', kind: 'windmill', solidity: 100, roads: 1, ...extra });
+const hubRow = (extra = {}) => ({ type: 'Windmill-001', kind: 'windmill', solidity: 100, roads: 1, employees: { worker_need: 2, worker: 2 }, ...extra });
 const vmOf = (buildingRow) => ({ buildingRow, buildingType: buildingRow.type });
 
 describe('the Problèmes tab: what stands in the way of a building, grouped, each line with its emoji', () => {

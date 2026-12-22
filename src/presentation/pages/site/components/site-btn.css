@@ -1,7 +1,7 @@
 /**
  * Composant BEM : site-btn
  * Bloc — site-btn
- * Modificateurs — --primary, --inline, --beta, --disabled
+ * Modificateurs — --primary, --inline, --disabled
  */
 
 .site-btn {
@@ -68,18 +68,6 @@
   background: var(--site-btn-bg-disabled);
   border-color: var(--site-btn-border-disabled);
   color: var(--site-btn-text-disabled);
-}
-
-/* Modificateur : libellé bêta */
-.site-btn--beta::after {
-  content: ' (bêta)';
-  font-size: 0.75em;
-  font-weight: 500;
-  color: var(--site-text-muted);
-}
-
-.site-btn--beta:is(:disabled, .site-btn--disabled)::after {
-  color: inherit;
 }
 
 /* Modificateur : outil dev (éditeur) */

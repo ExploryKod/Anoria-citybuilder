@@ -28,7 +28,6 @@ import { householdPublicPayOf } from '../../domain/policies/HouseholdPublicPayPo
 import { INVALIDITY_PENSION_RATE, SICKNESS_INDEMNITY_RATE, SICKNESS_WAITING_SHARE, assertSicknessCover } from '../../../../shared/accounting-catalog/SicknessCoverCatalog.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 import { payslipLegs, planWithholding } from '../../domain/policies/WithholdingPolicy.js';
-import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { buildingNameOf, companiesOf } from '../../../../shared/building-catalog/buildingCompanies.js';
 import { INSURANCE_INDEMNITY_RATE, INSURANCE_SERVICE, INSURANCE_VOLUNTARY_BUFFER_MONTHS, INSURANCE_WAITING_MONTHS } from '../../../../shared/accounting-catalog/InsuranceCatalog.js';
@@ -37,11 +36,12 @@ import { STATE_ARREARS_KINDS, stateArrearsTypesOf } from '../../../../shared/acc
 import { INSOLVENCY_GRACE_MONTHS } from '../../domain/catalogs/PayableCatalog.js';
 import { claimsPaidOf, companyToJoin, membershipOf, premiumsPaidOf } from '../../domain/policies/InsurancePolicy.js';
 import { getResourceCategoryPresentation } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
+import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
+import { rateOfCentimes, scaleEuros, sumScaledEuros } from '../../../../shared/money/fixedPoint.js';
 
 /** What a company owes the city when it cannot pay: the receivable the city books on its own account (an opération diverse), by kind of debt. */
 const CITY_RECEIVABLES = Object.freeze({ corporate_tax: 'od_receivable_corporate_tax', contribution: 'od_receivable_contribution' });
 
-const centimes = (amount) => Math.round(amount * 100) / 100;
 /** @param {number} euros @returns {number} whole centimes */
 const toCentimes = (euros) => Math.round(euros * 100);
 
@@ -123,7 +123,7 @@ export class SettleProducerCharges {
   async #settle({ time, deliveredTime }) {
     const timeInfo = this.deps.getTimeInfo(deliveredTime);
     const settledAt = this.deps.getTimeInfo(time);
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const listed = await this.deps.listBuildings();
     // A building that no longer stands (the player demolished it, a disaster took it) has no account left to book on: what it sold, bought or served during
     // the month is not settled — the goods it traded with another company are written on neither side, the services it supplied or received are not billed,
@@ -261,7 +261,7 @@ export class SettleProducerCharges {
     for (const [houseId, base] of invalidBaseByHouse) missedByHouse.set(houseId, (missedByHouse.get(houseId) ?? 0) + base);
     if ((someoneIsAway || invalidBaseByHouse.size > 0) && assertSicknessCover(publicPay.sicknessCover) === 'secu') {
       for (const houseId of new Set([...missedSick.keys(), ...invalidBaseByHouse.keys()])) {
-        const allowance = centimes((missedSick.get(houseId) ?? 0) * SICKNESS_INDEMNITY_RATE * (1 - SICKNESS_WAITING_SHARE) + (invalidBaseByHouse.get(houseId) ?? 0) * INVALIDITY_PENSION_RATE);
+        const allowance = sumScaledEuros([missedSick.get(houseId) ?? 0, SICKNESS_INDEMNITY_RATE, 1 - SICKNESS_WAITING_SHARE], [invalidBaseByHouse.get(houseId) ?? 0, INVALIDITY_PENSION_RATE]);
         if (allowance > 0) sicknessByHouse.set(houseId, allowance);
       }
     }
@@ -606,7 +606,7 @@ export class SettleProducerCharges {
       const claimsByCompany = new Map();
       for (const [houseId, missed] of missedByHouse) {
         const membership = membershipOf(paidByHouse.get(houseId), monthKey, INSURANCE_WAITING_MONTHS, standing);
-        const amount = centimes(missed * INSURANCE_INDEMNITY_RATE);
+        const amount = scaleEuros(missed, INSURANCE_INDEMNITY_RATE);
         if (!membership.covered || amount <= 0) continue;
         claimsByCompany.set(membership.companyId, [...(claimsByCompany.get(membership.companyId) ?? []), { houseId, amount }]);
       }
@@ -648,12 +648,13 @@ export class SettleProducerCharges {
       const current = membershipOf(paidByHouse.get(household.id), monthKey, 0, standing).companyId;
       const companyId = current ?? companyToJoin(companies.map((company) => ({ id: company.id, reserve: reserves.get(company.id), members: members.get(company.id) })));
       const company = companies.find((candidate) => candidate.id === companyId);
-      const premium = centimes((net / 100) * rateOf(company));
+      const premium = rateOfCentimes(net, rateOf(company)) / 100;
       // A household that cannot pay pays nothing: no premium line for the month is the lapse (the journal is the only memory of it).
       const cash = await this.deps.fundsOf(household.id);
       if (premium <= 0 || cash < premium) continue;
       // Insurance is the household's choice unless the law makes it compulsory: it keeps a month of its net wages in cash beyond the premium, or it goes without.
-      if (!law.inForce && cash - premium < (net / 100) * INSURANCE_VOLUNTARY_BUFFER_MONTHS) continue;
+      // In centimes: a subtraction of euros is not exact, and a household holding exactly its buffer must be insured.
+      if (!law.inForce && toCentimes(cash - premium) < net * INSURANCE_VOLUNTARY_BUFFER_MONTHS) continue;
       if (!current) members.set(companyId, members.get(companyId) + 1);
       for (const line of serviceSaleLines({ sellerId: companyId, buyerId: household.id, service: INSURANCE_SERVICE, ttc: premium, ht: premium, vat: 0 })) {
         await this.#record(line, {
@@ -703,7 +704,7 @@ export class SettleProducerCharges {
       }
       // What a house has to spend is its wages less the employee's social contribution, with the benefit, less the income tax on that total.
       for (const [houseId, wages] of wagesReceivedByHouse) {
-        const withheld = centimes(wages * employeeRate);
+        const withheld = scaleEuros(wages, employeeRate);
         grossByHouse.set(houseId, centimes((grossByHouse.get(houseId) ?? 0) + wages - withheld));
       }
       // The house's budget is its month's wages and benefit, from every workplace, after the income tax on that total:
@@ -974,5 +975,5 @@ function stateFirst(lines) {
 
 /** @param {Array<{ amountHT: number }>} pairs @param {(pair: object) => boolean} predicate */
 function sumWhere(pairs, predicate) {
-  return Math.round(pairs.filter(predicate).reduce((sum, pair) => sum + pair.amountHT, 0) * 100) / 100;
+  return centimes(pairs.filter(predicate).reduce((sum, pair) => sum + pair.amountHT, 0));
 }

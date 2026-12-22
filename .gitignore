@@ -2,6 +2,10 @@
 docs/ledgers/*
 !docs/ledgers/.gitkeep
 
+# Generated for the Rust parity (docs/perf.language.plan.md): the catalogs (`pnpm catalog:export`) and the bench reference
+/catalogs/
+/tests/parity/reference/
+
 # Logs
 logs
 *.log
@@ -90,3 +94,6 @@ assets-src/
 /.mcp.json
 /.ripgreprc
 /.vscode
+
+# The Rust server's saves
+/saves/

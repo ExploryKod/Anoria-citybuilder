@@ -22,6 +22,7 @@ import { initHudPopRailTabs } from '../shell/hudPopRailTabs.js';
 import { initHudPopRailCollapse } from '../shell/hudPopRailCollapse.js';
 import { initHudFoldGroup } from '../shell/hudFoldGroup.js';
 import { initHudTopRight } from '../shell/hudTopRight.js';
+import { initHelpMenu } from '../shell/helpMenu.js';
 import { initHudPopRailScope } from '../shell/hudPopRailScope.js';
 import { adoptHudFabDockChildren } from '../shell/hudFabDock.js';
 import { initCheatCodePrompt } from '../shell/CheatCodePrompt.js';
@@ -102,6 +103,7 @@ export async function initAppBoot() {
   initHudPopRailTabs();
   initHudPopRailCollapse();
   initHudTopRight();
+  initHelpMenu();
   initHudFoldGroup({
     rootSelector: '.hud-side-actions',
     toggleId: 'hud-side-actions-toggle',
@@ -109,7 +111,7 @@ export async function initAppBoot() {
     foldedLabel: 'Ouvrir les outils',
     unfoldedLabel: 'Réduire les outils',
     foldedOnTouch: true,
-    openerIds: ['map-filters-btn'],
+    openerIds: ['map-filters-btn', 'help-menu-btn'],
   });
   initHudFoldGroup({
     rootSelector: '.legend-btns-container--mobile',

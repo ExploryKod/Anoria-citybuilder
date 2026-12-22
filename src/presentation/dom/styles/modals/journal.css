@@ -23,6 +23,8 @@
     box-shadow: 0 20px 40px rgba(0,0,0,0.3);
     width: 90%;
     max-width: 1000px;
+    /* Its own size: the same box while it loads and from one view to the next, the content scrolls inside. */
+    min-height: 85vh;
     max-height: 85vh;
     overflow: hidden;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -328,17 +330,6 @@
     outline-offset: 2px;
 }
 
-.journal-hamlet-filter {
-    min-height: 40px;
-    padding: 0 12px;
-    border: 1px solid #dee2e6;
-    border-radius: 999px;
-    background: #fff;
-    color: var(--primary);
-    font: inherit;
-    font-size: 14px;
-}
-
 .journal-actions {
     display: flex;
     align-items: center;
@@ -490,7 +481,7 @@
 }
 
 .journal-entry-info {
-    cursor: help;
+    cursor: pointer;
     margin-right: 6px;
 }
 
@@ -657,9 +648,8 @@
 }
 
 /* Info pseudo-movements — no treasury (prefix info_) */
-.journal-entry-type.info_loan_interest,
+.journal-entry-type.od_loan_interest_due,
 .journal-entry-type.info_loan_repayment,
-.journal-entry-type.loan_default_interest,
 .journal-entry-type.loan_default_repayment {
     background: #fff3e0;
     color: #e65100;
@@ -667,9 +657,8 @@
     border: 1px dashed #ffb74d;
 }
 
-.journal-entry-type.info_loan_interest .journal-entry-amount,
+.journal-entry-type.od_loan_interest_due .journal-entry-amount,
 .journal-entry-type.info_loan_repayment .journal-entry-amount,
-.journal-entry-type.loan_default_interest .journal-entry-amount,
 .journal-entry-type.loan_default_repayment .journal-entry-amount {
     opacity: 0.85;
     font-style: italic;
@@ -1080,13 +1069,12 @@
     margin-left: 0.2rem;
     font-size: 0.75rem;
     opacity: 0.75;
-    cursor: help;
     font-style: normal;
     line-height: 1;
 }
 
 .journal-summary-item[title] {
-    cursor: help;
+    cursor: pointer;
 }
 
 /* Entrées du mois */
@@ -1157,14 +1145,9 @@
         display: block;
         flex: 1 1 auto;
         width: 100%;
+        max-width: none;
         min-width: 0;
         min-height: 44px;
-        padding: 0 12px;
-        border: 1px solid #dee2e6;
-        border-radius: 8px;
-        background: white;
-        color: var(--primary);
-        font-size: 14px;
     }
 
     .journal-wrapper {

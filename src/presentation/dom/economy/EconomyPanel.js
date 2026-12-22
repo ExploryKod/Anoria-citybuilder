@@ -42,12 +42,15 @@ function productionHtml(economy) {
       { cells: ['PIB en parité de pouvoir d\'achat', euros(economy.gdpPpp), euros(perInhabitant.gdpPpp)], help: { id: 'economy.gdpPpp' }, hint: economy.parity === null ? 'pas encore de marché pour comparer les prix' : `prix du panier de référence ÷ prix ici = ${economy.parity.toLocaleString('fr-FR')}` },
       { cells: ['PNB', euros(economy.gni), euros(perInhabitant.gni)], help: { id: 'economy.gni', reading: { figures: { interest: economy.externalInterest } } }, hint: `PIB moins ${euros(economy.externalInterest)} d'intérêts versés hors du jeu` },
     ],
+    // A "…" in the per-inhabitant column has one cause: nobody lives here yet.
+    note: economy.population > 0 ? '' : 'Le montant par habitant attend les premiers habitants : il est « … » tant que personne ne vit dans la ville.',
   })}
   ${tableHtml({
     caption: 'D\'où vient le PIB',
     help: { id: 'economy.gdpOrigin' },
     // Said up front, not only behind the "?": a negative value added makes the whole product unrepresentative (the companies, still founding themselves, spend more than they sell).
     warning: economy.valueAdded < 0 ? 'Les entreprises ont acheté plus qu\'elles n\'ont vendu sur la période : ce PIB ne reflète pas une économie qui tourne. Souvent, des entreprises viennent d\'être fondées, ou ne produisent pas faute d\'ouvriers (voir l\'onglet Emploi).' : '',
+    note: parts > 0 ? '' : 'Les parts attendent un produit positif : les entreprises n\'ont pas encore créé de valeur, et les salaires de la ville ne sont pas encore versés.',
     heads: ['Composante', 'Montant', 'Part'],
     rows: [
       {
@@ -63,20 +66,21 @@ function productionHtml(economy) {
   })}`;
 }
 
-/** @param {object} economy a ready `describeEconomy` @param {{ ceiling: number, headroom: number }} borrowing the ceiling the lenders put on the city's debt @returns {string} the Dettes tab */
+/** @param {object} economy a ready `describeEconomy` @param {{ grade: string }} borrowing the city's credit rating @returns {string} the Dettes tab */
 function debtsHtml(economy, borrowing) {
   const { publicDebt: debt, privateDebt, ratios } = economy;
   const ofGdp = (amount) => (economy.gdp > 0 ? percent(Math.round((amount / economy.gdp) * 1000) / 10) : WAIT);
   const ofLoans = (amount) => (debt.loans > 0 ? percent(Math.round((amount / debt.loans) * 1000) / 10) : WAIT);
-  const { ceiling, headroom } = borrowing;
   return html`${tableHtml({
-    caption: 'Dette publique',
-    help: { id: 'economy.debt', reading: { state: headroom > 0 ? 'room' : 'ceiling', figures: { gross: debt.gross, ceiling, headroom } } },
+    caption: `Dette publique · note ${borrowing.grade}`,
+    help: { id: 'economy.debt', reading: { figures: { gross: debt.gross } } },
     heads: ['Poste', 'Montant', 'Du PIB'],
+    note: economy.gdp > 0 ? '' : 'La part du PIB est « … » : le PIB n\'est pas positif, on ne peut rapporter une dette à un produit nul ou négatif.',
     rows: [
       { cells: ['Prêts', euros(debt.loans), ofGdp(debt.loans)] },
       { cells: ['Découvert de la ville', euros(debt.overdraft), ofGdp(debt.overdraft)] },
       { cells: ['Dettes fournisseurs', euros(debt.suppliers), ofGdp(debt.suppliers)] },
+      { cells: ['Intérêts de prêts impayés', euros(debt.unpaidInterest), ofGdp(debt.unpaidInterest)] },
       { cells: ['Dette brute', euros(debt.gross), percent(ratios.grossDebtOfGdp)], strong: true },
       { cells: ['Trésorerie', euros(debt.cash), ofGdp(debt.cash)], hint: 'l\'argent en caisse, déduit de la dette' },
       { cells: ['Créances', euros(debt.receivables), ofGdp(debt.receivables)], hint: 'ce qu\'on doit à la ville, déduit de la dette' },
@@ -93,8 +97,8 @@ function debtsHtml(economy, borrowing) {
     rows: [
       { cells: ['Banques du jeu', euros(debt.domesticLoans), ofLoans(debt.domesticLoans)], hint: 'créanciers domestiques : les intérêts restent dans l\'économie' },
       { cells: ['Hors du jeu', euros(debt.loans - debt.domesticLoans), ofLoans(debt.loans - debt.domesticLoans)], hint: 'les intérêts quittent l\'économie' },
-      { cells: ['Épargne des ménages', euros(economy.householdSavings), WAIT], hint: ratios.savingsCoverOfPublicDebt === null ? '' : `couvre ${percent(ratios.savingsCoverOfPublicDebt)} de la dette brute` },
-      { cells: ['Trésorerie des entreprises', euros(economy.companyCash), WAIT], hint: ratios.companyCashCoverOfPublicDebt === null ? 'celle des entreprises qui ont de l\'argent' : `couvre ${percent(ratios.companyCashCoverOfPublicDebt)} de la dette brute` },
+      { cells: ['Épargne des ménages', euros(economy.householdSavings), '—'], hint: ratios.savingsCoverOfPublicDebt === null ? '' : `couvre ${percent(ratios.savingsCoverOfPublicDebt)} de la dette brute` },
+      { cells: ['Trésorerie des entreprises', euros(economy.companyCash), '—'], hint: ratios.companyCashCoverOfPublicDebt === null ? 'celle des entreprises qui ont de l\'argent' : `couvre ${percent(ratios.companyCashCoverOfPublicDebt)} de la dette brute` },
     ],
   })}
   ${tableHtml({
@@ -157,6 +161,20 @@ const TABS = Object.freeze([
   Object.freeze({ id: 'development', label: 'Développement', render: developmentHtml }),
 ]);
 
+/**
+ * What the tabs say while the economy is not measured yet: why there is no figure, how far the count is, and what to do meanwhile. Never a bare "…".
+ * @param {{ months: number, minimumMonths: number }} economy a `describeEconomy` that is not ready
+ * @returns {import('../shell/safeHtml.js').SafeHtml}
+ */
+function notMeasuredHtml(economy) {
+  if (typeof economy.minimumMonths !== 'number') throw new Error('[economy] the economy that is not measured must say its minimum months (minimumMonths)');
+  const left = Math.max(economy.minimumMonths - economy.months, 0);
+  return html`<div class="supply-balance-caveat">
+    <p><strong>Pas encore de chiffres.</strong> Le PIB, les dettes rapportées au PIB et l'IDH se calculent sur les comptes de plusieurs mois : au début, les entreprises viennent d'être fondées, dépensent plus qu'elles n'ont vendu, et un chiffre calculé maintenant ne dirait rien de l'économie.</p>
+    <p>Comptes déjà clos : ${economy.months} mois sur ${economy.minimumMonths} nécessaires${left > 0 ? ` (encore ${left} mois)` : ''}. En attendant, faites travailler vos entreprises : logez des habitants, pourvoyez les emplois, ouvrez un marché.</p>
+  </div>`;
+}
+
 /** Renders the economy of the hamlet into its tabs. */
 export async function renderEconomy() {
   const container = document.getElementById('economy-container');
@@ -172,7 +190,7 @@ export async function renderEconomy() {
     const content = document.getElementById(`economy-${tab.id}-tab`);
     const markup = economy.ready
       ? html`<p class="supply-balance-caveat">Chiffres annuels sur ${basis}, les dettes à l'instant. ${economy.population.toLocaleString('fr-FR')} habitants.</p>${tab.render(economy, borrowing)}`
-      : html`<p class="supply-balance-loading">${WAIT}</p>`;
+      : notMeasuredHtml(economy);
     content.innerHTML = html`${markup}`;
     bindStaticHelps(content);
   }

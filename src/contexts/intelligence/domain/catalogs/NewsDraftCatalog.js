@@ -13,6 +13,7 @@ import { getBuildingDefinition } from '../../../../shared/building-catalog/build
 import { SOCIAL_CATEGORY, OWNER_SKILL, TAX_COLLECTION_SKILLS } from '../../../../shared/population/socialCategoryCatalog.js';
 import { getSkillDisplay } from '../../../../shared/population/skillCatalog.js';
 import { DIPLOMATIC_GESTURES, TRADE_FLOW_WORDING } from '../../../../shared/trade-catalog/TradeCatalog.js';
+import { ratingReasonsOf, RATING_UNMOVED } from '../../../../shared/accounting-catalog/ratingWording.js';
 
 /**
  * @typedef {object} CityNewsSignals
@@ -229,12 +230,11 @@ const MILESTONE_DRAFTS = {
     return {
       sourceId: 'city',
       categoryId: 'announcement',
-      title: 'Le Trésor est vide',
+      title: `Trésor vide : ${total.toLocaleString('fr-FR')} € impayés`,
       body: [
-        `Ce mois-ci, l'État n'a pas pu payer **${total.toLocaleString('fr-FR')} €** de ce qu'il devait : les ménages et les entreprises concernés n'ont pas reçu leur dû.`,
-        carried.length > 0 ? `## Reste dû\nRéglé dès que le Trésor le permet, les ménages d'abord.\n${listOf(carried)}` : null,
-        lost.length > 0 ? `## Perdu, jamais rattrapé\n${listOf(lost)}` : null,
-        '## Que faire ?\nL\'État ne dépense pas plus que son Trésor ne contient. Il faut le remplir :\n- **lever des impôts**\n- **vendre à l\'étranger**\n- **emprunter à la banque**',
+        carried.length > 0 ? `## Payé plus tard\n${listOf(carried)}` : null,
+        lost.length > 0 ? `## Perdu\n${listOf(lost)}` : null,
+        '**À faire :** impôts, exportations ou emprunt.',
       ].filter(Boolean).join('\n\n'),
       teaser: 'Les caisses de l\'État sonnent creux…',
       reliability: 'trusted',
@@ -311,6 +311,23 @@ const MILESTONE_DRAFTS = {
         `## Que faire ?\nAttendez **${cooldownMonths} mois**, puis envoyez une **mission de renouement** (**${cost.toLocaleString('fr-FR')} €**) depuis la fiche de la ville, dans la section Commerce du panneau d'administration.`,
       ].join('\n\n'),
       teaser: `${cityName} tourne le dos…`,
+      reliability: 'trusted',
+      revelation: 'free',
+    };
+  },
+  // The city's credit rating, with what moved it (SovereignRatingPolicy.js): the price and the length of what it can borrow.
+  'credit-rating': ({ grade, criteria }) => {
+    if (!grade || !criteria) throw new Error('[news] the credit rating needs its grade and its criteria');
+    const reasons = ratingReasonsOf({ criteria }).map(({ text, up }) => `- ${up ? '✅' : '⚠️'} ${text}`);
+    return {
+      sourceId: 'city',
+      categoryId: 'announcement',
+      title: `Note de la ville : ${grade}`,
+      body: [
+        grade === 'D' ? 'La ville est en **défaut** : **plus personne ne lui prête**.' : `La ville est notée **${grade}** : la note fixe le **taux** et la **durée** de ses prêts.`,
+        reasons.length ? `## Ce qui la fait\n${reasons.join('\n')}` : RATING_UNMOVED,
+      ].join('\n\n'),
+      teaser: 'Les prêteurs ont fait leurs comptes…',
       reliability: 'trusted',
       revelation: 'free',
     };

@@ -51,17 +51,32 @@ const LINES = Object.freeze({
   // The gifts the city makes to a partner city to mend a relation (DIPLOMATIC_GESTURES).
   diplomaticGifts: { out: ['6568'] },
   imports: { out: ['607'] },
-  loanInterest: { out: ['66111'] },
+  loanInterest: { out: ['66111', '1688'] },
   loanRepayment: { out: ['1641'] },
   // What the State pays later of what it could not pay when it fell due (StateArrearsCatalog.js): the arrears are an expense of the month they were booked in, paid in cash now.
   stateArrearsPaid: { out: ['401'] },
 });
 
-const INCOME_LINES = ['initialFunds', 'incomeTax', 'payrollTax', 'vat', 'corporateTaxRevenue', 'exports', 'customsImport', 'socialContributions', 'centralBankProfit', 'bankPremiums', 'benefactorGifts', 'loanCapital'];
-const EXPENSE_LINES = [
+export const INCOME_LINES = ['initialFunds', 'incomeTax', 'payrollTax', 'vat', 'corporateTaxRevenue', 'exports', 'customsImport', 'socialContributions', 'centralBankProfit', 'bankPremiums', 'benefactorGifts', 'loanCapital'];
+export const EXPENSE_LINES = [
   'construction', 'maintenance', 'salary', 'unemploymentBenefit', 'sicknessBenefit', 'serviceSubsidy', 'companySubsidy', 'housingSubsidy', 'repairs', 'commercialRoutes',
   'contributions', 'diplomaticGifts', 'imports', 'loanInterest', 'loanRepayment', 'stateArrearsPaid',
 ];
+
+/**
+ * What moved on each line of the ledger.
+ * @param {Map<string, { in: number, out: number }>} flows what moved the city's cash, by account, in centimes (LegsFold.cashFlowsOf)
+ * @returns {Record<string, number>} by line (INCOME_LINES and EXPENSE_LINES), in centimes
+ */
+export function cityLedgerLineCentimes(flows) {
+  const mapped = new Set(Object.values(LINES).flatMap((line) => [...(line.in ?? []), ...(line.out ?? []), ...(line.takeOff ?? [])]));
+  for (const account of flows.keys()) {
+    if (!mapped.has(account)) throw new Error(`[city-ledger] the city's cash moved against the account ${account}, which no line of its ledger takes`);
+  }
+  const sum = (accounts, side) => (accounts ?? []).reduce((total, account) => total + (flows.get(account)?.[side] ?? 0), 0);
+  // A refund is money that came in against an account the line paid out (a construction refunded) or money that went out against one the line took in (a tax refunded).
+  return Object.fromEntries(Object.entries(LINES).map(([line, rule]) => [line, sum(rule.in, 'in') + sum(rule.out, 'out') - (rule.in ? sum(rule.takeOff, 'out') : sum(rule.takeOff, 'in'))]));
+}
 
 /**
  * @param {number} year the fiscal year
@@ -72,16 +87,8 @@ const EXPENSE_LINES = [
  * @returns {import('../value-objects/CityLedgerYearLines.js').CityLedgerYearLines}
  */
 export function cityLedgerYearLinesFromCashFlows(year, flows, { balanceForYear, previousNetFlow }) {
-  const mapped = new Set(Object.values(LINES).flatMap((line) => [...(line.in ?? []), ...(line.out ?? []), ...(line.takeOff ?? [])]));
-  for (const account of flows.keys()) {
-    if (!mapped.has(account)) throw new Error(`[city-ledger] the city's cash moved against the account ${account}, which no line of its ledger takes`);
-  }
-  const centimes = (line) => {
-    const rule = LINES[line];
-    const sum = (accounts, side) => (accounts ?? []).reduce((total, account) => total + (flows.get(account)?.[side] ?? 0), 0);
-    // A refund is money that came in against an account the line paid out (a construction refunded) or money that went out against one the line took in (a tax refunded).
-    return sum(rule.in, 'in') + sum(rule.out, 'out') - (rule.in ? sum(rule.takeOff, 'out') : sum(rule.takeOff, 'in'));
-  };
+  const byLine = cityLedgerLineCentimes(flows);
+  const centimes = (line) => byLine[line];
   const euros = (line) => Math.round(centimes(line) / 100);
   const carryForwardIncome = previousNetFlow >= 0 ? previousNetFlow : 0;
   const carryForwardExpense = previousNetFlow < 0 ? -previousNetFlow : 0;

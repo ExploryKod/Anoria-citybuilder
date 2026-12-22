@@ -21,7 +21,6 @@ export {
   recordLoanInterest,
   recordLoanRepayment,
   cleanupOldJournalYears,
-  readInitialFundsFromImportMeta,
   getCommercialRouteFee,
 } from './accountingOps.js';
 

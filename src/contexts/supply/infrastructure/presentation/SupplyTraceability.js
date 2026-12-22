@@ -34,6 +34,36 @@ export class SupplyTraceability {
   }
 
   /**
+   * What the last `chain_state` / `population_state` row of each building says, and for which month: `${kind}|${buildingId}|${category}` → `{ month, value }`.
+   * The readers (SupplyTraceabilityPresenter, SupplyTraceabilityPanel) keep, for a month, the LAST row of each building: a row that repeats the one before
+   * it in the same month changes nothing they show, so it is not written (it was one row per building per day, ~3 000 rows a month for a 100-building town).
+   */
+  #lastState = new Map();
+  #lastStateTurn = -Infinity;
+
+  /**
+   * Whether this state is worth a row: the first of its month for that building, or a value that differs from the last one written.
+   * A turn that goes back (a new game in the same session) starts the memory again: the rows it remembers are gone.
+   * @param {number} turn
+   * @param {string} kind
+   * @param {string} buildingId
+   * @param {string} category
+   * @param {{ year?: number, monthIndex?: number }} timeInfo
+   * @param {number} value
+   * @returns {boolean}
+   */
+  #stateChanged(turn, kind, buildingId, category, timeInfo, value) {
+    if (turn < this.#lastStateTurn) this.#lastState.clear();
+    this.#lastStateTurn = turn;
+    const key = `${kind}|${buildingId}|${category}`;
+    const month = `${timeInfo.year || 0}-${timeInfo.monthIndex || 0}`;
+    const last = this.#lastState.get(key);
+    if (last && last.month === month && last.value === value) return false;
+    this.#lastState.set(key, { month, value });
+    return true;
+  }
+
+  /**
    * @param {object} timeInfo
    * @param {string} distributorId
    * @param {object[]} transfers
@@ -210,20 +240,22 @@ export class SupplyTraceability {
     ].filter(({ category }) => category);
 
     for (const { building, category } of chain) {
+      const operational = isOperational({
+        type: building.type,
+        roadCount: building.roadCount,
+        worker: building.worker,
+        workerNeed: building.workerNeed,
+      })
+        ? 1
+        : 0;
+      if (!this.#stateChanged(turnOf(timeInfo), 'chain', building.id, category, timeInfo, operational)) continue;
       await this.traceabilityRepository.recordChainState(
         turnOf(timeInfo),
         timeInfo.monthIndex || 0,
         timeInfo.year || 0,
         { id: building.id, x: building.x, y: building.y, type: building.type },
         category,
-        isOperational({
-          type: building.type,
-          roadCount: building.roadCount,
-          worker: building.worker,
-          workerNeed: building.workerNeed,
-        })
-          ? 1
-          : 0
+        operational
       );
     }
   }
@@ -239,13 +271,15 @@ export class SupplyTraceability {
 
     for (const building of consumers) {
       if (!hasQuantityConsumer(building.type)) continue;
+      const population = Number.isFinite(building.pop) ? Math.max(0, Math.floor(building.pop)) : 0;
+      if (!this.#stateChanged(turnOf(timeInfo), 'population', building.id, totalKey, timeInfo, population)) continue;
       await this.traceabilityRepository.recordPopulationState(
         turnOf(timeInfo),
         timeInfo.monthIndex || 0,
         timeInfo.year || 0,
         { id: building.id, x: building.x, y: building.y, type: building.type },
         totalKey,
-        Number.isFinite(building.pop) ? Math.max(0, Math.floor(building.pop)) : 0
+        population
       );
     }
   }

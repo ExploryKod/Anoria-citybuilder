@@ -14,6 +14,7 @@ import { isEditorMode } from '../../../../shared/gameplay/gameMode.js';
 import { propRecordSpec } from '../../../../shared/editor-catalog/naturePropCatalog.js';
 import { houseEnterprises } from '../../../../shared/population/workforceQueries.js';
 import { TimeManager } from '../../../../shared/time/TimeManager.js';
+import { staffFigureOf } from '../../../../shared/building-catalog/staffingFigures.js';
 import { supplyTimeContextAhead } from '../../../../composition/supplyTimeLabels.js';
 import { buildingsObjects } from '../../../../shared/building-catalog/index.js';
 import { infoObjectOverlay } from '../../shell/nodes.js';
@@ -22,8 +23,11 @@ import { resolveBuildingInfoGroup, BUILDING_INFO_GROUPS } from '../resolveBuildi
 import { resolveTerrainDisplay } from '../shared/buildingInfoTerrain.js';
 import { getBuildingInfoGroupDef } from './buildingInfoGroupRegistry.js';
 import { resolveBuildingInfoTabHandler } from '../buildingInfoSharedTabs.js';
-import { BUILDING_INFO_TAB_IDS } from '../buildingInfoTabCatalog.js';
+import { BUILDING_INFO_TAB_AWAITED, BUILDING_INFO_TAB_IDS } from '../buildingInfoTabCatalog.js';
+import { clearLoading, setLoading } from '../../shell/loadingState.js';
+import { buildingName } from '../../shell/CatalogVocabulary.js';
 import {
+  appendStatusMessage,
   applyInfoPanelLayoutOptions,
   closeBuildingInfoOverlay,
   getBuildingInfoTabPanel,
@@ -178,19 +182,23 @@ async function renderGroupTabs(groupDef, vm) {
   });
   syncBuildingInfoTabs(tabs);
 
-  for (const tabSpec of tabs) {
-    const handler = resolveBuildingInfoTabHandler(tabSpec);
-    if (!handler?.render) continue;
+  // The tabs are drawn one after the other: each says what it waits for until its turn has drawn it.
+  const panels = tabs.map((tabSpec) => ({ tabSpec, panel: getBuildingInfoTabPanel(tabSpec.id) })).filter(({ panel }) => panel);
+  for (const { tabSpec, panel } of panels) setLoading(panel, BUILDING_INFO_TAB_AWAITED[tabSpec.id]);
 
-    const panel = getBuildingInfoTabPanel(tabSpec.id);
-    if (!panel) continue;
+  try {
+    for (const { tabSpec, panel } of panels) {
+      const handler = resolveBuildingInfoTabHandler(tabSpec);
+      const model = typeof handler?.format === 'function' ? handler.format(vm) : null;
+      const alwaysRender = handler?.alwaysRender === true
+        || tabSpec.id === BUILDING_INFO_TAB_IDS.messages;
 
-    const model = typeof handler.format === 'function' ? handler.format(vm) : null;
-    const alwaysRender = handler.alwaysRender === true
-      || tabSpec.id === BUILDING_INFO_TAB_IDS.messages;
-
-    if (model == null && !alwaysRender) continue;
-    await handler.render(panel, model);
+      if (handler?.render && (model != null || alwaysRender)) await handler.render(panel, model);
+      clearLoading(panel);
+    }
+  } finally {
+    // A tab that failed says nothing more about waiting.
+    for (const { panel } of panels) clearLoading(panel);
   }
 }
 
@@ -225,6 +233,10 @@ export async function useBuildingInfoSelection(selectedObject, ctx) {
   }
 
   if (shouldOpenInfo) {
+    // The panel is open at once; what it shows is read first.
+    const waiting = getBuildingInfoTabPanel(BUILDING_INFO_TAB_IDS.foyer);
+    if (waiting) setLoading(waiting, BUILDING_INFO_TAB_AWAITED[BUILDING_INFO_TAB_IDS.foyer]);
+
     const { x: selX, y: selY } = selectedObject.userData;
     const uniqueId =
       selectedObject.userData.instanceId
@@ -236,6 +248,8 @@ export async function useBuildingInfoSelection(selectedObject, ctx) {
     }
 
     const buildingRow = uniqueId ? await construction.getBuildingById(uniqueId) : null;
+    // The panel names the building as soon as its row is read; the group's own header replaces it once everything is.
+    if (buildingRow) setBuildingInfoTitle(buildingName(buildingRow.type));
     const { anchorX, anchorY, terrainLabel } = resolveTerrainDisplay(buildingRow, selX, selY);
     const buildingPop = buildingRow?.pop ?? 0;
     const roadAccess = await parcels.getRoadAccess(uniqueId);
@@ -253,7 +267,7 @@ export async function useBuildingInfoSelection(selectedObject, ctx) {
 
     // Only an understaffed workplace needs the city's employment: it tells who could staff it
     const employees = buildingRow?.employees;
-    const isUnderstaffed = (employees?.worker_need ?? 0) > (employees?.worker ?? 0);
+    const isUnderstaffed = Boolean(buildingRow) && staffFigureOf(buildingRow, 'worker_need') > staffFigureOf(buildingRow, 'worker');
     let employmentSummary = null;
     if (isUnderstaffed) {
       try {
@@ -328,5 +342,16 @@ export async function useBuildingInfoSelection(selectedObject, ctx) {
   await runScenePresentationPass(time);
 }
 
-/** Alias pour l'appel depuis game.js (équivalent du mount, sans couche intermédiaire). */
-export const presentBuildingInfoSelection = useBuildingInfoSelection;
+/** L'appel depuis game.js : un échec ne laisse pas le panneau annoncer une attente sans fin. */
+export async function presentBuildingInfoSelection(selectedObject, ctx) {
+  try {
+    await useBuildingInfoSelection(selectedObject, ctx);
+  } catch (error) {
+    const foyer = getBuildingInfoTabPanel(BUILDING_INFO_TAB_IDS.foyer);
+    if (foyer) {
+      clearLoading(foyer);
+      appendStatusMessage(foyer, `Les informations du bâtiment ne sont pas disponibles : ${error.message}`, 'error');
+    }
+    throw error;
+  }
+}

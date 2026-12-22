@@ -4,14 +4,16 @@ import {
   getMissionById,
   isOpenMission,
 } from './missionCatalog.js';
-import { addProfile, listProfiles } from './profileStore.js';
-import { playerNameProblem } from '../../../shared/player-identity/PlayerNamePolicy.js';
+import { createProfilePanel } from './profilePanel.js';
 import { html } from '../../dom/shell/safeHtml.js';
 import {
   setBootMode,
   setMissionId,
   setProfileName,
+  setChosenDifficulty,
 } from '../site/bootSession.js';
+import { DIFFICULTY_LEVELS, GUIDED_DIFFICULTY } from '../../../shared/gameplay/difficulty.js';
+import { startingFundsOf } from '../../../composition/difficultyOverview.js';
 import {
   setMissionMapLayoutId,
   clearMissionMapLayout,
@@ -30,10 +32,6 @@ bootSiteChrome();
 const listEl = document.getElementById('missions-list');
 const detailEl = document.getElementById('mission-detail');
 const startBtn = document.getElementById('mission-start-btn');
-const profileModal = document.getElementById('profile-modal');
-const profileModalList = document.getElementById('profile-modal-list');
-const profileModalClose = document.getElementById('profile-modal-close');
-const profileModalConfirm = document.getElementById('profile-modal-confirm');
 
 /** @type {import('../../../contexts/world-layout/domain/EditorMapLayout.js').EditorMapSummary[]} */
 let mapSummaries = [];
@@ -41,97 +39,19 @@ let mapSummaries = [];
 let selectedMissionId = STORY_MISSIONS[0]?.id ?? '';
 /** Carte choisie pour la mission open (public/maps), indépendante de l'id mission. */
 let selectedMapLayoutId = null;
-let profileMode = 'new';
-let selectedExistingProfile = '';
+/** The level shown ticked on the card, kept from one mission to another. */
+let selectedDifficulty = GUIDED_DIFFICULTY;
+
+const profiles = createProfilePanel(() => updateStartButtonState());
 
 function getSelectedMission() {
   return getMissionById(selectedMissionId);
 }
 
-function getProfileNewInput() {
-  return document.getElementById('profile-new-name');
-}
-
-function getActiveProfileName() {
-  if (profileMode === 'existing') {
-    return selectedExistingProfile.trim();
-  }
-  return getProfileNewInput()?.value?.trim() ?? '';
-}
-
 function updateStartButtonState() {
   if (!startBtn) return;
-  const mission = getSelectedMission();
-  const name = getActiveProfileName();
-  const openReady = !isOpenMission(mission) || Boolean(selectedMapLayoutId);
-  // A name that does not follow the rule (PlayerNamePolicy.js) is told to the player as they type, and the mission does not start with it. An empty field is not an error yet.
-  const problem = name === '' ? null : playerNameProblem(name);
-  const errorEl = document.getElementById('profile-name-error');
-  if (errorEl) {
-    errorEl.hidden = problem === null;
-    errorEl.textContent = problem ?? '';
-  }
-  startBtn.disabled = !name || problem !== null || !openReady;
-}
-
-function setProfileMode(mode) {
-  profileMode = mode;
-  const newPanel = document.getElementById('profile-new-panel');
-  const existingPanel = document.getElementById('profile-existing-panel');
-  if (newPanel) {
-    newPanel.hidden = mode !== 'new';
-  }
-  if (existingPanel) {
-    existingPanel.hidden = mode !== 'existing';
-  }
-  document.querySelectorAll('input[name="profile-mode"]').forEach((input) => {
-    input.checked = input.value === mode;
-  });
-  updateStartButtonState();
-}
-
-function renderProfileModalList() {
-  if (!profileModalList) return;
-  const profiles = listProfiles();
-  // A profile name is something the player typed: it becomes text (textContent, dataset), never markup.
-  profileModalList.replaceChildren(...profiles.map((name) => {
-    const item = document.createElement('li');
-    item.className = `mission-modal-list-item${name === selectedExistingProfile ? ' is-selected' : ''}`;
-    item.dataset.name = name;
-    item.setAttribute('role', 'button');
-    item.tabIndex = 0;
-    item.textContent = name;
-    const pick = () => {
-      selectedExistingProfile = name;
-      profileModalList.querySelectorAll('.mission-modal-list-item').forEach((el) => {
-        el.classList.toggle('is-selected', el === item);
-      });
-    };
-    item.addEventListener('click', pick);
-    item.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        pick();
-      }
-    });
-    return item;
-  }));
-}
-
-function openProfileModal() {
-  if (!profileModal) return;
-  renderProfileModalList();
-  profileModal.hidden = false;
-}
-
-function closeProfileModal() {
-  if (!profileModal) return;
-  profileModal.hidden = true;
-  const selectedEl = document.getElementById('profile-selected-name');
-  if (selectedEl && selectedExistingProfile) {
-    selectedEl.textContent = `Profil : ${selectedExistingProfile}`;
-  }
-  updateStartButtonState();
+  const openReady = !isOpenMission(getSelectedMission()) || Boolean(selectedMapLayoutId);
+  startBtn.disabled = !profiles.selected() || !openReady;
 }
 
 function selectMapLayout(mapId) {
@@ -200,6 +120,22 @@ function bindMyMapPanel() {
   });
 }
 
+function bindDifficulty() {
+  const summary = document.getElementById('mission-difficulty-summary');
+  const show = () => {
+    const funds = startingFundsOf(selectedDifficulty).toLocaleString('fr-FR');
+    summary.textContent = `${DIFFICULTY_LEVELS.find((level) => level.id === selectedDifficulty).summary} Trésorerie de départ : ${funds} €.`;
+  };
+  for (const input of detailEl.querySelectorAll('input[name="difficulty"]')) {
+    input.checked = input.value === selectedDifficulty;
+    input.addEventListener('change', () => {
+      selectedDifficulty = input.value;
+      show();
+    });
+  }
+  show();
+}
+
 function renderDetail(mission) {
   if (!detailEl) return;
 
@@ -218,71 +154,24 @@ function renderDetail(mission) {
     <ul class="missions-meta">
       <li>Taille de la cité : <strong>${mission.citySize} × ${mission.citySize}</strong></li>
     </ul>
-    <div class="mission-profile">
-      <div
-        class="mission-profile-modes"
-        role="radiogroup"
-        aria-label="Profil"
-      >
-        <label class="mission-profile-mode">
-          <input
-            type="radio"
-            name="profile-mode"
-            value="new"
-            ${profileMode === 'new' ? 'checked' : ''}
-          >
-          Nouveau profil
-        </label>
-        <label class="mission-profile-mode">
-          <input
-            type="radio"
-            name="profile-mode"
-            value="existing"
-            ${profileMode === 'existing' ? 'checked' : ''}
-          >
-          Profil existant
-        </label>
+    <fieldset class="mission-difficulty">
+      <legend>Difficulté</legend>
+      <div class="mission-difficulty__levels">
+        ${DIFFICULTY_LEVELS.map((level) => html`
+          <label class="mission-difficulty__level">
+            <input type="radio" name="difficulty" value="${level.id}">
+            <span>${level.label}</span>
+          </label>
+        `)}
       </div>
-      <p class="mission-profile-modes-hint">Utilisez les flèches du clavier pour changer d'option.</p>
-      <div id="profile-new-panel" class="mission-profile-panel" ${profileMode !== 'new' ? 'hidden' : ''}>
-        <input
-          type="text"
-          id="profile-new-name"
-          class="mission-profile-input"
-          placeholder="Nom du profil"
-          maxlength="32"
-          autocomplete="name"
-          aria-describedby="profile-name-error"
-        >
-        <p id="profile-name-error" class="mission-profile-error" role="alert" hidden></p>
-      </div>
-      <div id="profile-existing-panel" class="mission-profile-panel" ${profileMode !== 'existing' ? 'hidden' : ''}>
-        <button type="button" id="profile-pick-btn" class="site-btn site-btn--inline">
-          Choisir un profil…
-        </button>
-        <p id="profile-selected-name" class="mission-profile-selected"></p>
-      </div>
-    </div>
+      <p class="mission-difficulty__summary" id="mission-difficulty-summary"></p>
+    </fieldset>
+    <div class="mission-profile" id="mission-profile"></div>
     ${myMapHtml}
   `;
 
-  // The name of an existing profile is shown as text, set here and not written into the template.
-  const selectedEl = document.getElementById('profile-selected-name');
-  if (selectedEl && selectedExistingProfile) selectedEl.textContent = `Profil : ${selectedExistingProfile}`;
-
-  document.querySelectorAll('input[name="profile-mode"]').forEach((input) => {
-    input.addEventListener('change', () => setProfileMode(input.value));
-  });
-
-  const newInput = getProfileNewInput();
-  if (newInput) {
-    newInput.addEventListener('input', updateStartButtonState);
-  }
-
-  const pickBtn = document.getElementById('profile-pick-btn');
-  if (pickBtn) {
-    pickBtn.addEventListener('click', openProfileModal);
-  }
+  bindDifficulty();
+  profiles.mount(document.getElementById('mission-profile'));
 
   if (isOpenMission(mission)) {
     bindMyMapPanel();
@@ -348,21 +237,18 @@ async function refreshMaps() {
 }
 
 function startMission() {
-  const profileName = getActiveProfileName();
-  if (!profileName || playerNameProblem(profileName)) return;
+  const profileName = profiles.selected();
+  if (!profileName) return;
 
   const mission = getSelectedMission();
   if (isOpenMission(mission) && !selectedMapLayoutId) {
     return;
   }
 
-  if (profileMode === 'new') {
-    addProfile(profileName);
-  }
-
   setBootMode('mission');
   setMissionId(mission.id);
   setProfileName(profileName);
+  setChosenDifficulty(selectedDifficulty);
   if (isOpenMission(mission) && selectedMapLayoutId) {
     setMissionMapLayoutId(selectedMapLayoutId);
   } else {
@@ -378,24 +264,9 @@ if (startBtn) {
   });
 }
 
-if (profileModalClose) {
-  profileModalClose.addEventListener('click', closeProfileModal);
-}
-
-if (profileModalConfirm) {
-  profileModalConfirm.addEventListener('click', closeProfileModal);
-}
-
-if (profileModal) {
-  profileModal.addEventListener('click', (e) => {
-    if (e.target === profileModal) {
-      closeProfileModal();
-    }
-  });
-}
-
 (async () => {
   await refreshMaps();
   renderMissionList();
   selectMission(selectedMissionId);
+  await profiles.load();
 })();

@@ -1,3 +1,5 @@
+import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
+
 /**
  * What a company can still buy from its suppliers this month, in euros: the money it has (negative when it is overdrawn), plus the credit
  * its suppliers give it (months of its own sales, see SUPPLIER_CREDIT_MONTHS), less what it has already bought this month and has not paid
@@ -15,5 +17,5 @@ export function purchasingPower({ cash, creditLine, committed }) {
   for (const [name, value] of Object.entries({ cash, creditLine, committed })) {
     if (!Number.isFinite(value)) throw new Error(`[supply] the purchasing power needs a number for ${name}, got ${value}`);
   }
-  return Math.max(0, Math.round((cash + creditLine - committed) * 100) / 100);
+  return Math.max(0, roundToCentime(cash + creditLine - committed));
 }

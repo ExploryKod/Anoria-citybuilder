@@ -12,7 +12,7 @@ import {
   resetAccountingContextForTests,
 } from '../../../src/composition/createAccountingContext.js';
 import { processLoanPayments, initLoansPopup } from '../../../src/presentation/dom/compta/prets/PretsPanel.js';
-import { isInformativeJournalType } from '../../../src/contexts/accounting/infrastructure/adapters/persistence/dexie/journalAggregations.js';
+import { isInformativeJournalType } from '../../../src/contexts/accounting/domain/policies/journalAggregations.js';
 import { buildInfoMovementBusinessKey } from '../../../src/contexts/accounting/domain/policies/LedgerInformativeTypePolicy.js';
 import { assembleSessionApi } from '../../../src/composition/sessionApi.js';
 import {
@@ -60,7 +60,7 @@ describe('Accounting — info loan installment (informative journal)', () => {
     await journalManager.addJournalEntry(0, 'capital_funds', 50, 'Capital de départ', null, { businessKey: 'capital_funds:0' });
     await journalManager.addJournalEntry(0, 'loan_capital', 1000, 'Prêt', null, {
       loanId: 'loan_test_1',
-      loan: { id: 'loan_test_1', type: 'bank', amount: 1000, total: 1100, interest: 100, interestRate: 10, duration: 10, remainingTurns: 10 },
+      loan: { id: 'loan_test_1', type: 'bank', amount: 1000, total: 1100, interest: 100, interestRate: 0.6, turnsPerYear: 60, lateSurchargeRate: 0.03, duration: 10, remainingTurns: 10 },
     });
     await journalManager.addJournalEntry(0, 'exceptional_expenses', 1000, 'Dépense de test');
 
@@ -97,29 +97,21 @@ describe('Accounting — info loan installment (informative journal)', () => {
   test('uses explicit info_ type and info: business keys', async () => {
     const result = await accounting.recordInfoLoanInstallment({
       turn: 10,
-      interestAmount: 10,
       principalAmount: 100,
       loanId: 'loan_test_1',
       loanType: 'bank',
     });
 
     expect(result.recorded).toBe(true);
-    expect(result.linesRecorded).toBe(2);
 
     const entries = await journalManager.getJournalEntries();
-    const interest = entries.find((e) => e.type === 'info_loan_interest');
     const principal = entries.find((e) => e.type === 'info_loan_repayment');
 
-    expect(interest).toBeDefined();
-    expect(principal).toBeDefined();
-    expect(interest.businessKey).toBe(
-      buildInfoMovementBusinessKey('loan_interest', 'loan_test_1', 10)
-    );
     expect(principal.businessKey).toBe(
       buildInfoMovementBusinessKey('loan_repayment', 'loan_test_1', 10)
     );
-    expect(interest.description.startsWith('[Informatif]')).toBe(true);
-    expect(isInformativeJournalType('info_loan_interest')).toBe(true);
+    expect(principal.description.startsWith('[Informatif]')).toBe(true);
+    expect(isInformativeJournalType('info_loan_repayment')).toBe(true);
 
     const budget = await getTreasurySnapshot();
     expect(budget.funds).toBe(50);
@@ -129,7 +121,6 @@ describe('Accounting — info loan installment (informative journal)', () => {
   test('skips duplicate info lines for same loan and turn', async () => {
     await accounting.recordInfoLoanInstallment({
       turn: 10,
-      interestAmount: 10,
       principalAmount: 100,
       loanId: 'loan_test_1',
       loanType: 'bank',
@@ -137,7 +128,6 @@ describe('Accounting — info loan installment (informative journal)', () => {
 
     const second = await accounting.recordInfoLoanInstallment({
       turn: 10,
-      interestAmount: 99,
       principalAmount: 99,
       loanId: 'loan_test_1',
       loanType: 'bank',
@@ -146,25 +136,24 @@ describe('Accounting — info loan installment (informative journal)', () => {
     expect(second.reason).toBe('duplicate_business_key');
 
     const entries = await journalManager.getJournalEntries();
-    expect(entries.filter((e) => e.type === 'info_loan_interest')).toHaveLength(1);
+    expect(entries.filter((e) => e.type === 'info_loan_repayment')).toHaveLength(1);
   });
 
-
-  test('processLoanPayments journals partial info when only interest is affordable', async () => {
+  test('a turn the Treasury covers in part pays the interest first, then what capital it can', async () => {
     globalThis.window = globalThis.window ?? {};
     await processLoanPayments();
 
     const entries = await journalManager.getJournalEntries();
-    expect(entries.filter((e) => e.type === 'loan_interest')).toHaveLength(1);
+    expect(entries.find((e) => e.type === 'loan_interest').amount).toBe(10);
+    expect(entries.find((e) => e.type === 'loan_repayment').amount).toBe(40);
     expect(entries.filter((e) => e.type === 'info_loan_repayment')).toHaveLength(1);
-    expect(entries.filter((e) => e.type === 'info_loan_interest')).toHaveLength(0);
 
     const budget = await getTreasurySnapshot();
-    expect(budget.funds).toBe(40);
-    expect(budget.loans[0].remainingTurns).toBe(9);
+    expect(budget.funds).toBe(0);
+    expect(budget.loans[0]).toMatchObject({ amount: 960, remainingTurns: 9, arrearsInterest: 0 });
   });
 
-  test('processLoanPayments journals full info default when nothing is affordable', async () => {
+  test('a turn the Treasury cannot pay leaves the interest owed as a debt', async () => {
     globalThis.window = globalThis.window ?? {};
     await journalManager.addJournalEntry(0, 'exceptional_expenses', 50, 'Dépense de test');
 
@@ -172,11 +161,11 @@ describe('Accounting — info loan installment (informative journal)', () => {
 
     const entries = await journalManager.getJournalEntries();
     expect(entries.filter((e) => e.type === 'loan_interest')).toHaveLength(0);
-    expect(entries.filter((e) => e.type === 'info_loan_interest')).toHaveLength(1);
+    expect(entries.find((e) => e.type === 'od_loan_interest_due').amount).toBe(10);
     expect(entries.filter((e) => e.type === 'info_loan_repayment')).toHaveLength(1);
 
     const budget = await getTreasurySnapshot();
     expect(budget.funds).toBe(0);
-    expect(budget.loans[0].remainingTurns).toBe(9);
+    expect(budget.loans[0]).toMatchObject({ amount: 1000, remainingTurns: 9, arrearsInterest: 10 });
   });
 });

@@ -1,5 +1,7 @@
 import { getResourceRoles } from '../building-catalog/resourceRoleQueries.js';
 import { getResourceBaseValue, getServiceCategories } from './ResourceCategoryCatalog.js';
+import { roundToCentime } from '../money/roundToCentime.js';
+import { scaleEuros } from '../money/fixedPoint.js';
 
 /**
  * The value chain of a good, in the order its stages sell it: a producer makes it, a hub stores it, a distributor sells
@@ -44,12 +46,8 @@ export function unitPriceAtStage(sellerStage, category) {
   if (!STAGE_ORDER.includes(sellerStage)) throw new Error(`[value-chain] unknown stage "${sellerStage}"`);
   const base = getResourceBaseValue(category);
   if (getServiceCategories().includes(category)) return base;
-  let price = base;
-  for (const stage of STAGE_ORDER) {
-    price *= 1 + MARGIN_BY_STAGE[stage];
-    if (stage === sellerStage) break;
-  }
-  return Math.round(price * 100) / 100;
+  const stages = STAGE_ORDER.slice(0, STAGE_ORDER.indexOf(sellerStage) + 1);
+  return scaleEuros(base, ...stages.map((stage) => 1 + MARGIN_BY_STAGE[stage]));
 }
 
 /**
@@ -82,7 +80,7 @@ export function stockValueAtCapacity(buildingType) {
     const average = goods.reduce((sum, category) => sum + openingUnitCost(entry.role, category), 0) / goods.length;
     value += entry.maxStock * average;
   }
-  return Math.round(value * 100) / 100;
+  return roundToCentime(value);
 }
 
 /**
@@ -106,5 +104,5 @@ export function openingUnitCost(stage, category) {
  */
 export function priceFromCost(stage, unitCost) {
   if (!(unitCost > 0)) throw new Error(`[value-chain] a ${stage} cannot price a unit of cost ${unitCost}`);
-  return Math.round(unitCost * (1 + MARGIN_BY_STAGE[stage]) * 100) / 100;
+  return scaleEuros(unitCost, 1 + MARGIN_BY_STAGE[stage]);
 }

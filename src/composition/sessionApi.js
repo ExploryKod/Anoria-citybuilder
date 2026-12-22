@@ -13,7 +13,12 @@ import { requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.
 import { TimeManager } from '../shared/time/TimeManager.js';
 import { fiscalSliderBounds } from '../contexts/accounting/domain/catalogs/FiscalRateCatalog.js';
 import { createEmptyCityLedgerYearLines } from '../contexts/accounting/domain/value-objects/CityLedgerYearLines.js';
-import { loanInstallmentOf } from '../contexts/accounting/domain/policies/LoanRatePolicy.js';
+import { loanInstallmentOf, loanScheduleOf } from '../contexts/accounting/domain/policies/LoanRatePolicy.js';
+import { DEFAULT_LOAN_DURATION_MONTHS, LOAN_DURATION_GROUPS } from '../contexts/accounting/domain/catalogs/LoanDurationCatalog.js';
+import { durationLabel } from '../shared/time/durationLabel.js';
+import { isAtLeast } from '../contexts/accounting/domain/policies/SovereignRatingPolicy.js';
+import { BANK_MINIMUM_GRADE, COMMERCIAL_MINIMUM_GRADE } from '../contexts/accounting/domain/catalogs/SovereignRatingCatalog.js';
+import { getDaysPerMonth } from '../config/events.js';
 import {
   INFO_JOURNAL_TYPE_LABELS,
   isInfoPseudoMovementType,
@@ -56,8 +61,6 @@ export function createConstructionSessionApi(construction) {
     removeBuildingRecord: (instanceId) => construction.removeBuildingRecord(instanceId),
     bindSceneBuildingGrid: (ctx) => construction.bindSceneBuildingGrid(ctx),
     listSceneBuildingTypes: () => construction.listSceneBuildingTypes(),
-    ensureBuildingEmployeesSchema: (instanceId, buildingType) =>
-      construction.ensureBuildingEmployeesSchema(instanceId, buildingType),
 
     canPlaceBuildingAtTile: (params) => canPlaceBuildingAtTileWithSupplyRules(params),
     isRoadBuildingType: (buildingType) => isRoadBuildingType(buildingType),
@@ -74,6 +77,7 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     getTreasuryBalance: () => accounting.getTreasuryBalance(),
     getTreasurySnapshot: () => accounting.getTreasurySnapshot(),
     getFinancialHealth: () => accounting.getFinancialHealth(),
+    getBudgetPulse: () => accounting.getBudgetPulse(),
     getActiveLoans: () => accounting.getActiveLoans(),
     getGeneralLedger: (filters) => accounting.getGeneralLedger(filters),
     getCityLedgerYearComparison: (options) => accounting.getCityLedgerYearComparison(options),
@@ -169,9 +173,28 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     recordLoanInterest: (...args) => accounting.recordLoanInterest(...args),
     recordLoanRepayment: (...args) => accounting.recordLoanRepayment(...args),
     recordInfoLoanInstallment: (params) => accounting.recordInfoLoanInstallmentFromGame(params),
+    recordLoanInterestDue: (...args) => accounting.recordLoanInterestDue(...args),
+    recordLoanArrearsInterest: (...args) => accounting.recordLoanArrearsInterest(...args),
 
     createEmptyCityLedgerYearLines: (...args) => createEmptyCityLedgerYearLines(...args),
     loanInstallmentOf: (loan) => loanInstallmentOf(loan),
+    loanScheduleOf: (loan) => loanScheduleOf(loan),
+    /** Whether a rating is as good as a lender's minimum. */
+    isRatingAtLeast: (grade, minimum) => isAtLeast(grade, minimum),
+    /** The worst rating the city's bank still lends at, per type of its loans (a partner city names its own, see listExternalLenders). */
+    getLoanMinimumGrades: () => ({ bank: BANK_MINIMUM_GRADE, commercial: COMMERCIAL_MINIMUM_GRADE }),
+    /** The durations the loans form proposes, in turns of the game's calendar. */
+    getLoanDurations: () => {
+      const daysPerMonth = getDaysPerMonth();
+      return LOAN_DURATION_GROUPS.map((group) => ({
+        label: group.label,
+        options: group.months.map((months) => ({
+          turns: months * daysPerMonth,
+          label: durationLabel(months * daysPerMonth, daysPerMonth),
+          preferred: months === DEFAULT_LOAN_DURATION_MONTHS,
+        })),
+      }));
+    },
 
     INFO_JOURNAL_TYPE_LABELS,
     isInfoPseudoMovementType: (...args) => isInfoPseudoMovementType(...args),

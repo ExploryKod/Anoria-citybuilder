@@ -116,6 +116,158 @@ a {
   outline-offset: 2px;
 }
 
+/* The server's block, under the menu: on the left the switch over the server's light, on the far right the "?" centred on both lines; on the menu's left
+ * edge, with room and a thin rule above it that keep it apart from the menu. */
+.site-home-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 28px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.site-home-bar__main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.site-home-bar__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0 14px;
+}
+
+.site-home-bar .server-switch {
+  gap: 0 6px;
+}
+
+.site-home-bar .server-indicator {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 0.8rem;
+}
+
+/* The page's header, the glass of the menu across the whole window: the crest and name on the left, logging in or out on the right. It keeps its height
+ * when empty, so nothing moves as the server answers. */
+.site-topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+  /* Dense enough for its texts to keep a 7:1 contrast (WCAG AAA) even over a white spot of the photo. */
+  background: rgba(20, 26, 36, 0.85);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  backdrop-filter: blur(14px) saturate(1.15);
+}
+
+.site-topbar__who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* The crest's lines are black: it sits on a light disc to be seen. */
+.site-topbar__crest {
+  flex: 0 0 auto;
+  box-sizing: content-box;
+  padding: 5px;
+  border-radius: 50%;
+  background: #fff8ec;
+}
+
+.site-topbar__pseudo {
+  color: #ffc75f;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+
+.site-topbar__action {
+  flex: 0 0 auto;
+  min-height: 40px;
+  margin-left: auto;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #d5dbe4;
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.site-topbar__action:hover {
+  color: #fff;
+}
+
+.site-topbar__action:focus-visible {
+  color: #fff;
+  outline: 2px solid #ffc75f;
+  outline-offset: 2px;
+}
+
+/* A text button: no frame, underlined, 40 px tall for the finger. */
+.site-home-bar__link {
+  min-height: 40px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.site-home-bar__help {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* The circle is 28 px; the hit area around it reaches 40 px, for the finger */
+.site-home-bar__help::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.site-home-bar__help:hover,
+.site-home-bar__help:focus-visible {
+  border-color: #fff;
+  color: #fff;
+}
+
+.site-home-bar__link:hover,
+.site-home-bar__link:focus-visible {
+  color: #fff;
+}
+
 .site-menu-title {
   text-align: center;
   margin: 0 0 20px;
@@ -137,6 +289,29 @@ a {
   margin: 6px 0 0;
   color: var(--site-text-muted);
   font-style: italic;
+}
+
+/* The home's tagline: its picture beside the words, both centred on one line. */
+.site-menu-title .site-tagline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 14px;
+  font-size: clamp(1rem, 4.6vw, 1.4rem);
+  font-weight: 600;
+  font-style: normal;
+}
+
+/* Stronger than the other tagline colour of the home: the game's gold, as the player's name. */
+.site-home .site-menu-title .site-tagline {
+  color: #ffc75f;
+}
+
+.site-tagline img {
+  flex: 0 0 auto;
+  width: clamp(32px, 11vw, 48px);
+  height: auto;
 }
 
 .site-footer {
@@ -178,6 +353,8 @@ a {
 }
 
 .site-home .site-menu-title h1 {
+  /* The widest that still holds the word on one line, on a narrow phone as in the right column. */
+  font-size: clamp(1.5rem, 7.5vw, 2.5rem);
   color: #fff;
   font-weight: 300;
   letter-spacing: 0.14em;
@@ -211,10 +388,6 @@ a {
   background: rgba(255, 255, 255, 0.05);
   color: rgba(255, 255, 255, 0.6);
   opacity: 1;
-}
-
-.site-home .site-btn--beta::after {
-  color: inherit;
 }
 
 /* The legal strip takes the menu's glass (same tint, blur and light edge), so the two read as one design over the photo */
@@ -282,7 +455,13 @@ a {
   .site-home {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(440px, 38vw, 720px);
-    grid-template-rows: 1fr auto;
+    grid-template-rows: auto 1fr auto;
+  }
+
+  /* The header heads the right column only: the photo keeps the whole left side, from the top to the bottom. */
+  .site-home .site-topbar {
+    grid-column: 2;
+    grid-row: 1;
   }
 
   .site-home .site-page {
@@ -291,21 +470,21 @@ a {
 
   .site-home .site-home-panel {
     grid-column: 2;
-    grid-row: 1;
+    grid-row: 2;
     display: flex;
     flex-direction: column;
     justify-content: center;
     width: auto;
     max-width: none;
     margin: 0;
-    padding: 48px max(40px, env(safe-area-inset-right, 0px)) 48px 40px;
+    padding: 32px max(40px, env(safe-area-inset-right, 0px)) 32px 40px;
     border: 0;
     border-radius: 0;
   }
 
   .site-home .site-legal-footer {
     grid-column: 2;
-    grid-row: 2;
+    grid-row: 3;
   }
 
   /* The credit, at the bottom-left corner of the whole photo (it spans both rows, so it sits at the window's bottom) */
@@ -324,6 +503,11 @@ a {
     max-width: 320px;
     margin-left: auto;
     margin-right: auto;
+  }
+
+  /* The game's name alone is wider than the buttons. */
+  .site-home .site-home-panel > .site-menu-title {
+    max-width: none;
   }
 }
 
@@ -371,7 +555,8 @@ a {
   border-bottom: none;
 }
 
-.site-field label {
+.site-field label,
+.site-field .site-field__label {
   flex: 1;
   color: var(--site-text);
 }
@@ -426,6 +611,28 @@ a {
     margin: 0;
   }
 
+  /* The name has only the left column here. */
+  .site-home .site-menu-title h1 {
+    font-size: clamp(1.2rem, 3vw, 1.6rem);
+  }
+
+  .site-menu-title .site-tagline {
+    gap: 6px;
+    font-size: clamp(0.8rem, 1.9vw, 1rem);
+  }
+
+  .site-tagline img {
+    width: clamp(22px, 4vw, 32px);
+    height: auto;
+  }
+
+  /* The server's block spans the whole panel, under the title and the two columns of buttons */
+  .site-home-bar {
+    grid-column: 1 / -1;
+    margin: 8px 0 0;
+  }
+
+
   .site-menu {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -448,4 +655,9 @@ a {
   .site-footer {
     margin-top: 12px;
   }
+}
+
+/* The switch's button is wider than its track (to the finger): pulled left so the track itself sits on the menu's edge. */
+.site-home-bar .switch {
+  margin-left: -6px;
 }

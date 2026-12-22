@@ -1,0 +1,534 @@
+.saves-dialog {
+  box-sizing: border-box;
+  width: min(520px, calc(100vw - 16px));
+  min-height: min(420px, calc(100vh - 32px));
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  border: 0;
+  border-radius: 12px;
+  padding: 20px;
+  background: #fff;
+  color: #1c2430;
+  text-align: left;
+  overflow-x: hidden;
+}
+
+.saves-dialog::backdrop {
+  background: rgba(10, 14, 20, 0.55);
+}
+
+.saves-dialog h2 {
+  margin: 0 0 16px;
+  font-size: 20px;
+}
+
+.saves-dialog__body,
+.saves-dialog form {
+  display: grid;
+  gap: 10px;
+}
+
+.saves-dialog label {
+  display: grid;
+  gap: 4px;
+}
+
+.saves-dialog input,
+.saves-dialog button {
+  box-sizing: border-box;
+  min-height: 40px;
+  font: inherit;
+}
+
+.saves-dialog input {
+  width: 100%;
+  padding: 0 10px;
+  border: 1px solid #c5ccd6;
+  border-radius: 8px;
+}
+
+/* Less is more: a button is a plain fill, with no edge; only a field keeps its outline (it is where one types). */
+.saves-dialog button {
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #eef1f5;
+  color: inherit;
+  cursor: pointer;
+}
+
+.saves-dialog button:hover:not(:disabled) {
+  background: #e1e6ed;
+}
+
+.saves-dialog button.saves-dialog__primary {
+  background: #e8720c;
+  color: #fff;
+}
+
+.saves-dialog button.saves-dialog__primary:hover:not(:disabled) {
+  background: #d4670a;
+}
+
+/* A button that waits for its second hit says so in red. */
+.saves-dialog button[data-armed],
+.saves-dialog button[data-armed]:hover:not(:disabled) {
+  background: #fdecea;
+  color: #b3261e;
+}
+
+/* The game's menu: a narrow column; its buttons are grouped by what they do, the groups apart from each other by space. */
+.saves-dialog--menu {
+  width: min(340px, calc(100vw - 16px));
+}
+
+.saves-menu {
+  display: grid;
+  gap: 24px;
+}
+
+.saves-menu__group {
+  display: grid;
+  gap: 8px;
+}
+
+/*
+ * The login takes the place of the home's menu: the same glass column, slid in from the right, over the whole right side (header, menu and footer), the photo
+ * staying on the left. On a window too narrow for two columns (a phone), it covers the whole window. Light text on a dense dark glass (7:1 and more).
+ */
+.saves-dialog--login {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 24px 20px;
+  border-radius: 0;
+  background: rgba(20, 26, 36, 0.86);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  backdrop-filter: blur(14px) saturate(1.15);
+  color: #fff;
+  overflow-y: auto;
+  /* A soft shadow on its leading edge: it is seen covering the menu, not replacing it. The slide itself is played by loginDialog.js (Web Animations). */
+  box-shadow: -16px 0 48px rgba(0, 0, 0, 0.4);
+  /* Closed, like a drawer: off screen to the right, until loginDialog.js slides it in. */
+  transform: translateX(100%);
+}
+
+/* The home's own two-column condition (site.css): the column is as wide as the menu's. */
+@media (min-width: 900px) and (min-height: 501px) and (min-aspect-ratio: 4/3) {
+  .saves-dialog--login {
+    width: clamp(440px, 38vw, 720px);
+    padding: 48px 40px;
+    border-left: 1px solid rgba(255, 255, 255, 0.22);
+  }
+}
+
+.saves-dialog--login[open] {
+  display: grid;
+}
+
+/* The photo on the left stays as the home shows it: nothing dims it. */
+.saves-dialog--login::backdrop {
+  background: none;
+}
+
+/* What the dialog held, at the menu's readable width, in the middle of the column; margin auto still lets a short window scroll. */
+.saves-login__card {
+  box-sizing: border-box;
+  width: min(360px, 100%);
+  margin: auto;
+}
+
+/*
+ * The light dialog's colours, turned for the glass, with as little drawing as possible: a field keeps its edge (it is where one types), buttons are plain
+ * fills with no edge, the sections are told apart by space and one thin rule, and every text is white or near white on the dense dark glass.
+ */
+.saves-dialog--login,
+.saves-dialog--login h2,
+.saves-dialog--login h3,
+.saves-dialog--login p,
+.saves-dialog--login li,
+.saves-dialog--login code,
+.saves-dialog--login label {
+  color: #fff;
+}
+
+.saves-dialog--login input {
+  border-color: rgba(255, 255, 255, 0.5);
+  background: transparent;
+  color: #fff;
+}
+
+.saves-dialog--login input:focus-visible,
+.saves-dialog--login button:focus-visible {
+  outline: 3px solid #ffc75f;
+  outline-offset: 2px;
+}
+
+.saves-dialog--login button {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.saves-dialog--login button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.saves-dialog--login button.saves-dialog__primary {
+  /* A shade lighter than the light dialog's orange, with near-black text: 7:1. */
+  background: #f58a1f;
+  color: #111;
+  font-weight: 600;
+}
+
+/* The general hover above makes a button paler: the main one keeps its orange (a shade lighter) and its dark text. */
+.saves-dialog--login button.saves-dialog__primary:hover:not(:disabled) {
+  background: #ffa040;
+  color: #111;
+}
+
+.saves-dialog--login button.saves-dialog__eye {
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.saves-dialog--login .saves-dialog__error {
+  color: #ffb4ab;
+}
+
+.saves-dialog--login .saves-demo__label {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.saves-dialog--login .saves-demo__copy[data-state='done'] {
+  color: #8be28f;
+}
+
+.saves-dialog--login .saves-demo__copy[data-state='failed'] {
+  color: #ffb4ab;
+}
+
+/* The mark beside the title. */
+
+.saves-dialog--login h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The password and its eye: the eye sits inside the field's right edge, 40 px for the finger. */
+.saves-dialog__secret {
+  position: relative;
+  display: block;
+}
+
+.saves-dialog__secret input {
+  padding-right: 44px;
+}
+
+.saves-dialog button.saves-dialog__eye {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #5b6675;
+}
+
+.saves-dialog__eye-icon {
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  -webkit-mask: url('/icons/eye.svg') center / contain no-repeat;
+  mask: url('/icons/eye.svg') center / contain no-repeat;
+}
+
+.saves-dialog__eye[data-shown='true'] .saves-dialog__eye-icon {
+  -webkit-mask-image: url('/icons/eye-off.svg');
+  mask-image: url('/icons/eye-off.svg');
+}
+
+/* A refusal, under the fields where the player is looking. */
+.saves-dialog__error {
+  margin: 0;
+  color: #b3261e;
+  font-weight: 600;
+}
+
+.saves-dialog__error[hidden] {
+  display: none;
+}
+
+/* The login's fields: a pseudo and a password never need the dialog's whole width. */
+.saves-dialog__login label {
+  max-width: 360px;
+}
+
+/* Buttons side by side when they fit, one under the other when they do not; each grows from 140 px up to 220 px, never to the dialog's whole width. */
+.saves-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.saves-dialog__actions button {
+  flex: 1 1 140px;
+  max-width: 220px;
+}
+
+/* A lone button (a "Fermer") is as wide as its words, with room to spare, never the dialog's width. */
+.saves-dialog__actions--single button {
+  flex: 0 0 auto;
+  min-width: 120px;
+}
+
+.saves-dialog button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.saves-dialog__status {
+  margin: 10px 0 0;
+}
+
+/* The demonstration account, set apart from the form by space alone: its two values, each with its copy button, then the fill button. */
+.saves-demo {
+  display: grid;
+  gap: 8px;
+  margin-top: 28px;
+}
+
+.saves-demo h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.saves-demo p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.saves-demo__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 2px 0;
+}
+
+.saves-demo__label {
+  grid-column: 1;
+  color: #5b6675;
+  font-size: 13px;
+}
+
+.saves-demo__row code {
+  grid-column: 1;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The copy button is a square icon; the fill button is as wide as its words, not the dialog. */
+.saves-demo button {
+  justify-self: start;
+}
+
+.saves-demo__row button.saves-demo__copy {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  padding: 0;
+}
+
+/* The icons are masks, so they take the button's colour: black, green once copied, red when refused. */
+.saves-demo__icon {
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  -webkit-mask: url('/icons/copy.svg') center / contain no-repeat;
+  mask: url('/icons/copy.svg') center / contain no-repeat;
+}
+
+.saves-demo__copy[data-state='done'] {
+  color: #2e7d32;
+}
+
+.saves-demo__copy[data-state='done'] .saves-demo__icon {
+  -webkit-mask-image: url('/icons/copy-check.svg');
+  mask-image: url('/icons/copy-check.svg');
+}
+
+.saves-demo__copy[data-state='failed'] {
+  color: #c62828;
+}
+
+.saves-demo__copy[data-state='failed'] .saves-demo__icon {
+  -webkit-mask-image: url('/icons/copy-x.svg');
+  mask-image: url('/icons/copy-x.svg');
+}
+
+/* What to know about the demonstration account, under everything else: plain text, larger, one short point per line, no frame. */
+.saves-notice {
+  display: grid;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.saves-notice h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.saves-notice ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.saves-notice li {
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
+.saves-dialog__quota {
+  margin: 0;
+  color: #5b6675;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* The place taken on the server: a bar that turns darker as it fills, then red. */
+.saves-gauge {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #e3e7ed;
+}
+
+.saves-gauge span {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 5px;
+  background: #2e7d32;
+}
+
+.saves-gauge[data-level='high'] span {
+  background: #e8720c;
+}
+
+.saves-gauge[data-level='full'] span {
+  background: #c62828;
+}
+
+.saves-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.saves-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e3e7ed;
+}
+
+.saves-list__name {
+  display: grid;
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.saves-list__name small {
+  color: #5b6675;
+}
+
+.saves-list__delete {
+  min-width: 40px;
+}
+
+/* The bin is an icon (a mask, so it takes the button's colour); it gives way to the words while the button waits for its second hit. */
+.saves-list__delete:not([data-armed])::before {
+  content: '';
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: auto;
+  background: currentColor;
+  -webkit-mask: url('/icons/trash.svg') center / contain no-repeat;
+  mask: url('/icons/trash.svg') center / contain no-repeat;
+}
+
+/* A new saved game: its name takes the width, its button only what it needs. */
+.saves-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.saves-new input {
+  flex: 1 1 200px;
+  width: auto;
+}
+
+.saves-new button {
+  flex: 0 0 auto;
+}
+
+/* The saves window in four groups, apart by space: the new save, the list, the server's room, the way out. */
+.saves-dialog__body > .saves-list {
+  margin-top: 8px;
+}
+
+.saves-dialog__body > .saves-gauge {
+  margin-top: 16px;
+}
+
+.saves-dialog__body > .saves-dialog__actions {
+  margin-top: 16px;
+}
+
+.saves-list__rename {
+  flex: 1;
+  grid-template-columns: 1fr auto;
+}
+
+/* The settings are opened from the game's menu (Escape), no longer from the bar. */
+#parameters-btn {
+  display: none !important;
+}
+
+/* The server's explanation: left-aligned, short blocks, a heading per part. */
+.server-help {
+  text-align: left;
+  overflow-y: auto;
+}
+
+.server-help h3 {
+  margin: 14px 0 4px;
+  font-size: 1rem;
+}
+
+.server-help p {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}

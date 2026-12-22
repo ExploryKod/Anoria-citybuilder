@@ -25,7 +25,7 @@ const MONTHLY_IDEMPOTENT_TYPES = new Set([
 /** Types with at most one entry per civil year. */
 const YEARLY_IDEMPOTENT_TYPES = new Set(['citizen_tax']);
 
-const LOAN_INSTALLMENT_TYPES = new Set(['loan_interest', 'loan_repayment']);
+const LOAN_INSTALLMENT_TYPES = new Set(['loan_interest', 'loan_repayment', 'loan_arrears_interest_paid', 'od_loan_interest_due']);
 
 /**
  * Idempotence key for one loan installment (interest or principal) per game turn.

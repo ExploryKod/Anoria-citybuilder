@@ -6,6 +6,7 @@ import { getBuildingDefinition } from '../../../../../shared/building-catalog/in
 import { HEALTH_LABELS } from '../../../../../shared/population/HealthFactorCatalog.js';
 import { getSkillDisplay } from '../../../../../shared/population/skillCatalog.js';
 import { getResidentialGroupLabel } from '../../../shell/ResidentialGroupLabels.js';
+import { staffFigureOf } from '../../../../../shared/building-catalog/staffingFigures.js';
 import { formatEuro } from '../../../../../contexts/accounting/presentation/formatMoney.js';
 
 /**
@@ -44,8 +45,8 @@ export function formatWorkplaceEmployeesPanel(buildingData, employment, staffing
 
   const buildingType = buildingData.type || '';
   const employees = buildingData.employees;
-  const workerNeed = employees.worker_need || 0;
-  const workers = employees.worker || 0;
+  const workerNeed = staffFigureOf(buildingData, 'worker_need');
+  const workers = staffFigureOf(buildingData, 'worker');
   const sector = employees.sector || 0;
   // Priority is set per skill now, not per sector (see SkillPriorityPolicy.js
   // — a sector like "Services Publics" spans several unrelated skills, each

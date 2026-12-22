@@ -60,6 +60,30 @@ export function showErrorToast(message, options = {}) {
 }
 
 /**
+ * A warning that opens something when it is clicked, tapped or activated from the keyboard (its close button only closes it).
+ * @param {string} message
+ * @param {() => void} onOpen
+ * @param {{ timeout?: number }} [options]
+ */
+export async function showOpenableToast(message, onOpen, options = {}) {
+  if (typeof onOpen !== 'function') throw new Error('[toast] an openable toast needs what it opens');
+  const element = await showWarningToast(message, options);
+  element.classList.add('toast-openable');
+  element.setAttribute('role', 'button');
+  element.tabIndex = 0;
+  const open = (event) => {
+    if (event.target.closest('button')) return;
+    event.preventDefault();
+    void hideToast(element);
+    onOpen();
+  };
+  element.addEventListener('click', open);
+  element.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') open(event);
+  });
+}
+
+/**
  * @param {'info' | 'success' | 'warning' | 'error'} type
  * @param {string} message
  * @param {{ timeout?: number }} [options]

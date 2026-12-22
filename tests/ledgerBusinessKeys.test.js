@@ -48,9 +48,6 @@ describe('ledgerBusinessKeys', () => {
 
   test('buildInfoMovementBusinessKey uses info namespace', () => {
     expect(
-      buildInfoMovementBusinessKey('loan_interest', 'loan_abc', 12)
-    ).toBe('info:loan_interest:loan_abc:12');
-    expect(
       buildInfoMovementBusinessKey('loan_repayment', 'loan_abc', 12)
     ).toBe('info:loan_repayment:loan_abc:12');
   });

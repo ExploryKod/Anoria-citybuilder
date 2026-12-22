@@ -1,6 +1,7 @@
 import { getResourceRoles, getResourceStockShape, getSuppliedCategories } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { buildingNameInSentence, goodAmount, goodLabel, namesOfBuildings } from '../../../shell/CatalogVocabulary.js';
 import { roadCause, shortageCause } from './staffingReasonFormat.js';
+import { staffFigureOf } from '../../../../../shared/building-catalog/staffingFigures.js';
 import { asksPublicAid, PUBLIC_AID_REQUEST_EMOJI } from './problemsInfoFormat.js';
 import { departureCauses } from '../../../../../shared/population/DepartureCauseCatalog.js';
 import { HUNGER_CAUSES } from '../../../../../shared/population/HungerCauseCatalog.js';
@@ -52,14 +53,14 @@ function hungerComplaints(vm) {
  * @returns {string | null}
  */
 function personnelComplaint(vm) {
-  const employees = vm.buildingRow?.employees;
-  if (!employees) return null;
+  const row = vm.buildingRow;
+  if (!row?.employees) return null;
 
   const road = roadCause(vm);
   if (road) return road;
 
-  const workerNeed = employees.worker_need || 0;
-  const workers = employees.worker || 0;
+  const workerNeed = staffFigureOf(row, 'worker_need');
+  const workers = staffFigureOf(row, 'worker');
   if (workerNeed <= 0) return null;
 
   const cause = shortageCause(vm);

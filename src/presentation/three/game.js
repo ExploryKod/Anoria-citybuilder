@@ -56,15 +56,21 @@ import {
 } from '../../core/persistence/hamlet/hamletSession.js';
 import { HAMLET_ACCESS_CHANGED_EVENT, canTravelToHamlet } from '../../core/persistence/hamlet/hamletAccess.js';
 import { runGameTick } from '../../composition/runGameTick.js';
+import { getSimulationMode, SIMULATION_MODES } from '../../config/simulationMode.js';
+import { createServerMode } from './serverMode.js';
+import { ServerRefusal } from '../../composition/remoteSimulation.js';
 import { onNewsModalClosed, presentIncomingNewsEvents, waitForNewsModalClosed } from '../dom/intelligence/NewsEventModal.js';
 import { createHudTicker } from '../dom/shell/HudTicker.js';
 import { gatherReminderFacts, readRentDebts } from '../../composition/reminderFacts.js';
 import { remindersFor } from '../../shared/gameplay/reminderCatalog.js';
 import { TimeManager } from '../../shared/time/TimeManager.js';
+import { staffFigureOf } from '../../shared/building-catalog/staffingFigures.js';
+import { BUILDING_KIND_FARM, resolveBuildingKind } from '../../shared/building-identity/BuildingKind.js';
 import { formatEuro } from '../../contexts/accounting/presentation/formatMoney.js';
 import { bindSessionRuntime } from '../../composition/sessionRuntime.js';
 import { syncSessionHud } from '../../composition/syncSessionHud.js';
-import { resetCumulativeDeaths } from '../../composition/gameplayMortalityState.js';
+import { recordDeaths, resetCumulativeDeaths } from '../../composition/gameplayMortalityState.js';
+import { PENDING_DEATHS_KEY } from '../../core/persistence/saves/gameSnapshot.js';
 import { computeBuildingReach, listPlacedBuildings } from '../../shared/building-catalog/buildingReach.js';
 import { buildingCatalog, getBuildingDefinition, isUndemolishable } from '../../shared/building-catalog/buildingCatalog.js';
 import { BUILDING_ASSETS } from './assets/buildingAssets.js';
@@ -176,6 +182,12 @@ let stopPlotsChanged = null;
 
 export function createGame(gameStore, assetManager, citySize = null) {
   resetCumulativeDeaths();
+  // A loaded game starts with the deaths it was saved with.
+  const loadedDeaths = sessionStorage.getItem(PENDING_DEATHS_KEY);
+  if (loadedDeaths !== null) {
+    sessionStorage.removeItem(PENDING_DEATHS_KEY);
+    for (const [cause, count] of Object.entries(JSON.parse(loadedDeaths))) recordDeaths(count, cause);
+  }
 
   let activeToolId = '';
   /** How many times S was pressed for the active tool — see resolveSelectedMeshId. */
@@ -189,6 +201,10 @@ export function createGame(gameStore, assetManager, citySize = null) {
   let isPause;
   /** @type {{ resumeOnExit: boolean } | null} set while the construction mode pauses the game */
   let constructionPause = null;
+  /** Set when the Rust server computes this game's days. */
+  const serverMode = !isEditorMode() && getSimulationMode() === SIMULATION_MODES.SERVER ? createServerMode() : null;
+  /** What the server's last day left the turn to act on. */
+  let serverDay = null;
   let isOver;
   let infos = {};
   /** @type {GameLoop | null} */
@@ -536,8 +552,12 @@ export function createGame(gameStore, assetManager, citySize = null) {
 
     // In construction mode the building is already drawn (`meshAt` above) and nothing runs: the sweep of the whole city (icons, sprites) waits for the end of the mode
     // (`settlePendingChanges`). A road does not wait: it changes the road icons of the houses around it.
-    if (!constructionPause || isRoadBuildingType(buildingType)) {
+    if (!constructionPause) {
       await scene.update(city, time);
+    } else if (isRoadBuildingType(buildingType)) {
+      // Paused: the road is drawn already, the icons around it follow in their own time, the player may go on laying roads meanwhile
+      roadsWaiting.push({ x: placeX, y: placeY });
+      void requestRoadSweep().catch((error) => console.error('[game] the sweep after a road failed', error));
     }
     if (isLimitedBuilding(buildingType)) syncLimitedBuildingButtons();
     if (constructionPause) {
@@ -608,7 +628,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
   });
   stopBuildingCollapseFailureToasts?.();
   stopBuildingCollapseFailureToasts = getSharedEventBus().subscribe('gameplay.buildingCollapseFailed', (failure) => {
-    showErrorToast(`🏚️ ${failure.name} menace de s'effondrer mais n'a pas pu être démoli : ${failure.reason}. Nouvel essai le mois prochain.`, { timeout: 8000 });
+    showErrorToast(`🏚️ ${failure.name} devait disparaître faute d'entretien mais n'a pas pu être démoli : ${failure.reason}. Nouvel essai le mois prochain.`, { timeout: 8000 });
   });
   // A company that could not be liquidated stays, and the player is told (it is tried again next month)
   stopCompanyLiquidationFailureToasts?.();
@@ -1175,7 +1195,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
     }
 
     try {
-      await runtime.runSimulation({ city, time: tick });
+      await runtime.runSimulation({ city, time: tick, hosted: serverMode !== null });
     } catch (err) {
       console.error('[game.js] ECS simulation error:', {
         error: err?.message || err,
@@ -1188,6 +1208,46 @@ export function createGame(gameStore, assetManager, citySize = null) {
     }
 
     await scene.update(city, tick);
+  }
+
+  /**
+   * The sweep of the whole city after a road, asked for without making the player's gesture wait for it: sweeps already queued behind the one running are one
+   * (the last sees every road laid), so a long drag, or a slow machine, never stacks them. The road itself is drawn at once (`meshAt`); the sweep only brings the
+   * icons around it up to date.
+   * @returns {Promise<void>} resolves when the sweep that covers this request is done
+   */
+  let roadSweep = null;
+  let roadSweepAgain = false;
+  /** The tiles of the roads laid since the last sweep began: amber on the ground, and the spinner on the date pill, until the sweep that covers them is done. */
+  let roadsWaiting = [];
+  let roadsInSweep = [];
+  function showRoadsPending() {
+    scene.roadPendingTint.show({ valid: [...roadsInSweep, ...roadsWaiting], blocked: [] });
+    gameUI.setRoadsPending(roadsInSweep.length + roadsWaiting.length > 0);
+  }
+  function requestRoadSweep() {
+    if (roadSweep) {
+      roadSweepAgain = true;
+      return roadSweep;
+    }
+    roadSweep = (async () => {
+      try {
+        do {
+          roadSweepAgain = false;
+          roadsInSweep = roadsWaiting;
+          roadsWaiting = [];
+          await scene.update(city, time);
+          roadsInSweep = [];
+          showRoadsPending();
+        } while (roadSweepAgain);
+      } finally {
+        roadSweep = null;
+        roadsInSweep = [];
+        roadsWaiting = [];
+        showRoadsPending();
+      }
+    })();
+    return roadSweep;
   }
 
   async function runScenePresentationPass(tick) {
@@ -1240,7 +1300,9 @@ export function createGame(gameStore, assetManager, citySize = null) {
     }
 
     roadPaint.placedCount += 1;
-    // Paid and written: this piece of road shows now, as the drag is laid, not after the sweep of the whole city
+    // Paid and written: this piece of road shows now, as the drag is laid, not after the sweep of the whole city; amber until the sweep has covered it
+    roadsWaiting.push({ x, y });
+    showRoadsPending();
     await scene.update(city, time, { meshAt: { x, y } });
 
     const multiplayerManager = getMultiplayerManager();
@@ -1342,10 +1404,11 @@ export function createGame(gameStore, assetManager, citySize = null) {
       if (placed <= 0) {
         return;
       }
-      await scene.update(city, time);
       if (constructionPause) {
+        void requestRoadSweep().catch((error) => console.error('[game] the sweep after a road failed', error));
         await noteChangesInConstructionMode([{ event: 'placed', buildingType: activeToolId, instanceId: null }]);
       } else {
+        await requestRoadSweep();
         await runSimulationPass(time);
         await syncEmploymentAfterBuildingChange(scene, city, activeToolId);
         void advanceTutorialAfterPlacement();
@@ -1574,7 +1637,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
   /** A building collapsed for want of upkeep (WearBuildings.js, `gameplay.buildingCollapsed`): the player is told, and the map and the HUD follow as after a demolition. */
   async function onBuildingCollapsed(event) {
     const victims = event.deaths > 0 ? ` : ${event.deaths} mort${event.deaths > 1 ? 's' : ''}` : ', sans victime';
-    showErrorToast(`🏚️ ${event.name} s'est effondré${victims}.`, { timeout: 8000 });
+    const lost = resolveBuildingKind(event.buildingType) === BUILDING_KIND_FARM ? 'est perdue faute d\'entretien' : 's\'est effondré';
+    showErrorToast(`🏚️ ${event.name} ${lost}${victims}.`, { timeout: 8000 });
     await scene.update(city, time);
     if (isLimitedBuilding(event.buildingType)) syncLimitedBuildingButtons();
     await syncEmploymentAfterBuildingChange(scene, city, event.buildingType);
@@ -1676,7 +1740,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
    */
   async function consequencesOfDemolition({ type, instanceId }) {
     if (!instanceId) {
-      return { residents: 0, workers: 0, dependents: [], abandoned: [], accounts: [] };
+      return { residents: 0, workers: 0, dependents: [], abandoned: [], accounts: [], savingsReturned: 0, dealsLost: 0 };
     }
     const row = await constructionApi.getBuildingById(instanceId);
     const isHouse = Boolean(getBuildingDefinition(type)?.residentialGroup);
@@ -1685,7 +1749,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
     const placed = listPlacedBuildings(city).buildings;
     return {
       residents: isHouse ? (row?.pop ?? 0) : 0,
-      workers: row?.employees?.worker ?? 0,
+      workers: row ? staffFigureOf(row, 'worker') : 0,
       dependents: dependents.map(({ type: dependentType, x, y }) => ({ type: dependentType, x, y })),
       abandoned: books.abandoned.map((debt) => ({
         debtorType: placed.find((candidate) => candidate.instanceId === debt.debtorId)?.type ?? null,
@@ -1693,6 +1757,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
         amount: debt.amount,
       })),
       accounts: books.accounts,
+      savingsReturned: books.savingsReturned,
+      dealsLost: books.dealsLost,
     };
   }
 
@@ -2514,6 +2580,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
     game.play();
   });
 
+  // Read once: the mode is chosen before the game is opened (settings page).
+
   game = {
     scene,
     city,
@@ -2522,9 +2590,14 @@ export function createGame(gameStore, assetManager, citySize = null) {
     getActiveHamletId,
 
     async update(tick, { silent = false } = {}) {
+      // What the server's day left to act on is acted on once.
+      const day = serverDay;
+      serverDay = null;
       await runGameTick({
         time: tick,
-        shouldAbort: () => isPause || isOver,
+        hosted: serverMode !== null && { day },
+        // A day the server has computed and written is finished, paused or not.
+        shouldAbort: () => serverMode === null && (isPause || isOver),
         city,
         scene,
         runtime,
@@ -2625,6 +2698,22 @@ export function createGame(gameStore, assetManager, citySize = null) {
       }
     },
 
+    get paused() {
+      return isPause;
+    },
+
+    /** Whether something on screen is waiting for Escape: a panel, a dialog, or a tool to put down. */
+    escapeTaken() {
+      return isModalBlockingEscapeToSelect()
+        || document.querySelector('.mobile-build-bar--open') !== null
+        || shouldReturnToSelectOnEscape(activeToolId, behaviorModeOptions);
+    },
+
+    /** Resolves once no day is being played: the game's records are then whole. */
+    async whenDayDone() {
+      while (gameLoop?.isTickInFlight) await new Promise((resolve) => setTimeout(resolve, 50));
+    },
+
     get activeToolId() {
       return activeToolId;
     },
@@ -2710,15 +2799,48 @@ export function createGame(gameStore, assetManager, citySize = null) {
       if (isPause || isOver) {
         return;
       }
+      // The server opens this game before a first day is counted.
+      if (serverMode) {
+        try {
+          await serverMode.join(time);
+        } catch (error) {
+          // Told to the player by the server mode: the game waits for them, nothing of the day was played.
+          if (error instanceof ServerRefusal) {
+            game.pause();
+            return;
+          }
+          gameLoop.stop();
+          throw error;
+        }
+      }
       // Fast-forward (speed levels 10-13): batch several simulated days into this one
       // tick fire, rendering only the batch's last day — see SPEED_LEVELS_DAYS.
       const days = getDaysPerTick();
       for (let day = 0; day < days; day += 1) {
+        // The server computes the day and writes it while the clock still stands on the last one: what is read of the game to send it is then dated right.
+        if (serverMode) {
+          try {
+            serverDay = await serverMode.playDay(time + 1);
+          } catch (error) {
+            if (error instanceof ServerRefusal) {
+              game.pause();
+              return;
+            }
+            gameLoop.stop();
+            throw error;
+          }
+        }
         time += 1;
         await writeGameClock(time);
-        await game.update(time, { silent: day < days - 1 });
-        getSharedEventBus().publish({ type: 'game.turnAdvanced', turn: time });
-        if (isPause || isOver) {
+        const silent = day < days - 1;
+        await game.update(time, { silent });
+        const stopping = isPause || isOver;
+        // The panels that follow the turn (shelf-life bars, finances board) read the journal or the supply again on this event: a silent day of a batch is never shown,
+        // so it does not announce itself. The day the batch stops on (pause, game over) is announced, so the screen ends on the latest state.
+        if (!silent || stopping) {
+          getSharedEventBus().publish({ type: 'game.turnAdvanced', turn: time });
+        }
+        if (stopping) {
           break;
         }
       }

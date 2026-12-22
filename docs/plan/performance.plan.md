@@ -132,3 +132,34 @@ code montre, par des corrections qui valent sur toute machine (moins de travail,
   invalidé à chaque écriture le rendrait gratuit, mais ses lignes sont partagées : il faut d'abord s'assurer qu'aucun appelant ne les modifie.
 - Le journal, les flux privés et les transactions (`docs/logs`, 0,5 à 1 Mo après 25 jours) grossissent sans borne dans une partie : un coût qui monte avec le temps de jeu.
 - La pause de construction automatique (étape 6 du §4) reste à faire, comme réglage complémentaire.
+
+## 7. Le jeu ouvert chauffe l'ordinateur même à l'arrêt (constat du 2026-12-21)
+
+**Le constat.** Un jeu laissé ouvert, sans construire plus d'une maison ni jouer, a fait chauffer l'ordinateur. `ps` sur la machine du joueur : après 24 minutes, trois
+processus `chrome` de l'onglet du jeu à environ 31 %, 24 % et 7 % de processeur en moyenne depuis leur lancement (donc une charge constante, pas un pic), 700 Mo pour le
+plus gros. Aucun autre programme du projet (`cargo`, `vite`, `rust-analyzer`) ne figurait en tête.
+
+**La cause, d'après le code (non mesurée).** `draw()` (`scene.js`, `renderer.setAnimationLoop(draw)`) tourne à **chaque image, environ 60 fois par seconde, tant que l'onglet
+est visible, que la partie soit en pause ou non**. Chaque image : mise à jour des personnages (sauf en pause), recherche de l'objet sous la souris (`updateFocusedObject`),
+culling et ombres (`performanceManager`), puis `renderer.render` de toute la scène, ombres douces (`PCFSoftShadowMap`), définition jusqu'à deux fois celle de l'écran
+(`setPixelRatio(Math.min(devicePixelRatio, 2))`). Le §6 montre que le rendu n'est pas le goulot **du tour de jeu** (610 draw calls), mais ce coût est payé **en permanence**, ce
+qui est un autre problème : la chaleur et la batterie, pas la fluidité.
+
+### 7.1 Les pistes
+
+1. **Réduire la cadence quand rien ne bouge** : plein régime en jeu actif, 10 à 15 images par seconde quand la partie est en pause ou que la souris est immobile depuis
+   quelques secondes. Peu de code, gain important. **Réserve** : les personnages animés paraîtraient saccadés en pause.
+2. **Rendre seulement quand la scène a changé** (caméra, pose, personnage en mouvement) : le plus économe, mais il faut recenser toutes les sources de changement.
+3. **Plafonner la définition à 1×** : gros gain pour le processeur graphique, mais moins de netteté sur un écran à haute densité.
+
+### 7.2 Ce qui est décidé
+
+La piste 1 d'abord, avec **un plafond de cadence réglable dans les paramètres**. Les pistes 2 et 3 restent possibles ensuite. **À trancher en la construisant** : les cadences
+exactes (en jeu, en pause, souris immobile) et le délai d'immobilité de la souris.
+
+### 7.3 Vérification
+
+- **Avant** : relever le processeur de l'onglet du jeu avec une maison posée, en pause, 5 minutes (gestionnaire de tâches de Chrome, Maj+Échap).
+- **Après** : même relevé ; la charge doit tomber nettement, et revenir au plein régime dès le premier mouvement de souris ou la reprise de la partie.
+- **Réserve du joueur-concepteur** : à l'arrêt, les personnages ne doivent pas donner l'impression de figer.
+- **Mobile** : le réglage de cadence doit tenir sur un téléphone (cibles de 40 px au moins), et la batterie est la raison première d'y toucher.

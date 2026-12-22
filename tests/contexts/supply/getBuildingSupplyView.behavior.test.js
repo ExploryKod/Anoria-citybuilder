@@ -107,6 +107,32 @@ describe('Supply — GetBuildingSupplyView', () => {
     expect(dto.maxStock).toBe(500);
   });
 
+  // The map's activity sprites ask for every building at every sweep of the scene: they get the same view without the two fields that cost a scan.
+  test('the activity view is the full view without hubLinks and hasHousesNearby, and scans no table', async () => {
+    const repo = new InMemorySupplyBuildingRepository(
+      [createSupplyBuildingView({ id: 'Market-Stall-1-1', type: 'Market-Stall-Red', x: 1, y: 1, stocks: { food: 0 } })],
+      {},
+      [{ id: 'House-Red-2-2', type: 'House-Red', x: 2, y: 2, roads: 1 }]
+    );
+    let scans = 0;
+    const listRows = repo.listAllBuildingRows.bind(repo);
+    repo.listAllBuildingRows = async () => {
+      scans += 1;
+      return listRows();
+    };
+    const query = new GetBuildingSupplyView(repo);
+
+    const full = await query.execute('Market-Stall-1-1');
+    expect(scans).toBe(1);
+    scans = 0;
+    const activity = await query.executeActivity('Market-Stall-1-1');
+
+    const { hubLinks: _hubLinks, hasHousesNearby: _hasHousesNearby, ...fullWithoutReach } = full;
+    expect(activity).toEqual(fullWithoutReach);
+    expect(Object.hasOwn(activity, 'hasHousesNearby')).toBe(false);
+    expect(scans).toBe(0);
+  });
+
   test('a stall with no house in reach has hasHousesNearby false: a house without a road does not count', async () => {
     const repo = new InMemorySupplyBuildingRepository(
       [createSupplyBuildingView({ id: 'Market-Stall-1-1', type: 'Market-Stall-Red', x: 1, y: 1, stocks: { food: 0 } })],

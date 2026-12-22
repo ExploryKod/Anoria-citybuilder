@@ -44,6 +44,26 @@ export const BUILDING_INFO_TAB_LABELS = Object.freeze({
   [BUILDING_INFO_TAB_IDS.problems]: '⚠️ Problèmes',
 });
 
+/** What each tab waits for, said while its data is not there ("Chargement …"). */
+export const BUILDING_INFO_TAB_AWAITED = Object.freeze({
+  [BUILDING_INFO_TAB_IDS.foyer]: 'des informations du bâtiment',
+  [BUILDING_INFO_TAB_IDS.state]: 'de l’état du bâtiment',
+  [BUILDING_INFO_TAB_IDS.stocks]: 'des stocks',
+  [BUILDING_INFO_TAB_IDS.shelfLife]: 'des durées de vie',
+  [BUILDING_INFO_TAB_IDS.orders]: 'des ordres',
+  [BUILDING_INFO_TAB_IDS.activity]: 'des entreprises',
+  [BUILDING_INFO_TAB_IDS.trade]: 'des ventes',
+  [BUILDING_INFO_TAB_IDS.staff]: 'du personnel',
+  [BUILDING_INFO_TAB_IDS.services]: 'des services',
+  [BUILDING_INFO_TAB_IDS.clients]: 'des clients',
+  [BUILDING_INFO_TAB_IDS.collectors]: 'des collecteurs',
+  [BUILDING_INFO_TAB_IDS.messages]: 'des messages',
+  [BUILDING_INFO_TAB_IDS.finance]: 'des finances',
+  [BUILDING_INFO_TAB_IDS.residents]: 'des habitants',
+  [BUILDING_INFO_TAB_IDS.prices]: 'des prix',
+  [BUILDING_INFO_TAB_IDS.problems]: 'des problèmes',
+});
+
 /** All known tab ids (stable order for DOM sync). */
 export const BUILDING_INFO_TAB_ORDER = Object.freeze([
   BUILDING_INFO_TAB_IDS.foyer,

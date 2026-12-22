@@ -7,8 +7,10 @@
 
 import { accountKeyOf } from './AccountKeyPolicy.js';
 import { isOperationDiverse, odLegsOf } from '../../../../shared/accounting-catalog/PcgJournalCatalog.js';
+import { roundQuotient } from '../../../../shared/money/fixedPoint.js';
 
 const toCentimes = (amount) => Math.round(amount * 100);
+const greatestCommonDivisor = (a, b) => (b === 0 ? a : greatestCommonDivisor(b, a % b));
 
 /** The words a construction line starts its description with, followed by the building's type (see PlaceBuildingWithPayment). */
 const CONSTRUCTION_MARKER = 'Building: ';
@@ -57,7 +59,13 @@ export function postedStockOf(entries, buildingId, accountKind) {
   const accountKey = accountKeyOf({ accountBuildingId: buildingId, accountKind });
   let posted = 0;
   for (const entry of entries) {
-    if (!isOperationDiverse(entry.type) || accountKeyOf(entry) !== accountKey) continue;
+    if (accountKeyOf(entry) !== accountKey) continue;
+    // The variations of the years a purge closed are carried by their à-nouveaux.
+    if (entry.type === 'year_closing') {
+      for (const leg of entry.legs) if (leg.account === '37' || leg.account === '35') posted += leg.debit - leg.credit;
+      continue;
+    }
+    if (!isOperationDiverse(entry.type)) continue;
     const { debit, credit } = odLegsOf(entry.type);
     if (debit === '37' || debit === '35') posted += toCentimes(entry.amount);
     else if (credit === '37' || credit === '35') posted -= toCentimes(entry.amount);
@@ -113,11 +121,14 @@ export function assetMovementsOf({ closingKey, constructions, posted }, monthsPe
  * @returns {number} the month's dotation in centimes
  */
 export function monthlyDepreciationOf({ closingKey, constructions }, monthsPerYear) {
-  let dotation = 0;
+  // What is depreciated this month, summed life by life, so that the fractions are added exactly and rounded once.
+  const byLife = new Map();
   for (const { cost, builtKey, years } of constructions) {
     const elapsed = closingKey - builtKey;
     const life = years * monthsPerYear;
-    if (elapsed >= 1 && elapsed <= life) dotation += toCentimes(cost) / life;
+    if (elapsed >= 1 && elapsed <= life) byLife.set(life, (byLife.get(life) ?? 0) + toCentimes(cost));
   }
-  return Math.round(dotation);
+  const common = [...byLife.keys()].reduce((multiple, life) => (multiple / greatestCommonDivisor(multiple, life)) * life, 1);
+  const numerator = [...byLife].reduce((sum, [life, centimes]) => sum + centimes * (common / life), 0);
+  return roundQuotient([numerator], [common]);
 }

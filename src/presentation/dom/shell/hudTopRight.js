@@ -25,27 +25,31 @@ export function initHudTopRight() {
     });
   }
 
-  // The column of tools below hangs from the bottom of this stack, wherever the HUD puts the stack (safe area, hamlet pill, progress bar).
+  // The column of tools hangs from the bottom of the top-right block, wherever the HUD puts it (safe area, hamlet pill, progress bar): the three
+  // buttons on touch, the whole right column of the top bar on a wide screen (where the stack is not shown).
+  const bottomOfTopRight = () => (stack.offsetParent ? stack : root).getBoundingClientRect().bottom;
   const placeToolsUnderStack = () => {
-    const bottom = stack.getBoundingClientRect().bottom;
-    document.documentElement.style.setProperty('--hud-side-actions-top-touch', `${Math.ceil(bottom) + 8}px`);
+    document.documentElement.style.setProperty('--hud-side-actions-top', `${Math.ceil(bottomOfTopRight()) + 8}px`);
   };
   placeToolsUnderStack();
-  new ResizeObserver(placeToolsUnderStack).observe(stack);
+  const resized = new ResizeObserver(placeToolsUnderStack);
+  resized.observe(stack);
+  resized.observe(root);
   window.addEventListener('resize', placeToolsUnderStack);
 
-  fitSideActionsColumns(stack);
+  fitSideActionsColumns([stack, root], bottomOfTopRight);
 }
 
 const TOOLS_GAP = 6;
 
 /**
- * The column of tools is a grid (hud.css): as many rows as fit between the top-right stack and the bottom chrome, then another column to the
+ * The column of tools is a grid (hud.css): as many rows as fit between the top-right block and the bottom chrome, then another column to the
  * left of the first. Sets `--hud-side-actions-rows`, and `--hud-side-actions-width` so that the flyouts the tools open (gestion, map filters)
  * stay clear of every column.
- * @param {HTMLElement} stack
+ * @param {HTMLElement[]} above the elements whose size moves the top of the column
+ * @param {() => number} bottomOfTopRight
  */
-function fitSideActionsColumns(stack) {
+function fitSideActionsColumns(above, bottomOfTopRight) {
   const tools = document.querySelector('.hud-side-actions');
   const toggle = document.getElementById('hud-side-actions-toggle');
   if (!tools || !toggle) throw new Error('hudTopRight: .hud-side-actions or #hud-side-actions-toggle is missing from game.html');
@@ -57,8 +61,8 @@ function fitSideActionsColumns(stack) {
 
   const fit = () => {
     const size = toggle.offsetWidth;
-    if (!size) return; // not laid out (desktop hides the stack): the desktop column is a single flex column
-    const available = window.innerHeight - (stack.getBoundingClientRect().bottom + 8) - probe.offsetHeight;
+    if (!size) return; // not laid out yet: an observer calls again
+    const available = window.innerHeight - (bottomOfTopRight() + 8) - probe.offsetHeight;
     const buttons = [...tools.children].filter((el) => !el.hidden && el.style.display !== 'none').length;
     const rows = Math.min(buttons, Math.max(1, Math.floor((available + TOOLS_GAP) / (size + TOOLS_GAP))));
     const columns = Math.ceil(buttons / rows);
@@ -69,6 +73,9 @@ function fitSideActionsColumns(stack) {
 
   fit();
   window.addEventListener('resize', fit);
-  new ResizeObserver(fit).observe(stack);
+  const resized = new ResizeObserver(fit);
+  for (const element of above) resized.observe(element);
+  // The toggle has no size while the game window is still hidden
+  resized.observe(toggle);
   new MutationObserver(fit).observe(tools, { subtree: true, attributes: true, attributeFilter: ['hidden', 'style'] });
 }

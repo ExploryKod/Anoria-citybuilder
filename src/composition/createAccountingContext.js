@@ -1,4 +1,5 @@
 import { getOrCreateGameSessionContext } from './createGameSessionContext.js';
+import { roundToCentime } from '../shared/money/roundToCentime.js';
 import { getQuantityConsumerEntries, salesNatureOf } from '../shared/building-catalog/resourceRoleQueries.js';
 import { SellCityStake } from '../contexts/accounting/application/services/SellCityStake.js';
 import { InjectCompanyAid } from '../contexts/accounting/application/services/InjectCompanyAid.js';
@@ -6,7 +7,7 @@ import { COMPANY_AID_BOUNDS, DEFAULT_COMPANY_AID } from '../contexts/accounting/
 import { SettleCompanyAid } from '../contexts/accounting/application/services/SettleCompanyAid.js';
 import { MINIMUM_MEASURED_MONTHS, domesticProductOf, externalInterestOf, privateDebtOf, publicDebtOf as hamletPublicDebtOf } from '../contexts/accounting/domain/policies/HamletEconomyPolicy.js';
 import { getSessionGameTime, getSessionProcessLoanPayments } from './sessionRuntime.js';
-import { LocalStorageFiscalSettingsRepository } from '../contexts/accounting/infrastructure/persistence/LocalStorageFiscalSettingsRepository.js';
+import { CustomsDutyRepository } from '../contexts/accounting/infrastructure/persistence/CustomsDutyRepository.js';
 import { HamletFiscalRateRepository } from '../contexts/accounting/infrastructure/persistence/HamletFiscalRateRepository.js';
 import { GetTreasuryBalance } from '../contexts/accounting/application/queries/treasury/GetTreasuryBalance.js';
 import { GetTreasurySnapshot } from '../contexts/accounting/application/queries/treasury/GetTreasurySnapshot.js';
@@ -14,12 +15,14 @@ import { GetFinancialHealth } from '../contexts/accounting/application/queries/t
 import { InitializeTreasury } from '../contexts/accounting/application/commands/treasury/InitializeTreasury.js';
 import { ForceReinitializeTreasury } from '../contexts/accounting/application/commands/treasury/ForceReinitializeTreasury.js';
 import { GetCityLedgerYearComparison } from '../contexts/accounting/application/queries/city-ledger/GetCityLedgerYearComparison.js';
+import { GetBudgetPulse } from '../contexts/accounting/application/queries/treasury/GetBudgetPulse.js';
 import { GetCityStatements } from '../contexts/accounting/application/queries/city-ledger/GetCityStatements.js';
 import { GetGeneralLedger } from '../contexts/accounting/application/queries/journal/GetGeneralLedger.js';
 import { GetTradeBalance } from '../contexts/accounting/application/queries/journal/GetTradeBalance.js';
 import { FlushJournalSession } from '../contexts/accounting/application/commands/journal/FlushJournalSession.js';
 import { ExportJournalJson } from '../contexts/accounting/application/queries/journal/ExportJournalJson.js';
 import { ExportJournalPdf } from '../contexts/accounting/application/queries/journal/ExportJournalPdf.js';
+import { BrowserJournalPdfExporter } from '../contexts/accounting/infrastructure/adapters/browser/BrowserJournalPdfExporter.js';
 import { DexieJournalSessionPersistenceAdapter } from '../contexts/accounting/infrastructure/adapters/persistence/dexie/DexieJournalSessionPersistenceAdapter.js';
 import { CityAssetsValuationAdapter } from '../contexts/accounting/infrastructure/adapters/shared/CityAssetsValuationAdapter.js';
 import { getOrCreateCityAssetsContext } from './createCityAssetsContext.js';
@@ -31,6 +34,8 @@ import { RecordLoanCapitalIncome } from '../contexts/accounting/application/serv
 import { RecordLoanInterestExpense } from '../contexts/accounting/application/services/RecordLoanInterestExpense.js';
 import { RecordLoanRepaymentExpense } from '../contexts/accounting/application/services/RecordLoanRepaymentExpense.js';
 import { RecordInfoLoanInstallment } from '../contexts/accounting/application/services/RecordInfoLoanInstallment.js';
+import { RecordLoanArrears } from '../contexts/accounting/application/services/RecordLoanArrears.js';
+import { LOAN_LATE_SURCHARGE_RATE } from '../contexts/accounting/domain/catalogs/LoanDurationCatalog.js';
 import { RecordCommerceImportExpense } from '../contexts/accounting/application/services/RecordCommerceImportExpense.js';
 import { listTradedGoods } from '../shared/trade-catalog/TradeCatalog.js';
 import { RecordCommerceExportIncome } from '../contexts/accounting/application/services/RecordCommerceExportIncome.js';
@@ -44,21 +49,19 @@ import { SessionJournalWriteAdapter } from '../contexts/accounting/infrastructur
 import { DexieObjectiveHistoryRepository } from '../contexts/accounting/infrastructure/dexie/DexieObjectiveHistoryRepository.js';
 import { LegacyGameTimePort } from '../contexts/accounting/infrastructure/adapters/legacy/LegacyGameTimePort.js';
 import sessionJournalStore from '../contexts/accounting/infrastructure/session/SessionJournalStore.js';
-import {
-  readInitialFundsFromImportMeta,
-} from '../contexts/accounting/domain/catalogs/TreasuryCatalog.js';
+import { readDifficultyPreset } from '../contexts/accounting/infrastructure/persistence/readDifficultyPreset.js';
 import { CollectCitizenTaxes } from '../contexts/accounting/application/services/game/CollectCitizenTaxes.js';
 import { GameTreasuryRecording } from '../contexts/accounting/application/services/game/GameTreasuryRecording.js';
-import { ProcessTurnBudget } from '../contexts/accounting/application/services/ProcessTurnBudget.js';
+import { JOURNAL_KEPT_FULL_YEARS, ProcessTurnBudget } from '../contexts/accounting/application/services/ProcessTurnBudget.js';
 import { RecordConsumerPurchases } from '../contexts/accounting/application/services/RecordConsumerPurchases.js';
 import { GetProducerRevenues } from '../contexts/accounting/application/queries/GetProducerRevenues.js';
 import { buildingAccountTrace } from '../contexts/accounting/domain/policies/BuildingAccountTracePolicy.js';
 import { accountKeyOf, businessAccountOf, centralBankAccountOf } from '../contexts/accounting/domain/policies/AccountKeyPolicy.js';
 import { AdjustWageRates } from '../contexts/accounting/application/services/AdjustWageRates.js';
 import { RevalueMinimumWage } from '../contexts/accounting/application/services/RevalueMinimumWage.js';
-import { DexieWageRateRepository, wageKey } from '../contexts/accounting/infrastructure/persistence/DexieWageRateRepository.js';
+import { DexieWageRateRepository } from '../contexts/accounting/infrastructure/persistence/DexieWageRateRepository.js';
 import { administratorPayStatusOf } from '../contexts/accounting/domain/policies/AdministratorPayPolicy.js';
-import { benefitBaseOf, flooredWage, readLabourMarket, startWageOf, wageFloorOf } from '../contexts/accounting/domain/policies/WageRatePolicy.js';
+import { benefitBaseOf, flooredWage, readLabourMarket, startWageOf, wageFloorOf, wageKey } from '../contexts/accounting/domain/policies/WageRatePolicy.js';
 import { START_WAGE_BASE } from '../contexts/accounting/domain/catalogs/LabourMarketCatalog.js';
 import { wagePerWorkerOf } from '../contexts/accounting/domain/policies/ProducerChargePolicy.js';
 import { buildingNameOf, companiesOf } from '../shared/building-catalog/buildingCompanies.js';
@@ -117,7 +120,7 @@ import {
 } from '../contexts/accounting/domain/catalogs/BankCatalog.js';
 import { CASH_ACCOUNTS, isCashAccount } from '../contexts/accounting/domain/policies/EntryLegsPolicy.js';
 import { DEFAULT_FEDERAL_MONETARY_POLICY } from '../contexts/accounting/domain/catalogs/FiscalRateCatalog.js';
-import { debtCeilingOf } from '../contexts/accounting/domain/policies/PublicDebtPolicy.js';
+import { gradeOf, ratingMeasuresOf, sovereignRatingOf } from '../contexts/accounting/domain/policies/SovereignRatingPolicy.js';
 import { EXTERNAL_LENDERS } from '../contexts/accounting/domain/catalogs/ExternalLenderCatalog.js';
 import { availableExternalLenders } from '../contexts/accounting/domain/policies/ExternalLenderPolicy.js';
 import { ownershipRegisterOf } from '../contexts/accounting/domain/policies/OwnershipRegisterPolicy.js';
@@ -143,6 +146,7 @@ import { serviceSubsidyShare } from '../contexts/accounting/domain/policies/Serv
 import { addVatTo } from '../contexts/accounting/domain/policies/VatIncludedPolicy.js';
 import { stockValueAtCapacity } from '../shared/resource-catalog/ValueChainCatalog.js';
 import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
+import { houseLevelOf } from '../shared/building-identity/houseLevel.js';
 
 /**
  * Composition root — Accounting bounded context.
@@ -159,7 +163,7 @@ import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
  * @param {import('dexie').Dexie} [deps.db]
  * @param {import('../contexts/accounting/infrastructure/dexie/DexieObjectiveHistoryRepository.js').DexieObjectiveHistoryRepository} [deps.objectiveHistoryRepository]
  * @param {(turn: number) => object} [deps.getTimeInfo]
- * @param {import('../contexts/accounting/infrastructure/persistence/LocalStorageFiscalSettingsRepository.js').LocalStorageFiscalSettingsRepository} [deps.fiscalSettingsRepository]
+ * @param {import('../contexts/accounting/infrastructure/persistence/CustomsDutyRepository.js').CustomsDutyRepository} [deps.fiscalSettingsRepository]
  * @param {() => number} [deps.getCitizenTaxPerCapita]
  * @param {() => { minimumWage: number, salaryTaxThreshold1: number, salaryTaxRate1: number, salaryTaxThreshold2: number, salaryTaxRate2: number }} [deps.getSalarySettings]
  * @param {(building: { id: string, type: string }, category: string, period: { year: number, monthIndex: number }) => Promise<number>} [deps.getSellingPrice]
@@ -203,12 +207,12 @@ export function createAccountingContext(deps = {}) {
   const sessionJournalStoreInstance =
     deps.sessionJournalStore ?? deps.journalManager ?? sessionJournalStore;
   const dexieDb = deps.db ?? sessionJournalStoreInstance.db;
-  const defaultInitialFunds = deps.defaultInitialFunds ?? readInitialFundsFromImportMeta();
+  const readStartingFunds = async () => (await readDifficultyPreset(dexieDb)).startingFunds;
   const objectiveHistoryRepository =
     deps.objectiveHistoryRepository ?? new DexieObjectiveHistoryRepository(dexieDb);
-  // The customs rate is the city's (localStorage); the other rates are each hamlet's (its own row in the database).
+  // The customs rate is the city's (one row of the game's database); the other rates are each hamlet's (its own row).
   const fiscalSettingsRepository =
-    deps.fiscalSettingsRepository ?? new LocalStorageFiscalSettingsRepository();
+    deps.fiscalSettingsRepository ?? new CustomsDutyRepository(dexieDb);
   const hamletFiscalRates = deps.hamletFiscalRateRepository ?? new HamletFiscalRateRepository(dexieDb);
   // The federation's monetary policy: one policy rate and one reserve ratio for every State, held once for the game.
   const federalMonetaryPolicy = deps.federalMonetaryPolicyRepository ?? new FederalMonetaryPolicyRepository(dexieDb);
@@ -237,7 +241,7 @@ export function createAccountingContext(deps = {}) {
     const fold = await journalRepository.getLegsFold();
     return [...CASH_ACCOUNTS].reduce((sum, account) => sum + fold.balanceOf(account, { hamletId, accountKey: null }), 0);
   };
-  const recordLedgerEntryCommand = new RecordLedgerEntry(journalWritePort, gameTimePort, stateCashOf);
+  const recordLedgerEntryCommand = new RecordLedgerEntry(journalWritePort, gameTimePort, stateCashOf, requireActiveHamletId);
   const recordMaintenanceExpense = new RecordMaintenanceExpense(
     recordLedgerEntryCommand
   );
@@ -251,7 +255,8 @@ export function createAccountingContext(deps = {}) {
     ownerStands
   );
   const recordCitizenTaxIncome = new RecordCitizenTaxIncome(
-    recordLedgerEntryCommand
+    recordLedgerEntryCommand,
+    requireActiveHamletId
   );
   const recordLoanCapitalIncome = new RecordLoanCapitalIncome(
     recordLedgerEntryCommand
@@ -263,6 +268,9 @@ export function createAccountingContext(deps = {}) {
     recordLedgerEntryCommand
   );
   const recordInfoLoanInstallment = new RecordInfoLoanInstallment(
+    recordLedgerEntryCommand
+  );
+  const recordLoanArrears = new RecordLoanArrears(
     recordLedgerEntryCommand
   );
   const recordCommerceImportExpense = new RecordCommerceImportExpense(
@@ -295,7 +303,7 @@ export function createAccountingContext(deps = {}) {
 
   const initializeTreasury = new InitializeTreasury(
     recordCapitalFundsIncome,
-    defaultInitialFunds,
+    readStartingFunds,
     { hasAnyEntry: async () => (await journalRepository.getJournalEntries()).length > 0 }
   );
   const getTreasurySnapshotQuery = new GetTreasurySnapshot(
@@ -314,8 +322,7 @@ export function createAccountingContext(deps = {}) {
       clear: async () => {
         await sessionJournalStoreInstance.clearAllEntries();
       },
-    },
-    defaultInitialFunds
+    }
   );
   const getFinancialHealthQuery = new GetFinancialHealth(getTreasurySnapshotQuery);
 
@@ -325,6 +332,7 @@ export function createAccountingContext(deps = {}) {
     getTreasurySnapshotQuery,
     gameTimePort
   );
+  const getBudgetPulseQuery = new GetBudgetPulse(journalRepository, getTreasurySnapshotQuery, gameTimePort, getDaysPerMonth);
   const getCityStatementsQuery = new GetCityStatements(journalRepository, getTreasurySnapshotQuery, gameTimePort);
   const getTradeBalanceQuery = new GetTradeBalance(journalRepository, gameTimePort, () => requireActiveHamletId());
   const getGeneralLedgerQuery = new GetGeneralLedger(
@@ -342,7 +350,7 @@ export function createAccountingContext(deps = {}) {
     new DexieJournalSessionPersistenceAdapter(dexieDb);
   const flushJournalSession = new FlushJournalSession(journalSessionPersistencePort);
   const exportJournalJsonQuery = new ExportJournalJson(journalRepository);
-  const exportJournalPdfQuery = new ExportJournalPdf(journalRepository);
+  const exportJournalPdfQuery = new ExportJournalPdf(journalRepository, new BrowserJournalPdfExporter());
 
   // The houses a tax or a charge is computed on are the active hamlet's: its journal books them.
   const houseReadPort = {
@@ -356,7 +364,7 @@ export function createAccountingContext(deps = {}) {
   const taxIsCollected = async (taxSkill) =>
     (await dexieDb.houses.toArray())
       .filter(isActiveHamletRow)
-      .some((row) => resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE && row.pop >= 1 && houseHoldsSkill(row.type, row.level ?? 1, taxSkill));
+      .some((row) => resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE && row.pop >= 1 && houseHoldsSkill(row.type, houseLevelOf(row), taxSkill));
 
   // The rates in force are the player's, or nil for a tax nobody holds the collection of: it stays set, but nothing can be collected, so
   // nothing is paid. The admin panels still show and edit the rates the player set.
@@ -368,9 +376,10 @@ export function createAccountingContext(deps = {}) {
   const corporateTaxRateInForce = async () =>
     (await taxIsCollected(TAX_COLLECTION_SKILLS.corporate)) ? hamletFiscalRates.getCorporateTaxRate() : 0;
   const customsDutyInForce = async (authority, flow, good, turn) =>
-    (await taxIsCollected(TAX_COLLECTION_SKILLS.customs)) ? fiscalSettingsRepository.getCustomsDuty(authority, flow, good, turn) : 0;
+    (await taxIsCollected(TAX_COLLECTION_SKILLS.customs)) ? fiscalSettingsRepository.get(authority, flow, good, turn) : 0;
 
   const collectCitizenTaxes = new CollectCitizenTaxes({
+    requireActiveHamletId,
     getTreasurySnapshot: getTreasurySnapshotQuery,
     recordCitizenTaxIncome,
     recordLedgerEntry: recordLedgerEntryCommand,
@@ -392,6 +401,8 @@ export function createAccountingContext(deps = {}) {
       recordLoanInterestExpense: (params) => recordLoanInterestExpense.execute(params),
       recordLoanRepaymentExpense: (params) => recordLoanRepaymentExpense.execute(params),
       recordInfoLoanInstallment: (params) => recordInfoLoanInstallment.execute(params),
+      recordLoanInterestDue: (params) => recordLoanArrears.due(params),
+      recordLoanArrearsInterest: (params) => recordLoanArrears.pay(params),
     },
   });
 
@@ -414,7 +425,7 @@ export function createAccountingContext(deps = {}) {
       units += lost[good];
       lostRevenue += lost[good] * (await deps.getSellingPrice({ id: building.id, type: building.type }, good, period));
     }
-    return { units, lostRevenue: Math.round(lostRevenue * 100) / 100 };
+    return { units, lostRevenue: roundToCentime(lostRevenue) };
   };
   const getProducerRevenues = new GetProducerRevenues({
     getJournalEntries: () => journalRepository.getJournalEntries(),
@@ -455,6 +466,7 @@ export function createAccountingContext(deps = {}) {
   });
   // A company's charges are read from its goods and service flows and its upkeep, once per delivered month.
   const settleProducerCharges = new SettleProducerCharges({
+    requireActiveHamletId,
     getTimeInfo: (turn) => gameTimePort.getTimeInfo(turn),
     listBuildings: async () => {
       const rows = (await dexieDb.houses.toArray()).filter(isActiveHamletRow);
@@ -555,7 +567,7 @@ export function createAccountingContext(deps = {}) {
         incomeYearToDate:
           figures.wagesReceived + figures.publicWageReceived + figures.benefitReceived + figures.participationReceived + figures.dividendReceived - figures.employeeContributionPaid,
         // What it paid, less what the city already gave back (an earlier regularisation of the same year).
-        taxWithheldYearToDate: Math.round((figures.incomeTax - figures.incomeTaxRefunded) * 100) / 100,
+        taxWithheldYearToDate: roundToCentime(figures.incomeTax - figures.incomeTaxRefunded),
       };
     },
     readCompanyYear: async (buildingId, year, accountKind = null) => {
@@ -577,6 +589,7 @@ export function createAccountingContext(deps = {}) {
     recordLedgerEntry: (params) => recordLedgerEntryCommand.execute({ ...params }),
   });
   const recordConsumerPurchases = new RecordConsumerPurchases({
+    requireActiveHamletId,
     getVatRates: () => vatRatesInForce(),
     recordLedgerEntry: (params) => recordLedgerEntryCommand.execute({ ...params }),
   });
@@ -646,6 +659,7 @@ export function createAccountingContext(deps = {}) {
   };
   // The central bank refinances the bank: it covers what the bank lacks to pay out, and is paid back each month (BankRefinancing.js).
   const bankRefinancing = new BankRefinancing({
+    requireActiveHamletId,
     getTimeInfo: (turn) => gameTimePort.getTimeInfo(turn),
     findBankBuildingId,
     findCentralBankId,
@@ -671,18 +685,44 @@ export function createAccountingContext(deps = {}) {
     recordLedgerEntry: (params) => recordLedgerEntryCommand.execute({ ...params }),
   });
   /**
-   * Whether the State can still borrow, and why not: its gross public debt against the ceiling its domestic product allows (PublicDebtPolicy), and whether the bank can
-   * lend it (a bank is built, the supervisor has not frozen its lending, and it has reserves or collateral to lend from). Read from the journal's fold, never stored.
-   * @returns {Promise<{ debt: number, gdp: number, ceiling: number, headroom: number, open: boolean, shutReason: null | 'no_bank' | 'capital' | 'no_reserves' | 'debt_ceiling' }>} euros
+   * The State's credit rating today (SovereignRatingPolicy): its accounts of the last full year, and what it has not paid. Read from the journal, never stored.
+   * @returns {Promise<{ grade: string, criteria: Array<{ id: string, notches: number }>, spread: number | null, maxMonths: number }>}
+   */
+  async function creditRating() {
+    const hamletId = requireActiveHamletId();
+    const { year } = gameTimePort.getTimeInfo(getSessionGameTime());
+    const fold = await journalRepository.getLegsFold();
+    const cityTotalsOf = (scope) => fold.totalsByAccount({ hamletId, ...scope }).get(null) ?? new Map();
+    const loansOf = async (scope) => (await getTreasurySnapshotQuery.execute({ hamletId, ...scope })).loans;
+    const reviewed = year - 1;
+    let review = null;
+    if (fold.yearsOf({ hamletId }).includes(reviewed)) {
+      const window = { fromKey: reviewed * MONTHS_PER_YEAR, toKey: reviewed * MONTHS_PER_YEAR + MONTHS_PER_YEAR - 1 };
+      review = {
+        cityTotals: cityTotalsOf({ untilYear: reviewed }),
+        yearTotals: cityTotalsOf(window),
+        loans: await loansOf({ untilYear: reviewed }),
+        gdp: domesticProductOf(fold.totalsByAccount({ hamletId, ...window })).gdp / 100,
+      };
+    }
+    const today = { cityTotals: cityTotalsOf({}), loans: await loansOf({}) };
+    const { grade, criteria } = sovereignRatingOf(ratingMeasuresOf({ review, today, turnsPerYear: turnsPerYear(getDaysPerMonth()) }));
+    const { spread, maxMonths } = gradeOf(grade);
+    // `reviewed`: a full year of accounts has been read; before that the rating is the starting one.
+    return { grade, criteria, spread, maxMonths, reviewed: review !== null };
+  }
+  /**
+   * Whether the State can still borrow, and why not: a State in default (rating D) finds no one, and the bank can only lend when one is built, the supervisor has not
+   * frozen its lending and it has reserves or collateral to lend from. There is no ceiling on the debt: the rating sets its price and its term.
+   * @returns {Promise<{ grade: string, criteria: Array<{ id: string, notches: number }>, spread: number | null, maxMonths: number, debt: number, open: boolean, shutReason: null | 'default' | 'no_bank' | 'capital' | 'no_reserves' }>} euros
    */
   async function cityBorrowing() {
     const hamletId = requireActiveHamletId();
     const turn = getSessionGameTime();
-    // The same debt and the same domestic product as the hamlet's economy screen (getHamletEconomy): one reading, no second one.
+    // The same debt as the hamlet's economy screen (getHamletEconomy): one reading, no second one.
     const cityTotals = (await journalRepository.getLegsFold()).totalsByAccount({ hamletId }).get(null) ?? new Map();
-    const gross = hamletPublicDebtOf(cityTotals, { loans: (await getTreasurySnapshotQuery.execute({ hamletId })).loans }).gross / 100;
-    const economy = await accountingApi.getHamletEconomy();
-    const debt = debtCeilingOf({ debt: gross, gdp: economy.ready ? economy.gdp : 0 });
+    const debt = hamletPublicDebtOf(cityTotals, { loans: (await getTreasurySnapshotQuery.execute({ hamletId })).loans }).gross / 100;
+    const rating = await creditRating();
     const bankId = await findBankBuildingId();
     let shutReason = null;
     if (!bankId) shutReason = 'no_bank';
@@ -693,8 +733,8 @@ export function createAccountingContext(deps = {}) {
       const refinancing = (await policyRateStatus()).refinancingAvailable ? position.collateralCapacity : 0;
       if (position.reserves - position.requiredReserve + refinancing <= 0) shutReason = 'no_reserves';
     }
-    if (!shutReason && debt.headroom <= 0) shutReason = 'debt_ceiling';
-    return { ...debt, open: shutReason === null, shutReason };
+    if (rating.grade === 'D') shutReason = 'default';
+    return { ...rating, debt, open: shutReason === null, shutReason };
   }
   // An external lender of the catalog, with its city's name (the world map's).
   function externalLenderOf(cityId) {
@@ -712,6 +752,7 @@ export function createAccountingContext(deps = {}) {
   }
   // The bank's credit to the companies short of cash, and its monthly interest and repayment (BankCompanyCredit.js).
   const bankCompanyCredit = new BankCompanyCredit({
+    requireActiveHamletId,
     getTimeInfo: (turn) => gameTimePort.getTimeInfo(turn),
     findBankBuildingId,
     coverBankShortfall: (params) => bankRefinancing.coverShortfall(params),
@@ -735,6 +776,7 @@ export function createAccountingContext(deps = {}) {
   });
   // What the households do with their money each month: save above their cash buffer, the more the better the savings pay, and draw on it when short.
   const settleHouseholdSavings = new SettleHouseholdSavings({
+    requireActiveHamletId,
     getTimeInfo: (turn) => gameTimePort.getTimeInfo(turn),
     findBankBuildingId,
     listHouseholds: async () =>
@@ -753,6 +795,7 @@ export function createAccountingContext(deps = {}) {
     getTimeInfo: (turn) => gameTimePort.getTimeInfo(turn),
     listBuildings: async () => (await dexieDb.houses.toArray()).filter(isActiveHamletRow).map((row) => ({ id: row.id, type: row.type })),
     listDepositInterests: async (year, annualRate) => depositInterestsOf(await journalRepository.getJournalEntries(), { year, annualRate }),
+    getDepositBalance: async (houseId, bankId) => depositBalanceOf(await journalRepository.getJournalEntries(), houseId, bankId),
     getDepositInterestRate: async () => savingsRateOf((await policyRateStatus()).rate),
     getBuildingDisplayName: (buildingType) => getBuildingDefinition(buildingType)?.displayName,
     recordLedgerEntry: (params) => recordLedgerEntryCommand.execute({ ...params }),
@@ -760,6 +803,7 @@ export function createAccountingContext(deps = {}) {
 
   // The State pays its arrears (what it owed and could not pay when its Treasury was empty) before the month's own payments.
   const settleStateArrears = new SettleStateArrears({
+    requireActiveHamletId,
     getTimeInfo: (turn) => gameTimePort.getTimeInfo(turn),
     getJournalEntries: () => journalRepository.getJournalEntries(),
     stateCash: () => stateCashOf(requireActiveHamletId()),
@@ -783,7 +827,7 @@ export function createAccountingContext(deps = {}) {
       .filter((row) => resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE)
       .sort((a, b) => String(a.id).localeCompare(String(b.id)));
     const houses = owned.filter((row) => row.pop >= 1);
-    const owner = houses.find((row) => houseHoldsSkill(row.type, row.level ?? 1, OWNER_SKILL));
+    const owner = houses.find((row) => houseHoldsSkill(row.type, houseLevelOf(row), OWNER_SKILL));
     if (!owner) return null;
     const nameOf = (row) => buildingNameOf(row.type, row);
     return {
@@ -854,6 +898,7 @@ export function createAccountingContext(deps = {}) {
   };
   // The companies and the businesses of the houses, with what their month costs at full staffing: the capital the city pays them when they are created.
   const fundNewCompanies = new FundNewCompanies({
+    requireActiveHamletId,
     getTimeInfo: (turn) => gameTimePort.getTimeInfo(turn),
     getJournalEntries: () => journalRepository.getJournalEntries(),
     getCompanyAidPolicy: async () => (await hamletFiscalRates.getCompanyAid()).policy,
@@ -917,6 +962,7 @@ export function createAccountingContext(deps = {}) {
   };
   // What the companies the city helped owe it back: the interest and the repayments of the loans each month, the dividends of its holdings each January.
   const settleCompanyAid = new SettleCompanyAid({
+    requireActiveHamletId,
     getTimeInfo: (turn) => gameTimePort.getTimeInfo(turn),
     listCompanies: async () =>
       (await dexieDb.houses.toArray())
@@ -930,6 +976,7 @@ export function createAccountingContext(deps = {}) {
   });
   // The player puts money into a company that already lives (a shareholder, a loan, a participation), whenever he wants.
   const injectCompanyAid = new InjectCompanyAid({
+    requireActiveHamletId,
     listCompanies: async () =>
       (await dexieDb.houses.toArray())
         .filter((row) => isActiveHamletRow(row) && isLucrativeBuilding(row.type))
@@ -942,6 +989,7 @@ export function createAccountingContext(deps = {}) {
   });
   // The city sells shares it holds to the property company (SellCityStake.js).
   const sellCityStake = new SellCityStake({
+    requireActiveHamletId,
     getJournalEntries: () => journalRepository.getJournalEntries(),
     getBuyer: () => findPropertyOwner(),
     cashOf: (buildingId, accountKind) => getTreasurySnapshotQuery.cashOf({ accountBuildingId: buildingId, accountKind }),
@@ -969,6 +1017,7 @@ export function createAccountingContext(deps = {}) {
 
   // The books of a building the player demolishes are closed as a liquidation would (see LiquidateDemolishedBuilding.js).
   const liquidateDemolishedBuilding = new LiquidateDemolishedBuilding({
+    requireActiveHamletId,
     getJournalEntries: () => journalRepository.getJournalEntries(),
     getLegsFold: () => journalRepository.getLegsFold(),
     findBankBuildingId,
@@ -1005,6 +1054,15 @@ export function createAccountingContext(deps = {}) {
     getOwner: findPropertyOwner,
   });
 
+  const processLoanPayments =
+    deps.processLoanPayments ??
+    (async () => {
+      const session = getSessionProcessLoanPayments();
+      if (session) {
+        await session();
+      }
+    });
+
   const processTurnBudget = new ProcessTurnBudget({
     collectCitizenTaxes: (time) => collectCitizenTaxes.execute({ time }),
     getTimeInfo: (time) => gameTimePort.getTimeInfo(time),
@@ -1029,14 +1087,7 @@ export function createAccountingContext(deps = {}) {
       if (typeof deps.getLabourMarket !== 'function') throw new Error('[accounting] the labour market was not wired (deps.getLabourMarket): the wages could not be settled');
       return adjustWageRates.execute({ time, market: deps.getLabourMarket() });
     },
-    processLoanPayments:
-      deps.processLoanPayments ??
-      (async () => {
-        const processLoanPayments = getSessionProcessLoanPayments();
-        if (processLoanPayments) {
-          await processLoanPayments();
-        }
-      }),
+    processLoanPayments,
     cleanupOldJournalYears: (keepYears) =>
       sessionJournalStoreInstance.cleanupOldJournalYears(keepYears),
     flushJournalSessionToDexie: () => flushJournalSession.execute(),
@@ -1087,6 +1138,11 @@ export function createAccountingContext(deps = {}) {
 
     async getFinancialHealth() {
       return getFinancialHealthQuery.execute();
+    },
+
+    /** The budget at a glance, over the last twelve months: see GetBudgetPulse. */
+    async getBudgetPulse() {
+      return getBudgetPulseQuery.execute();
     },
 
     /** @param {number|null} [startingFunds] */
@@ -1328,6 +1384,16 @@ export function createAccountingContext(deps = {}) {
       return gameTreasuryRecording.recordLoanRepayment(...args);
     },
 
+    /** @param {Parameters<GameTreasuryRecording['recordLoanInterestDue']>} args */
+    async recordLoanInterestDue(...args) {
+      return gameTreasuryRecording.recordLoanInterestDue(...args);
+    },
+
+    /** @param {Parameters<GameTreasuryRecording['recordLoanArrearsInterest']>} args */
+    async recordLoanArrearsInterest(...args) {
+      return gameTreasuryRecording.recordLoanArrearsInterest(...args);
+    },
+
     /** @param {Parameters<GameTreasuryRecording['recordInfoLoanInstallment']>[0]} params */
     async recordInfoLoanInstallmentFromGame(params) {
       return gameTreasuryRecording.recordInfoLoanInstallment(params);
@@ -1355,7 +1421,7 @@ export function createAccountingContext(deps = {}) {
     async sellLandToCompany({ buyerId, tileCount, pricePerTile, turn, label }) {
       const owner = await findPropertyOwner();
       if (!owner) throw new Error('[land] the owner\'s house stands nowhere: the land for sale has no seller (a defect: nothing is built without it)');
-      const amount = Math.round(tileCount * pricePerTile * 100) / 100;
+      const amount = roundToCentime(tileCount * pricePerTile);
       if (!(amount > 0)) throw new Error(`[land] a sale of ${tileCount} tiles at ${pricePerTile} is worth nothing`);
       if ((await getTreasurySnapshotQuery.cashOf({ accountBuildingId: buyerId, accountKind: null })) < amount) return { sold: false, reason: 'insufficient_funds', amount };
       const hamletId = requireActiveHamletId();
@@ -1516,12 +1582,14 @@ export function createAccountingContext(deps = {}) {
     async getPolicyRate() {
       const status = await policyRateStatus();
       const health = await getFinancialHealthQuery.execute();
+      const rating = await creditRating();
       const turn = getSessionGameTime();
       return {
         ...status,
         savingsRate: savingsRateOf(status.rate),
         householdSavingShare: householdSavingShareOf(savingsRateOf(status.rate)),
-        loanRates: computeLoanRatesByType(health.status, status.rate),
+        // Null in default: no one lends, so there is no rate to show.
+        loanRates: rating.spread === null ? null : computeLoanRatesByType(rating.spread, status.rate),
         companyCreditRate: companyCreditRateOf(status.rate),
         // The corridor of the central bank's rates around the policy rate: deposit facility, main refinancing, marginal lending.
         corridor: corridorOf(status.rate),
@@ -1678,7 +1746,7 @@ export function createAccountingContext(deps = {}) {
       };
     },
 
-    /** @returns {Promise<object>} what the State owes, the ceiling its income allows, and whether it can still borrow (see cityBorrowing) */
+    /** @returns {Promise<object>} the State's credit rating, what it owes, and whether it can still borrow (see cityBorrowing) */
     getCityBorrowing() {
       return cityBorrowing();
     },
@@ -1724,20 +1792,23 @@ export function createAccountingContext(deps = {}) {
     },
 
     /**
-     * The terms the bank offers the city for a loan today: its yearly rate (the policy rate in force, the bank's spread, the city's health) and the whole interest
+     * The terms the bank offers the city for a loan today: its yearly rate (the policy rate in force, the bank's spread, the city's credit rating) and the whole interest
      * for its duration. What the loans panel shows is what the contract writes.
      * @param {{ loanType: 'bank' | 'commercial', amount: number, durationTurns: number }} params
      * @returns {Promise<{ yearlyRate: number, interest: number, total: number }>}
      */
     async getLoanTerms({ loanType, amount, durationTurns, lenderCityId = null }) {
       const { rate } = await policyRateStatus();
-      const health = await getFinancialHealthQuery.execute();
+      const { grade, spread } = await creditRating();
+      if (spread === null) throw new Error(`[loans] no terms for a State rated ${grade}: no one lends to it`);
       // An external loan adds the spread of the city that lends it; any other loan has no lender city.
       if ((loanType === 'external') !== (lenderCityId !== null)) throw new Error(`[loans] a ${loanType} loan ${loanType === 'external' ? 'must name' : 'has no'} lender city (got ${lenderCityId})`);
       const lenderSpread = lenderCityId === null ? 0 : externalLenderOf(lenderCityId).extraSpread;
-      const yearlyRate = computeLoanRate({ loanType, financialHealthStatus: health.status, policyRate: rate, lenderSpread });
-      const interest = computeLoanInterestAmount({ amount, yearlyRate, durationTurns, turnsPerYear: turnsPerYear(getDaysPerMonth()) });
-      return { yearlyRate, interest, total: amount + interest };
+      const yearlyRate = computeLoanRate({ loanType, ratingSpread: spread, policyRate: rate, lenderSpread });
+      const yearTurns = turnsPerYear(getDaysPerMonth());
+      const interest = computeLoanInterestAmount({ amount, yearlyRate, durationTurns, turnsPerYear: yearTurns });
+      // What the contract stamps: the year its rate is spread over and the late interest it stipulates, never re-read afterwards.
+      return { yearlyRate, interest, total: amount + interest, turnsPerYear: yearTurns, lateSurchargeRate: LOAN_LATE_SURCHARGE_RATE };
     },
 
     /**
@@ -1786,7 +1857,7 @@ export function createAccountingContext(deps = {}) {
       const fromKey = Math.max(0, toKey - (MONTHS_PER_YEAR - 1));
       const months = toKey - fromKey + 1;
       // Too few months of accounts say nothing of the economy (the companies are still founding themselves): it is not measured yet.
-      if (months < MINIMUM_MEASURED_MONTHS) return { ready: false, months: toKey === 0 ? 0 : months };
+      if (months < MINIMUM_MEASURED_MONTHS) return { ready: false, months: toKey === 0 ? 0 : months, minimumMonths: MINIMUM_MEASURED_MONTHS };
       const hamletId = requireActiveHamletId();
       const fold = await journalRepository.getLegsFold();
       const window = { hamletId, fromKey, toKey };
@@ -1814,6 +1885,7 @@ export function createAccountingContext(deps = {}) {
           loans: toEuros(debt.loans),
           overdraft: toEuros(debt.overdraft),
           suppliers: toEuros(debt.suppliers),
+          unpaidInterest: toEuros(debt.unpaidInterest),
           gross: toEuros(debt.gross),
           cash: toEuros(debt.cash),
           receivables: toEuros(debt.receivables),
@@ -2193,7 +2265,7 @@ export function createAccountingContext(deps = {}) {
       const sum = (type) => Math.round(month.filter((entry) => entry.type === type).reduce((total, entry) => total + entry.amount * 100, 0)) / 100;
       const contributions = sum('social_contribution');
       const benefits = sum('unemployment_benefit');
-      return { contributions, benefits, balance: Math.round((contributions - benefits) * 100) / 100 };
+      return { contributions, benefits, balance: roundToCentime(contributions - benefits) };
     },
 
     /**
@@ -2336,7 +2408,7 @@ export function createAccountingContext(deps = {}) {
         residents,
         entries,
         { houseId, year: now.year, month: now.monthIndex + 1 },
-        { predictedBenefit: expectedPay.benefit, predictedStipend: Math.round(salaried * settings.administratorStipend * 100) / 100 },
+        { predictedBenefit: expectedPay.benefit, predictedStipend: roundToCentime(salaried * settings.administratorStipend) },
       );
       const payOf = new Map(breakdown.map((entry) => [entry.id, entry]));
 
@@ -2441,12 +2513,12 @@ export function createAccountingContext(deps = {}) {
 
     /** Boot: gives every traded good its customs duty for each flow it takes, unless one is stored (from the catalog). */
     ensureCustomsDuties() {
-      fiscalSettingsRepository.ensureCustomsDuties(listTradedGoods());
+      return fiscalSettingsRepository.ensure(listTradedGoods());
     },
 
-    /** @returns {number} the duty a customs authority charges on one good, for one flow, at a turn, in [0, 1] */
+    /** @returns {Promise<number>} the duty a customs authority charges on one good, for one flow, at a turn, in [0, 1] */
     getCustomsDuty(authority, flow, good, turn) {
-      return fiscalSettingsRepository.getCustomsDuty(authority, flow, good, turn);
+      return fiscalSettingsRepository.get(authority, flow, good, turn);
     },
 
     /**
@@ -2471,7 +2543,7 @@ export function createAccountingContext(deps = {}) {
      */
     async readCustomsDutiesInForce() {
       const collected = await taxIsCollected(TAX_COLLECTION_SKILLS.customs);
-      return (authority, flow, good, turn) => (collected ? fiscalSettingsRepository.getCustomsDuty(authority, flow, good, turn) : 0);
+      return collected ? fiscalSettingsRepository.reader() : () => 0;
     },
 
     /**
@@ -2481,15 +2553,15 @@ export function createAccountingContext(deps = {}) {
      */
     async setCustomsDuty(flow, good, rate) {
       const turn = getSessionGameTime();
-      const from = fiscalSettingsRepository.getCustomsDuty('anoria', flow, good, turn);
-      const stored = fiscalSettingsRepository.setCustomsDuty(flow, good, rate);
+      const from = await fiscalSettingsRepository.get('anoria', flow, good, turn);
+      const stored = await fiscalSettingsRepository.set(flow, good, rate);
       await dexieDb.tradePolicyEvents.add({ turn, authority: 'anoria', flow, good, from, to: stored, cause: 'player' });
       return stored;
     },
 
-    /** @returns {Array<{ good: string, import?: number, export?: number }>} every traded good with the duties of the flows it takes */
-    listCustomsDuties() {
-      const duties = fiscalSettingsRepository.listCustomsDuties();
+    /** @returns {Promise<Array<{ good: string, import?: number, export?: number }>>} every traded good with the duties of the flows it takes */
+    async listCustomsDuties() {
+      const duties = await fiscalSettingsRepository.list();
       return listTradedGoods().map(({ good, flows }) => ({
         good,
         ...Object.fromEntries(flows.map((flow) => [flow, duties[flow][good]])),
@@ -2504,6 +2576,38 @@ export function createAccountingContext(deps = {}) {
     /** @param {Parameters<ProcessTurnBudget['execute']>[0]} params */
     async processTurnBudget(params) {
       return processTurnBudget.execute(params);
+    },
+
+    /** The capital of the companies created since the last month, written to the database: what the server reads before it settles their first one. */
+    async fundNewCompanies({ time }) {
+      const founding = await fundNewCompanies.execute({ time });
+      await flushJournalSession.execute();
+      return founding;
+    },
+
+    /**
+     * The turn of a day the Rust server computed: what it leaves to the game (the city's loan instalments, the compaction of the month's movements, the
+     * revaluation of an indexed minimum wage, the purge of old years), and what its month left to act on. `day` is what `serverMode.playDay` returned,
+     * null for a turn the server did not compute.
+     * @param {{ time: number, day: { neglected: string[], stateUnpaid: Record<string, number>, taxUncollectedYear: number | null } | null }} params
+     */
+    async processHostedTurn({ time, day }) {
+      await processLoanPayments();
+      const monthSettled = day !== null && time > 0 && gameTimePort.getTimeInfo(time).dayInMonth === 1;
+      if (monthSettled) {
+        const settled = gameTimePort.getTimeInfo(time - 1);
+        await supplyTraceabilityRepository.compactFlowsOfMonth(settled.year, settled.monthIndex);
+        if (gameTimePort.getTimeInfo(time).monthIndex === 0) await revalueMinimumWage.execute();
+      }
+      if (time % 3 === 0 && time > 0) await sessionJournalStoreInstance.cleanupOldJournalYears(JOURNAL_KEPT_FULL_YEARS);
+      await flushJournalSession.execute();
+      if (day === null) return { monthSettled: false };
+      return {
+        monthSettled,
+        neglectedBuildings: day.neglected,
+        stateUnpaid: Object.keys(day.stateUnpaid).length > 0 ? day.stateUnpaid : undefined,
+        citizenTaxUncollectedYear: day.taxUncollectedYear,
+      };
     },
 
     resetProcessTurnBudget() {

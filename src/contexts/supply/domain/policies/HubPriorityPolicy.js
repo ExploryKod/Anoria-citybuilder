@@ -1,3 +1,4 @@
+import { compareIds } from '../../../../shared/ordering/compareIds.js';
 import { manhattanDistance } from './ResourceRangePolicy.js';
 
 /**
@@ -59,6 +60,6 @@ export function rankHubsByPriority(pos, hubs, directionOrder) {
     if (direction !== 0) return direction;
     if (a.y !== b.y) return a.y - b.y;
     if (a.x !== b.x) return a.x - b.x;
-    return a.id.localeCompare(b.id);
+    return compareIds(a.id, b.id);
   });
 }

@@ -10,7 +10,7 @@ import { commentaryOf, commentaryText } from './tradeBalanceCommentary.js';
 /**
  * The "Commerce extérieur" tab of the economy panel: the city's trade balance, read from the journal (TradeBalancePolicy.js) when the player opens the tab, never on a timer.
  * A year and a month are chosen (the year's twelve months come in one reading, so another month is not another reading); a commentary says the state and what it brings in the game
- * (tradeBalanceCommentary.js, the catalog's words); the twelve months are drawn as bars above and below zero; the weight of each city and each good is told underneath.
+ * (tradeBalanceCommentary.js, the catalog's words); the twelve months are drawn as a graph (tradeChart.js); the weight of each city and each good is told underneath.
  */
 
 const signed = (amount) => `${amount > 0 ? '+' : ''}${formatEuro(amount)}`;
@@ -18,23 +18,11 @@ const percent = (ratio) => `${Math.round(ratio * 100).toLocaleString('fr-FR')} %
 const cityName = (cityId) => getWorldCityById(cityId)?.name ?? unresolvedTerm('city name', cityId);
 const yearLabel = (year) => `An ${year + 1}`;
 
-/** The twelve months as bars: above the line a surplus, under it a deficit, the shown month marked. The bars are as tall as the biggest month is large. */
-function chartHtml(months, shownMonth) {
-  const largest = Math.max(...months.map((month) => Math.abs(month.currentBalance)), 1);
+/** Where the graph of the months is drawn (tradeChart.js). */
+function chartHtml() {
   return html`<section class="eco-card">
     <h5>Solde de chaque mois</h5>
-    <div class="eco-trade-chart" role="img" aria-label="Solde du commerce extérieur, mois par mois">
-      ${months.map((month) => {
-        const height = Math.round((Math.abs(month.currentBalance) / largest) * 100);
-        const bar = html`<span class="eco-trade-chart__bar" style="height:${height}%"></span>`;
-        const surplus = month.currentBalance >= 0;
-        return html`<div class="eco-trade-chart__month${month.monthIndex === shownMonth ? ' is-shown' : ''}" title="${TimeManager.MONTHS[month.monthIndex]} : ${signed(month.currentBalance)}">
-          <span class="eco-trade-chart__half eco-trade-chart__half--up">${surplus ? bar : ''}</span>
-          <span class="eco-trade-chart__half eco-trade-chart__half--down">${surplus ? '' : bar}</span>
-          <span class="eco-trade-chart__label">${TimeManager.MONTHS[month.monthIndex].slice(0, 1).toUpperCase()}</span>
-        </div>`;
-      })}
-    </div>
+    <div class="eco-trade-chart"><canvas role="img" aria-label="Solde du commerce extérieur, mois par mois ; touchez un mois pour le choisir"></canvas></div>
   </section>`;
 }
 
@@ -74,6 +62,22 @@ export async function renderTradeBalanceTab(container, { accounting, interest })
   let monthIndex = result.currentMonthIndex;
   let previousYear = null;
 
+  // The library is fetched with the graph. A later draw replaces the canvas: the earlier one is then left alone.
+  const drawChart = async () => {
+    const canvas = container.querySelector('.eco-trade-chart canvas');
+    const { drawTradeChart } = await import('./tradeChart.js');
+    if (!canvas.isConnected) return;
+    drawTradeChart(canvas, {
+      months: result.months,
+      lastMonth: result.year === result.currentYear ? result.currentMonthIndex : TimeManager.MONTHS.length - 1,
+      shownMonth: monthIndex === 'all' ? null : monthIndex,
+      onMonth: (chosen) => {
+        monthIndex = chosen;
+        draw();
+      },
+    });
+  };
+
   const draw = () => {
     const shown = monthIndex === 'all' ? result.total : result.months[monthIndex];
     const previous = monthIndex === 'all' ? previousYear?.total ?? null : monthIndex > 0 ? result.months[monthIndex - 1] : null;
@@ -95,15 +99,16 @@ export async function renderTradeBalanceTab(container, { accounting, interest })
           </select>
         </label>
       </div>
+      ${chartHtml()}
       <div class="eco-trade-commentary" id="economy-trade-commentary"></div>
       ${balanceTableHtml(shown, caption)}
-      ${chartHtml(result.months, monthIndex === 'all' ? null : monthIndex)}
       ${tableHtml({ caption: 'Par ville', heads: ['Ville', 'Solde'], rows: weightRows(shown.partners, (row) => cityName(row.cityId)), note: shown.partnersKnown ? '' : 'Le détail par ville n’est pas conservé pour une année clôturée.' })}
       ${tableHtml({ caption: 'Par bien', heads: ['Bien', 'Solde'], rows: weightRows(shown.goods, (row) => goodLabel(row.good)) })}`;
 
     // The commentary is set apart as text nodes (richText.js): the words are the catalog's, the figures are numbers and names.
     const entries = commentaryOf({ shown, year: result.total, previous, interest, words, goodName: goodLabel, cityName });
     renderRichText(container.querySelector('#economy-trade-commentary'), commentaryText(entries));
+    drawChart().catch((error) => console.error('[economy] the trade graph could not be drawn:', error));
 
     container.querySelector('#economy-trade-year').addEventListener('change', async (event) => {
       result = await accounting.getTradeBalance({ year: Number(event.target.value) });

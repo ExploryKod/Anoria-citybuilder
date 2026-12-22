@@ -125,7 +125,7 @@
 }
 
 @media screen and (max-width: 1024px) and (orientation: landscape) {
-  canvas {
+  #game-window > canvas {
     height: 100vh !important;
     top: 0;
     pointer-events: auto !important;

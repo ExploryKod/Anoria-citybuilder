@@ -4,6 +4,7 @@
     left: 50%;
     transform: translate(-50%, -55%) scale(0.98);
     width: min(680px, 94vw);
+    min-height: min(640px, 82vh);
     max-height: 82vh;
     background: #fafafa;
     border: 3px solid var(--cta);

@@ -5,10 +5,10 @@ import { goodSatisfactionOf, orderShare } from '../../../../shared/trade-catalog
 import { unitPriceAtStage } from '../../../../shared/resource-catalog/ValueChainCatalog.js';
 import { reviewSatisfaction } from '../../domain/policies/TradeSatisfactionPolicy.js';
 import { priceImportDelivery } from '../../domain/policies/ImportPricePolicy.js';
-import { worldUnitPrice } from '../../domain/policies/WorldPricePolicy.js';
+import { worldAmount } from '../../domain/policies/WorldPricePolicy.js';
+import { scaleEuros } from '../../../../shared/money/fixedPoint.js';
 import { findCeaseReason } from '../../domain/policies/TradeCeasePolicy.js';
-
-const centimes = (amount) => Math.round(amount * 100) / 100;
+import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
 
 /** Splits `total` between shares in proportion to their weights, to the centime; the last share takes what is left. */
 function splitByWeight(total, weights) {
@@ -316,7 +316,7 @@ export class RunMonthlyCityTradeCycle {
       ? Math.min(...(await Promise.all(holders.map((hub) => this.hubSellingPrice(hub, good, { year, monthIndex })))))
       : unitPriceAtStage('hub', good);
     const exportPricing = {
-      unitNet: worldUnitPrice({ referencePrice: this.referencePriceOf(good), entry, multiplier: want.baseMultiplier }) * (await this.worldIndexOf(good, { year, monthIndex })) * (1 - dutyRate),
+      unitNet: worldAmount({ referencePrice: this.referencePriceOf(good), entry, multiplier: want.baseMultiplier, quantity: 1, factors: [await this.worldIndexOf(good, { year, monthIndex }), 1 - dutyRate] }),
       unitCost: cost,
     };
     const embargoed = (await this.relationEvents.embargoesOf(cityId)).has(embargoKey('export', good));
@@ -353,10 +353,9 @@ export class RunMonthlyCityTradeCycle {
     const { taken, byHub, lots } = await this.#takeFromHubsForClient(hubs, want.merchantGood, `city:${cityId}`, quantity, turn);
     if (taken <= 0) return 0;
 
-    const saleRatio = this.#drawSaleRatio(entry, want, relation) * (await this.worldIndexOf(good, { year, monthIndex }));
-    const unitPrice = worldUnitPrice({ referencePrice: this.referencePriceOf(good), entry, multiplier: 1 }) * saleRatio;
-    const gross = centimes(taken * unitPrice);
-    const duty = centimes(gross * dutyRate);
+    const factors = [this.#drawSaleRatio(entry, want, relation), await this.worldIndexOf(good, { year, monthIndex })];
+    const gross = worldAmount({ referencePrice: this.referencePriceOf(good), entry, multiplier: 1, quantity: taken, factors });
+    const duty = scaleEuros(gross, dutyRate);
 
     const unitsByHouse = new Map();
     for (const lot of lots) {
@@ -395,6 +394,8 @@ export class RunMonthlyCityTradeCycle {
     }
 
     // The statistics of the sale (what the city's panel lists), one row per warehouse that held the deals.
+    const unitPrice = gross / taken;
+    const saleRatio = factors[0] * factors[1];
     for (const { hub, amount } of byHub) {
       const share = amount / taken;
       await this.recordMerchantSale({
@@ -444,7 +445,9 @@ export class RunMonthlyCityTradeCycle {
     // A cold partner delivers less: the order is the offer's quantity times the share its satisfaction allows.
     const ordered = Math.ceil(offer.quantityPerOrder * orderShare(goodSatisfactionOf(relation, 'import', good)));
     // The city's law may leave less room this month than the partner delivers: the orders placed first fill it.
-    const planned = Math.min(ordered, waiting, await this.#roomUnderLimit(used, 'import', good));
+    // What the warehouses can take bounds the delivery too (the filing below counts on it); the deals taken from a warehouse that also receives the good leave their room to it.
+    const freed = dealHubs.filter((hub) => receiving.includes(hub)).reduce((sum, hub) => sum + (hub.stocks[offer.merchantGood] ?? 0), 0);
+    const planned = Math.min(ordered, waiting, room + freed, await this.#roomUnderLimit(used, 'import', good));
     const dutyRate = await this.getCustomsDuty('anoria', 'import', good, turn);
     await this.#watchCustoms({ relation, entry, flow: 'import', good, dutyRate, turn, monthIndex, year });
     const review = (delivered) => this.#review({ relation, entry, flow: 'import', good, sold: delivered, ready: Math.min(1, waiting / offer.quantityPerOrder), dutyRate });

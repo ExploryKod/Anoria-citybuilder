@@ -8,17 +8,19 @@
  * @returns {boolean[]} whether each bill is paid
  */
 export function payableServiceBills(bills, fundsOf) {
+  // Compared in whole centimes: a sum of euros with decimals is not exact (0.1 + 0.2), and a house would be refused a bill its money covers to the centime.
+  const toCentimes = (euros) => Math.round(euros * 100);
   const spent = new Map();
   const cutOff = new Set();
   return bills.map((bill) => {
     if (cutOff.has(bill.houseId)) return false;
     if (bill.amount <= 0) return true;
-    const available = fundsOf(bill.houseId) - (spent.get(bill.houseId) ?? 0);
-    if (bill.amount > available) {
+    const available = toCentimes(fundsOf(bill.houseId)) - (spent.get(bill.houseId) ?? 0);
+    if (toCentimes(bill.amount) > available) {
       cutOff.add(bill.houseId);
       return false;
     }
-    spent.set(bill.houseId, (spent.get(bill.houseId) ?? 0) + bill.amount);
+    spent.set(bill.houseId, (spent.get(bill.houseId) ?? 0) + toCentimes(bill.amount));
     return true;
   });
 }

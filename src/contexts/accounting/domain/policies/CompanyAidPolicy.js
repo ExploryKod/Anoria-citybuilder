@@ -4,6 +4,7 @@
  */
 
 import { COMPANY_AID_BOUNDS, MINIMUM_SHARE_PRICE, SHARE_NOMINAL_VALUE } from '../catalogs/CompanyAidCatalog.js';
+import { BASIS_POINTS, SHARE_UNITS, rateOfCentimes, roundQuotient, toBasisPoints, toCentimes, toShareUnits } from '../../../../shared/money/fixedPoint.js';
 
 /**
  * Checks a policy against its bounds and the rule that the loan and the shareholder shares leave room for the participation.
@@ -32,8 +33,8 @@ export function assertCompanyAidPolicy(policy) {
  */
 export function splitWorkingCapital(workingCapital, policy) {
   if (!(workingCapital >= 0) || !Number.isInteger(workingCapital)) throw new Error(`[company-aid] a working capital is a whole number of centimes of at least 0, got ${workingCapital}`);
-  const loan = Math.round(workingCapital * policy.loanShare);
-  const shareholder = Math.round(workingCapital * policy.shareholderShare);
+  const loan = rateOfCentimes(workingCapital, policy.loanShare);
+  const shareholder = rateOfCentimes(workingCapital, policy.shareholderShare);
   const participation = workingCapital - loan - shareholder;
   if (participation < 0) throw new Error(`[company-aid] the shares of the loan and of the shareholder exceed the working capital: ${loan} + ${shareholder} > ${workingCapital}`);
   return { participation, loan, shareholder };
@@ -46,7 +47,7 @@ export function splitWorkingCapital(workingCapital, policy) {
  */
 export function monthlyInterestOf({ outstanding, annualRate, monthsSinceGranted, startsAfterMonths, monthsPerYear }) {
   if (monthsSinceGranted < startsAfterMonths) return 0;
-  return Math.round((outstanding * annualRate) / monthsPerYear);
+  return rateOfCentimes(outstanding, annualRate, 1, monthsPerYear);
 }
 
 /**
@@ -69,13 +70,19 @@ export function sharePriceOf({ equity, totalShares }) {
 }
 
 /**
- * How many shares a contribution buys at the price of a share, to six decimals.
- * @param {{ amount: number, price: number }} params euros
+ * How many shares a contribution buys at the price of a share (`sharePriceOf`), to six decimals. Computed from the equity and the shares, not from the price: the price is a
+ * quotient, and cutting it first would move the count.
+ * @param {{ amount: number, equity: number, totalShares: number }} params euros
  * @returns {number}
  */
-export function sharesBoughtBy({ amount, price }) {
-  if (!(amount > 0) || !(price > 0)) throw new Error(`[company-aid] shares are bought with an amount and a price above 0, got ${amount} at ${price}`);
-  return Math.round((amount / price) * 1e6) / 1e6;
+export function sharesBoughtBy({ amount, equity, totalShares }) {
+  if (!(amount > 0)) throw new Error(`[company-aid] shares are bought with an amount above 0, got ${amount}`);
+  const price = sharePriceOf({ equity, totalShares });
+  const atEquity = totalShares > 0 && price > MINIMUM_SHARE_PRICE;
+  const units = atEquity
+    ? roundQuotient([toCentimes(amount), toShareUnits(totalShares)], [toCentimes(equity)])
+    : roundQuotient([toCentimes(amount), SHARE_UNITS], [toCentimes(price)]);
+  return units / SHARE_UNITS;
 }
 
 /**
@@ -90,11 +97,12 @@ export function stakeOf({ shareholderShares, totalShares }) {
 /**
  * The dividend a company pays its shareholder city for a year: the stake in what the company can distribute (the result of the year, no more than what it has made in all, so
  * nothing while it carries losses) at the payout rate, and no more than the cash it holds.
- * @param {{ stake: number, payoutRate: number, yearResult: number, accumulatedResult: number, cash: number }} params results and cash in centimes
+ * @param {{ shares: number, totalShares: number, payoutRate: number, yearResult: number, accumulatedResult: number, cash: number }} params `shares`: the holder's; results and cash in centimes
  * @returns {number} centimes
  */
-export function dividendOf({ stake, payoutRate, yearResult, accumulatedResult, cash }) {
+export function dividendOf({ shares, totalShares, payoutRate, yearResult, accumulatedResult, cash }) {
   const distributable = Math.min(yearResult, accumulatedResult);
-  if (!(distributable > 0) || !(stake > 0) || !(cash > 0)) return 0;
-  return Math.min(Math.round(distributable * stake * payoutRate), cash);
+  if (!(distributable > 0) || !(shares > 0) || !(totalShares > 0) || !(cash > 0)) return 0;
+  const held = toShareUnits(Math.min(shares, totalShares));
+  return Math.min(roundQuotient([distributable, held, toBasisPoints(payoutRate)], [toShareUnits(totalShares), BASIS_POINTS]), cash);
 }

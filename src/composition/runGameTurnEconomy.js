@@ -64,25 +64,29 @@ export async function persistGameplayTurn({ gameStore, housing, time }) {
  * @param {number} params.totalPop
  * @returns {Promise<object | undefined>}
  */
-export async function processGameTurnBudget({ city, buildings, time, totalPop }) {
+export async function processGameTurnBudget({ city, buildings, time, totalPop, hosted = false }) {
   getOrCreateConstructionContext().bindSceneBuildingGrid({ city, buildings });
-  const result = await getOrCreateAccountingContext().processTurnBudget({
-    time,
-    totalPop,
-  });
+  // A day the Rust server computed has its month settled and its departures gone already.
+  const result = hosted
+    ? await getOrCreateAccountingContext().processHostedTurn({ time, day: hosted.day })
+    : await getOrCreateAccountingContext().processTurnBudget({ time, totalPop });
   // The month's accounts are closed: inhabitants leave the houses whose distress the catalog names (a rent they cannot pay, ...).
   if (result?.monthSettled === true) {
     const afterMonthStartedAt = performance.now();
+    let rentArrearsMs = 0;
+    let departuresMs = 0;
     const timeInfo = resolveGetTimeInfo()(time);
-    const rentArrearsMonths = await getOrCreateAccountingContext().getRentArrearsMonths();
-    const rentArrearsMs = performance.now() - afterMonthStartedAt;
-    await getOrCreateHousingContext().runMonthlyDepartures({
-      monthKey: timeInfo.year * MONTHS_PER_YEAR + timeInfo.monthIndex,
-      signals: { rentUnpaid: rentArrearsMonths },
-    });
-    const departuresMs = performance.now() - afterMonthStartedAt - rentArrearsMs;
-    // The houses left empty owe nothing any more: the owner knows it will not be paid (no prosecution in the game).
-    await getOrCreateAccountingContext().writeOffVacantRentDebts({ time });
+    if (!hosted) {
+      const rentArrearsMonths = await getOrCreateAccountingContext().getRentArrearsMonths();
+      rentArrearsMs = performance.now() - afterMonthStartedAt;
+      await getOrCreateHousingContext().runMonthlyDepartures({
+        monthKey: timeInfo.year * MONTHS_PER_YEAR + timeInfo.monthIndex,
+        signals: { rentUnpaid: rentArrearsMonths },
+      });
+      departuresMs = performance.now() - afterMonthStartedAt - rentArrearsMs;
+      // The houses left empty owe nothing any more: the owner knows it will not be paid (no prosecution in the game).
+      await getOrCreateAccountingContext().writeOffVacantRentDebts({ time });
+    }
     // A city with no money left, that trades with a partner city, is offered a gift by it (once per game): the player is told and answers from the dépêche.
     const partnerIds = (await new DexieCityTradeRepository().getActiveRelations()).map((relation) => relation.cityId);
     const gift = await getOrCreateAccountingContext().offerBenefactorGift({ time, partnerIds });
@@ -93,6 +97,17 @@ export async function processGameTurnBudget({ city, buildings, time, totalPop })
       if (ANNOUNCED_PHASES.includes(climate.phase)) {
         await getOrCreateIntelligenceContext().announceMilestone({ milestoneId: 'climate-year', turn: time, occurrence: timeInfo.year, params: { year: timeInfo.year, phase: climate.phase, harvestFactor: climate.harvestFactor } });
       }
+    }
+    // The credit rating is told when its yearly review is in (January), and as soon as a missed payment moves it (once per grade and year).
+    const rating = await getOrCreateAccountingContext().getCityBorrowing();
+    const missed = rating.criteria.some(({ id }) => ['default', 'overdueLoans', 'overdueBills'].includes(id));
+    if (missed || (timeInfo.monthIndex === 0 && rating.reviewed)) {
+      await getOrCreateIntelligenceContext().announceMilestone({
+        milestoneId: 'credit-rating',
+        turn: time,
+        occurrence: missed ? `${timeInfo.year}-${rating.grade}` : timeInfo.year,
+        params: { grade: rating.grade, criteria: rating.criteria },
+      });
     }
     // The buildings whose upkeep was not paid this month wear, and the ones worn out may collapse (docs/gameplay/PLAN_COLLAPSE.md).
     await getOrCreateGameplayContext().wearBuildings.execute({ neglected: result.neglectedBuildings ?? [] });

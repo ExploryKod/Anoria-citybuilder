@@ -1,5 +1,4 @@
 import { buildLedgerBusinessKey } from '../../domain/policies/LedgerBusinessKeys.js';
-import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 
 /**
  * Application service — yearly citizen tax income (journal + treasury), charged to the active hamlet.
@@ -8,8 +7,9 @@ export class RecordCitizenTaxIncome {
   /**
    * @param {import('../commands/journal/RecordLedgerEntry.js').RecordLedgerEntry} recordLedgerEntry
    */
-  constructor(recordLedgerEntry) {
+  constructor(recordLedgerEntry, requireActiveHamletId) {
     this.recordLedgerEntry = recordLedgerEntry;
+    this.requireActiveHamletId = requireActiveHamletId;
   }
 
   /**
@@ -45,7 +45,7 @@ export class RecordCitizenTaxIncome {
       type: 'citizen_tax',
       amount: roundedAmount,
       description,
-      businessKey: buildLedgerBusinessKey('citizen_tax', { year: taxYear }, requireActiveHamletId()),
+      businessKey: buildLedgerBusinessKey('citizen_tax', { year: taxYear }, this.requireActiveHamletId()),
       taxYear,
       taxBreakdown,
     });

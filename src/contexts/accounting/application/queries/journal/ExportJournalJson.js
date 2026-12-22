@@ -1,7 +1,7 @@
 import {
   buildJournalExportPayload,
   serializeJournalExportPayload,
-} from '../../../presentation/JournalExportViewModel.js';
+} from './journalExportPayload.js';
 
 /**
  * Export journal data as JSON (entries + yearly summary + year-end balances), for the whole journal or for one account scope:

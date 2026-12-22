@@ -9,6 +9,18 @@ A substitute value misleads: it hides the defect and sends the investigation in 
 
 When you meet an existing silent fallback while working on something, say so and propose making it strict.
 
+## Go straight to the target design: no stopgap path, no "first version"
+
+The game is not on sale: there is no deadline that a half-way version would serve. When the design we mean to reach is known (a mechanism that already exists and that
+the feature will end up using, a data shape, a layer), build it **on that target at once**. Never propose, never build, a derived or temporary path "for now"
+(a small separate logistics beside the supply chain, a virtual shortcut, a first version to be migrated later): it is a second thing to write, to test and then to
+tear down, and it hides the real problems of the target until late. Do not cut a feature into slices to offer one at a time either: lay out the order of the
+dependencies, then do the work in that order without asking for permission at each step. Example: if goods will travel on the supply chain, the construction sites
+take their goods from the supply chain from the first line, on the JS side and on the Rust side (the server plays the supply), not from a private delivery that is
+replaced later.
+
+What stays allowed: cosmetic placeholders that the design itself names (a coloured plot until the 3D asset exists), and a decision the user has to take, asked once.
+
 ## Player wording comes from the catalog
 
 Any word the player reads that the catalog decides must be read from the catalog, never written by hand in UI
@@ -36,8 +48,16 @@ you store a date, keep the year/month stamped at write time rather than recomput
 
 ## Never commit automatically
 
-Never run `git commit`. Never mention committing or suggest the user commit.
+Never run `git commit` on your own initiative. Never mention committing or suggest the user commit.
 Just make the changes and stop.
+
+Exception: when the user explicitly asks for a commit in their message, make it. That permission covers that one request only: it does not
+carry over to later changes. Stage only the files you changed, by name (never `git add -A`), and leave the user's other pending changes alone.
+
+## The user installs the dependencies
+
+Never install, add or update an external dependency yourself (`pnpm add`, `cargo add`, a new line in a `package.json` or a `Cargo.toml`, a system package): the user does it.
+Say which package is needed, why, and give the command to run; go on with what does not need it.
 
 ## Tests: essential and non-regression only
 
@@ -71,6 +91,14 @@ names its lender: a bank of the game (`lenderBuildingId`) or a partner city (`le
 
 A crop's yield is the catalog's times the year's climate (`src/shared/climate/`, drawn once and kept); the retail price of food is moved by how short or plentiful it is (`ScarcityPolicy`, applied by the `PriceBook` at the
 shelf); every traded good has a world price index (`WorldMarket`) that multiplies what the cities pay and ask. All three are in the game's settings, read strictly. Figures are first values: `docs/gameplay/PLAN_CRISES.md`.
+
+## Nothing of a game outlives it, but a named save (very important)
+
+Leaving a game deletes all of it, and a new game started without loading one is the first day. So everything a game holds or the player changes **inside** a game (a rate, a duty, a
+counter, a flag) is erased with it and held by its named saves, wherever it is stored. The storage is not the point, forgetting to empty it is: what is in the game's database
+(`anoriaDb`) goes and is saved by itself, so it is the natural place; anything of a game kept elsewhere (`localStorage`, `sessionStorage`, memory, the server) must be erased on leaving
+**and** when a new game starts (a tab closed on a game never went through leaving), and added to the save. Preferences of the device (display, speed, the choices made before a game
+on the settings page, the server login) stay. The server keeps a game only when the player saves it under a name.
 
 ## No saved games to migrate
 
@@ -157,7 +185,7 @@ settlement the State leaves the payment unpaid and its other side unwritten (`Se
 announced once a month (`state-unpaid`). A payment that must be made (a liquidation's guarantees) stops with a sentence the player reads. The starter city's opening
 capital is the founder's treasure (the State's dotation, 1021, money its own central bank created). A later gift is a partner city's: once per game and only in the game's first `firstYears` years, when the city has no
 money left and a benefactor of `BenefactorGiftCatalog` (in order of priority) is a commercial partner, that city offers `amount` € and the player accepts or refuses
-(`BenefactorGift`, a dépêche) — a last resort: only when the city can no longer borrow (`cityBorrowing`: no bank, lending frozen, no reserves or collateral, or its gross public debt at the ceiling `DEBT_CEILING_SHARE_OF_GDP` of its domestic product, never under `MINIMUM_DEBT_CEILING`; a loan past the ceiling is refused); accepted, it is a `benefactor_gift` écriture (M57 1025), foreign money that the central bank converts against its foreign reserves
+(`BenefactorGift`, a dépêche) — a last resort: only when the city can no longer borrow (`cityBorrowing`: no bank, lending frozen, no reserves or collateral, or a default; there is no debt ceiling: the State's credit rating, `SovereignRatingPolicy`, derived from the journal and never stored, AAA to CCC and D, BBB for a new city, sets the price, the term and who lends, `docs/gameplay/PLAN_SOVEREIGN_RATING.plan.md`); accepted, it is a `benefactor_gift` écriture (M57 1025), foreign money that the central bank converts against its foreign reserves
 (`centraliseExternal`), never a founding endowment. The central bank is the one place money is created: when the bank lacks cash for a withdrawal, or for a loan that leaves it the reserve the
 ratio in force asks (`reserveRatio` of its deposits), its State's working central bank lends it the shortfall, only against collateral (its loans, 274, less `COLLATERAL_HAIRCUT`; refused with the reason `collateral` beyond), in a corridor of rates around the policy rate: the **marginal lending** (urgent, to lend; 1648; policy rate + `MARGINAL_LENDING_SPREAD`), the **main refinancing** (the reserve upkeep at the month's close; 1649; the policy rate), and the **deposit facility** (reserves above the reserve due earn the policy rate − `DEPOSIT_FACILITY_SPREAD`, paid by the central bank; `corridorOf`) (bank: 512 against 1648/1649; central bank: 274 against the money
 issued, 1678, no cash), and the bank's repayment destroys it again (`BankRefinancing`). What the bank owes is the balance of its 1649, read from the fold. Every
@@ -232,6 +260,13 @@ Any screen, panel, table or card you add or change must work on a phone as well 
 width first, then widen. No horizontal page scroll; touch targets of at least 40 px; text that wraps instead of overflowing; a table that cannot fit drops its secondary
 columns (keep the essential ones) rather than shrinking everything. Add the `@media` rule in the same change as the markup, never "later". Style in the Material spirit,
 "less is more": one level of frame, space and a thin divider to tell sections apart, labels and figures aligned on one grid.
+
+**No border inside a border.** What sits in a framed element takes no frame of its own: a button that already has its border gets none inside it (no inner border, outline drawn as a
+border, or raised native style), and the same goes for a card in a panel, a table in a card, a field in a group. Reset the browser's default button style (`border: none`,
+`appearance: none`) when the frame is carried elsewhere. The keyboard focus ring stays: it is a state, not a frame.
+
+**A modal has its own size.** Every modal or panel gets a `min-height` (within its `max-height`, so it still fits a phone): the content alone must not decide the height, or the box
+jumps while it loads and changes shape from one tab or content to the next. The body scrolls inside it.
 
 ## Texts in modals (dépêches, help, questions): structured, short, left-aligned
 

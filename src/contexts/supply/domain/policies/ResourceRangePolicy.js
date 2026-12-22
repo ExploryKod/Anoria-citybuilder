@@ -1,6 +1,7 @@
 import { hasResourceRole } from './ResourceRolePolicy.js';
 import { isRoadNeedMet } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { depositKindsOf } from '../../../../shared/building-catalog/depositQueries.js';
+import { compareIds } from '../../../../shared/ordering/compareIds.js';
 
 /**
  * Manhattan distance in tiles.
@@ -80,6 +81,6 @@ export function findNaturalSourcesInRange(origin, candidates, { resource, range,
         manhattanDistance(origin, a) - manhattanDistance(origin, b) ||
         a.y - b.y ||
         a.x - b.x ||
-        String(a.id).localeCompare(String(b.id))
+        compareIds(a.id, b.id)
     );
 }

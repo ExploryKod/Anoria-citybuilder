@@ -1,6 +1,7 @@
 # Plan — les grandes crises, avec les mécanismes du jeu
 
-Écrit le 2026-11-08 à partir des six liens du joueur. Rien n'est construit.
+Écrit le 2026-11-08 à partir des six liens du joueur. **Construit** : les fondations et le grain à l'import (voir les deux dernières sections). **Pas construit** : le moteur de scénarios et les missions.
+Le « Bilan avant la crise de subsistance » date d'avant ces fondations.
 
 ## Ce que disent les sources, et leurs limites
 

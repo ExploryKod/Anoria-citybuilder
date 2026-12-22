@@ -157,18 +157,14 @@ export const HELP = Object.freeze({
     items: [{ label: 'Pourquoi cette différence', text: 'Un prêt venu de l’étranger rapporte des intérêts à un prêteur qui n’est pas dans la ville : cet argent sort de l’économie. Un prêt d’une banque du jeu garde ses intérêts à l’intérieur.' }],
   },
   'economy.debt': {
-    about: 'la dette publique et son plafond',
-    title: 'La dette de la ville et son plafond',
-    message: {
-      room: 'La **dette brute** de la ville (prêts, découvert, fournisseurs impayés) est de {gross}.\n\nLes prêteurs plafonnent la dette à {ceiling} : il reste {headroom} à **emprunter**.',
-      ceiling: 'La **dette brute** de la ville (prêts, découvert, fournisseurs impayés) est de {gross}.\n\nElle est **au plafond** de {ceiling} que les prêteurs acceptent : plus personne ne lui prête.',
-    },
-    figures: { gross: 'euro', ceiling: 'euro', headroom: 'euro' },
-    states: ['room', 'ceiling'],
+    about: 'la dette publique et la note de la ville',
+    title: 'La dette de la ville et sa note',
+    message: 'La **dette brute** de la ville (prêts, découvert, fournisseurs impayés) est de {gross}.\n\nIl n’y a **pas de plafond** : la **note de crédit** fixe le **prix** et la **durée** de ce qu’on lui prête.',
+    figures: { gross: 'euro' },
     items: [
       { label: 'Brute et nette', text: 'La dette brute est tout ce que la ville doit. La dette nette en retire ce qu’elle détient et peut récupérer (trésorerie, créances, prêts aux entreprises) : négative, la ville est créancière nette. Les participations ne sont pas retirées, car elles ne sont pas liquides.' },
       { label: 'Du PIB', text: 'La colonne « Du PIB » compare chaque dette à ce que produit l’économie : une même dette pèse moins pour une ville qui produit plus.' },
-      { when: 'ceiling', label: 'Pour reprendre l’emprunt', text: 'Rembourser des prêts, ou faire grandir l’économie : le plafond suit le PIB des douze derniers mois.' },
+      { label: 'La note', text: 'De AAA à CCC, puis D (défaut : plus personne ne prête). Une ville neuve part en BBB. Elle est revue chaque année, et dès qu’un paiement manque ; le panneau Prêts dit ce qui la fait.' },
     ],
   },
   'economy.hdi': {
@@ -469,6 +465,26 @@ export const HELP = Object.freeze({
       { when: 'at-risk', label: 'À faire maintenant', text: 'Payer l’entretien arrête l’usure mais ne répare pas : le risque d’effondrement reste. Il faut démolir et reconstruire avant qu’il ne s’effondre de lui-même.' },
     ],
   },
+  // The same bar on a farm, said as land that is kept (solidityFormat.js).
+  'farm.solidity': {
+    about: 'l’entretien de l’exploitation',
+    title: 'L’entretien',
+    message: {
+      sound: 'L’exploitation est **bien tenue** ({percent}).',
+      warning: 'L’exploitation est **négligée** ({percent}).\n\nSans entretien, elle **risque d’être perdue** dans les mois qui viennent.',
+      'at-risk': 'L’exploitation est **à l’abandon** ({percent}).\n\nElle peut **être perdue à tout moment**.',
+    },
+    figures: { percent: 'percent', wear: 'percent', warningBelow: 'percent', riskBelow: 'percent', chance: 'percent', casualty: 'percent' },
+    states: ['sound', 'warning', 'at-risk'],
+    items: [
+      { label: 'Comment il baisse', text: 'Chaque mois, une ferme perd {wear} d’entretien. Si sa charge est payée ce mois-là, la perte est annulée ; sinon elle reste.' },
+      { label: 'Les seuils', text: 'Sous {warningBelow}, la ferme porte une alerte. Sous {riskBelow}, elle peut être perdue chaque mois, avec un risque qui monte jusqu’à {chance} à zéro.' },
+      { label: 'Une ferme perdue', text: 'Elle est démolie comme si vous l’aviez fait, et {casualty} des personnes qui s’y trouvent meurent.' },
+      { when: 'sound', label: 'Rien à faire', text: 'Tant que l’entretien est payé, la barre reste pleine.' },
+      { when: 'warning', label: 'À faire maintenant', text: 'Payer l’entretien : la barre cesse de baisser. Elle ne remonte pas : il n’existe pas encore de remise en état.' },
+      { when: 'at-risk', label: 'À faire maintenant', text: 'Payer l’entretien arrête la perte mais ne répare pas : le risque reste. Il faut démolir et reconstruire avant de la perdre.' },
+    ],
+  },
   // The Patrimoine section.
   'city.ownership.claims': {
     about: 'les dettes et créances',
@@ -477,6 +493,19 @@ export const HELP = Object.freeze({
     items: [
       { label: 'Les vues', text: '« Ce que la ville doit » ne garde que les dettes dont la ville est débitrice, « Ce qu’on doit à la ville » que celles dont elle est créancière.' },
       { label: 'Un loyer impayé', text: 'Une entreprise qui ne peut pas payer son loyer ne le perd pas : il devient une dette, réglée plus tard quand elle a l’argent.' },
+    ],
+  },
+  // The home page's "?" after the server switch: what the server does, and why the player may choose.
+  'server.role': {
+    about: 'le serveur',
+    title: 'À quoi sert le serveur ?',
+    message: 'Le **serveur** est un programme lancé à part, qui aide le jeu.\n\nVous choisissez de l’utiliser **ou non**, avant une partie : le jeu reste **complet** dans les deux cas.',
+    items: [
+      { label: 'Avec le serveur', text: 'Il **calcule les jours** de la ville (production, commerce, habitants, comptes) bien plus vite que le navigateur. Il **garde vos sauvegardes** sur votre compte, et vos **profils**.' },
+      { label: 'Sans le serveur', text: 'Tout se calcule **dans votre navigateur**, sans connexion : le jeu se joue partout, même hors ligne. C’est **plus lent** quand la ville grandit, et **la partie ne se sauvegarde pas** ; les missions se jouent avec le profil Alekso.' },
+      { label: 'Pourquoi un choix', text: 'Le serveur demande d’être lancé et de se connecter. Certains joueurs veulent jouer simplement et tout de suite ; d’autres veulent une grande ville et des sauvegardes.' },
+      { label: 'Les voyants', text: '**Vert** : le serveur répond. **Orange** : il est activé mais ne répond pas (lancez-le, puis « Réessayer »). **Rond barré** : vous l’avez désactivé.' },
+      { label: 'Quand le changer', text: 'Le choix compte pour la **prochaine partie** ouverte. Il ne se change pas en pleine partie.' },
     ],
   },
   'city.ownership.shareholders': {

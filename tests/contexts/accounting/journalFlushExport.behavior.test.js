@@ -13,7 +13,7 @@ import { TimeManager } from '../../../src/shared/time/TimeManager.js';
 import { JournalManager } from '../../../src/composition/accountingSessionJournal.js';
 import {
   buildJournalExportPayload,
-} from '../../../src/contexts/accounting/presentation/JournalExportViewModel.js';
+} from '../../../src/contexts/accounting/application/queries/journal/journalExportPayload.js';
 import { resetSessionLedgerBufferForTests } from '../../../src/composition/accountingSessionJournal.js';
 
 function createTestDb() {

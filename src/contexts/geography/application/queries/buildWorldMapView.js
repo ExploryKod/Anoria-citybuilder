@@ -2,13 +2,14 @@ import {
   WORLD_CITIES,
   WORLD_CITY_CONNECTIONS,
 } from '../../domain/catalogs/WorldCityCatalog.js';
-import { DEFAULT_HAMLET_SLUG } from '../../../../core/persistence/hamlet/hamletSession.js';
+import { DEFAULT_HAMLET_SLUG } from '../../../../shared/hamlet-catalog/hamletCatalog.js';
 import { WORLD_KINGDOM } from '../../domain/catalogs/WorldMapCatalog.js';
 import { getWorldCityHexSite } from '../../domain/catalogs/WorldCityHexCatalog.js';
 import { buildHamletsMapView } from './buildHamletsMapView.js';
 
-export async function buildWorldMapView() {
-  const hamletsView = await buildHamletsMapView();
+/** @param {Parameters<typeof buildHamletsMapView>[0]} deps */
+export async function buildWorldMapView(deps) {
+  const hamletsView = await buildHamletsMapView(deps);
 
   /** Satellite hamlets around Anoria (castle = eraanurbs at centre, not duplicated). */
   const hamlets = hamletsView.hamlets

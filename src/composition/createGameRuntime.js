@@ -113,21 +113,24 @@ export function createGameRuntime({
     employment,
     getSkillPriorities,
   });
+  // What the Rust server computes is left out of a day it computed (`context.hosted`).
+  const ownDay = (system) => (world, context) => (context.hosted ? undefined : system(world, context));
+
   pipeline
     .group('simulation')
     .register('parcels.roadAccess', createParcelsRoadAccessSystem(parcels))
-    .register('supply.monthlyResourceCycle', supplyMonthlyResourceCycle)
-    .register('housing.populationGrowth', housingPopulationGrowth)
-    .register('housing.evolution', housingEvolution)
-    .register('housing.health', createHousingHealthSystem({
+    .register('supply.monthlyResourceCycle', ownDay(supplyMonthlyResourceCycle))
+    .register('housing.populationGrowth', ownDay(housingPopulationGrowth))
+    .register('housing.evolution', ownDay(housingEvolution))
+    .register('housing.health', ownDay(createHousingHealthSystem({
       housing,
       getTimeInfo,
       getDaysPerMonth,
       areHealthDeathsEnabled: isLoseMode,
       onHealthDeaths: (deaths) => recordDeaths(deaths, 'health'),
       onSuicides: (suicides) => recordDeaths(suicides, 'suicide'),
-    }))
-    .register('employment.redistribute', employmentRedistribute)
+    })))
+    .register('employment.redistribute', ownDay(employmentRedistribute))
     .register('gameplay.randomEvents', createRandomEventsSystem({ gameplay }))
     .register('gameplay.insolvency', createInsolvencySystem({ gameplay, getTimeInfo, getDaysPerMonth }))
     .register(
@@ -136,11 +139,11 @@ export function createGameRuntime({
     )
     .register(
       'commerce.checkNewRelations',
-      createCityTradeRelationsSystem({ trade, getTimeInfo })
+      ownDay(createCityTradeRelationsSystem({ trade, getTimeInfo }))
     )
     .register(
       'commerce.monthlyCityTrade',
-      createCityTradeMonthlySystem({
+      ownDay(createCityTradeMonthlySystem({
         trade,
         getTimeInfo,
         // What a partner did on its own (an embargo on us, a broken relation) is told in a dépêche, in the words of the world's and the goods' catalogs.
@@ -154,7 +157,7 @@ export function createGameRuntime({
             params: { cityName, ...(good ? { goodName: getResourceCategoryPresentation(good).label } : {}), ...rest },
           });
         },
-      })
+      }))
     )
     .register('land.monthlyPurchases', createLandMonthlySystem({ land, getTimeInfo }));
 

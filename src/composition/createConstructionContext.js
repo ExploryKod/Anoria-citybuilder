@@ -171,47 +171,6 @@ export function createConstructionContext({
       return false;
     },
 
-    /**
-     * Idempotent legacy schema migration for `employees` on existing rows.
-     * @param {string} instanceId
-     * @param {string} buildingType
-     */
-    async ensureBuildingEmployeesSchema(instanceId, buildingType) {
-      const buildingData = await repository.findById(instanceId);
-      if (!buildingData) return;
-
-      const getDefaults = getDefaultEmployeesDep ?? getDefaultEmployees;
-
-      if (!buildingData.employees) {
-        await repository.updateFields(instanceId, {
-          employees: getDefaults(buildingType),
-        });
-        return;
-      }
-
-      const employees = buildingData.employees;
-      const needsUpdate =
-        employees.category !== undefined ||
-        employees.worker_need === undefined;
-
-      if (!needsUpdate) return;
-
-      const defaultEmployees = getDefaults(buildingType);
-      await repository.updateFields(instanceId, {
-        employees: {
-          priority:
-            employees.priority !== undefined ? employees.priority : defaultEmployees.priority,
-          worker_need: defaultEmployees.worker_need,
-          worker: employees.worker || 0,
-          sector:
-            employees.category !== undefined
-              ? employees.category
-              : employees.sector || defaultEmployees.sector,
-          salary: employees.salary || 0,
-        },
-      });
-    },
-
     /** Hard delete row only — prefer Parcels `syncRemovedBuilding` when adjacency matters. */
     async removeBuildingRecord(instanceId) {
       return repository.deleteById(instanceId);

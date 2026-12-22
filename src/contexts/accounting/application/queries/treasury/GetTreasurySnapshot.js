@@ -88,7 +88,7 @@ export class GetTreasurySnapshot {
  * @returns {Array<object>}
  */
 function treasuryLinesInOrder(entries) {
-  const lines = entries.filter((entry) => moneyDirectionOf(entry) !== null || entry.type.startsWith('info_loan_'));
+  const lines = entries.filter((entry) => moneyDirectionOf(entry) !== null || entry.type.startsWith('info_loan_') || entry.type === 'od_loan_interest_due');
   for (const line of lines) {
     if (typeof line.id !== 'number') {
       throw new Error(`[treasury] journal line ${line.type} (turn ${line.turn}) has no id: it was never written`);

@@ -9,6 +9,7 @@ import { getCollectionRefusalReason, isMoneyRefusal } from '../../../../../share
 import { formatSolidityModel } from './solidityFormat.js';
 import { getResourceRoles, isRoadNeedMet } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { TimeManager } from '../../../../../shared/time/TimeManager.js';
+import { staffFigureOf } from '../../../../../shared/building-catalog/staffingFigures.js';
 
 /** The sentence a purchase refusal makes, from the point of view of the building that bought (a hub's own reasons name it; a seller's do not). */
 const sayRefusal = (vm, reasonId) => {
@@ -72,8 +73,8 @@ function iconAlertGroups(vm) {
   const name = buildingName(vm.buildingType);
   const groups = [];
   const add = (title, emoji, text) => groups.push({ title, lines: [{ emoji, text, kind: 'problem' }] });
-  const employees = vm.buildingRow?.employees;
-  if ((employees?.worker_need ?? 0) > 0 && (employees?.worker ?? 0) === 0) add('Personnel', '👷', `${name} n'a aucun travailleur : il est à l'arrêt`);
+  const row = vm.buildingRow;
+  if (row && staffFigureOf(row, 'worker_need') > 0 && staffFigureOf(row, 'worker') === 0) add('Personnel', '👷', `${name} n'a aucun travailleur : il est à l'arrêt`);
   if (vm.noResource === true) add('Ressources', '🌲', `Plus de ressource naturelle à portée de ${name}`);
   const view = vm.supplyView;
   if (Object.values(view?.activityShortfall ?? {}).some((short) => short === true)) add('Production', '📉', 'Une activité attend une matière qu\'elle n\'a pas pu obtenir');
@@ -102,8 +103,7 @@ export function formatProblemsModel(vm) {
   // The collapse alert of the map (docs/gameplay/PLAN_COLLAPSE.md): the same fact, always to be found here.
   const solidity = formatSolidityModel(vm);
   if (solidity && solidity.status !== 'sound') {
-    const danger = solidity.status === 'at-risk' ? 'il peut s’effondrer à tout moment' : 'il risque de s’effondrer dans les mois qui viennent';
-    groups.push({ title: 'Solidité', lines: [{ emoji: '🏚️', text: `${buildingName(vm.buildingType)} est usé faute d’entretien (${solidity.percent} %) : ${danger}`, kind: 'problem' }] });
+    groups.push({ title: solidity.title, lines: [{ emoji: '🏚️', text: `${buildingName(vm.buildingType)} manque d’entretien (${solidity.percent} %) : ${solidity.danger}`, kind: 'problem' }] });
   }
 
   const purchases = purchaseLines(vm).map(({ emoji, text }) => ({ emoji, text, kind: 'problem' }));

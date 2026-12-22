@@ -1,4 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
+import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { FundNewCompanies } from '../../../src/contexts/accounting/application/services/FundNewCompanies.js';
 import { foundedAccountsOf, foundingCapitalOf } from '../../../src/contexts/accounting/domain/policies/FoundingCapitalPolicy.js';
 import { buildYearClosingLine } from '../../../src/contexts/accounting/domain/policies/YearClosingPolicy.js';
@@ -12,6 +13,7 @@ import { booked } from '../../helpers/booked.js';
 // The State pays out of its Treasury and may not spend more than it holds: `held` is what it holds, in centimes (plenty, unless a test says otherwise).
 function fund(journal, needs, held = 1e9) {
   const service = new FundNewCompanies({
+    requireActiveHamletId,
     getTimeInfo: () => ({ year: 1, monthIndex: 2, month: 'Mars' }),
     listFoundingNeeds: async () => needs,
     getJournalEntries: async () => journal,
@@ -54,6 +56,7 @@ describe('the founding capital of a company', () => {
     // 50 a month for 2 months, plus 50 % of a stock worth 1000 when full = 500: 20 % lent, 30 % as a shareholder, the rest a participation.
     const journal = [];
     const service = new FundNewCompanies({
+    requireActiveHamletId,
       getTimeInfo: () => ({ year: 1, monthIndex: 2, month: 'Mars' }),
       listFoundingNeeds: async () => [{ buildingId: 'mill', accountKind: null, monthlyNeed: 50, stockValue: 1000, name: 'Moulin' }],
       getJournalEntries: async () => journal,

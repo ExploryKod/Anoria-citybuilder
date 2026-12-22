@@ -18,6 +18,7 @@ export class SettleBankDepositInterest {
    * @param {() => Promise<Array<{ id: string, type: string }>>} deps.listBuildings the hamlet's buildings, for the description's display names
    * @param {(year: number, annualRate: number) => Promise<Array<{ houseId: string, bankId: string, interest: number }>>} deps.listDepositInterests what each (house, bank)
    *   pair earned over the fiscal year at the annual rate, read from the journal (see depositInterestsOf)
+   * @param {(houseId: string, bankId: string) => Promise<number>} deps.getDepositBalance what a house holds at a bank now, in euros
    * @param {() => Promise<number>} deps.getDepositInterestRate the fraction of the savings paid per year: the savings rate, read from the policy rate in force
    *   when the year closes (LoanRatePolicy.savingsRateOf)
    * @param {(buildingType: string) => string | undefined} deps.getBuildingDisplayName the catalog's own name for a building type
@@ -47,7 +48,11 @@ export class SettleBankDepositInterest {
       return name;
     };
 
+    const standing = new Set(buildings.map((building) => building.id));
     for (const { houseId, bankId, interest } of interests) {
+      // A house that left with its savings returned (LiquidateDemolishedBuilding.js) has closed its account: the months before it left earn nothing. A house that is
+      // gone and still holds savings is a defect, named below.
+      if (!standing.has(houseId) && (await this.deps.getDepositBalance(houseId, bankId)) === 0) continue;
       const description = `Intérêts d'épargne : ${nameOf(houseId)} à ${nameOf(bankId)} - ${yearLabel}`;
 
       const houseResult = await this.deps.recordLedgerEntry({

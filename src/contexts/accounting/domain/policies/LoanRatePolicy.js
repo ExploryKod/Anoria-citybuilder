@@ -4,7 +4,6 @@ import {
   COMPANY_CREDIT_MAX_ACCEPTED_RATE,
   COMPANY_CREDIT_SPREAD,
   DEPOSIT_FACILITY_SPREAD,
-  HEALTH_RATE_PENALTIES,
   HOUSEHOLD_CASH_BUFFER_MONTHS,
   HOUSEHOLD_SAVINGS_BASE_SHARE,
   HOUSEHOLD_SAVINGS_RATE_SENSITIVITY,
@@ -13,6 +12,7 @@ import {
   MIN_CAPITAL_RATIO,
   SAVINGS_RATE_SPREAD,
 } from '../catalogs/BankCatalog.js';
+import { rateOfCentimes, toCentimes } from '../../../../shared/money/fixedPoint.js';
 
 /**
  * The rates of money, all per year (a fraction), all read from the policy rate in force (see BankCatalog.js). One reading for the settlement, the loans
@@ -124,7 +124,7 @@ export function monthInterestOf({ outstanding, yearlyRate, cash, monthsPerYear }
   assertRate(yearlyRate, 'the yearly rate');
   if (!Number.isInteger(outstanding) || !Number.isInteger(cash)) throw new Error(`[loans] the outstanding and the cash must be whole numbers of centimes, got ${outstanding} and ${cash}`);
   if (outstanding <= 0) return { interestPaid: 0, interestCapitalised: 0 };
-  const interest = Math.round((outstanding * yearlyRate) / monthsPerYear);
+  const interest = rateOfCentimes(outstanding, yearlyRate, 1, monthsPerYear);
   const interestPaid = Math.min(Math.max(0, cash), interest);
   return { interestPaid, interestCapitalised: interest - interestPaid };
 }
@@ -136,44 +136,65 @@ export function savingsRateOf(policyRate) {
 }
 
 /**
- * @param {{ loanType: 'bank' | 'commercial', financialHealthStatus: 'excellent' | 'healthy' | 'warning' | 'deficit' | 'critical', policyRate: number }} params
+ * @param {{ loanType: 'bank' | 'commercial' | 'external', ratingSpread: number, policyRate: number, lenderSpread?: number }} params
  * @returns {number} the loan's rate, per year
  */
-export function computeLoanRate({ loanType, financialHealthStatus, policyRate, lenderSpread = 0 }) {
+export function computeLoanRate({ loanType, ratingSpread, policyRate, lenderSpread = 0 }) {
   if (!Object.hasOwn(LOAN_RATE_SPREADS, loanType)) {
     throw new Error(`[loans] "${loanType}" is not a type of loan (${Object.keys(LOAN_RATE_SPREADS).join(', ')})`);
   }
-  if (!Object.hasOwn(HEALTH_RATE_PENALTIES, financialHealthStatus)) {
-    throw new Error(`[loans] "${financialHealthStatus}" is not a financial health status (${Object.keys(HEALTH_RATE_PENALTIES).join(', ')})`);
-  }
+  assertRate(ratingSpread, 'the rating\'s spread');
   assertRate(policyRate, 'the policy rate');
   assertRate(lenderSpread, 'the lender\'s spread');
-  return policyRate + LOAN_RATE_SPREADS[loanType] + HEALTH_RATE_PENALTIES[financialHealthStatus][loanType] + lenderSpread;
+  return policyRate + LOAN_RATE_SPREADS[loanType] + ratingSpread + lenderSpread;
 }
 
 /**
- * @param {'excellent' | 'healthy' | 'warning' | 'deficit' | 'critical'} financialHealthStatus
+ * @param {number} ratingSpread what the city's credit rating adds
  * @param {number} policyRate the policy rate in force
  * @returns {{ bank: number, commercial: number, external: number }} each type's rate, per year (an external lender adds its own spread)
  */
-export function computeLoanRatesByType(financialHealthStatus, policyRate) {
+export function computeLoanRatesByType(ratingSpread, policyRate) {
   return {
-    bank: computeLoanRate({ loanType: 'bank', financialHealthStatus, policyRate }),
-    commercial: computeLoanRate({ loanType: 'commercial', financialHealthStatus, policyRate }),
-    external: computeLoanRate({ loanType: 'external', financialHealthStatus, policyRate }),
+    bank: computeLoanRate({ loanType: 'bank', ratingSpread, policyRate }),
+    commercial: computeLoanRate({ loanType: 'commercial', ratingSpread, policyRate }),
+    external: computeLoanRate({ loanType: 'external', ratingSpread, policyRate }),
   };
 }
 
 /**
- * A loan's whole interest: the yearly rate on the principal, for the share of a year the loan lasts (simple interest, paid with each installment).
+ * The amortization of a loan in centimes, as a bank draws it up: the same installment every turn (constant annuity), its interest on the capital still owed, the
+ * rest repaying the capital; the last turn repays what the roundings left. Multiplications only, so the server draws the very same table.
+ * @param {number} borrowed centimes
+ * @param {number} ratePerTurn
+ * @param {number} turns
+ * @returns {Array<{ interest: number, principal: number, balance: number }>} one row per turn, `balance` after it
+ */
+function amortizationOf(borrowed, ratePerTurn, turns) {
+  let growth = 1;
+  for (let turn = 0; turn < turns; turn++) growth *= 1 + ratePerTurn;
+  const annuity = ratePerTurn === 0 ? Math.round(borrowed / turns) : Math.round((borrowed * ratePerTurn * growth) / (growth - 1));
+  const rows = [];
+  let balance = borrowed;
+  for (let turn = 1; turn <= turns; turn++) {
+    const interest = Math.round(balance * ratePerTurn);
+    const principal = turn === turns ? balance : Math.max(0, Math.min(balance, annuity - interest));
+    balance -= principal;
+    rows.push({ interest, principal, balance });
+  }
+  return rows;
+}
+
+/**
+ * A loan's whole interest if every installment is paid when due.
  * @param {{ amount: number, yearlyRate: number, durationTurns: number, turnsPerYear: number }} params
- * @returns {number} whole euros
+ * @returns {number} euros
  */
 export function computeLoanInterestAmount({ amount, yearlyRate, durationTurns, turnsPerYear }) {
   assertRate(yearlyRate, 'the yearly rate');
   if (!Number.isInteger(durationTurns) || durationTurns <= 0) throw new Error(`[loans] a loan lasts a whole number of turns, got ${durationTurns}`);
   if (!Number.isInteger(turnsPerYear) || turnsPerYear <= 0) throw new Error(`[loans] a year lasts a whole number of turns, got ${turnsPerYear}`);
-  return Math.round(amount * yearlyRate * (durationTurns / turnsPerYear));
+  return amortizationOf(toCentimes(amount), yearlyRate / turnsPerYear, durationTurns).reduce((sum, row) => sum + row.interest, 0) / 100;
 }
 
 /**
@@ -195,7 +216,7 @@ export function corridorOf(policyRate) {
 export function reservesInterestOf({ reserves, requiredReserve, depositRate, monthsPerYear }) {
   assertRate(depositRate, 'the deposit facility rate');
   if (!Number.isInteger(reserves) || !Number.isInteger(requiredReserve)) throw new Error(`[bank] the reserves must be whole centimes, got ${reserves} and ${requiredReserve}`);
-  return Math.round((Math.max(0, reserves - requiredReserve) * depositRate) / monthsPerYear);
+  return rateOfCentimes(Math.max(0, reserves - requiredReserve), depositRate, 1, monthsPerYear);
 }
 
 /**
@@ -232,18 +253,53 @@ export function refinancingMonthOf({ main, marginal, rates, reserves, deposits, 
   };
 }
 
-/**
- * What a loan's installment of one turn is: the same every turn, its interest a share of the loan's whole interest. The loans panel, its schedule and the
- * budget all read it here, so what is shown is what is paid.
- * @param {{ total: number, interest: number, duration: number }} loan
- * @returns {{ payment: number, interest: number, principal: number }} whole euros
- */
-export function loanInstallmentOf(loan) {
+/** @returns {Array<{ interest: number, principal: number, balance: number }>} a contract's amortization table, centimes */
+function scheduleRowsOf(loan) {
   if (!Number.isInteger(loan.duration) || loan.duration <= 0) throw new Error(`[loans] loan ${loan.id} has no duration in turns (${loan.duration})`);
   if (typeof loan.interest !== 'number' || typeof loan.total !== 'number') throw new Error(`[loans] loan ${loan.id} has no interest or total written when it was contracted`);
-  const payment = Math.round(loan.total / loan.duration);
-  const interest = Math.round(loan.interest / loan.duration);
-  return { payment, interest, principal: Math.max(0, payment - interest) };
+  if (!Number.isInteger(loan.turnsPerYear) || loan.turnsPerYear <= 0) throw new Error(`[loans] loan ${loan.id} does not say how many turns its year lasts`);
+  assertRate(loan.interestRate, `the yearly rate of loan ${loan.id}`);
+  return amortizationOf(toCentimes(loan.total) - toCentimes(loan.interest), loan.interestRate / loan.turnsPerYear, loan.duration);
+}
+
+/**
+ * A contract's amortization table, one row per turn, as it runs when every installment is paid.
+ * @param {object} loan the contract's terms
+ * @returns {Array<{ interest: number, principal: number, balance: number }>} euros
+ */
+export function loanScheduleOf(loan) {
+  return scheduleRowsOf(loan).map((row) => ({ interest: row.interest / 100, principal: row.principal / 100, balance: row.balance / 100 }));
+}
+
+/**
+ * What a loan asks this turn, to the centime. What is overdue stays owed: the late interest of the turns before (`arrearsInterest`), the principal the schedule should
+ * have repaid and did not (`arrearsPrincipal`). This turn's interest runs on all the capital still owed, plus the contract's surcharge on what is overdue; its
+ * principal is the schedule's. Paid in that order, interest before capital. The panel, the budget and the payments all read it here.
+ * @param {object} loan the contract, with `amount` (the principal still owed), `remainingTurns` (of its schedule) and `arrearsInterest`
+ * @returns {{ arrearsInterest: number, interest: number, arrearsPrincipal: number, principal: number, payment: number }} euros
+ */
+export function loanInstallmentOf(loan) {
+  const rows = scheduleRowsOf(loan);
+  if (typeof loan.amount !== 'number' || !Number.isInteger(loan.remainingTurns)) throw new Error(`[loans] loan ${loan.id} does not say what is still owed and for how many turns`);
+  if (typeof loan.arrearsInterest !== 'number') throw new Error(`[loans] loan ${loan.id} does not say what interest is overdue`);
+  assertRate(loan.lateSurchargeRate, `the late surcharge of loan ${loan.id}`);
+  const elapsed = loan.duration - loan.remainingTurns;
+  // What the schedule leaves owed before this turn, and after it.
+  const before = elapsed === 0 ? toCentimes(loan.total) - toCentimes(loan.interest) : rows[elapsed - 1].balance;
+  const after = elapsed < loan.duration ? rows[elapsed].balance : before;
+  const owed = toCentimes(loan.amount);
+  const arrearsPrincipal = Math.max(0, owed - before);
+  const principal = Math.max(0, Math.min(before - after, owed - arrearsPrincipal));
+  const arrearsInterest = toCentimes(loan.arrearsInterest);
+  const late = Math.round(((arrearsPrincipal + arrearsInterest) * loan.lateSurchargeRate) / loan.turnsPerYear);
+  const interest = Math.round(owed * (loan.interestRate / loan.turnsPerYear)) + late;
+  return {
+    arrearsInterest: arrearsInterest / 100,
+    interest: interest / 100,
+    arrearsPrincipal: arrearsPrincipal / 100,
+    principal: principal / 100,
+    payment: (arrearsInterest + interest + arrearsPrincipal + principal) / 100,
+  };
 }
 
 /**

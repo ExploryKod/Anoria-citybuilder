@@ -13,7 +13,7 @@ export const HEALTH_FUND_ACCOUNT = '431';
 export const UNEMPLOYMENT_FUND_ACCOUNT = '4378';
 
 /** The share of the contributions received in a month that goes to the unemployment fund (France: about a third of the whole). A first balance, tuned here. */
-export const UNEMPLOYMENT_CONTRIBUTION_SHARE = 1 / 3;
+export const UNEMPLOYMENT_CONTRIBUTION_SHARE = Object.freeze({ parts: 1, of: 3 });
 
 /** The words the player reads about the funds: declared here so that the screens write none by hand. */
 export const SOCIAL_FUND_LABELS = Object.freeze({

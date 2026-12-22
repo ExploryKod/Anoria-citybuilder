@@ -22,6 +22,26 @@ export class GetBuildingSupplyView {
    * @returns {Promise<object | null>}
    */
   async execute(buildingId) {
+    return this.#build(buildingId, { withReach: true });
+  }
+
+  /**
+   * The same view without the two fields that cost a scan to compute (`hubLinks`, `hasHousesNearby`: a read of the hub of each link, and of the whole building table
+   * for each market). What draws the map's activity sprites (scene.js) reads neither, and asks for every building at every sweep of the scene. The two fields are
+   * absent from what it returns, not filled with a stand-in: whoever needs them asks `execute`.
+   * @param {string} buildingId
+   * @returns {Promise<object | null>}
+   */
+  async executeActivity(buildingId) {
+    return this.#build(buildingId, { withReach: false });
+  }
+
+  /**
+   * @param {string} buildingId
+   * @param {{ withReach: boolean }} options whether to compute `hubLinks` and `hasHousesNearby`
+   * @returns {Promise<object | null>}
+   */
+  async #build(buildingId, { withReach }) {
     if (!buildingId) return null;
 
     const view = await this.supplyBuildingRepository.findSupplyView(buildingId);
@@ -59,16 +79,16 @@ export class GetBuildingSupplyView {
     if (kind === 'market') {
       return {
         ...base,
-        // Which hub each thing it distributes is drawn from (or none), as the catalog's hub links resolved it.
-        hubLinks: await this.#resolveHubLinks(view.type, snapshot),
-        // Which hub each thing it distributes is drawn from (or none), as the catalog's hub links resolved it.
-        hubLinks: await this.#resolveHubLinks(view.type, snapshot),
         isBuying: operational === true && view.isBuying,
         unmetDemand: view.unmetDemand,
         noFarmsNearby: view.noSourcesNearby,
-        // Whether a house it serves stands within the reach its catalog gives it (infinite for a stall or a tank), road-connected, as the cycle asks.
-        hasHousesNearby: await this.#hasConsumerInReach(view),
         marketTooFar: view.distributorTooFar,
+        ...(withReach && {
+          // Which hub each thing it distributes is drawn from (or none), as the catalog's hub links resolved it.
+          hubLinks: await this.#resolveHubLinks(view.type, snapshot),
+          // Whether a house it serves stands within the reach its catalog gives it (infinite for a stall or a tank), road-connected, as the cycle asks.
+          hasHousesNearby: await this.#hasConsumerInReach(view),
+        }),
       };
     }
 

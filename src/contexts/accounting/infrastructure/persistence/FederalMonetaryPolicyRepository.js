@@ -1,4 +1,5 @@
 import db from '../../../../core/persistence/dexie/db.js';
+import { readDifficultyPreset } from './readDifficultyPreset.js';
 import { DEFAULT_FEDERAL_MONETARY_POLICY, FEDERAL_MONETARY_POLICY_BOUNDS } from '../../domain/catalogs/FiscalRateCatalog.js';
 
 const SETTING_NAME = 'federalMonetaryPolicy';
@@ -19,7 +20,8 @@ export class FederalMonetaryPolicyRepository {
     const row = (await this.db.gameSettings.get(SETTING_NAME)) ?? { name: SETTING_NAME };
     const missing = Object.keys(DEFAULT_FEDERAL_MONETARY_POLICY).filter((lever) => typeof row[lever] !== 'number');
     if (missing.length === 0) return;
-    await this.db.gameSettings.put({ ...row, ...Object.fromEntries(missing.map((lever) => [lever, DEFAULT_FEDERAL_MONETARY_POLICY[lever]])) });
+    const { monetaryPolicy } = await readDifficultyPreset(this.db);
+    await this.db.gameSettings.put({ ...row, ...Object.fromEntries(missing.map((lever) => [lever, monetaryPolicy[lever]])) });
   }
 
   /** @returns {Promise<{ policyRate: number, reserveRatio: number }>} the levers the player set */

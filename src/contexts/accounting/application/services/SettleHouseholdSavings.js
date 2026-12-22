@@ -2,7 +2,6 @@ import { accountKeyOf, PERSONAL_ACCOUNT } from '../../domain/policies/AccountKey
 import { depositBalancesAt } from '../../domain/policies/DepositBalancePolicy.js';
 import { payablesOf } from '../../domain/policies/DebtPolicy.js';
 import { householdSavingsMoveOf } from '../../domain/policies/LoanRatePolicy.js';
-import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 
 /** The account a household's savings sit on, the claim on its bank: what moves its cash against it is saving or drawing, not income or spending. */
@@ -17,6 +16,7 @@ const SAVINGS_ACCOUNT = '275';
 export class SettleHouseholdSavings {
   /**
    * @param {object} deps
+   * @param {() => string} deps.requireActiveHamletId the hamlet being played
    * @param {(turn: number) => { year: number, monthIndex: number, month?: string }} deps.getTimeInfo
    * @param {() => Promise<string | null>} deps.findBankBuildingId the hamlet's bank, null while none is built
    * @param {() => Promise<Array<{ houseId: string }>>} deps.listHouseholds the hamlet's households (a house with residents and a personal account)
@@ -35,7 +35,7 @@ export class SettleHouseholdSavings {
   async execute({ time }) {
     const bankId = await this.deps.findBankBuildingId();
     if (!bankId) return;
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const timeInfo = this.deps.getTimeInfo(time);
     const month = timeInfo.monthIndex + 1;
     const previous = timeInfo.monthIndex === 0 ? { year: timeInfo.year - 1, month: MONTHS_PER_YEAR } : { year: timeInfo.year, month: month - 1 };

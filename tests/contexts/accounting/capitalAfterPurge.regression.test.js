@@ -8,7 +8,7 @@ describe('the starting capital is recorded once, into an empty journal only', ()
     const recorded = [];
     const initialize = new InitializeTreasury(
       { execute: async (line) => { recorded.push(line); return { recorded: true }; } },
-      500,
+      async () => 500,
       { hasAnyEntry: async () => hasEntries },
     );
     return { initialize, recorded };

@@ -6,6 +6,7 @@ import { TimeManager } from '../../../../shared/time/TimeManager.js';
 import { html } from '../../shell/safeHtml.js';
 import { formatJournalEntryDetails } from './formatJournalEntryDescription.js';
 import { goodLabel, unresolvedTerm } from '../../shell/CatalogVocabulary.js';
+import { STATE_ARREARS_KINDS, stateArrearsTypesOf } from '../../../../shared/accounting-catalog/StateArrearsCatalog.js';
 import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
 import { tradeLineLabel } from '../../../../contexts/accounting/presentation/JournalExportViewModel.js';
 import { accountLabelOf, pcgOfJournalType, planOfAccount } from '../../../../shared/accounting-catalog/PcgJournalCatalog.js';
@@ -243,7 +244,6 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
 
   if (
     isInfoPseudoMovementType(entry.type) ||
-    entry.type === 'loan_default_interest' ||
     entry.type === 'loan_default_repayment'
   ) {
     isIncome = false;
@@ -346,9 +346,11 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
     contribution: 'Contribution',
     loan_capital: 'Capital Prêt',
     loan_interest: 'Intérêts prêt',
+    loan_arrears_interest_paid: 'Intérêts en retard',
     loan_repayment: 'Remboursement prêt',
     ...INFO_JOURNAL_TYPE_LABELS,
-    loan_default_interest: labelForInfoJournalType('info_loan_interest'),
+    ...Object.fromEntries(Object.entries(STATE_ARREARS_KINDS).map(([kind, facts]) => [stateArrearsTypesOf(kind).settlement, `${facts.label} impayés réglés`])),
+    od_loan_interest_due: labelForInfoJournalType('od_loan_interest_due'),
     loan_default_repayment: labelForInfoJournalType('info_loan_repayment'),
   };
 

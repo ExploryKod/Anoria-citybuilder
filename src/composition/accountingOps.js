@@ -8,11 +8,7 @@ import {
   getOrCreateAccountingContext,
   resetAccountingContextForTests,
 } from './createAccountingContext.js';
-import {
-  readInitialFundsFromImportMeta,
-  COMMERCIAL_ROUTE_FEE,
-  DEFAULT_INITIAL_FUNDS,
-} from '../contexts/accounting/domain/catalogs/TreasuryCatalog.js';
+import { COMMERCIAL_ROUTE_FEE } from '../contexts/accounting/domain/catalogs/TreasuryCatalog.js';
 
 export {
   createAccountingContext,
@@ -20,16 +16,7 @@ export {
   resetAccountingContextForTests,
 };
 
-export {
-  LocalStorageFiscalSettingsRepository,
-  FISCAL_STORAGE_KEYS,
-} from '../contexts/accounting/infrastructure/persistence/LocalStorageFiscalSettingsRepository.js';
-
-export {
-  readInitialFundsFromImportMeta,
-  COMMERCIAL_ROUTE_FEE,
-  DEFAULT_INITIAL_FUNDS,
-};
+export { COMMERCIAL_ROUTE_FEE };
 
 /** @returns {number} One-time fee to open a commercial trade route */
 export function getCommercialRouteFee() {
@@ -57,11 +44,6 @@ export function getSalarySettings() {
  */
 export function setSalarySettings(partial) {
   return getOrCreateAccountingContext().setSalarySettings(partial);
-}
-
-/** Clear persisted fiscal settings (new game / reset). */
-export function clearFiscalSettings() {
-  return getOrCreateAccountingContext().fiscalSettingsRepository.clear();
 }
 
 /** @returns {Promise<number>} Treasury balance, derived from the journal */

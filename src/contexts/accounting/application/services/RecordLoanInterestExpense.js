@@ -1,4 +1,5 @@
 import { buildLoanInstallmentBusinessKey, buildLoanLenderBusinessKey } from '../../domain/policies/LedgerBusinessKeys.js';
+import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
 
 /**
  * Application service — loan interest charge (journal + treasury).
@@ -24,7 +25,7 @@ export class RecordLoanInterestExpense {
    * @returns {Promise<{ recorded: boolean, skipped: boolean, reason?: string }>}
    */
   async execute({ turn, amount, description, loanId = null, lenderBuildingId = null }) {
-    const roundedAmount = Math.round(amount);
+    const roundedAmount = roundToCentime(amount);
 
     if (roundedAmount <= 0) {
       return {

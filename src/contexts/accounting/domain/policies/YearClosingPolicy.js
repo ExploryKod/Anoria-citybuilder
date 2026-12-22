@@ -10,7 +10,7 @@
  * Deposit lines too: a house's savings at a bank outlive the year they were put there (DepositBalancePolicy.js).
  */
 import { DEPOSIT_TYPES } from './DepositBalancePolicy.js';
-import { isStateArrearsType } from './StateArrearsPolicy.js';
+import { STATE_ARREARS_KINDS, stateArrearsTypesOf } from '../../../../shared/accounting-catalog/StateArrearsCatalog.js';
 import { moneyDirectionOf } from './TreasuryFromJournalPolicy.js';
 import { accountKeyOf } from './AccountKeyPolicy.js';
 import { postingsOf } from './AccountLedgerPolicy.js';
@@ -23,26 +23,28 @@ export const YEAR_CLOSING_TYPE = 'year_closing';
 /** The account that carries the result of the years closed. */
 const CARRIED_RESULT = '12';
 
-/** Loan lines survive a purge: a contract and its schedule are not a year's total. */
-const KEPT_LOAN_TYPES = new Set([
+/** The types of lines a purge never folds into a year's closing (the Rust core reads them from the catalog export). */
+export const KEPT_BY_PURGE_TYPES = Object.freeze(new Set([
+  YEAR_CLOSING_TYPE,
+  // Loan lines: a contract and its schedule are not a year's total.
   'loan_capital',
   'loan_repayment',
   'loan_interest',
-  'info_loan_interest',
+  'od_loan_interest_due',
+  'loan_arrears_interest_paid',
   'info_loan_repayment',
-]);
+  // Deposit lines: a house's savings at a bank are read from them, pair by pair, and the à-nouveaux has no counterparty.
+  ...DEPOSIT_TYPES,
+  // The State's arrears: what it owes, and to whom, outlives the year it was booked in (StateArrearsPolicy.js).
+  ...Object.keys(STATE_ARREARS_KINDS).flatMap((kind) => Object.values(stateArrearsTypesOf(kind))),
+]));
 
 /**
  * @param {object} entry
  * @returns {boolean} true when the line is folded into its year's closing.
  */
 export function isFoldedIntoClosing(entry) {
-  if (entry.type === YEAR_CLOSING_TYPE || KEPT_LOAN_TYPES.has(entry.type)) return false;
-  // Deposit lines survive too: a house's savings at a bank are read from them, pair by pair, and the à-nouveaux has no counterparty.
-  if (DEPOSIT_TYPES.has(entry.type)) return false;
-  // The State's arrears too: what it owes, and to whom, outlives the year it was booked in (StateArrearsPolicy.js).
-  if (isStateArrearsType(entry.type)) return false;
-  return true;
+  return !KEPT_BY_PURGE_TYPES.has(entry.type);
 }
 
 /**

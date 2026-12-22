@@ -3,6 +3,8 @@ import { refuseResidentsField } from '../../../../core/persistence/dexie/residen
 import { isActiveHamletRow } from '../../../../core/persistence/hamlet/hamletSession.js';
 import { residentsCountOf } from '../../../../shared/population/residentsCount.js';
 import { createEmploymentBuildingSnapshot } from '../../domain/EmploymentBuildingSnapshot.js';
+import { staffFigureOf } from '../../../../shared/building-catalog/staffingFigures.js';
+import { levelOfRow } from '../../../../shared/building-identity/houseLevel.js';
 import {
   isHouseType,
   isRoadType,
@@ -24,9 +26,9 @@ export class DexieEmploymentBuildingRepository {
       y: house.y ?? null,
       roadCount: house.roads ?? 0,
       pop: residentsCountOf(house),
-      level: house.level ?? 1,
-      worker: employees.worker ?? 0,
-      workerNeed: employees.worker_need ?? 0,
+      level: levelOfRow(house),
+      worker: staffFigureOf(house, 'worker'),
+      workerNeed: staffFigureOf(house, 'worker_need'),
       sector: employees.sector ?? 0,
       workerSources: employees.workerSources ?? {},
       appointedFrom: employees.appointedFrom ?? {},
@@ -79,18 +81,16 @@ export class DexieEmploymentBuildingRepository {
       const employees = house.employees || {};
       if (!(employees.worker_need > 0)) continue;
 
-      const buildingId = instanceIdFromHouseRow(house);
-      try {
-        await this.#putFields(buildingId, {
-          employees: { ...employees, worker: 0, workerSources: {}, absentSources: {}, appointedFrom: {} },
-        });
-      } catch (err) {
-        console.warn('[DexieEmploymentBuildingRepository] Failed to reset workers:', {
-          buildingId,
-          error: err?.message || err,
-        });
-      }
+      await this.#putFields(instanceIdFromHouseRow(house), {
+        employees: { ...employees, worker: 0, workerSources: {}, absentSources: {}, appointedFrom: {} },
+      });
     }
+  }
+
+  /** The staff record of a building workers are written to: a building without one is a defect, never completed here. */
+  #employeesOf(row) {
+    if (!row.employees) throw new Error(`[staffing] ${instanceIdFromHouseRow(row)} (${row.type}) has no employees record`);
+    return row.employees;
   }
 
   async saveWorkers(buildingId, workerCount) {
@@ -98,20 +98,10 @@ export class DexieEmploymentBuildingRepository {
     const row = await db.houses.get(buildingId);
     if (!row) return;
 
-    const employees = row.employees || { worker: 0, worker_need: 0 };
-    try {
-      await this.#putFields(buildingId, {
-        employees: {
-          ...employees,
-          worker: Math.max(0, Math.floor(workerCount) || 0),
-        },
-      });
-    } catch (err) {
-      console.warn('[DexieEmploymentBuildingRepository] Failed to save workers:', {
-        buildingId,
-        error: err?.message || err,
-      });
-    }
+    if (!Number.isFinite(workerCount)) throw new Error(`[staffing] ${buildingId}: the number of workers to save is not a number (${workerCount})`);
+    await this.#putFields(buildingId, {
+      employees: { ...this.#employeesOf(row), worker: Math.max(0, Math.floor(workerCount)) },
+    });
   }
 
   /**
@@ -125,9 +115,8 @@ export class DexieEmploymentBuildingRepository {
     if (!absentSources || typeof absentSources !== 'object') throw new Error(`[employment] ${buildingId}: the absent workers must be told, got ${absentSources}`);
     const row = await db.houses.get(buildingId);
     if (!row) return;
-    const employees = row.employees || { worker: 0, worker_need: 0 };
     await this.#putFields(buildingId, {
-      employees: { ...employees, workerSources: sources, absentSources },
+      employees: { ...this.#employeesOf(row), workerSources: sources, absentSources },
     });
   }
 
@@ -140,9 +129,8 @@ export class DexieEmploymentBuildingRepository {
     if (!buildingId) return;
     const row = await db.houses.get(buildingId);
     if (!row) return;
-    const employees = row.employees || { worker: 0, worker_need: 0 };
     await this.#putFields(buildingId, {
-      employees: { ...employees, appointedFrom },
+      employees: { ...this.#employeesOf(row), appointedFrom },
     });
   }
 }

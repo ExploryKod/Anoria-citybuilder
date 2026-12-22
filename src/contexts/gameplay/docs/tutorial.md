@@ -83,7 +83,7 @@ next step's takes over; the congratulation toast of the objective comes at the s
   `famine-warning` is one: the fields are missing as the harvest comes close (`harvestWithin: N` months, read from the harvest schedule).
 - Nothing comes before its time: a step is the first not done, and the dispatches tied to a `step` wait for that step to be reached, so the next
   dépêche of the sequence does not arrive before the player did what the current one asks.
-- The history button (`#tutorial-history-btn`, tutorial games only) opens a list of the dépêches of category `tutorial`, newest first. Each row has
+- The history button (`#tutorial-history-btn`, in the "Aide" menu of the right column, tutorial games only) opens a list of the dépêches of category `tutorial`, newest first. Each row has
   "Lire" (the dépêche's pages and pictures, "Retour à la liste" to leave) and, once the dépêche is read, "Supprimer". Removing is `hideNewsItem`: the
   dépêche stays filed with `hidden: true` (deleting it would let the once-only rule write it again), and only this list stops showing it.
 

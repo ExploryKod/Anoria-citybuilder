@@ -115,6 +115,21 @@ export function clearMissionId() {
   sessionStorage.removeItem(MISSION_ID_KEY);
 }
 
+const DIFFICULTY_KEY = 'anoria.difficulty';
+
+/** The level chosen on the mission's card, read once when the game is created. @param {string} level */
+export function setChosenDifficulty(level) {
+  sessionStorage.setItem(DIFFICULTY_KEY, level);
+}
+
+export function getChosenDifficulty() {
+  return sessionStorage.getItem(DIFFICULTY_KEY);
+}
+
+export function clearChosenDifficulty() {
+  sessionStorage.removeItem(DIFFICULTY_KEY);
+}
+
 /** @param {string} profileName */
 export function setProfileName(profileName) {
   sessionStorage.setItem(PROFILE_NAME_KEY, profileName.trim());

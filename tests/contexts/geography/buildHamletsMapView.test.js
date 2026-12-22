@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, test } from '@jest/globals';
 import 'fake-indexeddb/auto';
 import db from '../../../src/core/persistence/dexie/db.js';
-import { unlockHamlet } from '../../../src/core/persistence/hamlet/hamletAccess.js';
+import { listHamletsWithAccess, unlockHamlet } from '../../../src/core/persistence/hamlet/hamletAccess.js';
 import {
   ensureHamletCatalog,
+  getActiveHamletId,
   setActiveHamletId,
 } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { HAMLET_MAP_SITES } from '../../../src/contexts/geography/domain/catalogs/HamletMapCatalog.js';
@@ -19,7 +20,7 @@ describe('buildHamletsMapView', () => {
   });
 
   test('marks default hamlet as active and others locked', async () => {
-    const view = await buildHamletsMapView();
+    const view = await buildHamletsMapView({ listHamletsWithAccess, getActiveHamletId });
 
     expect(view.activeHamletId).toBe(H.eraanurbs);
     expect(view.totalHamlets).toBe(4);
@@ -35,7 +36,7 @@ describe('buildHamletsMapView', () => {
   });
 
   test('includes hex coordinates for every proto hamlet', async () => {
-    const view = await buildHamletsMapView();
+    const view = await buildHamletsMapView({ listHamletsWithAccess, getActiveHamletId });
 
     expect(view.hamlets).toHaveLength(4);
     for (const hamlet of view.hamlets) {
@@ -47,7 +48,7 @@ describe('buildHamletsMapView', () => {
 
   test('reflects unlocked hamlets after unlockHamlet', async () => {
     await unlockHamlet(H['clairiere']);
-    const view = await buildHamletsMapView();
+    const view = await buildHamletsMapView({ listHamletsWithAccess, getActiveHamletId });
 
     expect(view.unlockedCount).toBe(2);
     const clairiere = view.hamlets.find((hamlet) => hamlet.id === H['clairiere']);

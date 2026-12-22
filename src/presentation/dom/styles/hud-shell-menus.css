@@ -1,16 +1,16 @@
-/* Gestion rail (right) */
+/* The "Aide" menu (helpMenu.js), beside the right column of tools */
 
-.gestion-rail {
+.help-menu {
   position: fixed;
-  top: 50%;
-  right: calc(max(var(--hud-gutter), env(safe-area-inset-right, 0px)) + 52px);
-  transform: translateY(-50%) translateX(12px);
+  top: var(--hud-side-actions-top);
+  right: calc(max(var(--hud-gutter), env(safe-area-inset-right, 0px)) + var(--hud-side-actions-width) + 12px);
+  transform: translateX(12px);
   z-index: var(--z-index-hud-menu-panel);
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  width: min(220px, calc(100vw - 96px));
-  padding: 12px;
+  gap: 6px;
+  width: min(230px, calc(100vw - var(--hud-side-actions-width) - 40px));
+  padding: 8px;
   box-sizing: border-box;
   background: var(--game-chrome-bg, rgba(255, 255, 255, 0.92));
   border: 1px solid var(--game-chrome-border, rgba(29, 34, 40, 0.12));
@@ -23,23 +23,24 @@
   transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
 }
 
-.gestion-rail.is-open {
+.help-menu.is-open {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: translateY(-50%) translateX(0);
+  transform: translateX(0);
 }
 
-.gestion-rail[hidden] {
+.help-menu[hidden],
+.help-menu__btn[hidden] {
   display: none !important;
 }
 
 /* Map filters column — icon stack beside the right rail */
 .map-filters-column {
   position: fixed;
-  top: 50%;
-  right: calc(max(var(--hud-gutter), env(safe-area-inset-right, 0px)) + 52px);
-  transform: translateY(-50%) translateX(8px);
+  top: var(--hud-side-actions-top);
+  right: calc(max(var(--hud-gutter), env(safe-area-inset-right, 0px)) + var(--hud-side-actions-width) + 12px);
+  transform: translateX(8px);
   z-index: var(--z-index-hud-menu);
   display: flex;
   flex-direction: column;
@@ -60,7 +61,7 @@
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: translateY(-50%) translateX(0);
+  transform: translateX(0);
 }
 
 .map-filters-column[hidden] {
@@ -136,53 +137,7 @@
   stroke: currentColor;
 }
 
-.gestion-rail__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.gestion-rail__title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--primary);
-  letter-spacing: 0.02em;
-}
-
-.gestion-rail__close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: rgba(29, 34, 40, 0.06);
-  color: var(--primary);
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.gestion-rail__close:hover,
-.gestion-rail__close:focus-visible {
-  background: rgba(29, 34, 40, 0.12);
-}
-
-.gestion-rail__close:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
-
-.gestion-rail__buttons {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.gestion-rail__btn {
+.help-menu__btn {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -200,29 +155,23 @@
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.gestion-rail__btn svg {
+.help-menu__btn svg {
   flex-shrink: 0;
   stroke: currentColor;
 }
 
-.gestion-rail__btn:hover,
-.gestion-rail__btn:focus-visible {
+.help-menu__btn:hover,
+.help-menu__btn:focus-visible {
   border-color: var(--cta);
   background: var(--cta-tint, #fff6f0);
 }
 
-.gestion-rail__btn:focus-visible {
+.help-menu__btn:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
 
 @media (max-width: 1024px) {
-  /* The flyouts open beside the whole grid of tools, however many columns it has (hudTopRight.js measures its width) */
-  .gestion-rail,
-  .map-filters-column {
-    right: calc(max(var(--hud-gutter), env(safe-area-inset-right, 0px)) + var(--hud-side-actions-width) + 12px);
-  }
-
   .hud-actions.info-box-stats {
     max-width: min(100%, 380px);
   }

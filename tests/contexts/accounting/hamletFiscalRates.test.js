@@ -16,8 +16,10 @@ describe('HamletFiscalRateRepository', () => {
 
   beforeEach(async () => {
     testDb = new Dexie('testHamletFiscalRatesDb');
-    testDb.version(1).stores({ hamlets: 'id' });
+    testDb.version(1).stores({ hamlets: 'id', gameSettings: 'name' });
     await testDb.open();
+    // The medium level starts with the catalog's own defaults.
+    await testDb.gameSettings.put({ name: 'difficulty', level: 'medium' });
     await testDb.hamlets.put({ id: TEST_HAMLET_ID, slug: 'eraanurbs', name: 'Anoria' });
     repo = new HamletFiscalRateRepository(testDb);
   });

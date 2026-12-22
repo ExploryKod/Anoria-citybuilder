@@ -67,6 +67,21 @@ describe('citizens — one per resident, written with the house', () => {
     expect((await db.houses.get(houseId)).pop).toBe(2);
   });
 
+  // Regression: the residents of a day played by the server were written past the registry, whose memory then sent the old list back to the server.
+  test('residents decided by the server are read back at once', async () => {
+    await repository.savePopulation(houseId, { pop: 1 });
+    const [first] = await registry.forHouse(house());
+    const { firstName: _named, houseId: _house, hamletId: _hamlet, ...drawn } = first;
+    const newcomer = { ...drawn, id: '00000000-0000-4000-8000-0000000000ff', arrivalTurn: 3 };
+
+    await db.transaction('rw', db.houses, db.citizens, () => registry.replaceResidents(TEST_HAMLET_ID, { [houseId]: [first, newcomer] }));
+
+    const residents = await registry.forHouse(house());
+    expect(residents.map((citizen) => citizen.id)).toEqual([first.id, newcomer.id]);
+    expect(residents[0].firstName).toBe(first.firstName);
+    expect(residents[1].firstName).toBeTruthy();
+  });
+
   test('a demolished house takes its citizens with it', async () => {
     await repository.savePopulation(houseId, { pop: 3 });
     await db.transaction('rw', db.houses, db.citizens, async () => {

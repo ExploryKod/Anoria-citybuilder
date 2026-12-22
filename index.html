@@ -13,11 +13,16 @@
     <link rel="stylesheet" href="/src/presentation/pages/site/site.css">
 </head>
 <body class="site-home" data-app-version="{{APP_VERSION}}">
+    <!-- The page's header: who plays on the left, logging in or out on the right. Filled by account.js, bare while the server is off. -->
+    <header class="site-topbar" id="site-account" aria-live="polite"></header>
     <main class="site-page site-center-page">
         <div class="site-home-panel">
             <header class="site-menu-title">
                 <h1>Urbanicompta</h1>
-                <p>Apprendre en jouant</p>
+                <p class="site-tagline">
+                    <img src="/icons/abc-block_10278207.png" alt="" width="48" height="48">
+                    <span>Apprendre par le jeu</span>
+                </p>
             </header>
 
             <nav class="site-menu" aria-label="Menu principal">
@@ -33,16 +38,15 @@
                 <a class="site-btn" href="/editor">
                     Éditeur
                 </a>
-                <button type="button" class="site-btn" disabled title="Bientôt disponible">
+                <button type="button" class="site-btn" id="site-load-btn" disabled>
                     Charger une partie
-                </button>
-                <button type="button" class="site-btn site-btn--beta" disabled title="Bêta — bientôt disponible">
-                    Créer une mission
                 </button>
                 <a class="site-btn" href="/settings">
                     Paramètres
                 </a>
             </nav>
+
+            <div class="site-home-bar" id="site-home-bar" aria-live="polite"></div>
         </div>
 
         <p class="site-photo-credit">

@@ -6,10 +6,9 @@ import { PAYABLE_KINDS, LIQUIDATION_RECOVERY_RATE } from '../../domain/catalogs/
 import { accountKeyOf, isCentralBankAccount, PERSONAL_ACCOUNT } from '../../domain/policies/AccountKeyPolicy.js';
 import { postedStockOf, stockVariationOf } from '../../domain/policies/MonthClosingPolicy.js';
 import { LINE_LABELS, recordDebtPayment, recordLine } from './DebtLines.js';
-import { depositorsOf } from '../../domain/policies/DepositBalancePolicy.js';
+import { depositBalanceOf, depositorsOf } from '../../domain/policies/DepositBalancePolicy.js';
 import { deriveLoanPortfolio } from '../../domain/policies/TreasuryFromJournalPolicy.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
-import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 
 const toCentimes = (euros) => Math.round(euros * 100);
 
@@ -34,7 +33,8 @@ const creditBalance = (totals, account) => {
  *   - the bank, besides: it first collects back what it lent (the city repays its loans, each company its credit as far as its cash goes), gives its depositors their
  *     savings back as far as its cash goes (the city guarantees the rest), and repays the central bank as far as it can (the central bank loses the rest).
  *
- * A household's own account is not touched: a household is no entity of the plan, and what it owes is erased without prosecution.
+ * A household's own account is not touched: a household is no entity of the plan, and what it owes is erased without prosecution. Its savings at the bank are given back to it
+ * (a withdrawal of the whole balance), so no account at the bank outlives the house.
  *
  * `preview` and `execute` read the same plan: what the player is told before the demolition is exactly what is written. A building is liquidated once: its lines carry
  * the key prefix `liquidation:<hamlet>:<building>:`, and a second call finds them and does nothing.
@@ -70,10 +70,10 @@ export class LiquidateDemolishedBuilding {
    */
   async #plan(buildingId, turn) {
     if (!buildingId) throw new Error('[liquidation] a demolished building needs its id: its accounts cannot be closed without it');
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const entries = await this.deps.getJournalEntries();
     const done = entries.some((entry) => typeof entry.businessKey === 'string' && entry.businessKey.startsWith(`liquidation:${hamletId}:${buildingId}:`));
-    if (done) return { done: true, owedToIt: [], accounts: [], entries };
+    if (done) return { done: true, owedToIt: [], accounts: [], savings: 0, entries };
 
     const timeInfo = this.deps.getTimeInfo(turn);
     const period = { year: timeInfo.year, monthIndex: timeInfo.monthIndex };
@@ -115,7 +115,7 @@ export class LiquidateDemolishedBuilding {
       const totals = foldTotals.get(key);
       const bankCredit = creditBalance(totals, '1643');
       const bank = isTheBank ? await this.#bankBooksOf(buildingId, entries, foldTotals) : NO_BANK_BOOKS;
-      const collected = bank.cityLoans.reduce((sum, { amount }) => sum + amount, 0) + bank.companyCredits.reduce((sum, { repaid }) => sum + repaid, 0);
+      const collected = bank.cityLoans.reduce((sum, { amount, arrearsInterest }) => sum + amount + arrearsInterest, 0) + bank.companyCredits.reduce((sum, { repaid }) => sum + repaid, 0);
       // What the bank owes the central bank in its two facilities (the marginal lending is repaid first, the dearer).
       const marginalOwed = creditBalance(totals, '1648');
       const refinancing = creditBalance(totals, '1649') + marginalOwed;
@@ -125,7 +125,9 @@ export class LiquidateDemolishedBuilding {
         plan: planLiquidation({ cash, stocks, debts, holding, loan, recoveryRate: LIQUIDATION_RECOVERY_RATE, bankCredit, collected, deposits, refinancing, depositGuaranteeCap: toCentimes(DEPOSIT_GUARANTEE_CAP) }),
       });
     }
-    return { done: false, owedToIt, accounts, entries, bankId };
+    // What the building, a house, has saved at the bank (the bank's own liquidation gives its depositors theirs, above).
+    const savings = bankId && bankId !== buildingId ? toCentimes(depositBalanceOf(entries, buildingId, bankId)) : 0;
+    return { done: false, owedToIt, accounts, savings, entries, bankId };
   }
 
   /**
@@ -139,7 +141,7 @@ export class LiquidateDemolishedBuilding {
   async #bankBooksOf(bankId, entries, foldTotals) {
     const cityLoans = deriveLoanPortfolio(entries).loans
       .filter((loan) => loan.lenderBuildingId === bankId)
-      .map((loan) => ({ loanId: loan.id, amount: toCentimes(loan.amount) }));
+      .map((loan) => ({ loanId: loan.id, amount: toCentimes(loan.amount), arrearsInterest: toCentimes(loan.arrearsInterest) }));
     const companyCredits = [];
     for (const [accountKey, totals] of foldTotals) {
       // A company's own account is its id (no account kind): every company of the hamlet borrows from its one bank.
@@ -169,9 +171,10 @@ export class LiquidateDemolishedBuilding {
    *   capital that is lost; for the bank, what the city repays of its loans, the savings it gives back and the ones the city guarantees, the refinancing the central bank loses
    */
   async preview({ buildingId, turn }) {
-    const { owedToIt, accounts } = await this.#plan(buildingId, turn);
+    const { owedToIt, accounts, savings } = await this.#plan(buildingId, turn);
     const sum = (map) => [...map.values()].reduce((total, centimes) => total + centimes, 0) / 100;
     return {
+      savingsReturned: savings / 100,
       abandoned: owedToIt.map(({ debtorId, kind, label, centimes }) => ({ debtorId, kind, label, amount: centimes / 100 })),
       accounts: accounts.map(({ cash, debts, plan, bank }) => ({
         cash: cash / 100,
@@ -197,11 +200,11 @@ export class LiquidateDemolishedBuilding {
    * @returns {Promise<{ abandoned: Array<{ debtorId: string, kind: string, amount: number }> }>} the debts owed to it that were released, in euros
    */
   async execute({ buildingId, turn }) {
-    const { done, owedToIt, accounts, bankId } = await this.#plan(buildingId, turn);
+    const { done, owedToIt, accounts, savings, bankId } = await this.#plan(buildingId, turn);
     if (done) return { abandoned: [] };
     const centralBankId = await this.deps.findCentralBankId();
 
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const timeInfo = this.deps.getTimeInfo(turn);
     const monthLabel = `${timeInfo.month} ${timeInfo.year}`;
     const owner = await this.deps.getOwner();
@@ -242,11 +245,22 @@ export class LiquidateDemolishedBuilding {
         abandoned.push({ debtorId: debt.debtorId, kind: debt.kind, amount: debt.centimes / 100 });
       }
 
+      // The bank gives the house its savings back, the two écritures of a withdrawal.
+      if (savings > 0) {
+        const flow = `liquidation:savings:${buildingId}`;
+        await write({ kind: 'withdrawal', amount: savings / 100, holder: buildingId, counterparty: bankId, accountKind: PERSONAL_ACCOUNT, flow }, 'savings-returned', `Épargne rendue à ${nameOf(buildingId)} à la démolition - ${monthLabel}`);
+        await write({ kind: 'withdrawal_paid', amount: savings / 100, holder: bankId, counterparty: buildingId, flow }, 'savings-paid', `Épargne rendue à ${nameOf(buildingId)} à la démolition - ${monthLabel}`);
+      }
+
       // 2. Each account the building holds is liquidated.
       for (const { accountKind, key, debts, plan, holding, bank, isTheBank, marginalOwed } of accounts) {
         // The bank first collects back what it lent: the city repays its loans whole, each company its credit as far as its cash goes (the rest is abandoned).
-        for (const { loanId, amount } of bank.cityLoans) {
+        for (const { loanId, amount, arrearsInterest } of bank.cityLoans) {
           const flow = `liquidation:city-loan:${buildingId}:${loanId}`;
+          if (arrearsInterest > 0) {
+            await write({ kind: 'loan_arrears_interest_paid', amount: arrearsInterest / 100, holder: null, counterparty: buildingId, flow, loanId }, `${key}:city-loan-arrears:${loanId}`, `Intérêts en retard payés à la banque liquidée - ${monthLabel}`);
+            await write({ kind: 'loan_interest_received', amount: arrearsInterest / 100, holder: buildingId, counterparty: null, flow, loanId }, `${key}:city-loan-arrears-received:${loanId}`, `Intérêts en retard encaissés à la liquidation - ${monthLabel}`);
+          }
           await write({ kind: 'loan_repayment', amount: amount / 100, holder: null, counterparty: buildingId, flow, loanId }, `${key}:city-loan:${loanId}`, `Prêt remboursé à la banque liquidée - ${monthLabel}`);
           await write({ kind: 'loan_repayment_received', amount: amount / 100, holder: buildingId, counterparty: null, flow, loanId }, `${key}:city-loan-received:${loanId}`, `Prêt de la ville remboursé à la liquidation - ${monthLabel}`);
         }
@@ -299,12 +313,12 @@ export class LiquidateDemolishedBuilding {
             const flow = `liquidation:wage_guarantee:${buildingId}:${debt.creditorId}`;
             await write(
               { kind: 'wage_guarantee', amount: left / 100, holder: null, counterparty: debt.creditorId, flow },
-              `${key}:guarantee:${debt.creditorId}`,
+              `${key}:wage-guarantee:${debt.creditorId}`,
               `${LINE_LABELS.wage_guarantee} : ${nameOf(debt.creditorId)} - ${monthLabel}`,
             );
             await write(
               { kind: 'household_wage', amount: left / 100, holder: debt.creditorId, counterparty: buildingId, accountKind: PERSONAL_ACCOUNT, flow },
-              `${key}:guarantee-received:${debt.creditorId}`,
+              `${key}:wage-guarantee-received:${debt.creditorId}`,
               `${LINE_LABELS.household_wage} de la garantie des salaires - ${monthLabel}`,
             );
           } else {
@@ -413,7 +427,7 @@ export class LiquidateDemolishedBuilding {
 
   /** @param {string} bankId @param {number} year @returns {Promise<{ centralisedReserves: number }>} the bank's reserves at the central bank (5151), in centimes */
   async #reservesBalanceOf(bankId, year) {
-    const total = (await this.deps.getLegsFold()).totalsByAccount({ hamletId: requireActiveHamletId(), untilYear: year }).get(accountKeyOf({ accountBuildingId: bankId }))?.get('5151');
+    const total = (await this.deps.getLegsFold()).totalsByAccount({ hamletId: this.deps.requireActiveHamletId(), untilYear: year }).get(accountKeyOf({ accountBuildingId: bankId }))?.get('5151');
     return { centralisedReserves: total ? total.debit - total.credit : 0 };
   }
 

@@ -1,6 +1,7 @@
 import { remainingHubCapacity } from '../../../domain/policies/HubCapacityPolicy.js';
 import { rankRequirementCandidates } from '../../../domain/policies/PlacementRequirementPolicy.js';
 import { isOperational } from '../../../domain/policies/OperationalGatePolicy.js';
+import { roundToCentime } from '../../../../../shared/money/roundToCentime.js';
 import {
   createResourceStock,
   getCategoryAmount,
@@ -217,7 +218,7 @@ export class TransferHubToHub {
       sourceStock = takeCategoryAmount(sourceStock, category, amount, sourceCategories, sourceTotalKey);
       targetStock = addCategoryAmount(targetStock, category, amount, categories, totalKey);
       // What the target paid per unit on average (the units differ in freshness, so in price): the trace and the books read it.
-      transfers.push({ sourceId, category, amount, unitPrice: Math.round((spent[index] / amount) * 100) / 100 });
+      transfers.push({ sourceId, category, amount, unitPrice: roundToCentime(spent[index] / amount) });
     });
 
     for (const [index, category] of categories.entries()) {

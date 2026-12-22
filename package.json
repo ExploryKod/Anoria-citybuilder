@@ -1,7 +1,7 @@
 {
   "name": "anoria",
   "private": true,
-  "version": "0.0.27",
+  "version": "0.0.28",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +11,7 @@
     "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
     "lint:security": "eslint .",
     "console:tag": "node scripts/dev/consoleTag.mjs",
+    "catalog:export": "node scripts/catalog/exportCatalogs.mjs",
     "test:coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
     "verify:kenney-hex": "node scripts/verifyKenneyHexAtlases.js",
     "classify:kenney-hex": "node scripts/classifyKenneyHexTiles.js",
@@ -21,6 +22,7 @@
   "dependencies": {
     "@splidejs/splide": "^4.1.4",
     "@splidejs/splide-extension-auto-scroll": "^0.5.3",
+    "chart.js": "^4.6.3",
     "dexie": "^4.0.11",
     "gsap": "^3.13.0",
     "js-toast-notifier": "^1.0.14",

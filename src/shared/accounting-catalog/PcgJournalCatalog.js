@@ -164,6 +164,8 @@ const BY_TYPE = Object.freeze({
   central_bank_profit_received: publicEntry(inflow('758'), 'Produits divers de gestion courante', 'sales', 'Résultat de la banque centrale reversé à l’État'),
   loan_capital: entry(inflow('164'), 'Emprunts auprès des établissements de crédit', 'loan', false, undefined, publicVariant(inflow('1641'), 'Emprunts en euros')),
   loan_repayment: entry(outflow('164'), 'Emprunts auprès des établissements de crédit', 'loan-repayment', false, undefined, publicVariant(outflow('1641'), 'Emprunts en euros')),
+  // Interest of a city loan that fell due unpaid, paid at last: it was booked when it fell due (od_loan_interest_due, against 1688).
+  loan_arrears_interest_paid: publicEntry(outflow('1688'), 'Intérêts courus sur emprunts', 'financial', 'Intérêts de prêt en retard réglés'),
   // Classe 2 — immobilisations
   construction: entry(outflow('213'), 'Constructions', 'fixed-asset', false, undefined, publicVariant(outflow('2131'), 'Bâtiments publics')),
   // Land a company buys from the property company (SCI) of the owner's house: the buyer holds it as a fixed asset (211, land is not depreciated); the SCI found it for nothing,
@@ -297,12 +299,14 @@ const BY_PREFIX = Object.freeze([
  * `household`: a line of a household's account, outside the PCG (a household is no entity of the plan), as for the `entry` types above.
  * @type {Readonly<Record<string, { debit: string, credit: string, label: string, tone: JournalTone, detail: string, household?: boolean }>>}
  */
-const OPERATIONS_DIVERSES = Object.freeze({
+export const OPERATIONS_DIVERSES = Object.freeze({
   // What the State could not pay when it fell due is booked all the same against what it owes (401); when the one it owes is gone, the debt is released (7718).
   ...Object.fromEntries(Object.entries(STATE_ARREARS_KINDS).flatMap(([kind, facts]) => [
     [stateArrearsTypesOf(kind).payable, Object.freeze({ debit: facts.expenseAccount, credit: '401', label: facts.label, tone: 'personnel', detail: `${facts.label} dus par l’État, pas encore payés` })],
     [stateArrearsTypesOf(kind).abandonment, Object.freeze({ debit: '401', credit: '7718', label: 'Abandons de créances obtenus', tone: 'sales', detail: `${facts.label} dus à un bâtiment disparu : la dette est abandonnée` })],
   ])),
+  // The city's loan interest that falls due and is not paid is a charge all the same, and a debt until it is paid.
+  od_loan_interest_due: Object.freeze({ debit: '66111', credit: '1688', label: 'Intérêts réglés à l’échéance', tone: 'financial', detail: 'Intérêts de prêt échus, pas encore payés' }),
   od_stock_up_merchandise: Object.freeze({ debit: '37', credit: '6037', label: 'Variation des stocks de marchandises', tone: 'purchase', detail: 'Le stock a grandi : une partie des achats n’est pas encore consommée' }),
   od_stock_down_merchandise: Object.freeze({ debit: '6037', credit: '37', label: 'Variation des stocks de marchandises', tone: 'purchase', detail: 'Le stock a baissé : des achats d’avant sont consommés' }),
   od_stock_up_production: Object.freeze({ debit: '35', credit: '713', label: 'Production stockée', tone: 'sales', detail: 'Le stock de ce qui est fabriqué a grandi' }),
@@ -520,6 +524,7 @@ const EXTRA_ACCOUNT_LABELS = Object.freeze({
   // The PCG has no account for a central bank's money (it keeps a chart of its own): 1678, the debts "assortis de conditions particulières", is the nearest, a
   // liability no creditor asks back. The game books on it what the central bank issued and has not had back.
   '1678': 'Monnaie émise par la banque centrale',
+  '1688': 'Intérêts courus sur emprunts, échus et non payés',
   // A State's central bank: the account it holds for its Treasury (a debt of it, as the Banque de France's to the Trésor), and the money it created once for the
   // State at its founding (a claim never repaid: the endowment of a new country). Game accounts, as 1678: the PCG has no chart for a central bank.
   '1674': 'Compte du Trésor à la banque centrale',
@@ -562,6 +567,9 @@ export function accountLabelOf(account) {
   if (!named) throw new Error(`[PcgJournalCatalog] the account ${account} has no title: no line type posts to it`);
   return named.label.replace(/ \(.*\)$/, '');
 }
+
+/** The starts of the types that carry their good in their name (`import_coal`): the Rust core reads their entries through the catalog export. */
+export const JOURNAL_PREFIXES = Object.freeze(BY_PREFIX.map(([prefix]) => prefix));
 
 /**
  * @param {string} type A journal line's type.

@@ -1,4 +1,5 @@
 import { developmentIndexOf, isServedNow } from '../shared/population/DevelopmentIndexPolicy.js';
+import { roundToCentime } from '../shared/money/roundToCentime.js';
 
 /**
  * The purchasing power of the houses, by kind of house (a social category is named by its house): what a house earns in a month, what it must pay whatever it does (taxes,
@@ -38,7 +39,7 @@ export function economyOf({ economy, baskets }) {
   return {
     ...economy,
     parity,
-    gdpPpp: parity === null ? null : Math.round(economy.gdp * parity * 100) / 100,
+    gdpPpp: parity === null ? null : roundToCentime(economy.gdp * parity),
     perInhabitant: { gdp: perInhabitant(economy.gdp), gdpPpp: parity === null ? null : perInhabitant(economy.gdp * parity), gni: perInhabitant(economy.gni) },
     ratios: {
       grossDebtOfGdp: share(debt.gross),
@@ -98,7 +99,7 @@ export function purchasingPowerOf({ households, baskets }) {
       goodsBought: mean(kind.sums.goodsBought, kind.houses),
       basket: mean(kind.sums.basket, kind.houses),
     };
-    const livingMargin = Math.round((perHouse.income - perHouse.mandatory) * 100) / 100;
+    const livingMargin = roundToCentime(perHouse.income - perHouse.mandatory);
     return {
       type: kind.type,
       houses: kind.houses,

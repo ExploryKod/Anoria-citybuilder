@@ -3,6 +3,7 @@ import { isActiveHamletRow } from '../core/persistence/hamlet/hamletSession.js';
 import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../shared/building-identity/index.js';
 import { houseHoldsSkill } from '../shared/population/workforceQueries.js';
 import { OWNER_SKILL } from '../shared/population/socialCategoryCatalog.js';
+import { houseLevelOf } from '../shared/building-identity/houseLevel.js';
 import { getOrCreateAccountingContext } from './createAccountingContext.js';
 
 /**
@@ -23,7 +24,9 @@ export async function gatherReminderFacts({ city, rentDebts, activeToolId, openi
     }
   }
   const rows = (await db.houses.toArray()).filter(isActiveHamletRow);
-  const ownerHouseHasResidents = rows.some((row) => row.pop >= 1 && houseHoldsSkill(row.type, row.level ?? 1, OWNER_SKILL));
+  const ownerHouseHasResidents = rows.some(
+    (row) => row.pop >= 1 && resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE && houseHoldsSkill(row.type, houseLevelOf(row), OWNER_SKILL),
+  );
   const otherHousesPlaced = rows.some((row) => resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE && !houseHoldsSkill(row.type, 1, OWNER_SKILL));
   return {
     openingOver,

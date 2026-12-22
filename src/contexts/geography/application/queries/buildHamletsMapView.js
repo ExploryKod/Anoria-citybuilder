@@ -1,12 +1,10 @@
-import {
-  HAMLET_ACCESS,
-  listHamletsWithAccess,
-} from '../../../../core/persistence/hamlet/hamletAccess.js';
-import { getActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
-import { HAMLET_CATALOG } from '../../../../shared/hamlet-catalog/hamletCatalog.js';
+import { HAMLET_ACCESS, HAMLET_CATALOG } from '../../../../shared/hamlet-catalog/hamletCatalog.js';
 import { getHamletMapSite } from '../../domain/catalogs/HamletMapCatalog.js';
 
 /**
+ * @param {object} deps
+ * @param {() => Promise<Array<object>>} deps.listHamletsWithAccess
+ * @param {() => string} deps.getActiveHamletId
  * @returns {Promise<{
  *   activeHamletId: string,
  *   totalHamlets: number,
@@ -22,7 +20,7 @@ import { getHamletMapSite } from '../../domain/catalogs/HamletMapCatalog.js';
  *   }>,
  * }>}
  */
-export async function buildHamletsMapView() {
+export async function buildHamletsMapView({ listHamletsWithAccess, getActiveHamletId }) {
   const hamletsWithAccess = await listHamletsWithAccess();
   const activeHamletId = getActiveHamletId();
 

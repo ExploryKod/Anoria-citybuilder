@@ -4,7 +4,6 @@ import { payByRank } from '../../domain/policies/DebtPolicy.js';
 import { stateArrearsOf } from '../../domain/policies/StateArrearsPolicy.js';
 import { STATE_ARREARS_KINDS, stateArrearsTypesOf } from '../../../../shared/accounting-catalog/StateArrearsCatalog.js';
 import { recordLine } from './DebtLines.js';
-import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 
 /**
  * Application service — each month, before the month's own payments, the State pays what it owes from the months it could not pay (StateArrearsCatalog.js), the lowest
@@ -29,7 +28,7 @@ export class SettleStateArrears {
   async execute({ time }) {
     const debts = stateArrearsOf(await this.deps.getJournalEntries());
     if (debts.length === 0) return;
-    const hamletId = requireActiveHamletId();
+    const hamletId = this.deps.requireActiveHamletId();
     const timeInfo = this.deps.getTimeInfo(time);
     const monthLabel = `${timeInfo.month} ${timeInfo.year}`;
     const buildings = await this.deps.listBuildings();

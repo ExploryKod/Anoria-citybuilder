@@ -11,6 +11,7 @@
  */
 
 import { foldToggleOf } from '../shell/hudFoldGroup.js';
+import { helpOpenerOf } from '../shell/helpMenu.js';
 import { isConstructionModeActive } from '../tools/ConstructionMode.js';
 
 /** What a group folding or a carousel scrolling takes to settle, before the way to the target is read again. */
@@ -172,6 +173,8 @@ function pulseObjective() {
       way.add(button);
       const toggle = foldToggleOf(button);
       if (toggle) way.add(toggle);
+      const opener = helpOpenerOf(button);
+      if (opener) way.add(opener);
       const scroller = button.closest('[data-page-arrow]');
       if (!(scroller instanceof HTMLElement)) continue;
       for (const arrowId of [scroller.dataset.pageArrow, scroller.dataset.pagePrevArrow]) {
@@ -193,6 +196,8 @@ function pulseObjective() {
 function nextStepTo(element) {
   const toggle = foldToggleOf(element);
   if (toggle) return toggle;
+  const opener = helpOpenerOf(element);
+  if (opener) return opener;
   const scroller = element.closest('[data-page-arrow]');
   if (!(scroller instanceof HTMLElement)) return null;
   // What the player sees of the row: its padding is where the paging arrow sits, a button under it is not in view

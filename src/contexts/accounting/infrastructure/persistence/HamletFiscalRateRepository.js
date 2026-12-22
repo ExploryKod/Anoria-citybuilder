@@ -2,9 +2,9 @@ import db from '../../../../core/persistence/dexie/db.js';
 import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 import { getServiceCategories } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { getVatCategories, getVatCategoryOf, getVatItems } from '../../../../shared/resource-catalog/VatCategoryCatalog.js';
-import { DEFAULT_COMPANY_AID } from '../../domain/catalogs/CompanyAidCatalog.js';
 import { assertCompanyAidPolicy } from '../../domain/policies/CompanyAidPolicy.js';
-import { DEFAULT_SICKNESS_COVER, SICKNESS_COVERS, assertSicknessCover } from '../../../../shared/accounting-catalog/SicknessCoverCatalog.js';
+import { readDifficultyPreset } from './readDifficultyPreset.js';
+import { SICKNESS_COVERS, assertSicknessCover } from '../../../../shared/accounting-catalog/SicknessCoverCatalog.js';
 import {
   DEFAULT_HAMLET_FISCAL_RATES,
   DEFAULT_MINIMUM_WAGE_MODE,
@@ -299,18 +299,20 @@ export class HamletFiscalRateRepository {
   async ensureRates(hamletId) {
     const row = await this.db.hamlets.get(hamletId);
     if (!row) throw new Error(`[fiscal] hamlet ${hamletId} has no row to hold its rates`);
+    // What a new hamlet starts with depends on the game's difficulty.
+    const preset = await readDifficultyPreset(this.db);
     const missing = Object.keys(DEFAULT_HAMLET_FISCAL_RATES).filter((field) => typeof row[field] !== 'number');
-    const defaults = Object.fromEntries(missing.map((field) => [field, DEFAULT_HAMLET_FISCAL_RATES[field]]));
-    if (!row.minimumWageMode) defaults.minimumWageMode = DEFAULT_MINIMUM_WAGE_MODE;
-    if (!row.sicknessCover) defaults.sicknessCover = DEFAULT_SICKNESS_COVER;
-    if (typeof row.insuranceMandatory !== 'boolean') defaults.insuranceMandatory = false;
-    if (!row.companyAid) defaults.companyAid = { policy: { ...DEFAULT_COMPANY_AID }, committedUntilYear: null };
-    if (typeof row.rentControlEnabled !== 'boolean') defaults.rentControlEnabled = DEFAULT_RENT_CONTROL_ENABLED;
+    const defaults = Object.fromEntries(missing.map((field) => [field, preset.rates[field]]));
+    if (!row.minimumWageMode) defaults.minimumWageMode = preset.minimumWageMode;
+    if (!row.sicknessCover) defaults.sicknessCover = preset.sicknessCover;
+    if (typeof row.insuranceMandatory !== 'boolean') defaults.insuranceMandatory = preset.insuranceMandatory;
+    if (!row.companyAid) defaults.companyAid = { policy: { ...preset.companyAid }, committedUntilYear: null };
+    if (typeof row.rentControlEnabled !== 'boolean') defaults.rentControlEnabled = preset.rentControlEnabled;
     if (!row.serviceSubsidy) {
-      defaults.serviceSubsidy = Object.fromEntries(getServiceCategories().map((service) => [service, DEFAULT_SERVICE_SUBSIDY_PERCENT]));
+      defaults.serviceSubsidy = Object.fromEntries(getServiceCategories().map((service) => [service, preset.serviceSubsidyPercent]));
     }
     if (!row.vatRatePercent) {
-      defaults.vatRatePercent = Object.fromEntries(getVatCategories().map((category) => [category, DEFAULT_VAT_RATE_PERCENT]));
+      defaults.vatRatePercent = Object.fromEntries(getVatCategories().map((category) => [category, category === 'essential' ? preset.essentialVatPercent : DEFAULT_VAT_RATE_PERCENT]));
       defaults.vatUniform = DEFAULT_VAT_UNIFORM;
       defaults.vatGeneralRatePercent = DEFAULT_VAT_GENERAL_RATE_PERCENT;
       defaults.vatExempt = Object.fromEntries(getVatItems().map((item) => [item, false]));

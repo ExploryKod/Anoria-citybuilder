@@ -3,7 +3,6 @@ import { isOperationDiverse } from '../../../../shared/accounting-catalog/PcgJou
 
 /** Legacy info types (renamed to `info_*`). */
 const LEGACY_INFO_PSEUDO_MOVEMENT_TYPES = new Set([
-  'loan_default_interest',
   'loan_default_repayment',
 ]);
 
@@ -71,7 +70,7 @@ export function isJournalEntryIncomeForMonthlySummary(entry, allEntries, getTime
     isIncome = true;
   }
 
-  if (entry.type === 'loan_interest' || entry.type === 'loan_repayment') {
+  if (entry.type === 'loan_interest' || entry.type === 'loan_repayment' || entry.type === 'loan_arrears_interest_paid') {
     isIncome = false;
   }
 

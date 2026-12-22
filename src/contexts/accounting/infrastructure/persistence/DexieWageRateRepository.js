@@ -1,8 +1,6 @@
 import db from '../../../../core/persistence/dexie/db.js';
 import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
-
-/** @param {string} skill @param {number} level */
-export const wageKey = (skill, level) => `${skill}:${level}`;
+import { wageKey } from '../../domain/policies/WageRatePolicy.js';
 
 /**
  * Dexie adapter — the wage the labour market gives each (skill, level) of the active hamlet. The log is append-only: a rate is never edited,

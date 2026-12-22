@@ -233,7 +233,7 @@ describe('Housing — house progression', () => {
     });
 
     test('promotes a Blue/Red/Purple house to level 2 without ever changing its color', async () => {
-      const result = await command.execute({ houseId: 'House-Red-2-3', periodKey: PERIOD });
+      const result = await command.execute({ houseId: 'House-Red-2-3', periodKey: PERIOD, cheats: await command.readCheats() });
       expect(result.changed).toBe(true);
       expect(result.previousLevel).toBe(1);
       expect(result.targetLevel).toBe(2);
@@ -252,7 +252,7 @@ describe('Housing — house progression', () => {
       command = new EvolveHouseBuilding(repo);
       command.setActivityAccessCheck(async () => true);
 
-      const result = await command.execute({ houseId: 'House-Blue-2-3' });
+      const result = await command.execute({ houseId: 'House-Blue-2-3', cheats: await command.readCheats() });
       expect(result.changed).toBe(false);
       expect(result.targetType).toBe(HOUSE_TYPE_BLUE);
       expect(result.targetLevel).toBe(1);
@@ -260,7 +260,7 @@ describe('Housing — house progression', () => {
 
     test('asking whether a warehouse is within reach, before the composition said how, throws: no quiet "no access"', async () => {
       const unwired = new EvolveHouseBuilding(repo);
-      await expect(unwired.execute({ houseId: 'House-Red-2-3', periodKey: PERIOD })).rejects.toThrow(/activity-access check was never set/);
+      await expect(unwired.execute({ houseId: 'House-Red-2-3', periodKey: PERIOD, cheats: await unwired.readCheats() })).rejects.toThrow(/activity-access check was never set/);
     });
 
     describe('cheat: every house holds n inhabitants (MaxPop<n>)', () => {
@@ -313,10 +313,10 @@ describe('Housing — house progression', () => {
         repo = bare();
         command = new EvolveHouseBuilding(repo);
         command.setActivityAccessCheck(async () => false);
-        expect((await command.execute({ houseId: 'House-Red-2-3', periodKey: PERIOD })).changed).toBe(false);
+        expect((await command.execute({ houseId: 'House-Red-2-3', periodKey: PERIOD, cheats: await command.readCheats() })).changed).toBe(false);
 
         command.setLevelsUnlockedCheck(async () => true);
-        const result = await command.execute({ houseId: 'House-Red-2-3', periodKey: PERIOD });
+        const result = await command.execute({ houseId: 'House-Red-2-3', periodKey: PERIOD, cheats: await command.readCheats() });
         expect(result.targetLevel).toBe(highest('artisans'));
         expect((await repo.findById('House-Red-2-3')).level).toBe(highest('artisans'));
       });
