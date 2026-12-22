@@ -5,7 +5,11 @@
 import { SIMULATION_MODES, getSimulationMode, setSimulationMode } from '../config/simulationMode.js';
 import { NotLoggedIn, ServerUnreachable, lastReachability, whoAmI } from './savesApi.js';
 
-export const SERVER_STATES = Object.freeze({ OFF: 'off', ONLINE: 'online', OFFLINE: 'offline' });
+/** `CONNECTING` is only shown while the server is being asked: `serverState` never answers it. */
+export const SERVER_STATES = Object.freeze({ OFF: 'off', CONNECTING: 'connecting', ONLINE: 'online', OFFLINE: 'offline' });
+
+/** Whether the server has yet to be asked: the screen says it is connecting while it does. */
+export const isServerUnasked = () => isServerOn() && lastReachability() === null;
 
 export const isServerOn = () => getSimulationMode() === SIMULATION_MODES.SERVER;
 

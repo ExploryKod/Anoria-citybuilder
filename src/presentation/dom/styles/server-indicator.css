@@ -20,6 +20,25 @@
   background: #f08c00;
 }
 
+.server-light--connecting {
+  box-sizing: border-box;
+  border: 2px solid rgba(240, 140, 0, 0.3);
+  border-top-color: #f08c00;
+  animation: server-light-turn 0.8s linear infinite;
+}
+
+@keyframes server-light-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .server-light--connecting {
+    animation: none;
+  }
+}
+
 /* A barred circle: switched off on purpose. */
 .server-light--off {
   box-sizing: border-box;

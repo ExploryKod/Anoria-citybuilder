@@ -40,6 +40,9 @@ export function createProfilePanel(onChange) {
     if (offline) {
       names = [OFFLINE_PROFILE];
     } else {
+      state = SERVER_STATES.CONNECTING;
+      names = null;
+      draw();
       try {
         if ((await serverState({ again: true })) === SERVER_STATES.ONLINE && !serverSession.load()) await openLogin();
         // A name read back is as untrusted as one typed (PlayerNamePolicy.js).

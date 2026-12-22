@@ -15,6 +15,9 @@ import '../dom/styles/server-mode.css';
 /** Past this share of the account's largest game, its size is shown. */
 const SIZE_WARNING = 0.8;
 
+/** Past this many attempts in a row, the player is told the game is waiting for the server, not merely reconnecting. */
+const ABSENT_AFTER = 3;
+
 /** The width under which the HUD stacks its buttons in the top-right corner (hud.css, hudTopRight.js). */
 const TOUCH_HUD_QUERY = '(max-width: 1024px)';
 
@@ -51,9 +54,10 @@ function createServerChip() {
 
   let wrong = false;
   return {
-    /** @param {boolean} reachable @param {string} text what the server last did, or why it did not */
-    show(reachable, text) {
-      const indicator = serverIndicator(reachable ? 'online' : 'offline');
+    /** @param {'online' | 'connecting' | 'offline'} state @param {string} text what the server last did, or why it did not */
+    show(state, text) {
+      const reachable = state !== 'offline';
+      const indicator = serverIndicator(state);
       button.replaceChildren(indicator);
       button.setAttribute('aria-label', indicator.textContent);
       button.title = indicator.textContent;
@@ -75,7 +79,12 @@ export function createServerMode() {
     session: serverSession,
     watch: watchGame(db),
     applyDay: applyServerDay,
-    onLost: () => tell(false, 'connexion perdue, reconnexion…'),
+    onLost: () => {
+      failures += 1;
+      tell(false, failures < ABSENT_AFTER
+        ? 'connexion perdue, nouvelle tentative…'
+        : 'le jeu attend le serveur et réessaie de lui-même. Votre partie reste dans ce navigateur tant que vous ne la quittez pas');
+    },
     onSize: (size, most) => {
       sizeNote = size > most * SIZE_WARNING ? ` · partie de ${inMegabytes(size)} sur ${inMegabytes(most)} permis` : '';
     },
@@ -84,11 +93,14 @@ export function createServerMode() {
   let sizeNote = '';
 
   const chip = createServerChip();
+  /** Attempts in a row that found no server, and whether one ever answered in this game. */
+  let failures = 0;
+  let joined = false;
 
   /** The server's light and what it last did. */
   const tell = (reachable, text) => {
     reportReachability(reachable);
-    chip.show(reachable, `${text.charAt(0).toUpperCase()}${text.slice(1)}${sizeNote}`);
+    chip.show(reachable ? 'online' : 'offline', `${text.charAt(0).toUpperCase()}${text.slice(1)}${sizeNote}`);
   };
   /** A refusal pauses the game (game.js): the player is told why, and what to do about it. */
   const explain = (refusal) => {
@@ -116,7 +128,13 @@ export function createServerMode() {
 
   return {
     /** Connects and has the server open this game, standing at `turn`. */
-    join: (turn) => asked(() => remote.join(turn)),
+    join: async (turn) => {
+      if (!joined) chip.show('connecting', 'Le jeu ouvre votre partie sur le serveur.');
+      await asked(() => remote.join(turn));
+      if (!joined) tell(true, 'connecté au serveur');
+      joined = true;
+      failures = 0;
+    },
 
     /**
      * Day `turn`, computed by the server and written into the game. Returns what the turn still has to act on.
@@ -127,6 +145,7 @@ export function createServerMode() {
       // A company created since the last month receives its founding capital before the server settles its first one.
       const { waiting } = opensMonth ? await fundCompaniesBeforeMonth(turn) : { waiting: 0 };
       const { serverMs, day } = await asked(() => remote.advance({ turn, hamletId: requireActiveHamletId(), opensMonth }));
+      failures = 0;
       tell(true, `jour ${turn} calculé en ${Math.round(serverMs)} ms`);
       return {
         neglected: day.neglected,

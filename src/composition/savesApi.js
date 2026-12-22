@@ -23,15 +23,19 @@ export const reportReachability = (reachable) => sessionStorage.setItem(REACHABL
 
 function unreachable(options) {
   reportReachability(false);
-  return new ServerUnreachable('Le serveur de sauvegarde est injoignable.', options);
+  return new ServerUnreachable('Le serveur ne fonctionne pas pour le moment.', options);
 }
+
+/** How long "who am I?" may stay without an answer before the server is taken as absent, in ms. The other calls carry whole games and are given their time. */
+const SESSION_TIMEOUT = 10000;
 
 async function call(method, path, body) {
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   let response;
   try {
-    response = await fetch(`${BASE}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const signal = method === 'GET' && path === '/session' ? AbortSignal.timeout(SESSION_TIMEOUT) : undefined;
+    response = await fetch(`${BASE}${path}`, { method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch (error) {
     throw unreachable({ cause: error });
   }
@@ -43,10 +47,14 @@ async function call(method, path, body) {
   const json = response.headers.get('content-type')?.startsWith('application/json');
   if (!response.ok) {
     // The server says why in plain text; the development proxy answers an empty error when no server listens. nginx, in front, answers a page of
-    // its own when it is the one that refuses.
+    // its own when it is the one that refuses: a limit it holds, or else (404, 502…) there is no server behind it.
     const ownPage = response.headers.get('content-type')?.startsWith('text/html');
     if (ownPage && response.status === 429) throw new Error('Trop de demandes à la suite : réessayez dans quelques secondes.');
     if (ownPage && response.status === 413) throw new Error('Cette partie est trop grosse pour être envoyée au serveur.');
+    if (ownPage) {
+      console.warn(`[server] ${method} ${BASE}${path} answered ${response.status} with a web page: no server behind it`);
+      throw unreachable();
+    }
     const reason = await response.text();
     if (!reason) throw unreachable();
     reportReachability(true);

@@ -156,6 +156,15 @@ a {
   font-size: 0.8rem;
 }
 
+/* What to do when the server does not answer. */
+.site-home-bar__note {
+  margin: 0;
+  text-align: left;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  opacity: 0.85;
+}
+
 /* The page's header, the glass of the menu across the whole window: the crest and name on the left, logging in or out on the right. It keeps its height
  * when empty, so nothing moves as the server answers. */
 .site-topbar {

@@ -60,7 +60,10 @@ const serverSwitchSlot = document.getElementById('settings-server-switch');
 const saveBtn = document.getElementById('settings-save-btn');
 
 /** The switch applies at once (it asks the server, once, when it is switched on); the other settings wait for « Enregistrer ». */
-const showServer = (state) => serverSwitchSlot.replaceChildren(serverSwitch({ state, onToggle: (on) => void switchServer(on).then(showServer) }));
+const showServer = (state) => serverSwitchSlot.replaceChildren(serverSwitch({ state, onToggle: (on) => {
+  if (on) showServer('connecting');
+  void switchServer(on).then(showServer);
+} }));
 
 /** Days per month: editable only before a game exists; frozen once it does. */
 async function loadCalendar() {
