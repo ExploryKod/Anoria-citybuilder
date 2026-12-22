@@ -71,7 +71,7 @@ export function createProfilePanel(onChange) {
 
   function draw() {
     if (!container) return;
-    const title = element('div', {}, element('h3', { textContent: 'Profil' }), serverIndicator(state));
+    const title = element('div', { className: 'mission-profile-title' }, element('h3', { textContent: 'Profil' }), serverIndicator(state));
     if (names === null) {
       const retry = button('Réessayer', () => void load(), 'site-btn site-btn--inline');
       container.replaceChildren(title, element('p', { className: 'mission-profile-error', textContent: problem || 'Lecture des profils…' }), ...(problem ? [retry] : []));
@@ -80,11 +80,12 @@ export function createProfilePanel(onChange) {
     const rows = names.map((name) => {
       const pick = button(name, () => choose(name), 'mission-profile-pick');
       pick.setAttribute('aria-pressed', String(name === selected));
-      const remove = confirmButton('🗑', 'Supprimer ?', () => void change(() => deleteProfile(name)), { className: 'mission-profile-delete', title: `Supprimer le profil ${name}` });
+      // No label: the bin is the Lucide icon of the saved games (saves.css), the words show only while it waits for the second hit.
+      const remove = confirmButton('', 'Supprimer ?', () => void change(() => deleteProfile(name)), { className: 'mission-profile-delete saves-list__delete', title: `Supprimer le profil ${name}` });
       return element('li', {}, pick, ...(offline ? [] : [remove]));
     });
     if (offline) {
-      const why = element('p', { textContent: 'La mission se joue avec ce profil, et la partie ne peut pas être sauvegardée. Le serveur s’active depuis l’accueil.' });
+      const why = element('p', { className: 'mission-profile-note', textContent: 'La mission se joue avec ce profil, et la partie ne peut pas être sauvegardée. Le serveur s’active depuis l’accueil.' });
       container.replaceChildren(title, element('ul', { className: 'mission-profile-list' }, ...rows), why);
       return;
     }
@@ -103,8 +104,8 @@ export function createProfilePanel(onChange) {
       }
       void change(() => createProfile(name), name);
     });
-    const empty = element('p', { textContent: 'Aucun profil : créez le vôtre pour jouer.' });
-    const quota = element('p', { textContent: full ? `${most} profils au plus pour ce compte : supprimez-en un pour en créer un autre.` : `${most} profils au plus pour ce compte.` });
+    const empty = element('p', { className: 'mission-profile-note', textContent: 'Aucun profil : créez le vôtre pour jouer.' });
+    const quota = element('p', { className: 'mission-profile-note', textContent: full ? `${most} profils au plus pour ce compte : supprimez-en un pour en créer un autre.` : `${most} profils au plus pour ce compte.` });
     container.replaceChildren(title, rows.length > 0 ? element('ul', { className: 'mission-profile-list' }, ...rows) : empty, ...(full ? [] : [form]), quota, error);
   }
 

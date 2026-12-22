@@ -66,15 +66,14 @@ function productionHtml(economy) {
   })}`;
 }
 
-/** @param {object} economy a ready `describeEconomy` @param {{ ceiling: number, headroom: number }} borrowing the ceiling the lenders put on the city's debt @returns {string} the Dettes tab */
+/** @param {object} economy a ready `describeEconomy` @param {{ grade: string }} borrowing the city's credit rating @returns {string} the Dettes tab */
 function debtsHtml(economy, borrowing) {
   const { publicDebt: debt, privateDebt, ratios } = economy;
   const ofGdp = (amount) => (economy.gdp > 0 ? percent(Math.round((amount / economy.gdp) * 1000) / 10) : WAIT);
   const ofLoans = (amount) => (debt.loans > 0 ? percent(Math.round((amount / debt.loans) * 1000) / 10) : WAIT);
-  const { ceiling, headroom } = borrowing;
   return html`${tableHtml({
-    caption: 'Dette publique',
-    help: { id: 'economy.debt', reading: { state: headroom > 0 ? 'room' : 'ceiling', figures: { gross: debt.gross, ceiling, headroom } } },
+    caption: `Dette publique · note ${borrowing.grade}`,
+    help: { id: 'economy.debt', reading: { figures: { gross: debt.gross } } },
     heads: ['Poste', 'Montant', 'Du PIB'],
     note: economy.gdp > 0 ? '' : 'La part du PIB est « … » : le PIB n\'est pas positif, on ne peut rapporter une dette à un produit nul ou négatif.',
     rows: [

@@ -26,6 +26,8 @@
 
 .news-event-modal-card {
   width: min(480px, 92vw);
+  /* Its own size: the same box from one page of a dépêche to the next. */
+  min-height: min(480px, 80vh);
   max-height: 80vh;
   display: flex;
   flex-direction: column;

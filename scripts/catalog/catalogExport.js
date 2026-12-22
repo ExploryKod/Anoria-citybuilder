@@ -18,7 +18,6 @@ import * as labourMarket from '../../src/contexts/accounting/domain/catalogs/Lab
 import * as objectives from '../../src/contexts/accounting/domain/catalogs/ObjectiveCatalog.js';
 import * as payables from '../../src/contexts/accounting/domain/catalogs/PayableCatalog.js';
 import * as producerCharges from '../../src/contexts/accounting/domain/catalogs/ProducerChargeCatalog.js';
-import * as publicDebt from '../../src/contexts/accounting/domain/catalogs/PublicDebtCatalog.js';
 import * as treasury from '../../src/contexts/accounting/domain/catalogs/TreasuryCatalog.js';
 import * as yearClosing from '../../src/contexts/accounting/domain/policies/YearClosingPolicy.js';
 import * as employmentSectors from '../../src/contexts/employment/domain/catalogs/EmploymentSectorCatalog.js';
@@ -99,7 +98,7 @@ const derived = Object.freeze({
 export const CATALOG_MODULES = Object.freeze({
   ledgerTypes,
   derived,
-  buildings, bank, benefactorGift, companyAid, depreciation, externalLenders, fiscalRates, labourMarket, objectives, payables, producerCharges, publicDebt, treasury,
+  buildings, bank, benefactorGift, companyAid, depreciation, externalLenders, fiscalRates, labourMarket, objectives, payables, producerCharges, treasury,
   employmentSectors, disasters, worldCities, demographics, insurance, legalForms, pcgJournal, sicknessCover, socialFunds, stateArrears, climate, hamlets, landUses, citizens,
   citizenStatuses, departureCauses, development, healthFactors, hungerCauses, skills, socialCategories, collectionRefusals, resourceCategories, scarcity, valueChain,
   vatCategories, solidity, terrain, trade, yearClosing,

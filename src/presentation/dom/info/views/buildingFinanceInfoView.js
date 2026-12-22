@@ -1,4 +1,5 @@
 import { balanceSheetView } from './balanceSheetView.js';
+import { loadingNote } from '../../shell/loadingState.js';
 import { companyAidSection } from './companyAidSection.js';
 import { accountLedgerView, trialBalanceView } from './accountLedgerView.js';
 import { labelCells } from './stackableTable.js';
@@ -265,7 +266,7 @@ export async function renderBuildingFinanceTab(container, model) {
         other.setAttribute('aria-selected', String(active));
       });
       const token = ++request;
-      body.replaceChildren(el('p', 'building-finance-note', '…'));
+      body.replaceChildren(loadingNote('des comptes'));
       renderAccount(body, model, account.kind, account.rows, () => token === request);
     });
     tabs.append(button);
@@ -285,7 +286,7 @@ export async function renderBuildingFinanceTab(container, model) {
  * @param {{ section: HTMLElement | null, error: Error | null } | null} [financing] the city's aid to this company (null: the building is no company)
  */
 async function renderAccount(container, model, accountKind, rows, stillCurrent = () => true, financing = null) {
-  container.replaceChildren(el('p', 'building-finance-note', '…'));
+  container.replaceChildren(loadingNote('des comptes'));
   // The reading left open by another building may not exist here: the aid is for companies only.
   if (financeView === 'financing' && !financing) financeView = 'statement';
   const isPersonal = accountKind === 'particulier';
@@ -340,7 +341,7 @@ async function renderAccount(container, model, accountKind, rows, stillCurrent =
   };
   // The balance sheet is the account as it stands now, whichever month is picked: it is read on its own, and says why when it cannot be drawn.
   const showDerivedReading = async (reading) => {
-    content.replaceChildren(el('p', 'building-finance-note', '…'));
+    content.replaceChildren(loadingNote(DERIVED_READINGS[reading].awaited));
     try {
       const view = await DERIVED_READINGS[reading].load(model.accounting, model.buildingId, accountKind);
       if (stillCurrent() && financeView === reading) content.replaceChildren(view);
@@ -420,14 +421,17 @@ let financeView = 'statement';
 const DERIVED_READINGS = Object.freeze({
   balance: Object.freeze({
     label: 'Le bilan',
+    awaited: 'du bilan',
     load: async (accounting, buildingId, accountKind) => balanceSheetView(await accounting.getBuildingBalanceSheet(buildingId, accountKind)),
   }),
   ledger: Object.freeze({
     label: 'Le grand livre',
+    awaited: 'du grand livre',
     load: async (accounting, buildingId, accountKind) => accountLedgerView((await accounting.getBuildingLedger(buildingId, accountKind)).ledger),
   }),
   trial: Object.freeze({
     label: 'La balance',
+    awaited: 'de la balance',
     load: async (accounting, buildingId, accountKind) => trialBalanceView((await accounting.getBuildingLedger(buildingId, accountKind)).balance),
   }),
 });

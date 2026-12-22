@@ -10,6 +10,7 @@ import {
 import { createModalFocusSession } from '../../shell/modalFocus.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/index.js';
 import { html } from '../../shell/safeHtml.js';
+import { clearLoading } from '../../shell/loadingState.js';
 
 /** @deprecated Prefer BUILDING_INFO_TAB_IDS — kept for existing imports */
 export const BUILDING_INFO_TABS = BUILDING_INFO_TAB_IDS;
@@ -149,6 +150,10 @@ export function syncBuildingInfoTabs(tabSpecs) {
     }
   }
 
+  // A tab alone offers no choice: no strip (while the panel is being read, or for a building that has only one).
+  const strip = overlay.querySelector('.info-building__tabs-wrap');
+  if (strip) strip.hidden = visibleTabIds.length < 2;
+
   activateBuildingInfoTab(visibleTabIds[0]);
   updateBuildingInfoTabArrows();
 }
@@ -226,7 +231,9 @@ export function resetBuildingInfoLayout() {
 
   for (const id of BUILDING_INFO_TAB_ORDER) {
     const panel = getBuildingInfoTabPanel(id);
-    if (panel) panel.innerHTML = '';
+    if (!panel) continue;
+    panel.innerHTML = '';
+    clearLoading(panel);
   }
 }
 

@@ -120,7 +120,7 @@ import {
 } from '../contexts/accounting/domain/catalogs/BankCatalog.js';
 import { CASH_ACCOUNTS, isCashAccount } from '../contexts/accounting/domain/policies/EntryLegsPolicy.js';
 import { DEFAULT_FEDERAL_MONETARY_POLICY } from '../contexts/accounting/domain/catalogs/FiscalRateCatalog.js';
-import { debtCeilingOf } from '../contexts/accounting/domain/policies/PublicDebtPolicy.js';
+import { gradeOf, ratingMeasuresOf, sovereignRatingOf } from '../contexts/accounting/domain/policies/SovereignRatingPolicy.js';
 import { EXTERNAL_LENDERS } from '../contexts/accounting/domain/catalogs/ExternalLenderCatalog.js';
 import { availableExternalLenders } from '../contexts/accounting/domain/policies/ExternalLenderPolicy.js';
 import { ownershipRegisterOf } from '../contexts/accounting/domain/policies/OwnershipRegisterPolicy.js';
@@ -685,18 +685,44 @@ export function createAccountingContext(deps = {}) {
     recordLedgerEntry: (params) => recordLedgerEntryCommand.execute({ ...params }),
   });
   /**
-   * Whether the State can still borrow, and why not: its gross public debt against the ceiling its domestic product allows (PublicDebtPolicy), and whether the bank can
-   * lend it (a bank is built, the supervisor has not frozen its lending, and it has reserves or collateral to lend from). Read from the journal's fold, never stored.
-   * @returns {Promise<{ debt: number, gdp: number, ceiling: number, headroom: number, open: boolean, shutReason: null | 'no_bank' | 'capital' | 'no_reserves' | 'debt_ceiling' }>} euros
+   * The State's credit rating today (SovereignRatingPolicy): its accounts of the last full year, and what it has not paid. Read from the journal, never stored.
+   * @returns {Promise<{ grade: string, criteria: Array<{ id: string, notches: number }>, spread: number | null, maxMonths: number }>}
+   */
+  async function creditRating() {
+    const hamletId = requireActiveHamletId();
+    const { year } = gameTimePort.getTimeInfo(getSessionGameTime());
+    const fold = await journalRepository.getLegsFold();
+    const cityTotalsOf = (scope) => fold.totalsByAccount({ hamletId, ...scope }).get(null) ?? new Map();
+    const loansOf = async (scope) => (await getTreasurySnapshotQuery.execute({ hamletId, ...scope })).loans;
+    const reviewed = year - 1;
+    let review = null;
+    if (fold.yearsOf({ hamletId }).includes(reviewed)) {
+      const window = { fromKey: reviewed * MONTHS_PER_YEAR, toKey: reviewed * MONTHS_PER_YEAR + MONTHS_PER_YEAR - 1 };
+      review = {
+        cityTotals: cityTotalsOf({ untilYear: reviewed }),
+        yearTotals: cityTotalsOf(window),
+        loans: await loansOf({ untilYear: reviewed }),
+        gdp: domesticProductOf(fold.totalsByAccount({ hamletId, ...window })).gdp / 100,
+      };
+    }
+    const today = { cityTotals: cityTotalsOf({}), loans: await loansOf({}) };
+    const { grade, criteria } = sovereignRatingOf(ratingMeasuresOf({ review, today, turnsPerYear: turnsPerYear(getDaysPerMonth()) }));
+    const { spread, maxMonths } = gradeOf(grade);
+    // `reviewed`: a full year of accounts has been read; before that the rating is the starting one.
+    return { grade, criteria, spread, maxMonths, reviewed: review !== null };
+  }
+  /**
+   * Whether the State can still borrow, and why not: a State in default (rating D) finds no one, and the bank can only lend when one is built, the supervisor has not
+   * frozen its lending and it has reserves or collateral to lend from. There is no ceiling on the debt: the rating sets its price and its term.
+   * @returns {Promise<{ grade: string, criteria: Array<{ id: string, notches: number }>, spread: number | null, maxMonths: number, debt: number, open: boolean, shutReason: null | 'default' | 'no_bank' | 'capital' | 'no_reserves' }>} euros
    */
   async function cityBorrowing() {
     const hamletId = requireActiveHamletId();
     const turn = getSessionGameTime();
-    // The same debt and the same domestic product as the hamlet's economy screen (getHamletEconomy): one reading, no second one.
+    // The same debt as the hamlet's economy screen (getHamletEconomy): one reading, no second one.
     const cityTotals = (await journalRepository.getLegsFold()).totalsByAccount({ hamletId }).get(null) ?? new Map();
-    const gross = hamletPublicDebtOf(cityTotals, { loans: (await getTreasurySnapshotQuery.execute({ hamletId })).loans }).gross / 100;
-    const economy = await accountingApi.getHamletEconomy();
-    const debt = debtCeilingOf({ debt: gross, gdp: economy.ready ? economy.gdp : 0 });
+    const debt = hamletPublicDebtOf(cityTotals, { loans: (await getTreasurySnapshotQuery.execute({ hamletId })).loans }).gross / 100;
+    const rating = await creditRating();
     const bankId = await findBankBuildingId();
     let shutReason = null;
     if (!bankId) shutReason = 'no_bank';
@@ -707,8 +733,8 @@ export function createAccountingContext(deps = {}) {
       const refinancing = (await policyRateStatus()).refinancingAvailable ? position.collateralCapacity : 0;
       if (position.reserves - position.requiredReserve + refinancing <= 0) shutReason = 'no_reserves';
     }
-    if (!shutReason && debt.headroom <= 0) shutReason = 'debt_ceiling';
-    return { ...debt, open: shutReason === null, shutReason };
+    if (rating.grade === 'D') shutReason = 'default';
+    return { ...rating, debt, open: shutReason === null, shutReason };
   }
   // An external lender of the catalog, with its city's name (the world map's).
   function externalLenderOf(cityId) {
@@ -1556,12 +1582,14 @@ export function createAccountingContext(deps = {}) {
     async getPolicyRate() {
       const status = await policyRateStatus();
       const health = await getFinancialHealthQuery.execute();
+      const rating = await creditRating();
       const turn = getSessionGameTime();
       return {
         ...status,
         savingsRate: savingsRateOf(status.rate),
         householdSavingShare: householdSavingShareOf(savingsRateOf(status.rate)),
-        loanRates: computeLoanRatesByType(health.status, status.rate),
+        // Null in default: no one lends, so there is no rate to show.
+        loanRates: rating.spread === null ? null : computeLoanRatesByType(rating.spread, status.rate),
         companyCreditRate: companyCreditRateOf(status.rate),
         // The corridor of the central bank's rates around the policy rate: deposit facility, main refinancing, marginal lending.
         corridor: corridorOf(status.rate),
@@ -1718,7 +1746,7 @@ export function createAccountingContext(deps = {}) {
       };
     },
 
-    /** @returns {Promise<object>} what the State owes, the ceiling its income allows, and whether it can still borrow (see cityBorrowing) */
+    /** @returns {Promise<object>} the State's credit rating, what it owes, and whether it can still borrow (see cityBorrowing) */
     getCityBorrowing() {
       return cityBorrowing();
     },
@@ -1764,18 +1792,19 @@ export function createAccountingContext(deps = {}) {
     },
 
     /**
-     * The terms the bank offers the city for a loan today: its yearly rate (the policy rate in force, the bank's spread, the city's health) and the whole interest
+     * The terms the bank offers the city for a loan today: its yearly rate (the policy rate in force, the bank's spread, the city's credit rating) and the whole interest
      * for its duration. What the loans panel shows is what the contract writes.
      * @param {{ loanType: 'bank' | 'commercial', amount: number, durationTurns: number }} params
      * @returns {Promise<{ yearlyRate: number, interest: number, total: number }>}
      */
     async getLoanTerms({ loanType, amount, durationTurns, lenderCityId = null }) {
       const { rate } = await policyRateStatus();
-      const health = await getFinancialHealthQuery.execute();
+      const { grade, spread } = await creditRating();
+      if (spread === null) throw new Error(`[loans] no terms for a State rated ${grade}: no one lends to it`);
       // An external loan adds the spread of the city that lends it; any other loan has no lender city.
       if ((loanType === 'external') !== (lenderCityId !== null)) throw new Error(`[loans] a ${loanType} loan ${loanType === 'external' ? 'must name' : 'has no'} lender city (got ${lenderCityId})`);
       const lenderSpread = lenderCityId === null ? 0 : externalLenderOf(lenderCityId).extraSpread;
-      const yearlyRate = computeLoanRate({ loanType, financialHealthStatus: health.status, policyRate: rate, lenderSpread });
+      const yearlyRate = computeLoanRate({ loanType, ratingSpread: spread, policyRate: rate, lenderSpread });
       const yearTurns = turnsPerYear(getDaysPerMonth());
       const interest = computeLoanInterestAmount({ amount, yearlyRate, durationTurns, turnsPerYear: yearTurns });
       // What the contract stamps: the year its rate is spread over and the late interest it stipulates, never re-read afterwards.

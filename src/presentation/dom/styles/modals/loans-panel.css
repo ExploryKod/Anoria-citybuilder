@@ -26,6 +26,8 @@
     border-radius: var(--border-radius);
     box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
     width: min(94vw, 720px);
+    /* Its own size: the same box while it loads, the content scrolls inside. */
+    min-height: 88vh;
     max-height: 88vh;
     overflow: hidden;
     display: flex;
@@ -134,34 +136,32 @@
     border-top: 1px solid rgba(0, 0, 0, 0.08);
 }
 
-/* What the city's health means for the rates: one line, a dot for the tone. */
-.health-impact {
+/* What moved the rating: one line each, a dot for the tone. */
+.rating-reasons {
     margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
     font-size: 0.9rem;
 }
 
-.health-status-good,
-.health-status-warning,
-.health-status-critical {
+.rating-reasons li {
     display: flex;
     align-items: baseline;
     gap: 8px;
 }
 
-.health-status-good::before,
-.health-status-warning::before,
-.health-status-critical::before {
+.rating-reasons li::before {
     content: '';
     flex: none;
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #22c55e;
+    background: #94a3b8;
     transform: translateY(-1px);
 }
 
-.health-status-warning::before { background: #f59e0b; }
-.health-status-critical::before { background: #ef4444; }
+.rating-reasons .rating-up::before { background: #22c55e; }
+.rating-reasons .rating-down::before { background: #f59e0b; }
 
 /* ---- Offers ---- */
 .loan-category {

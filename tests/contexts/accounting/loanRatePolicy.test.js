@@ -1,5 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
-import { debtCeilingOf } from '../../../src/contexts/accounting/domain/policies/PublicDebtPolicy.js';
+import { ratingMeasuresOf, sovereignRatingOf } from '../../../src/contexts/accounting/domain/policies/SovereignRatingPolicy.js';
 import { benefactorOf } from '../../../src/contexts/accounting/domain/policies/BenefactorGiftPolicy.js';
 import {
   capitalStatusOf,
@@ -21,12 +21,12 @@ describe('the policy rate and the rates it gives', () => {
     expect(status([{ named: 2, posts: 2 }])).toMatchObject({ available: true, rate: 0.05, reserveRatio: 0.5, reasons: [] });
   });
 
-  test('the savings rate is under the policy rate, never below zero; a loan\'s is above it, more for a city in poor health', () => {
+  test('the savings rate is under the policy rate, never below zero; a loan\'s is above it, more for a worse rating', () => {
     expect(savingsRateOf(0.14)).toBeCloseTo(0.12);
     expect(savingsRateOf(0.01)).toBe(0);
-    expect(computeLoanRate({ loanType: 'bank', financialHealthStatus: 'healthy', policyRate: 0.14 })).toBeCloseTo(0.20);
-    expect(computeLoanRate({ loanType: 'bank', financialHealthStatus: 'critical', policyRate: 0.14 })).toBeCloseTo(0.30);
-    expect(() => computeLoanRate({ loanType: 'mortgage', financialHealthStatus: 'healthy', policyRate: 0.14 })).toThrow();
+    expect(computeLoanRate({ loanType: 'bank', ratingSpread: 0, policyRate: 0.14 })).toBeCloseTo(0.20);
+    expect(computeLoanRate({ loanType: 'bank', ratingSpread: 0.1, policyRate: 0.14 })).toBeCloseTo(0.30);
+    expect(() => computeLoanRate({ loanType: 'mortgage', ratingSpread: 0, policyRate: 0.14 })).toThrow();
   });
 
   const contract = (amount, yearlyRate, duration) => {
@@ -113,24 +113,31 @@ describe('the gift is offered only in the first years', () => {
   });
 });
 
-describe('what a State can owe', () => {
-  test('the ceiling follows its domestic product, with a minimum for a young State; the headroom is what is left', () => {
-    expect(debtCeilingOf({ debt: 0, gdp: 0 })).toEqual({ debt: 0, gdp: 0, ceiling: 5000, headroom: 5000 });
-    expect(debtCeilingOf({ debt: 3000, gdp: 20000 })).toEqual({ debt: 3000, gdp: 20000, ceiling: 12000, headroom: 9000 });
-    expect(debtCeilingOf({ debt: 15000, gdp: 20000 }).headroom).toBe(0);
+describe('the credit rating of a State', () => {
+  const totals = (rows) => new Map(Object.entries(rows).map(([account, [debit, credit]]) => [account, { debit, credit }]));
+  const loan = { id: 'l', total: 1010, interest: 10, interestRate: 0.02, turnsPerYear: 60, lateSurchargeRate: 0.03, duration: 60, amount: 1000, remainingTurns: 60, arrearsInterest: 0 };
+  const rate = (review, loans = []) => sovereignRatingOf(ratingMeasuresOf({ review, today: { cityTotals: new Map(), loans }, turnsPerYear: 60 })).grade;
+
+  test('a new city starts at BBB; a loan past its term and unpaid is a default', () => {
+    expect(rate(null)).toBe('BBB');
+    expect(rate(null, [{ ...loan, remainingTurns: 0 }])).toBe('D');
+  });
+
+  test('a city that holds more than it owes is rated above one that owes more than it produces', () => {
+    const review = (cash, expenses, gdp) => ({
+      cityTotals: totals({ 515: [cash * 100, 0] }),
+      yearTotals: totals({ 73111: [0, 1000000], 6411: [expenses * 100, 0] }),
+      loans: [{ ...loan, lenderBuildingId: 'bank' }],
+      gdp,
+    });
+    expect(rate(review(5000, 9000, 4000))).toBe('AAA');
+    expect(rate(review(0, 12000, 500))).toBe('CCC');
   });
 });
 
 describe('a loan from a partner city', () => {
-  test('its rate is the external loan\'s, plus the spread its lender asks', () => {
-    const base = computeLoanRate({ loanType: 'external', financialHealthStatus: 'healthy', policyRate: 0.1 });
-    expect(base).toBeCloseTo(0.17);
-    expect(computeLoanRate({ loanType: 'external', financialHealthStatus: 'healthy', policyRate: 0.1, lenderSpread: 0.03 })).toBeCloseTo(0.2);
-  });
-});
-
-describe('a young economy that loses money', () => {
-  test('a domestic product below nothing leaves the minimum ceiling, and the day does not fail (regression)', () => {
-    expect(debtCeilingOf({ debt: 0, gdp: -54 })).toMatchObject({ ceiling: 5000, headroom: 5000 });
+  test('its rate is the external loan\'s, plus what the rating and its lender ask', () => {
+    expect(computeLoanRate({ loanType: 'external', ratingSpread: 0, policyRate: 0.1 })).toBeCloseTo(0.17);
+    expect(computeLoanRate({ loanType: 'external', ratingSpread: 0.03, policyRate: 0.1, lenderSpread: 0.03 })).toBeCloseTo(0.23);
   });
 });

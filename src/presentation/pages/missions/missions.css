@@ -246,34 +246,47 @@
   color: var(--site-text);
 }
 
+/* The sections of the card (difficulty, profile): a thin rule, the same small title, the same spacing. */
 .mission-difficulty {
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.mission-difficulty legend {
-  margin-bottom: 8px;
+.mission-difficulty legend,
+.mission-profile h3 {
+  margin: 0;
   padding: 0;
+  font-size: 0.95rem;
   font-weight: 600;
 }
 
-/* Two by two on a phone, one row once there is the room. */
+.mission-difficulty legend {
+  margin-bottom: 4px;
+}
+
+/* Small pills, side by side, wrapping on a narrow screen: 40 px high to the finger, the pill itself stays slim. */
 .mission-difficulty__levels {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
 }
 
 .mission-difficulty__level {
   display: flex;
   align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 4px 8px;
-  border: 2px solid var(--site-border-light);
-  border-radius: var(--border-radius-small);
+  min-height: 40px;
   cursor: pointer;
+}
+
+.mission-difficulty__level span {
+  padding: 3px 12px;
+  border: 1px solid var(--site-border-light);
+  border-radius: 999px;
+  color: var(--site-text-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
 }
 
 /* The radio stays reachable by keyboard: the label shows its state. */
@@ -282,37 +295,63 @@
   opacity: 0;
 }
 
-.mission-difficulty__level:has(input:checked) {
+.mission-difficulty__level input:checked + span {
   border-color: var(--cta);
   background: var(--cta-tint);
+  color: var(--site-text);
   font-weight: 600;
 }
 
-.mission-difficulty__level:has(input:focus-visible) {
+.mission-difficulty__level input:focus-visible + span {
   outline: 2px solid var(--cta);
   outline-offset: 2px;
 }
 
 .mission-difficulty__summary {
-  margin: 8px 0 0;
+  margin: 2px 0 0;
   color: var(--site-text-muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
 }
 
 .mission-profile {
-  margin-top: 20px;
+  margin-top: 16px;
   padding-top: 16px;
   border-top: 1px solid var(--site-border-light);
 }
 
-.mission-profile h3 {
-  margin: 0 0 8px;
-  font-size: 1rem;
+/* The title and the server's light on one line, apart from the list under them. */
+.mission-profile-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 14px;
+}
+
+.mission-profile-title .server-indicator {
+  color: var(--site-text-muted);
+  font-size: 0.8rem;
+}
+
+.mission-profile-title .server-light {
+  width: 8px;
+  height: 8px;
+}
+
+.mission-profile-note {
+  margin: 8px 0 0;
+  color: var(--site-text-muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
 }
 
 .mission-profile-list {
   margin: 0 0 12px;
   padding: 0;
   list-style: none;
+  border-top: 1px solid var(--site-border-light);
 }
 
 .mission-profile-list li {
@@ -347,6 +386,17 @@
 
 .mission-profile-delete {
   min-width: 44px;
+  color: var(--site-text-muted);
+  font-size: 0.85rem;
+}
+
+.mission-profile-delete:hover {
+  color: #c0392b;
+}
+
+.mission-profile-delete:not([data-armed])::before {
+  width: 18px;
+  height: 18px;
 }
 
 .mission-profile-new {
@@ -356,10 +406,13 @@
 }
 
 .mission-profile-input {
-  width: 100%;
+  flex: 1 1 160px;
+  min-width: 0;
   max-width: 280px;
-  padding: 10px 12px;
-  border: 2px solid var(--site-border-light);
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 1px solid var(--site-border-light);
   border-radius: var(--border-radius-small);
   background: var(--site-input-bg);
   color: var(--site-text);
@@ -379,8 +432,15 @@
   line-height: 1.4;
 }
 
+.mission-profile-error:empty {
+  margin: 0;
+}
+
 .mission-profile .site-btn--inline {
-  min-width: 160px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 14px;
+  font-size: 0.85rem;
 }
 
 .missions-actions {

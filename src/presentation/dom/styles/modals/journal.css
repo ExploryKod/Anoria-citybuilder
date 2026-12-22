@@ -23,6 +23,8 @@
     box-shadow: 0 20px 40px rgba(0,0,0,0.3);
     width: 90%;
     max-width: 1000px;
+    /* Its own size: the same box while it loads and from one view to the next, the content scrolls inside. */
+    min-height: 85vh;
     max-height: 85vh;
     overflow: hidden;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;

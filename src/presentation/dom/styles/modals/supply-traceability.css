@@ -17,46 +17,58 @@
 }
 
 .supply-traceability-wrapper {
-    background: #fafafa;
+    background: #fff;
     color: var(--primary);
     border-radius: var(--border-radius);
     box-shadow: 0 20px 40px rgba(0,0,0,0.3);
     width: 90%;
     max-width: 1200px;
+    /* Its own size: the same box while it loads and from one tab to the next, the content scrolls inside. */
+    min-height: 85vh;
     max-height: 85vh;
     overflow: hidden;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     display: flex;
     flex-direction: column;
 }
 
+/* The same frame as the other panels (loans): a white header over a thin divider, an orange way out. */
 .supply-traceability-header {
-    background: white;
-    padding: 20px;
-    border-bottom: 2px solid #28a745;
+    padding: 14px 16px 14px 20px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
 }
 
 .supply-traceability-header h3 {
     margin: 0;
-    font-size: 20px;
+    margin-right: auto;
+    font-size: 1.25rem;
+    font-weight: 600;
     color: var(--primary);
 }
 
 .supply-traceability-close-btn {
-    cursor: pointer;
-    padding: 8px;
-    border-radius: 8px;
-    transition: background-color 0.2s ease;
     display: flex;
+    flex: none;
     align-items: center;
     justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--cta);
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: background-color 0.2s ease;
 }
 
 .supply-traceability-close-btn:hover {
-    background: #f0f0f0;
+    background: rgba(251, 129, 34, 0.12);
 }
 
 .supply-traceability-close-btn svg {
@@ -439,10 +451,8 @@
 
 /* Balance: one surface per need; a status chip instead of a coloured border; sections told apart by space, not by boxes. Labels left, figures right, on one grid. */
 .bal-card {
-    background: white;
-    border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24);
-    padding: 16px 24px 24px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    padding: 16px 0 24px;
     text-align: left;
     grid-column: 1 / -1;
 }
@@ -585,17 +595,14 @@
 
 .supply-balance-export-btn:hover,
 .supply-balance-export-btn:focus-visible {
-    background: rgba(46, 125, 50, 0.12);
-    color: #2e7d32;
+    background: rgba(251, 129, 34, 0.12);
+    color: var(--cta);
 }
 
-/* Purchasing power: one surface, one table, one row per kind of house */
+/* Purchasing power: one table, one row per kind of house */
 .power-card {
     grid-column: 1 / -1;
-    background: white;
-    border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24);
-    padding: 16px 24px 8px;
+    padding: 8px 0;
     text-align: left;
 }
 
@@ -710,11 +717,6 @@
         padding-right: 0;
     }
 
-    .bal-card,
-    .power-card {
-        padding: 16px;
-    }
-
     .bal-head {
         flex-wrap: wrap;
         gap: 8px;
@@ -750,7 +752,7 @@
     color: rgba(0, 0, 0, 0.45);
 }
 
-/* Economy: Material tabs (an underline on the active one) over cards of tables. Mobile first: the tables stack their figures under the label. */
+/* Economy: tabs (an underline on the active one) over tables told apart by space and a thin divider. Mobile first: the tables stack their figures under the label. */
 .eco-tabs {
     display: flex;
     gap: 4px;
@@ -777,12 +779,12 @@
 
 .eco-tab:hover,
 .eco-tab:focus-visible {
-    background: rgba(46, 125, 50, 0.08);
+    background: rgba(251, 129, 34, 0.08);
 }
 
 .eco-tab.active {
-    color: #2e7d32;
-    border-bottom-color: #2e7d32;
+    color: #e65100;
+    border-bottom-color: var(--cta);
 }
 
 .eco-tab-content {
@@ -792,22 +794,25 @@
 
 .eco-tab-content.active {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
     padding: 8px 0 16px;
 }
 
 .eco-card {
-    background: white;
-    border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24);
-    padding: 16px 24px 8px;
+    padding: 8px 0 0;
+}
+
+.eco-card + .eco-card {
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+    padding-top: 16px;
 }
 
 .eco-card h5 {
     margin: 0 0 8px;
     font-size: 1rem;
-    font-weight: 500;
-    color: rgba(0, 0, 0, 0.87);
+    font-weight: 600;
+    color: var(--primary);
 }
 
 .eco-row {
@@ -845,11 +850,8 @@
 }
 
 .eco-row--strong {
-    background: rgba(46, 125, 50, 0.06);
+    border-top-color: rgba(0, 0, 0, 0.3);
     font-weight: 700;
-    margin: 0 -24px;
-    padding-left: 24px;
-    padding-right: 24px;
 }
 
 /* A row's verdict in colour (the words say it too, the colour only backs them): creditor green, debtor red. */
@@ -874,7 +876,7 @@
 .eco-bar span {
     display: block;
     height: 100%;
-    background: #2e7d32;
+    background: var(--cta);
 }
 
 .eco-note {
@@ -885,10 +887,6 @@
 }
 
 @media (max-width: 600px) {
-    .eco-card {
-        padding: 16px 16px 8px;
-    }
-
     .eco-head {
         display: none;
     }
@@ -914,12 +912,6 @@
         letter-spacing: 0.04em;
         text-transform: uppercase;
         color: rgba(0, 0, 0, 0.5);
-    }
-
-    .eco-row--strong {
-        margin: 0 -16px;
-        padding-left: 16px;
-        padding-right: 16px;
     }
 }
 
@@ -983,72 +975,11 @@
     display: none;
 }
 
-/* Twelve columns, a baseline in the middle: a surplus grows upward from it, a deficit downward. */
+/* The graph fills a box of a set height (the library sizes its canvas to it). */
 .eco-trade-chart {
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: 4px;
-    height: 160px;
-    margin-top: 8px;
-}
-
-.eco-trade-chart__month {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    border-radius: 6px;
-}
-
-.eco-trade-chart__month.is-shown {
-    background: rgba(251, 129, 34, 0.1);
-}
-
-/* Two halves per month, each as high as half the chart: the bar of a surplus rests on the baseline in the upper one, that of a deficit hangs from it in the lower one. */
-.eco-trade-chart__month {
-    height: 100%;
-}
-
-.eco-trade-chart__half {
-    flex: 1 1 0;
-    min-height: 0;
-    display: flex;
-}
-
-.eco-trade-chart__half--up {
-    align-items: flex-end;
-}
-
-.eco-trade-chart__half--down {
-    align-items: flex-start;
-}
-
-.eco-trade-chart__bar {
-    display: block;
-    width: 60%;
-    min-height: 2px;
-    margin-inline: auto;
-    border-radius: 3px;
-}
-
-.eco-trade-chart__half--up .eco-trade-chart__bar {
-    background: #22c55e;
-}
-
-.eco-trade-chart__half--down .eco-trade-chart__bar {
-    background: #ef4444;
-}
-
-.eco-trade-chart__label {
-    position: absolute;
-    bottom: -18px;
-    left: 0;
-    right: 0;
-    font-size: 0.7rem;
-    text-align: center;
-    color: rgba(0, 0, 0, 0.5);
-}
-
-.eco-trade-chart + * {
-    margin-top: 24px;
+    min-width: 0;
+    height: clamp(220px, 40vh, 340px);
+    margin: 8px 0 16px;
+    cursor: pointer;
 }

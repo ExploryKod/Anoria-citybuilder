@@ -30,7 +30,8 @@ export function sortOfAccount(accountKey) {
   return kind !== null && isBusinessAccount(kind) ? 'business' : 'company';
 }
 
-const net = (totals, prefix, side) => {
+/** @param {AccountTotals} totals @param {string} prefix the comptes that start with it @param {'debit' | 'credit'} side the side counted up @returns {number} centimes */
+export const net = (totals, prefix, side) => {
   let sum = 0;
   for (const [account, total] of totals) {
     if (!account.startsWith(prefix)) continue;

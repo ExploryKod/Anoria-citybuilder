@@ -16,6 +16,8 @@ import { createEmptyCityLedgerYearLines } from '../contexts/accounting/domain/va
 import { loanInstallmentOf, loanScheduleOf } from '../contexts/accounting/domain/policies/LoanRatePolicy.js';
 import { DEFAULT_LOAN_DURATION_MONTHS, LOAN_DURATION_GROUPS } from '../contexts/accounting/domain/catalogs/LoanDurationCatalog.js';
 import { durationLabel } from '../shared/time/durationLabel.js';
+import { isAtLeast } from '../contexts/accounting/domain/policies/SovereignRatingPolicy.js';
+import { BANK_MINIMUM_GRADE, COMMERCIAL_MINIMUM_GRADE } from '../contexts/accounting/domain/catalogs/SovereignRatingCatalog.js';
 import { getDaysPerMonth } from '../config/events.js';
 import {
   INFO_JOURNAL_TYPE_LABELS,
@@ -177,6 +179,10 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     createEmptyCityLedgerYearLines: (...args) => createEmptyCityLedgerYearLines(...args),
     loanInstallmentOf: (loan) => loanInstallmentOf(loan),
     loanScheduleOf: (loan) => loanScheduleOf(loan),
+    /** Whether a rating is as good as a lender's minimum. */
+    isRatingAtLeast: (grade, minimum) => isAtLeast(grade, minimum),
+    /** The worst rating the city's bank still lends at, per type of its loans (a partner city names its own, see listExternalLenders). */
+    getLoanMinimumGrades: () => ({ bank: BANK_MINIMUM_GRADE, commercial: COMMERCIAL_MINIMUM_GRADE }),
     /** The durations the loans form proposes, in turns of the game's calendar. */
     getLoanDurations: () => {
       const daysPerMonth = getDaysPerMonth();

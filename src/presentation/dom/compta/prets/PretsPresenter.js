@@ -5,6 +5,7 @@ import { formatYearlyRate } from '../../../../contexts/accounting/presentation/f
 import { html } from '../../shell/safeHtml.js';
 import { durationLabel } from '../../../../shared/time/durationLabel.js';
 import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
+import { ratingReasonsOf, RATING_UNMOVED } from '../../../../shared/accounting-catalog/ratingWording.js';
 
 /**
  * @param {string} elementId
@@ -18,39 +19,28 @@ export function updateLoansElement(elementId, value) {
 }
 
 /**
- * @param {{ status: string }} financialHealth
+ * The city's credit rating: the grade as a pill, and under the date what moved it.
+ * @param {{ grade: string, criteria: Array<{ id: string, notches: number }> }} rating
  */
-export function renderHealthImpact(financialHealth) {
-  const healthImpactEl = document.getElementById('health-impact');
-  if (!healthImpactEl) return;
-
-  let healthStatusClass = 'health-status-good';
-  let healthText = 'Finance saine : taux préférentiels disponibles';
-
-  if (financialHealth.status === 'critical') {
-    healthStatusClass = 'health-status-critical';
-    healthText = 'Finance critique : taux élevés appliqués';
-  } else if (
-    financialHealth.status === 'warning' ||
-    financialHealth.status === 'deficit'
-  ) {
-    healthStatusClass = 'health-status-warning';
-    healthText = 'Finance fragile : taux majorés';
-  }
-
-  healthImpactEl.innerHTML = html`
-        <div class="${healthStatusClass}">
-            <span class="health-text">${healthText}</span>
-        </div>
-    `;
+export function renderRating(rating) {
+  const pill = document.getElementById('loans-rating');
+  const reasons = document.getElementById('loans-rating-reasons');
+  if (!pill || !reasons) throw new Error('[loans] the panel has no place for the credit rating');
+  pill.textContent = `Note ${rating.grade}`;
+  pill.classList.toggle('warning', ['BB', 'B'].includes(rating.grade));
+  pill.classList.toggle('critical', ['CCC', 'D'].includes(rating.grade));
+  const moved = ratingReasonsOf(rating);
+  reasons.innerHTML = html`${moved.length
+    ? moved.map(({ text, up }) => html`<li class="${up ? 'rating-up' : 'rating-down'}">${text}</li>`)
+    : html`<li>${RATING_UNMOVED}</li>`}`;
 }
 
 /**
- * @param {{ bank: number, commercial: number }} rates per year, a fraction
+ * @param {{ bank: number, commercial: number } | null} rates per year, a fraction; null when no one lends (default)
  */
 export function renderLoanRates(rates) {
-  updateLoansElement('bank-rate', formatYearlyRate(rates.bank));
-  updateLoansElement('commercial-rate', formatYearlyRate(rates.commercial));
+  updateLoansElement('bank-rate', rates ? formatYearlyRate(rates.bank) : '—');
+  updateLoansElement('commercial-rate', rates ? formatYearlyRate(rates.commercial) : '—');
 }
 
 /**
@@ -71,9 +61,10 @@ export function parkLoanForm() {
 
 /**
  * The partner cities that lend, one option each (same markup as the bank's), or a sentence when none does.
- * @param {Array<{ cityId: string, cityName: string, maxAmount: number, yearlyRate: number }>} lenders
+ * @param {Array<{ cityId: string, cityName: string, maxAmount: number, minimumGrade: string, yearlyRate: number | null }>} lenders
+ * @param {string} longestDuration the longest term the city's rating opens
  */
-export function renderExternalLenders(lenders) {
+export function renderExternalLenders(lenders, longestDuration) {
   const container = document.getElementById('external-loans');
   if (!container) return;
   // The form may sit under one of these offers: it is parked first, or drawing the list again would throw it away.
@@ -90,12 +81,13 @@ export function renderExternalLenders(lenders) {
                         <h5 class="loan-name">${lender.cityName}</h5>
                         <p class="loan-description">Argent venu de l'étranger : intérêts et remboursements sortent de l'économie</p>
                         <dl class="loan-terms">
-                            <div><dt>Montant</dt><dd>jusqu'à ${lender.maxAmount} €</dd></div>
-                            <div><dt>Taux</dt><dd>${formatYearlyRate(lender.yearlyRate)}</dd></div>
-                            <div><dt>Durée</dt><dd>1 mois à 5 ans</dd></div>
+                            <div><dt>Encours</dt><dd>jusqu'à ${lender.maxAmount} €</dd></div>
+                            <div><dt>Taux</dt><dd>${lender.yearlyRate === null ? '—' : formatYearlyRate(lender.yearlyRate)}</dd></div>
+                            <div><dt>Durée</dt><dd>${longestDuration}</dd></div>
+                            <div><dt>Note minimale</dt><dd>${lender.minimumGrade}</dd></div>
                         </dl>
                     </div>
-                    <button type="button" class="loan-select-btn" data-loan-type="external" data-lender-city="${lender.cityId}" data-lender-name="${lender.cityName}" data-max-amount="${lender.maxAmount}" aria-expanded="false">Contracter</button>
+                    <button type="button" class="loan-select-btn" data-loan-type="external" data-lender-city="${lender.cityId}" data-lender-name="${lender.cityName}" data-max-amount="${lender.maxAmount}" data-minimum-grade="${lender.minimumGrade}" aria-expanded="false">Contracter</button>
                 </li>`
     )}`;
 }

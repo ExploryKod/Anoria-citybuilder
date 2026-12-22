@@ -79,15 +79,3 @@ export const LOAN_RATE_SPREADS = Object.freeze({
   // A loan from a partner city (ExternalLenderCatalog.js, which adds its own spread): foreign money, dearer than the bank's.
   external: 0.07,
 });
-
-/**
- * What the city's financial health adds to a loan's rate, per year, per status (FinancialHealthPolicy.js) and per type of loan: a city that
- * borrows while it loses money is a riskier debtor. A status not listed here throws.
- */
-export const HEALTH_RATE_PENALTIES = Object.freeze({
-  excellent: Object.freeze({ bank: 0, commercial: 0, external: 0 }),
-  healthy: Object.freeze({ bank: 0, commercial: 0, external: 0 }),
-  warning: Object.freeze({ bank: 0.04, commercial: 0.05, external: 0.04 }),
-  deficit: Object.freeze({ bank: 0.04, commercial: 0.05, external: 0.04 }),
-  critical: Object.freeze({ bank: 0.10, commercial: 0.12, external: 0.10 }),
-});

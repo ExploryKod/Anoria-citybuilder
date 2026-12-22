@@ -4,7 +4,6 @@ import {
   COMPANY_CREDIT_MAX_ACCEPTED_RATE,
   COMPANY_CREDIT_SPREAD,
   DEPOSIT_FACILITY_SPREAD,
-  HEALTH_RATE_PENALTIES,
   HOUSEHOLD_CASH_BUFFER_MONTHS,
   HOUSEHOLD_SAVINGS_BASE_SHARE,
   HOUSEHOLD_SAVINGS_RATE_SENSITIVITY,
@@ -137,31 +136,29 @@ export function savingsRateOf(policyRate) {
 }
 
 /**
- * @param {{ loanType: 'bank' | 'commercial', financialHealthStatus: 'excellent' | 'healthy' | 'warning' | 'deficit' | 'critical', policyRate: number }} params
+ * @param {{ loanType: 'bank' | 'commercial' | 'external', ratingSpread: number, policyRate: number, lenderSpread?: number }} params
  * @returns {number} the loan's rate, per year
  */
-export function computeLoanRate({ loanType, financialHealthStatus, policyRate, lenderSpread = 0 }) {
+export function computeLoanRate({ loanType, ratingSpread, policyRate, lenderSpread = 0 }) {
   if (!Object.hasOwn(LOAN_RATE_SPREADS, loanType)) {
     throw new Error(`[loans] "${loanType}" is not a type of loan (${Object.keys(LOAN_RATE_SPREADS).join(', ')})`);
   }
-  if (!Object.hasOwn(HEALTH_RATE_PENALTIES, financialHealthStatus)) {
-    throw new Error(`[loans] "${financialHealthStatus}" is not a financial health status (${Object.keys(HEALTH_RATE_PENALTIES).join(', ')})`);
-  }
+  assertRate(ratingSpread, 'the rating\'s spread');
   assertRate(policyRate, 'the policy rate');
   assertRate(lenderSpread, 'the lender\'s spread');
-  return policyRate + LOAN_RATE_SPREADS[loanType] + HEALTH_RATE_PENALTIES[financialHealthStatus][loanType] + lenderSpread;
+  return policyRate + LOAN_RATE_SPREADS[loanType] + ratingSpread + lenderSpread;
 }
 
 /**
- * @param {'excellent' | 'healthy' | 'warning' | 'deficit' | 'critical'} financialHealthStatus
+ * @param {number} ratingSpread what the city's credit rating adds
  * @param {number} policyRate the policy rate in force
  * @returns {{ bank: number, commercial: number, external: number }} each type's rate, per year (an external lender adds its own spread)
  */
-export function computeLoanRatesByType(financialHealthStatus, policyRate) {
+export function computeLoanRatesByType(ratingSpread, policyRate) {
   return {
-    bank: computeLoanRate({ loanType: 'bank', financialHealthStatus, policyRate }),
-    commercial: computeLoanRate({ loanType: 'commercial', financialHealthStatus, policyRate }),
-    external: computeLoanRate({ loanType: 'external', financialHealthStatus, policyRate }),
+    bank: computeLoanRate({ loanType: 'bank', ratingSpread, policyRate }),
+    commercial: computeLoanRate({ loanType: 'commercial', ratingSpread, policyRate }),
+    external: computeLoanRate({ loanType: 'external', ratingSpread, policyRate }),
   };
 }
 

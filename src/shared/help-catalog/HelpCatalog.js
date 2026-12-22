@@ -157,18 +157,14 @@ export const HELP = Object.freeze({
     items: [{ label: 'Pourquoi cette différence', text: 'Un prêt venu de l’étranger rapporte des intérêts à un prêteur qui n’est pas dans la ville : cet argent sort de l’économie. Un prêt d’une banque du jeu garde ses intérêts à l’intérieur.' }],
   },
   'economy.debt': {
-    about: 'la dette publique et son plafond',
-    title: 'La dette de la ville et son plafond',
-    message: {
-      room: 'La **dette brute** de la ville (prêts, découvert, fournisseurs impayés) est de {gross}.\n\nLes prêteurs plafonnent la dette à {ceiling} : il reste {headroom} à **emprunter**.',
-      ceiling: 'La **dette brute** de la ville (prêts, découvert, fournisseurs impayés) est de {gross}.\n\nElle est **au plafond** de {ceiling} que les prêteurs acceptent : plus personne ne lui prête.',
-    },
-    figures: { gross: 'euro', ceiling: 'euro', headroom: 'euro' },
-    states: ['room', 'ceiling'],
+    about: 'la dette publique et la note de la ville',
+    title: 'La dette de la ville et sa note',
+    message: 'La **dette brute** de la ville (prêts, découvert, fournisseurs impayés) est de {gross}.\n\nIl n’y a **pas de plafond** : la **note de crédit** fixe le **prix** et la **durée** de ce qu’on lui prête.',
+    figures: { gross: 'euro' },
     items: [
       { label: 'Brute et nette', text: 'La dette brute est tout ce que la ville doit. La dette nette en retire ce qu’elle détient et peut récupérer (trésorerie, créances, prêts aux entreprises) : négative, la ville est créancière nette. Les participations ne sont pas retirées, car elles ne sont pas liquides.' },
       { label: 'Du PIB', text: 'La colonne « Du PIB » compare chaque dette à ce que produit l’économie : une même dette pèse moins pour une ville qui produit plus.' },
-      { when: 'ceiling', label: 'Pour reprendre l’emprunt', text: 'Rembourser des prêts, ou faire grandir l’économie : le plafond suit le PIB des douze derniers mois.' },
+      { label: 'La note', text: 'De AAA à CCC, puis D (défaut : plus personne ne prête). Une ville neuve part en BBB. Elle est revue chaque année, et dès qu’un paiement manque ; le panneau Prêts dit ce qui la fait.' },
     ],
   },
   'economy.hdi': {

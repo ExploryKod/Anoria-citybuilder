@@ -227,9 +227,10 @@ export function renderHouseActivityView(container, model, enterpriseId) {
  */
 function renderRental(container, rental) {
   if (!rental) {
+    // The house is not the owner: it lets nothing, there is nothing to wait for.
     const note = document.createElement('p');
     note.className = 'building-info-footnote';
-    note.textContent = '…';
+    note.textContent = 'Personne dans la maison n’est propriétaire : elle ne loue rien.';
     container.appendChild(note);
     return;
   }

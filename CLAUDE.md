@@ -185,7 +185,7 @@ settlement the State leaves the payment unpaid and its other side unwritten (`Se
 announced once a month (`state-unpaid`). A payment that must be made (a liquidation's guarantees) stops with a sentence the player reads. The starter city's opening
 capital is the founder's treasure (the State's dotation, 1021, money its own central bank created). A later gift is a partner city's: once per game and only in the game's first `firstYears` years, when the city has no
 money left and a benefactor of `BenefactorGiftCatalog` (in order of priority) is a commercial partner, that city offers `amount` € and the player accepts or refuses
-(`BenefactorGift`, a dépêche) — a last resort: only when the city can no longer borrow (`cityBorrowing`: no bank, lending frozen, no reserves or collateral, or its gross public debt at the ceiling `DEBT_CEILING_SHARE_OF_GDP` of its domestic product, never under `MINIMUM_DEBT_CEILING`; a loan past the ceiling is refused); accepted, it is a `benefactor_gift` écriture (M57 1025), foreign money that the central bank converts against its foreign reserves
+(`BenefactorGift`, a dépêche) — a last resort: only when the city can no longer borrow (`cityBorrowing`: no bank, lending frozen, no reserves or collateral, or a default; there is no debt ceiling: the State's credit rating, `SovereignRatingPolicy`, derived from the journal and never stored, AAA to CCC and D, BBB for a new city, sets the price, the term and who lends, `docs/gameplay/PLAN_SOVEREIGN_RATING.plan.md`); accepted, it is a `benefactor_gift` écriture (M57 1025), foreign money that the central bank converts against its foreign reserves
 (`centraliseExternal`), never a founding endowment. The central bank is the one place money is created: when the bank lacks cash for a withdrawal, or for a loan that leaves it the reserve the
 ratio in force asks (`reserveRatio` of its deposits), its State's working central bank lends it the shortfall, only against collateral (its loans, 274, less `COLLATERAL_HAIRCUT`; refused with the reason `collateral` beyond), in a corridor of rates around the policy rate: the **marginal lending** (urgent, to lend; 1648; policy rate + `MARGINAL_LENDING_SPREAD`), the **main refinancing** (the reserve upkeep at the month's close; 1649; the policy rate), and the **deposit facility** (reserves above the reserve due earn the policy rate − `DEPOSIT_FACILITY_SPREAD`, paid by the central bank; `corridorOf`) (bank: 512 against 1648/1649; central bank: 274 against the money
 issued, 1678, no cash), and the bank's repayment destroys it again (`BankRefinancing`). What the bank owes is the balance of its 1649, read from the fold. Every
@@ -260,6 +260,13 @@ Any screen, panel, table or card you add or change must work on a phone as well 
 width first, then widen. No horizontal page scroll; touch targets of at least 40 px; text that wraps instead of overflowing; a table that cannot fit drops its secondary
 columns (keep the essential ones) rather than shrinking everything. Add the `@media` rule in the same change as the markup, never "later". Style in the Material spirit,
 "less is more": one level of frame, space and a thin divider to tell sections apart, labels and figures aligned on one grid.
+
+**No border inside a border.** What sits in a framed element takes no frame of its own: a button that already has its border gets none inside it (no inner border, outline drawn as a
+border, or raised native style), and the same goes for a card in a panel, a table in a card, a field in a group. Reset the browser's default button style (`border: none`,
+`appearance: none`) when the frame is carried elsewhere. The keyboard focus ring stays: it is a state, not a frame.
+
+**A modal has its own size.** Every modal or panel gets a `min-height` (within its `max-height`, so it still fits a phone): the content alone must not decide the height, or the box
+jumps while it loads and changes shape from one tab or content to the next. The body scrolls inside it.
 
 ## Texts in modals (dépêches, help, questions): structured, short, left-aligned
 

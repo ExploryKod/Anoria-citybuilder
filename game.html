@@ -1683,9 +1683,7 @@
         <div class="loans-panel-wrapper">
             <div class="loans-panel-header">
                 <h2>Prêts</h2>
-                <div class="loans-health-indicator" id="loans-health-indicator" title="Santé financière de la ville">
-                    <span class="health-status">Finance saine</span>
-                </div>
+                <div class="loans-health-indicator" id="loans-rating" title="Note de crédit de la ville">Note …</div>
                 <button type="button" class="loans-panel-close-btn" title="Fermer" aria-label="Fermer les prêts bancaires">
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-x" aria-hidden="true">
                         <circle cx="12" cy="12" r="10"/>
@@ -1698,11 +1696,7 @@
                 <!-- Loan System -->
                 <div class="loans-system">
                     <p class="loans-date" id="loans-date">Tour 0</p>
-                    <div class="health-impact" id="health-impact">
-                        <div class="health-status-good">
-                            <span class="health-text">Finance saine - Taux préférentiels disponibles</span>
-                        </div>
-                    </div>
+                    <ul class="rating-reasons" id="loans-rating-reasons" aria-label="Ce qui fait la note"></ul>
 
                     <!-- Available loans: one row per offer; the contract form opens under the row that was picked (PretsPanel.js) -->
                     <section class="loans-available" aria-labelledby="loans-available-title">
@@ -2842,7 +2836,7 @@
                             <div><dt>Fonds propres de la banque</dt><dd id="bank-equity">…</dd></div>
                             <div><dt>Fonds propres / prêts de la banque</dt><dd id="bank-capital-ratio">…</dd></div>
                             <div><dt>Facilité de dépôt · refinancement · prêt marginal</dt><dd id="policy-rate-corridor">…</dd></div>
-                            <div><dt>Dette de la ville / plafond (selon sa production)</dt><dd id="city-debt-ceiling">…</dd></div>
+                            <div><dt>Dette de la ville · note de crédit</dt><dd id="city-debt-rating">…</dd></div>
                             <div><dt>Garanties encore disponibles pour emprunter</dt><dd id="bank-collateral">…</dd></div>
                             <div><dt>Refinancement dû par la banque</dt><dd id="policy-rate-refinancing">…</dd></div>
                         </dl>

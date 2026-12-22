@@ -98,6 +98,17 @@ export async function processGameTurnBudget({ city, buildings, time, totalPop, h
         await getOrCreateIntelligenceContext().announceMilestone({ milestoneId: 'climate-year', turn: time, occurrence: timeInfo.year, params: { year: timeInfo.year, phase: climate.phase, harvestFactor: climate.harvestFactor } });
       }
     }
+    // The credit rating is told when its yearly review is in (January), and as soon as a missed payment moves it (once per grade and year).
+    const rating = await getOrCreateAccountingContext().getCityBorrowing();
+    const missed = rating.criteria.some(({ id }) => ['default', 'overdueLoans', 'overdueBills'].includes(id));
+    if (missed || (timeInfo.monthIndex === 0 && rating.reviewed)) {
+      await getOrCreateIntelligenceContext().announceMilestone({
+        milestoneId: 'credit-rating',
+        turn: time,
+        occurrence: missed ? `${timeInfo.year}-${rating.grade}` : timeInfo.year,
+        params: { grade: rating.grade, criteria: rating.criteria },
+      });
+    }
     // The buildings whose upkeep was not paid this month wear, and the ones worn out may collapse (docs/gameplay/PLAN_COLLAPSE.md).
     await getOrCreateGameplayContext().wearBuildings.execute({ neglected: result.neglectedBuildings ?? [] });
     // A bank whose losses ate its capital keeps running, and the player is told once a month what he can do (recapitalise it, or liquidate it).

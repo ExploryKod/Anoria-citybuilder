@@ -108,7 +108,7 @@ class CentralBankSectionPresenter {
     this.#element('bank-capital-ratio').textContent = solvency ? (solvency.ratio === null ? noBank : formatShare(solvency.ratio)) : noBank;
     this.#element('policy-rate-corridor').textContent = `${formatYearlyRate(policy.corridor.deposit)} · ${formatYearlyRate(policy.corridor.main)} · ${formatYearlyRate(policy.corridor.marginal)}`;
     const borrowing = await this.accounting.getCityBorrowing();
-    this.#element('city-debt-ceiling').textContent = `${formatEuro(borrowing.debt)} / ${formatEuro(borrowing.ceiling)}`;
+    this.#element('city-debt-rating').textContent = `${formatEuro(borrowing.debt)} · ${borrowing.grade}`;
     this.#element('bank-collateral').textContent = policy.bankPosition ? formatEuro(policy.bankPosition.collateralCapacity) : noBank;
     this.#element('bank-deposits').textContent = policy.bankPosition ? formatEuro(policy.bankPosition.deposits) : noBank;
 
@@ -166,10 +166,7 @@ class CentralBankSectionPresenter {
     this.#help('policy-rate-company-credit', 'bank.companyCredit', { figures: { rate: policy.companyCreditRate, months: catalog.companyCreditCeilingMonths } });
     this.#help('policy-rate-corridor', 'bank.corridor', { figures: { deposit: policy.corridor.deposit, main: policy.corridor.main, marginal: policy.corridor.marginal } });
     this.#help('policy-rate-refinancing', 'bank.refinancing', { figures: { owed: policy.refinancingOutstanding } });
-    this.#help('city-debt-ceiling', 'economy.debt', {
-      state: borrowing.headroom > 0 ? 'room' : 'ceiling',
-      figures: { gross: borrowing.debt, ceiling: borrowing.ceiling, headroom: borrowing.headroom },
-    });
+    this.#help('city-debt-rating', 'economy.debt', { figures: { gross: borrowing.debt } });
     // What the bank holds or owes exists only once a bank is built: before that the lines show a dash and explain nothing.
     if (policy.bankPosition) {
       const { reserves, requiredReserve, collateralCapacity } = policy.bankPosition;

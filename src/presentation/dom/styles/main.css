@@ -238,7 +238,8 @@ body.game-mode-editor {
     }
 }
 
-canvas {
+/* The 3D scene fills the screen. Only its canvas: any other one (a graph, a map) is sized by its own box. */
+#game-window > canvas {
     width: 100vw !important;
     height: 100vh !important;
     z-index: var(--z-index-canvas);
@@ -340,7 +341,7 @@ canvas {
 
 /* Ajuster le canvas pour mobile paysage */
 @media screen and (max-width: 1024px) and (orientation: landscape) {
-    canvas {
+    #game-window > canvas {
         height: 100vh !important;
         top: 0;
     }
@@ -353,14 +354,14 @@ canvas.pointer-events-disabled {
 
 /* Canvas stays interactive on mobile / tablet */
 @media screen and (max-width: 1024px) and (orientation: landscape) {
-    canvas {
+    #game-window > canvas {
         pointer-events: auto !important;
     }
 }
 
 /* Allow touch events on mobile in portrait mode */
 @media screen and (max-width: 1024px) and (orientation: portrait) {
-    canvas {
+    #game-window > canvas {
         pointer-events: auto !important;
     }
 }

@@ -1,6 +1,7 @@
 .saves-dialog {
   box-sizing: border-box;
   width: min(520px, calc(100vw - 16px));
+  min-height: min(420px, calc(100vh - 32px));
   max-height: calc(100vh - 32px);
   margin: auto;
   border: 0;

@@ -5,7 +5,7 @@
 
 import {
   updateLoansElement,
-  renderHealthImpact,
+  renderRating,
   renderLoanRates,
   renderExternalLenders,
   renderActiveLoansHtml,
@@ -20,14 +20,36 @@ import { html } from '../../shell/safeHtml.js';
 import { durationLabel } from '../../../../shared/time/durationLabel.js';
 import { getDaysPerMonth } from '../../../../config/events.js';
 
-/** The durations of the form, cash loans then investment loans, the same whoever lends. */
+/** The durations of the form, cash loans then investment loans, up to the longest the city's rating opens. */
 function fillDurations(select) {
-  select.replaceChildren(...deps.accounting.getLoanDurations().map((group) => {
+  if (!borrowingTerms) throw new Error('[loans] the durations are filled before the rating was read');
+  const longest = borrowingTerms.maxMonths * getDaysPerMonth();
+  const groups = deps.accounting.getLoanDurations()
+    .map((group) => ({ ...group, options: group.options.filter((option) => option.turns <= longest) }))
+    .filter((group) => group.options.length > 0);
+  select.replaceChildren(...groups.map((group) => {
     const optgroup = document.createElement('optgroup');
     optgroup.label = group.label;
     optgroup.append(...group.options.map((option) => new Option(option.label, String(option.turns), option.preferred, option.preferred)));
     return optgroup;
   }));
+  // The usual duration may be closed to this rating: the longest one left is then offered.
+  if (!groups.some((group) => group.options.some((option) => option.preferred))) select.selectedIndex = select.options.length - 1;
+}
+
+/** The rating and its terms as last read (accounting.getCityBorrowing), for the form that opens. */
+let borrowingTerms = null;
+
+/** @returns {string | null} why this lender does not lend at the city's rating, or null */
+function ratingRefusalOf(grade, minimumGrade) {
+  if (deps.accounting.isRatingAtLeast(grade, minimumGrade)) return null;
+  return `Note insuffisante : ${grade}, il faut au moins ${minimumGrade}.`;
+}
+
+/** What the city owes a partner city now, in euros. */
+async function owedToCity(cityId) {
+  const loans = await deps.accounting.getActiveLoans();
+  return loans.filter((loan) => loan.lenderCityId === cityId).reduce((sum, loan) => sum + loan.amount, 0);
 }
 
 /**
@@ -110,7 +132,7 @@ export function initLoansPopup(panelDeps) {
   // The partner cities that lend are listed when the panel opens: their buttons are born then, so the click is heard on their container.
   document.getElementById('external-loans')?.addEventListener('click', (event) => {
     const btn = event.target.closest('.loan-select-btn');
-    if (btn) toggleLoanForm(btn, 'external', { cityId: btn.dataset.lenderCity, cityName: btn.dataset.lenderName, maxAmount: Number(btn.dataset.maxAmount) });
+    if (btn) toggleLoanForm(btn, 'external', { cityId: btn.dataset.lenderCity, cityName: btn.dataset.lenderName, maxAmount: Number(btn.dataset.maxAmount), minimumGrade: btn.dataset.minimumGrade });
   });
 
   if (loanCancelBtn) {
@@ -139,32 +161,34 @@ async function showExternalLenders() {
   const withRates = await Promise.all(
     lenders.map(async (lender) => ({
       ...lender,
-      yearlyRate: (await accounting.getLoanTerms({ loanType: 'external', amount: 100, durationTurns: 20, lenderCityId: lender.cityId })).yearlyRate,
+      // In default no one lends: there is no rate to ask.
+      yearlyRate: borrowingTerms.spread === null
+        ? null
+        : (await accounting.getLoanTerms({ loanType: 'external', amount: 100, durationTurns: 20, lenderCityId: lender.cityId })).yearlyRate,
     }))
   );
-  renderExternalLenders(withRates);
+  renderExternalLenders(withRates, borrowingTerms.maxMonths === 0 ? '—' : `jusqu'à ${durationLabel(borrowingTerms.maxMonths * getDaysPerMonth(), getDaysPerMonth())}`);
 }
 
 /**
  * A loan that cannot be asked has its button greyed and says why, under it, so the player learns the cause before trying (contractLoan still checks, for what depends on the amount).
- * The bank's loans need a bank that stands, is staffed and is not frozen by the supervisor; every loan needs room under the debt ceiling.
+ * The bank's loans need a bank that stands, is staffed and is not frozen by the supervisor; every lender needs the city rated at least at its minimum.
  */
 async function refreshLoanAvailability() {
   const { accounting } = deps;
-  const borrowing = await accounting.getCityBorrowing();
+  const { grade } = borrowingTerms;
+  const minimums = accounting.getLoanMinimumGrades();
   const bankId = await accounting.findBankBuildingId();
   const solvency = bankId ? await accounting.getBankSolvency() : null;
   let bankRefusal = null;
   if (!bankId) bankRefusal = `Aucune ${buildingName('Bank').toLowerCase()} construite.`;
   else if (!(await accounting.isBankStaffed(bankId))) bankRefusal = `La ${buildingName('Bank').toLowerCase()} est à l'arrêt : personne n'y travaille.`;
   else if (solvency.capitalStatus === 'frozen' || solvency.insolvent) bankRefusal = 'Le superviseur a gelé les prêts de la banque (fonds propres trop faibles).';
-  const ceilingRefusal = borrowing.headroom < 100
-    ? `Plafond d'endettement atteint : la ville doit ${formatEuro(borrowing.debt)} pour un plafond de ${formatEuro(borrowing.ceiling)}.`
-    : null;
 
   document.querySelectorAll('#loans-panel .loan-select-btn').forEach((btn) => {
     const external = btn.dataset.loanType === 'external';
-    const refusal = (external ? null : bankRefusal) ?? ceilingRefusal;
+    const minimum = external ? btn.dataset.minimumGrade : minimums[btn.dataset.loanType];
+    const refusal = ratingRefusalOf(grade, minimum) ?? (external ? null : bankRefusal);
     const option = btn.closest('.loan-option');
     option?.querySelector('.loan-unavailable')?.remove();
     btn.disabled = refusal !== null;
@@ -183,29 +207,12 @@ export async function updateLoansDisplay() {
 
   try {
     const currentBudget = await accounting.getTreasurySnapshot();
-    const financialHealth = await accounting.getFinancialHealth();
 
     updateLoansElement('loans-date', `Tour ${currentBudget.turn || 0}`);
 
-    const healthIndicatorEl = document.getElementById('loans-health-indicator');
-    const healthStatusEl = healthIndicatorEl?.querySelector('.health-status');
-
-    if (healthIndicatorEl && healthStatusEl) {
-      healthStatusEl.textContent = financialHealth.message;
-      healthIndicatorEl.classList.remove('warning', 'critical');
-
-      if (financialHealth.status === 'critical') {
-        healthIndicatorEl.classList.add('critical');
-      } else if (
-        financialHealth.status === 'warning' ||
-        financialHealth.status === 'deficit'
-      ) {
-        healthIndicatorEl.classList.add('warning');
-      }
-    }
-
-    renderHealthImpact(financialHealth);
-    // The rates follow the policy rate in force (the central bank's, or the catalog's while none works) and the city's health.
+    borrowingTerms = await accounting.getCityBorrowing();
+    renderRating(borrowingTerms);
+    // The rates follow the policy rate in force (the central bank's, or the catalog's while none works) and the city's rating.
     renderLoanRates((await accounting.getPolicyRate()).loanRates);
     await showExternalLenders();
     await refreshLoanAvailability();
@@ -257,6 +264,7 @@ function showLoanForm(loanType, lender = null, { option, button }) {
       }
     } else if (loanType === 'external') {
       if (!lender) throw new Error('[loans] an external loan is contracted with a lender city');
+      loanFormSection.dataset.minimumGrade = lender.minimumGrade;
       if (loanAmountInput) {
         loanAmountInput.min = '100';
         loanAmountInput.max = String(lender.maxAmount);
@@ -339,9 +347,25 @@ export async function contractLoan() {
     // A loan from a partner city is foreign money: no bank lends it, and no bank's reserves are asked for it.
     const external = loanType === 'external';
     const lenderCityId = external ? loanFormSection.dataset.lenderCity : null;
-    if (external && amount > Number(loanFormSection.dataset.maxAmount)) {
-      await refuse(`${loanFormSection.dataset.lenderName} ne prête pas plus de ${formatEuro(Number(loanFormSection.dataset.maxAmount))} en un prêt.`);
+    // Lenders judge the State by its rating, read again here: a payment may have been missed since the panel was drawn.
+    const { grade, maxMonths } = await accounting.getCityBorrowing();
+    const minimum = external ? loanFormSection.dataset.minimumGrade : accounting.getLoanMinimumGrades()[loanType];
+    const refusedByRating = ratingRefusalOf(grade, minimum);
+    if (refusedByRating) {
+      await refuse(refusedByRating);
       return;
+    }
+    if (duration > maxMonths * getDaysPerMonth()) {
+      await refuse(`Avec la note ${grade}, les prêteurs ne vont pas au-delà de ${durationLabel(maxMonths * getDaysPerMonth(), getDaysPerMonth())}.`);
+      return;
+    }
+    if (external) {
+      const maximum = Number(loanFormSection.dataset.maxAmount);
+      const owed = await owedToCity(lenderCityId);
+      if (owed + amount > maximum) {
+        await refuse(`${loanFormSection.dataset.lenderName} ne prête pas plus de ${formatEuro(maximum)} à la fois : la ville lui doit déjà ${formatEuro(owed)}.`);
+        return;
+      }
     }
     const lenderBuildingId = external ? null : await accounting.findBankBuildingId();
     if (!external && !lenderBuildingId) {
@@ -354,12 +378,6 @@ export async function contractLoan() {
       return;
     }
     const { turn } = await accounting.getTreasurySnapshot();
-    // Lenders judge the State by its debt against its income: past the ceiling, no one lends (before the bank is asked for reserves).
-    const borrowing = await accounting.getCityBorrowing();
-    if (amount > borrowing.headroom) {
-      await refuse(`Les prêteurs refusent : la ville doit déjà ${formatEuro(borrowing.debt)}, et son plafond d'endettement est de ${formatEuro(borrowing.ceiling)} (${formatEuro(borrowing.headroom)} encore possibles). Il dépend de la production de la ville sur l'année.`);
-      return;
-    }
     // A loan to the State takes the bank's reserves (the money goes to the Treasury's account at the central bank), and must leave it the reserve the ratio asks.
     const { covered, reason } = external ? { covered: true } : await accounting.coverBankShortfall({ turn, bankId: lenderBuildingId, reservesOut: amount, depositsAdded: 0 });
     if (!covered) {
