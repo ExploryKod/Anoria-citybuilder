@@ -115,7 +115,7 @@ export class LiquidateDemolishedBuilding {
       const totals = foldTotals.get(key);
       const bankCredit = creditBalance(totals, '1643');
       const bank = isTheBank ? await this.#bankBooksOf(buildingId, entries, foldTotals) : NO_BANK_BOOKS;
-      const collected = bank.cityLoans.reduce((sum, { amount }) => sum + amount, 0) + bank.companyCredits.reduce((sum, { repaid }) => sum + repaid, 0);
+      const collected = bank.cityLoans.reduce((sum, { amount, arrearsInterest }) => sum + amount + arrearsInterest, 0) + bank.companyCredits.reduce((sum, { repaid }) => sum + repaid, 0);
       // What the bank owes the central bank in its two facilities (the marginal lending is repaid first, the dearer).
       const marginalOwed = creditBalance(totals, '1648');
       const refinancing = creditBalance(totals, '1649') + marginalOwed;
@@ -141,7 +141,7 @@ export class LiquidateDemolishedBuilding {
   async #bankBooksOf(bankId, entries, foldTotals) {
     const cityLoans = deriveLoanPortfolio(entries).loans
       .filter((loan) => loan.lenderBuildingId === bankId)
-      .map((loan) => ({ loanId: loan.id, amount: toCentimes(loan.amount) }));
+      .map((loan) => ({ loanId: loan.id, amount: toCentimes(loan.amount), arrearsInterest: toCentimes(loan.arrearsInterest) }));
     const companyCredits = [];
     for (const [accountKey, totals] of foldTotals) {
       // A company's own account is its id (no account kind): every company of the hamlet borrows from its one bank.
@@ -255,8 +255,12 @@ export class LiquidateDemolishedBuilding {
       // 2. Each account the building holds is liquidated.
       for (const { accountKind, key, debts, plan, holding, bank, isTheBank, marginalOwed } of accounts) {
         // The bank first collects back what it lent: the city repays its loans whole, each company its credit as far as its cash goes (the rest is abandoned).
-        for (const { loanId, amount } of bank.cityLoans) {
+        for (const { loanId, amount, arrearsInterest } of bank.cityLoans) {
           const flow = `liquidation:city-loan:${buildingId}:${loanId}`;
+          if (arrearsInterest > 0) {
+            await write({ kind: 'loan_arrears_interest_paid', amount: arrearsInterest / 100, holder: null, counterparty: buildingId, flow, loanId }, `${key}:city-loan-arrears:${loanId}`, `Intérêts en retard payés à la banque liquidée - ${monthLabel}`);
+            await write({ kind: 'loan_interest_received', amount: arrearsInterest / 100, holder: buildingId, counterparty: null, flow, loanId }, `${key}:city-loan-arrears-received:${loanId}`, `Intérêts en retard encaissés à la liquidation - ${monthLabel}`);
+          }
           await write({ kind: 'loan_repayment', amount: amount / 100, holder: null, counterparty: buildingId, flow, loanId }, `${key}:city-loan:${loanId}`, `Prêt remboursé à la banque liquidée - ${monthLabel}`);
           await write({ kind: 'loan_repayment_received', amount: amount / 100, holder: buildingId, counterparty: null, flow, loanId }, `${key}:city-loan-received:${loanId}`, `Prêt de la ville remboursé à la liquidation - ${monthLabel}`);
         }

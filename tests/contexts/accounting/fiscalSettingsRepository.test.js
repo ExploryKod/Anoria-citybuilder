@@ -11,6 +11,8 @@ describe('CustomsDutyRepository — customs duties per good', () => {
 
   beforeEach(async () => {
     await db.gameSettings.clear();
+    // The medium level starts with the catalog's own duties.
+    await db.gameSettings.put({ name: 'difficulty', level: 'medium' });
     repo = new CustomsDutyRepository(db);
   });
 

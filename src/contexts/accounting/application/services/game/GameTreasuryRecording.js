@@ -1,3 +1,5 @@
+import { roundToCentime } from '../../../../../shared/money/roundToCentime.js';
+
 /**
  * Legacy game-loop treasury recordings (validate → BC command → refresh snapshot).
  */
@@ -127,7 +129,7 @@ export class GameTreasuryRecording {
 
   async recordLoanInterest(amount, description = 'Loan Interest', loanId = null, lenderBuildingId = null) {
     const budget = await this.getTreasurySnapshot.execute();
-    const roundedAmount = Math.round(amount);
+    const roundedAmount = roundToCentime(amount);
 
     if (roundedAmount <= 0) {
       return budget;
@@ -146,7 +148,7 @@ export class GameTreasuryRecording {
 
   async recordLoanRepayment(amount, description = 'Loan Repayment', loanId = null, lenderBuildingId = null) {
     const budget = await this.getTreasurySnapshot.execute();
-    const roundedAmount = Math.round(amount);
+    const roundedAmount = roundToCentime(amount);
 
     if (roundedAmount <= 0) {
       return budget;
@@ -163,8 +165,19 @@ export class GameTreasuryRecording {
     return this.getTreasurySnapshot.execute();
   }
 
+  /** A loan's interest that fell due unpaid: booked as a debt, no money moves. */
+  async recordLoanInterestDue(amount, description, loanId) {
+    const budget = await this.getTreasurySnapshot.execute();
+    await this.commands.recordLoanInterestDue({ turn: budget.turn, amount, description, loanId });
+  }
+
+  /** Overdue interest paid at last. */
+  async recordLoanArrearsInterest(amount, description, loanId, lenderBuildingId = null) {
+    const budget = await this.getTreasurySnapshot.execute();
+    await this.commands.recordLoanArrearsInterest({ turn: budget.turn, amount, description, loanId, lenderBuildingId });
+  }
+
   async recordInfoLoanInstallment({
-    interestAmount = 0,
     principalAmount = 0,
     loanId,
     loanType = 'bank',
@@ -177,7 +190,6 @@ export class GameTreasuryRecording {
 
     await this.commands.recordInfoLoanInstallment({
       turn: budget.turn,
-      interestAmount,
       principalAmount,
       loanId,
       loanType,

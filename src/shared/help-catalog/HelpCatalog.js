@@ -469,6 +469,26 @@ export const HELP = Object.freeze({
       { when: 'at-risk', label: 'À faire maintenant', text: 'Payer l’entretien arrête l’usure mais ne répare pas : le risque d’effondrement reste. Il faut démolir et reconstruire avant qu’il ne s’effondre de lui-même.' },
     ],
   },
+  // The same bar on a farm, said as land that is kept (solidityFormat.js).
+  'farm.solidity': {
+    about: 'l’entretien de l’exploitation',
+    title: 'L’entretien',
+    message: {
+      sound: 'L’exploitation est **bien tenue** ({percent}).',
+      warning: 'L’exploitation est **négligée** ({percent}).\n\nSans entretien, elle **risque d’être perdue** dans les mois qui viennent.',
+      'at-risk': 'L’exploitation est **à l’abandon** ({percent}).\n\nElle peut **être perdue à tout moment**.',
+    },
+    figures: { percent: 'percent', wear: 'percent', warningBelow: 'percent', riskBelow: 'percent', chance: 'percent', casualty: 'percent' },
+    states: ['sound', 'warning', 'at-risk'],
+    items: [
+      { label: 'Comment il baisse', text: 'Chaque mois, une ferme perd {wear} d’entretien. Si sa charge est payée ce mois-là, la perte est annulée ; sinon elle reste.' },
+      { label: 'Les seuils', text: 'Sous {warningBelow}, la ferme porte une alerte. Sous {riskBelow}, elle peut être perdue chaque mois, avec un risque qui monte jusqu’à {chance} à zéro.' },
+      { label: 'Une ferme perdue', text: 'Elle est démolie comme si vous l’aviez fait, et {casualty} des personnes qui s’y trouvent meurent.' },
+      { when: 'sound', label: 'Rien à faire', text: 'Tant que l’entretien est payé, la barre reste pleine.' },
+      { when: 'warning', label: 'À faire maintenant', text: 'Payer l’entretien : la barre cesse de baisser. Elle ne remonte pas : il n’existe pas encore de remise en état.' },
+      { when: 'at-risk', label: 'À faire maintenant', text: 'Payer l’entretien arrête la perte mais ne répare pas : le risque reste. Il faut démolir et reconstruire avant de la perdre.' },
+    ],
+  },
   // The Patrimoine section.
   'city.ownership.claims': {
     about: 'les dettes et créances',

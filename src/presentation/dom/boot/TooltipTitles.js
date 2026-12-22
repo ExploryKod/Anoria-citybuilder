@@ -10,6 +10,7 @@ export function initMissingTooltips() {
   );
 
   candidates.forEach((el) => {
+    if (el.dataset.noTooltip === 'true') return;
     const existing = el.getAttribute('title');
     if (existing?.trim()) return;
 

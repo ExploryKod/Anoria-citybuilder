@@ -335,8 +335,9 @@ class ObjectivesPanel {
             return;
         }
         const landing =
-            document.getElementById('objectives-btn')
-            || document.getElementById('game-exit-home-btn')
+            // The objectives' own entry is in the closed "Aide" menu: its button takes the focus back.
+            document.getElementById('help-menu-btn')
+            ||document.getElementById('game-exit-home-btn')
             || document.getElementById('toolbar-mobile-toggle');
         landing?.focus();
     }

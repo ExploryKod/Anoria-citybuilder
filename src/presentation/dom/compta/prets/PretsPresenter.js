@@ -3,6 +3,8 @@
  */
 import { formatYearlyRate } from '../../../../contexts/accounting/presentation/formatMoney.js';
 import { html } from '../../shell/safeHtml.js';
+import { durationLabel } from '../../../../shared/time/durationLabel.js';
+import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
 
 /**
  * @param {string} elementId
@@ -90,7 +92,7 @@ export function renderExternalLenders(lenders) {
                         <dl class="loan-terms">
                             <div><dt>Montant</dt><dd>jusqu'à ${lender.maxAmount} €</dd></div>
                             <div><dt>Taux</dt><dd>${formatYearlyRate(lender.yearlyRate)}</dd></div>
-                            <div><dt>Durée</dt><dd>15 – 30 tours</dd></div>
+                            <div><dt>Durée</dt><dd>1 mois à 5 ans</dd></div>
                         </dl>
                     </div>
                     <button type="button" class="loan-select-btn" data-loan-type="external" data-lender-city="${lender.cityId}" data-lender-name="${lender.cityName}" data-max-amount="${lender.maxAmount}" aria-expanded="false">Contracter</button>
@@ -99,42 +101,33 @@ export function renderExternalLenders(lenders) {
 }
 
 /**
- * The loan's schedule, turn by turn: the same installment every turn, the one the payments book (accounting.loanInstallmentOf).
+ * The loan's schedule as contracted, month by month: the turns of the contract's table (accounting.loanScheduleOf) summed over each month.
  * @param {object} loan
- * @param {(loan: object) => { payment: number, interest: number, principal: number }} installmentOf
+ * @param {(loan: object) => Array<{ interest: number, principal: number, balance: number }>} scheduleOf
+ * @param {number} daysPerMonth
  * @returns {{ schedule: Array<object>, remainingInterest: number }}
  */
-export function generateAmortizationSchedule(loan, installmentOf) {
-  const schedule = [];
-  const { payment, interest, principal } = installmentOf(loan);
-  let remainingBalance = loan.amount;
-  let totalInterestPaid = 0;
+export function generateAmortizationSchedule(loan, scheduleOf, daysPerMonth) {
+  const turns = scheduleOf(loan);
   const paidTurns = loan.duration - loan.remainingTurns;
+  const sum = (rows, key) => roundToCentime(rows.reduce((total, row) => total + row[key], 0));
+  const schedule = [];
 
-  for (let turn = 1; turn <= loan.duration; turn++) {
-    const isPaid = turn <= paidTurns;
-
-    if (isPaid) {
-      remainingBalance = Math.max(0, remainingBalance - principal);
-      totalInterestPaid += interest;
-    }
-
+  for (let first = 0; first < turns.length; first += daysPerMonth) {
+    const month = turns.slice(first, first + daysPerMonth);
+    const interest = sum(month, 'interest');
+    const principal = sum(month, 'principal');
     schedule.push({
-      turn,
-      payment,
+      month: schedule.length + 1,
+      payment: roundToCentime(interest + principal),
       interest,
       principal,
-      balance: remainingBalance,
-      paid: isPaid,
+      balance: month.at(-1).balance,
+      paid: first + month.length <= paidTurns,
     });
   }
 
-  const remainingInterest = Math.max(0, loan.interest - totalInterestPaid);
-
-  return {
-    schedule,
-    remainingInterest,
-  };
+  return { schedule, remainingInterest: sum(turns.slice(paidTurns), 'interest') };
 }
 
 /** @param {{ type: string, lenderCityName?: string }} loan @returns {string} the kind of loan and, for a partner city's, who lends it */
@@ -148,17 +141,20 @@ function loanTypeLabelOf(loan) {
 
 /**
  * @param {Array<object>} activeLoans
- * @param {(loan: object) => { payment: number, interest: number, principal: number }} installmentOf a turn's installment of a loan (accounting.loanInstallmentOf)
+ * @param {{ loanScheduleOf: Function, loanInstallmentOf: Function }} loans the contract's table and what a turn asks (accounting)
+ * @param {number} daysPerMonth
  * @returns {string}
  */
-export function renderActiveLoansHtml(activeLoans, installmentOf) {
+export function renderActiveLoansHtml(activeLoans, { loanScheduleOf, loanInstallmentOf }, daysPerMonth) {
   if (activeLoans.length === 0) {
     return html`<p class="no-loans">Aucun prêt en cours</p>`;
   }
 
   return html`${activeLoans
     .map((loan) => {
-      const amortizationSchedule = generateAmortizationSchedule(loan, installmentOf);
+      const amortizationSchedule = generateAmortizationSchedule(loan, loanScheduleOf, daysPerMonth);
+      const due = loanInstallmentOf(loan);
+      const overdue = roundToCentime(due.arrearsInterest + due.arrearsPrincipal);
       const paidShare = Math.round(((loan.duration - loan.remainingTurns) / loan.duration) * 100);
 
       return html`
@@ -168,7 +164,8 @@ export function renderActiveLoansHtml(activeLoans, installmentOf) {
                         <p class="loan-amount">${loan.amount} €</p>
                     </header>
                     <div class="loan-progress-bar" role="img" aria-label="${paidShare} % remboursé"><span style="width:${paidShare}%"></span></div>
-                    <p class="loan-progress">${loan.remainingTurns} tours restants sur ${loan.duration}</p>
+                    <p class="loan-progress">${loan.remainingTurns > 0 ? `Reste ${durationLabel(loan.remainingTurns, daysPerMonth)} sur ${durationLabel(loan.duration, daysPerMonth)}` : 'Échéance dépassée'}</p>
+                    ${overdue > 0 ? html`<p class="loan-overdue"><strong>Impayé : ${overdue} €</strong>, réclamé chaque jour, avec des intérêts de retard.</p>` : ''}
                     <dl class="loan-terms">
                         <div><dt>Taux</dt><dd>${formatYearlyRate(loan.interestRate)}</dd></div>
                         <div><dt>À rembourser</dt><dd>${loan.total} €</dd></div>
@@ -179,7 +176,7 @@ export function renderActiveLoansHtml(activeLoans, installmentOf) {
                         <summary>Tableau d'amortissement</summary>
                         <div class="schedule-table">
                             <div class="schedule-header">
-                                <div class="col-turn">Tour</div>
+                                <div class="col-turn">Mois</div>
                                 <div class="col-payment">Paiement</div>
                                 <div class="col-interest">Intérêts</div>
                                 <div class="col-principal">Capital</div>
@@ -189,7 +186,7 @@ export function renderActiveLoansHtml(activeLoans, installmentOf) {
                               .map(
                                 (row) => html`
                                 <div class="schedule-row ${row.paid ? 'paid' : ''}">
-                                    <div class="col-turn">${row.turn}</div>
+                                    <div class="col-turn">${row.month}</div>
                                     <div class="col-payment">${row.payment}€</div>
                                     <div class="col-interest">${row.interest}€</div>
                                     <div class="col-principal">${row.principal}€</div>

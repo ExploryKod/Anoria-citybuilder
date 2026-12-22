@@ -59,6 +59,8 @@ function showFunds(funds) {
     const figure = document.createElement('span');
     figure.textContent = compact.slice(1);
     displayFundsCompact.replaceChildren(sign, figure);
+    // The budget's dot and its summary follow the funds (budgetPulseHud.js).
+    document.dispatchEvent(new CustomEvent('anoria:funds-shown'));
 }
 import { TimeManager } from '../../../shared/time/TimeManager.js';
 import { SEASON_KEYS } from '../../../shared/time/TimeCalendar.js';

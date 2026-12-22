@@ -9,3 +9,9 @@
 .toast {
   z-index: var(--z-index-notification, 10040);
 }
+
+/* A toast that opens something: it looks pressable and is a comfortable target on a phone. */
+.toast.toast-openable {
+  cursor: pointer;
+  min-height: 40px;
+}

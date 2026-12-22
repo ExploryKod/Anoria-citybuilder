@@ -134,7 +134,7 @@
     --fab-stack-gap: 8px;
     --fab-stack-perf-size: 40px;
     --hud-chip-height: 40px;
-    /* --hud-side-actions-top-touch (where the right column of tools starts, under the three top-right buttons) is measured by hudTopRight.js */
+    /* --hud-side-actions-top (where the right column of tools starts, under the top-right block) is measured by hudTopRight.js */
     --hud-vitals-row-gap: 10px;
     --hud-camera-rotate-gap: 10px;
     --hud-camera-view-separator-gap: 24px;
@@ -3230,19 +3230,61 @@ button.building-info-metric-card[aria-pressed="true"] {
     border-top: 2px solid #cfd8dc;
 }
 
+/* One account of the grand livre: a row to press, with our own chevron instead of the browser's triangle, and a thin divider between accounts. */
 .account-ledger-account {
-    margin-bottom: 8px;
+    border-bottom: 1px solid #eceff1;
+    text-align: left;
 }
 
 .account-ledger-account summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    min-height: 44px;
+    padding: 8px;
     cursor: pointer;
     font-weight: 600;
+    list-style: none;
+}
+
+.account-ledger-account summary::-webkit-details-marker {
+    display: none;
+}
+
+.account-ledger-account summary::before {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid var(--cta);
+    border-bottom: 2px solid var(--cta);
+    transform: rotate(-45deg);
+    transition: transform 0.15s ease;
+}
+
+.account-ledger-account[open] summary::before {
+    transform: rotate(45deg);
+}
+
+.account-ledger-account summary:focus-visible {
+    outline: 2px solid var(--cta);
+    outline-offset: -2px;
 }
 
 .account-ledger-balance {
-    margin-left: 12px;
     font-weight: 400;
     color: #78909c;
+}
+
+.account-ledger-table th {
+    text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .account-ledger-account summary::before {
+        transition: none;
+    }
 }
 
 .balance-sheet-table {

@@ -2,10 +2,7 @@
  * Legacy gameplay config sections — sourced from BC catalogs via ACL.
  * New code should use domain-specific ACL getters or shared defaults.
  */
-import {
-  readInitialFundsFromImportMeta,
-  COMMERCIAL_ROUTE_FEE,
-} from '../contexts/accounting/domain/catalogs/TreasuryCatalog.js';
+import { COMMERCIAL_ROUTE_FEE } from '../contexts/accounting/domain/catalogs/TreasuryCatalog.js';
 import {
   EMPLOYMENT_MAX_SECTORS,
   EMPLOYMENT_SECTOR_NAMES,
@@ -24,7 +21,6 @@ import { UI_DEFAULTS } from '../shared/ui/UiDefaults.js';
 
 export function getLegacyBudgetConfigSection() {
   return {
-    initialFunds: readInitialFundsFromImportMeta(),
     commercialRouteFee: COMMERCIAL_ROUTE_FEE,
   };
 }

@@ -246,6 +246,58 @@
   color: var(--site-text);
 }
 
+.mission-difficulty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mission-difficulty legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+}
+
+/* Two by two on a phone, one row once there is the room. */
+.mission-difficulty__levels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.mission-difficulty__level {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 2px solid var(--site-border-light);
+  border-radius: var(--border-radius-small);
+  cursor: pointer;
+}
+
+/* The radio stays reachable by keyboard: the label shows its state. */
+.mission-difficulty__level input {
+  position: absolute;
+  opacity: 0;
+}
+
+.mission-difficulty__level:has(input:checked) {
+  border-color: var(--cta);
+  background: var(--cta-tint);
+  font-weight: 600;
+}
+
+.mission-difficulty__level:has(input:focus-visible) {
+  outline: 2px solid var(--cta);
+  outline-offset: 2px;
+}
+
+.mission-difficulty__summary {
+  margin: 8px 0 0;
+  color: var(--site-text-muted);
+}
+
 .mission-profile {
   margin-top: 20px;
   padding-top: 16px;

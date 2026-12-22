@@ -244,7 +244,6 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
 
   if (
     isInfoPseudoMovementType(entry.type) ||
-    entry.type === 'loan_default_interest' ||
     entry.type === 'loan_default_repayment'
   ) {
     isIncome = false;
@@ -347,10 +346,11 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
     contribution: 'Contribution',
     loan_capital: 'Capital Prêt',
     loan_interest: 'Intérêts prêt',
+    loan_arrears_interest_paid: 'Intérêts en retard',
     loan_repayment: 'Remboursement prêt',
     ...INFO_JOURNAL_TYPE_LABELS,
     ...Object.fromEntries(Object.entries(STATE_ARREARS_KINDS).map(([kind, facts]) => [stateArrearsTypesOf(kind).settlement, `${facts.label} impayés réglés`])),
-    loan_default_interest: labelForInfoJournalType('info_loan_interest'),
+    od_loan_interest_due: labelForInfoJournalType('od_loan_interest_due'),
     loan_default_repayment: labelForInfoJournalType('info_loan_repayment'),
   };
 

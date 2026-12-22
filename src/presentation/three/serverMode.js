@@ -15,6 +15,57 @@ import '../dom/styles/server-mode.css';
 /** Past this share of the account's largest game, its size is shown. */
 const SIZE_WARNING = 0.8;
 
+/** The width under which the HUD stacks its buttons in the top-right corner (hud.css, hudTopRight.js). */
+const TOUCH_HUD_QUERY = '(max-width: 1024px)';
+
+/**
+ * The server's place in the HUD: its light (with its word on a wide screen), and what it last did when the player asks, or by itself when something is
+ * wrong. It sits with the date and the funds; on a narrow screen it is one more button of the top-right stack.
+ */
+function createServerChip() {
+  const column = document.querySelector('.hud-bar__end');
+  const stack = document.querySelector('.hud-top-right');
+  if (!column || !stack) throw new Error('[server] .hud-bar__end or .hud-top-right is missing from game.html');
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'server-chip__button';
+  button.setAttribute('aria-expanded', 'false');
+  const detail = document.createElement('p');
+  detail.className = 'server-chip__detail';
+  detail.setAttribute('role', 'status');
+  detail.hidden = true;
+  const chip = document.createElement('div');
+  chip.className = 'server-chip';
+  chip.append(button, detail);
+
+  const open = (shown) => {
+    detail.hidden = !shown;
+    button.setAttribute('aria-expanded', shown ? 'true' : 'false');
+  };
+  button.addEventListener('click', () => open(detail.hidden));
+
+  const touch = window.matchMedia(TOUCH_HUD_QUERY);
+  const place = () => (touch.matches ? stack : column).append(chip);
+  touch.addEventListener('change', place);
+
+  let wrong = false;
+  return {
+    /** @param {boolean} reachable @param {string} text what the server last did, or why it did not */
+    show(reachable, text) {
+      const indicator = serverIndicator(reachable ? 'online' : 'offline');
+      button.replaceChildren(indicator);
+      button.setAttribute('aria-label', indicator.textContent);
+      button.title = indicator.textContent;
+      detail.textContent = text;
+      // Opened by itself when the server stops answering, closed by itself when it is back: in between the player's choice stands.
+      if (wrong === reachable) open(!reachable);
+      wrong = !reachable;
+      if (!chip.isConnected) place();
+    },
+  };
+}
+
 export function createServerMode() {
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const remote = createRemoteSimulation({
@@ -32,15 +83,12 @@ export function createServerMode() {
   /** Said beside the light while the game nears the largest the account may send. */
   let sizeNote = '';
 
-  const bar = document.createElement('p');
-  bar.className = 'server-mode-bar';
-  bar.setAttribute('role', 'status');
-  document.body.append(bar);
+  const chip = createServerChip();
 
   /** The server's light and what it last did. */
   const tell = (reachable, text) => {
     reportReachability(reachable);
-    bar.replaceChildren(serverIndicator(reachable ? 'online' : 'offline'), ` · ${text}${sizeNote}`);
+    chip.show(reachable, `${text.charAt(0).toUpperCase()}${text.slice(1)}${sizeNote}`);
   };
   /** A refusal pauses the game (game.js): the player is told why, and what to do about it. */
   const explain = (refusal) => {

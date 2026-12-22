@@ -65,6 +65,7 @@ import { gatherReminderFacts, readRentDebts } from '../../composition/reminderFa
 import { remindersFor } from '../../shared/gameplay/reminderCatalog.js';
 import { TimeManager } from '../../shared/time/TimeManager.js';
 import { staffFigureOf } from '../../shared/building-catalog/staffingFigures.js';
+import { BUILDING_KIND_FARM, resolveBuildingKind } from '../../shared/building-identity/BuildingKind.js';
 import { formatEuro } from '../../contexts/accounting/presentation/formatMoney.js';
 import { bindSessionRuntime } from '../../composition/sessionRuntime.js';
 import { syncSessionHud } from '../../composition/syncSessionHud.js';
@@ -627,7 +628,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
   });
   stopBuildingCollapseFailureToasts?.();
   stopBuildingCollapseFailureToasts = getSharedEventBus().subscribe('gameplay.buildingCollapseFailed', (failure) => {
-    showErrorToast(`🏚️ ${failure.name} menace de s'effondrer mais n'a pas pu être démoli : ${failure.reason}. Nouvel essai le mois prochain.`, { timeout: 8000 });
+    showErrorToast(`🏚️ ${failure.name} devait disparaître faute d'entretien mais n'a pas pu être démoli : ${failure.reason}. Nouvel essai le mois prochain.`, { timeout: 8000 });
   });
   // A company that could not be liquidated stays, and the player is told (it is tried again next month)
   stopCompanyLiquidationFailureToasts?.();
@@ -1636,7 +1637,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
   /** A building collapsed for want of upkeep (WearBuildings.js, `gameplay.buildingCollapsed`): the player is told, and the map and the HUD follow as after a demolition. */
   async function onBuildingCollapsed(event) {
     const victims = event.deaths > 0 ? ` : ${event.deaths} mort${event.deaths > 1 ? 's' : ''}` : ', sans victime';
-    showErrorToast(`🏚️ ${event.name} s'est effondré${victims}.`, { timeout: 8000 });
+    const lost = resolveBuildingKind(event.buildingType) === BUILDING_KIND_FARM ? 'est perdue faute d\'entretien' : 's\'est effondré';
+    showErrorToast(`🏚️ ${event.name} ${lost}${victims}.`, { timeout: 8000 });
     await scene.update(city, time);
     if (isLimitedBuilding(event.buildingType)) syncLimitedBuildingButtons();
     await syncEmploymentAfterBuildingChange(scene, city, event.buildingType);

@@ -130,7 +130,7 @@ pub struct Demolition<'a> {
     /// The property company and its business account.
     pub owner: Option<(&'a str, &'a str)>,
     /// What the city still owes of each loan the building lent it: `(loan, amount)`.
-    pub city_loans: &'a [(String, i64)],
+    pub city_loans: &'a [(String, i64, i64)],
 }
 
 /// A debt released.
@@ -277,8 +277,22 @@ impl Writer<'_> {
 
         // The bank first collects back what it lent.
         if *is_bank {
-            for (loan_id, amount) in demolition.city_loans {
+            for (loan_id, amount, arrears_interest) in demolition.city_loans {
                 let flow = Some(format!("liquidation:city-loan:{building}:{loan_id}"));
+                if *arrears_interest > 0 {
+                    let paid = Request {
+                        loan_id: Some(loan_id.clone()),
+                        description: format!("Intérêts en retard payés à la banque liquidée{}", self.stamp),
+                        ..self.line("loan_arrears_interest_paid", *arrears_interest, None, Some(building), flow.clone(), &format!("{key}:city-loan-arrears:{loan_id}"))
+                    };
+                    self.put(paid)?;
+                    let received = Request {
+                        loan_id: Some(loan_id.clone()),
+                        description: format!("Intérêts en retard encaissés à la liquidation{}", self.stamp),
+                        ..self.line("loan_interest_received", *arrears_interest, Some(building), None, flow.clone(), &format!("{key}:city-loan-arrears-received:{loan_id}"))
+                    };
+                    self.put(received)?;
+                }
                 let paid = Request {
                     loan_id: Some(loan_id.clone()),
                     description: format!("Prêt remboursé à la banque liquidée{}", self.stamp),
@@ -610,7 +624,7 @@ pub fn liquidate(
                 }
             }
             holding.deposits = depositors(journal.lines(), building);
-            holding.collected = demolition.city_loans.iter().map(|(_, amount)| amount).sum::<i64>()
+            holding.collected = demolition.city_loans.iter().map(|(_, amount, arrears_interest)| amount + arrears_interest).sum::<i64>()
                 + company_credits.iter().map(|(_, _, repaid)| repaid).sum::<i64>();
         }
         let plan = plan_liquidation(&holding, rules);

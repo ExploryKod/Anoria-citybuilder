@@ -99,12 +99,13 @@ export function publicDebtOf(cityTotals, portfolio) {
   const domesticLoans = Math.round(portfolio.loans.filter((loan) => loan.lenderBuildingId).reduce((sum, loan) => sum + loan.amount, 0) * 100);
   const overdraft = Math.max(0, -cashBalance);
   const suppliers = Math.max(0, net(cityTotals, '401', 'credit'));
-  const gross = loans + overdraft + suppliers;
+  const unpaidInterest = Math.max(0, net(cityTotals, '1688', 'credit'));
+  const gross = loans + overdraft + suppliers + unpaidInterest;
   const cash = Math.max(0, cashBalance);
   const receivables = Math.max(0, net(cityTotals, '411', 'debit'));
   const loansGranted = Math.max(0, net(cityTotals, '274', 'debit'));
   const holdings = Math.max(0, net(cityTotals, '261', 'debit'));
-  return { loans, overdraft, suppliers, gross, cash, receivables, loansGranted, holdings, net: gross - cash - receivables - loansGranted, domesticLoans };
+  return { loans, overdraft, suppliers, unpaidInterest, gross, cash, receivables, loansGranted, holdings, net: gross - cash - receivables - loansGranted, domesticLoans };
 }
 
 /**

@@ -1,19 +1,52 @@
-.server-mode-bar {
-  position: fixed;
-  left: 50%;
-  /* Under the top HUD: the bottom is taken by the speed and tool bars. */
-  top: 64px;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: calc(100vw - 16px);
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: rgba(20, 24, 30, 0.88);
-  color: #fff;
-  font-size: 13px;
-  line-height: 1.4;
-  pointer-events: none;
-  z-index: 1000;
+/* The server's chip, with the date and the funds (serverMode.js). Its detail hangs to its left so that it pushes nothing. */
+.server-chip {
+  position: relative;
+  pointer-events: auto;
 }
 
+.server-chip__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: var(--hud-chip-height, 40px);
+  height: var(--hud-chip-height, 40px);
+  padding: 0 12px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 10px;
+  background: #fff;
+  color: #1f2329;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.server-chip__detail {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 8px);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(260px, calc(100vw - 80px));
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  color: #1f2329;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* In the narrow stack the button is the light alone: its word is its label. */
+@media screen and (max-width: 1024px) {
+  .server-chip__button {
+    width: var(--hud-chip-height, 40px);
+    padding: 0;
+  }
+
+  .server-chip__button .server-indicator {
+    gap: 0;
+    font-size: 0;
+  }
+}

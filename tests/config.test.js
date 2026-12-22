@@ -56,18 +56,6 @@ describe('config.simulation', () => {
 });
 
 // ============================================================================
-// config.budget - Paramètres financiers
-// ============================================================================
-describe('config.budget', () => {
-    
-    test('définit les fonds initiaux', () => {
-        expect(config.budget.initialFunds).toBeDefined();
-        expect(typeof config.budget.initialFunds).toBe('number');
-        expect(config.budget.initialFunds).toBeGreaterThan(0);
-    });
-});
-
-// ============================================================================
 // config.employment - Système d'emploi
 // ============================================================================
 describe('config.employment', () => {

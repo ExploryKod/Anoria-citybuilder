@@ -88,6 +88,7 @@ export function journalEntryTypeLabel(entry) {
     commercial_route: 'Commission Négociants',
     contribution: 'Contribution',
     loan_interest: 'Intérêts',
+    loan_arrears_interest_paid: 'Intérêts en retard',
     loan_repayment: 'Remboursement',
   };
 

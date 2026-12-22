@@ -6,6 +6,7 @@
  * An unknown money type throws: a line the policy does not know must never be silently counted or skipped.
  */
 import { isCashAccount, isEcriture } from './EntryLegsPolicy.js';
+import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
 
 /** The words a construction line's description carries when it is a building the city pays for (see PlaceBuildingWithPayment), and what its refund's carries. */
 export const BUILDING_INVESTMENT_MARKERS = ['Building:', 'building'];
@@ -127,7 +128,7 @@ export function deriveTreasuryFigures(entries, { currentTurn }) {
     if (type === 'maintenance' || type === 'premises_rent_paid') figures.totalBuildingMaintenance += amount;
     if (type === 'salary') figures.totalSalaries += amount;
     if (type === 'unemployment_benefit') figures.totalUnemploymentBenefits += amount;
-    if (type === 'loan_interest') {
+    if (type === 'loan_interest' || type === 'loan_arrears_interest_paid') {
       figures.totalLoanInterest += amount;
       figures.totalLoanInterestExpenses += amount;
     }
@@ -164,13 +165,14 @@ export function deriveCitizenTaxState(entries) {
 }
 
 /** Lines of a loan that mean "an installment was due this turn", paid or not. */
-const INSTALLMENT_TYPES = new Set(['loan_repayment', 'loan_interest', 'info_loan_repayment', 'info_loan_interest']);
+const INSTALLMENT_TYPES = new Set(['loan_repayment', 'loan_interest', 'info_loan_repayment', 'od_loan_interest_due', 'loan_arrears_interest_paid']);
 
 /**
  * Loan portfolio, folded from the journal. A contract is a `loan_capital` line carrying its `loanId` and its `loan`
  * terms (`remainingTurns`). Its principal falls with each `loan_repayment` of that loan. Its schedule falls by one for
- * each turn that had an installment of that loan, paid or unpaid. A loan leaves the portfolio when its schedule or its
- * principal reaches zero.
+ * each turn that had an installment of that loan, paid or unpaid. Interest that fell due unpaid (`od_loan_interest_due`) is
+ * owed until `loan_arrears_interest_paid`. A loan leaves the portfolio only when nothing is owed on it any more: its
+ * schedule running out forgives nothing.
  *
  * @param {Array<object>} entries journal lines, in journal order
  * @returns {{ loans: Array<object>, loanDebt: number }} each loan is its contract, with the derived amount and schedule
@@ -187,6 +189,7 @@ export function deriveLoanPortfolio(entries) {
       amount: entry.amount,
       remainingTurns: entry.loan.remainingTurns,
       installmentTurns: new Set(),
+      arrearsInterest: 0,
     });
   }
 
@@ -197,15 +200,18 @@ export function deriveLoanPortfolio(entries) {
       throw new Error(`[treasury] loan line "${entry.type}" of turn ${entry.turn} names an unknown loan "${entry.loanId}"`);
     }
     if (entry.type === 'loan_repayment') contract.amount -= entry.amount;
+    if (entry.type === 'od_loan_interest_due') contract.arrearsInterest += entry.amount;
+    if (entry.type === 'loan_arrears_interest_paid') contract.arrearsInterest -= entry.amount;
     contract.installmentTurns.add(entry.turn);
   }
 
   const loans = [];
   for (const contract of contracts.values()) {
-    const remainingTurns = contract.remainingTurns - contract.installmentTurns.size;
-    const amount = Math.max(0, contract.amount);
-    if (remainingTurns > 0 && amount > 0) {
-      loans.push({ ...contract.contract, amount, remainingTurns });
+    const remainingTurns = Math.max(0, contract.remainingTurns - contract.installmentTurns.size);
+    const amount = Math.max(0, roundToCentime(contract.amount));
+    const arrearsInterest = Math.max(0, roundToCentime(contract.arrearsInterest));
+    if (amount > 0 || arrearsInterest > 0) {
+      loans.push({ ...contract.contract, amount, remainingTurns, arrearsInterest });
     }
   }
   return {

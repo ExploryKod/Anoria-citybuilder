@@ -350,11 +350,11 @@
 
 
 /*
- * Every dropdown of the administrator panel and of the building sheets (houses, companies) looks the same: the browser's own widget is replaced by a bordered field with a
+ * Every dropdown of the game's panels and of the building sheets (houses, companies) looks the same: the browser's own widget is replaced by a bordered field with a
  * chevron, a touch target of 40px, the orange focus of the game. `:where` keeps the rule at the weight of a bare element, so a panel's own class (the aid form, the storage
- * months, the loans) still wins.
+ * months, the loans) still wins for its layout; one that redraws `background` or `border` would bring the browser's arrow back.
  */
-:where(.administrator-panel, #info-building-overlay) select {
+:where(.administrator-panel, #info-building-overlay, #journal-panel, #loans-panel, #economy-panel, #supply-balance-panel) select {
     appearance: none;
     -webkit-appearance: none;
     box-sizing: border-box;
@@ -377,17 +377,17 @@
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-:where(.administrator-panel, #info-building-overlay) select:hover:not(:disabled) {
+:where(.administrator-panel, #info-building-overlay, #journal-panel, #loans-panel, #economy-panel, #supply-balance-panel) select:hover:not(:disabled) {
     border-color: var(--cta);
 }
 
-:where(.administrator-panel, #info-building-overlay) select:focus-visible {
+:where(.administrator-panel, #info-building-overlay, #journal-panel, #loans-panel, #economy-panel, #supply-balance-panel) select:focus-visible {
     outline: none;
     border-color: var(--cta);
     box-shadow: 0 0 0 3px rgba(251, 129, 34, 0.25);
 }
 
-:where(.administrator-panel, #info-building-overlay) select:disabled {
+:where(.administrator-panel, #info-building-overlay, #journal-panel, #loans-panel, #economy-panel, #supply-balance-panel) select:disabled {
     background-color: rgba(0, 0, 0, 0.06);
     color: rgba(0, 0, 0, 0.38);
     cursor: not-allowed;

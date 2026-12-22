@@ -4,6 +4,8 @@ import { loadPrefab } from '../../src/shared/prefabs/prefabCatalog.js';
 import { importPrefab } from '../../src/core/persistence/prefab/importPrefab.js';
 import { ensureHamletCatalog, listHamlets } from '../../src/core/persistence/hamlet/hamletSession.js';
 import { writeGameClock } from '../../src/core/persistence/game-clock/gameClock.js';
+import { writeGameDifficulty } from '../../src/core/persistence/game-city/gameDifficulty.js';
+import { GUIDED_DIFFICULTY } from '../../src/shared/gameplay/difficulty.js';
 import { initGameCalendar } from '../../src/config/events.js';
 import { getSharedEventBus } from '../../src/composition/sharedEventBus.js';
 import { bootGameContexts } from '../../src/composition/bootGameContexts.js';
@@ -49,6 +51,8 @@ export async function startPrefabBench(prefabId, { replay = null, disasters = fa
   await ensureHamletCatalog({ requestedId: prefab.hamletId });
   const { runtime, accounting, employment, housing } = bootGameContexts();
   await employment.loadSkillPriorities(prefab.hamletId);
+  // The starter city is a guided game, as at boot.
+  await writeGameDifficulty(GUIDED_DIFFICULTY);
   await accounting.ensureCustomsDuties();
   await accounting.ensureFederalMonetaryPolicy();
   for (const hamlet of await listHamlets()) await accounting.ensureHamletFiscalRates(hamlet.id);

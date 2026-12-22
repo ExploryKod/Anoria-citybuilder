@@ -10,7 +10,10 @@ import {
   setBootMode,
   setMissionId,
   setProfileName,
+  setChosenDifficulty,
 } from '../site/bootSession.js';
+import { DIFFICULTY_LEVELS, GUIDED_DIFFICULTY } from '../../../shared/gameplay/difficulty.js';
+import { startingFundsOf } from '../../../composition/difficultyOverview.js';
 import {
   setMissionMapLayoutId,
   clearMissionMapLayout,
@@ -36,6 +39,8 @@ let mapSummaries = [];
 let selectedMissionId = STORY_MISSIONS[0]?.id ?? '';
 /** Carte choisie pour la mission open (public/maps), indépendante de l'id mission. */
 let selectedMapLayoutId = null;
+/** The level shown ticked on the card, kept from one mission to another. */
+let selectedDifficulty = GUIDED_DIFFICULTY;
 
 const profiles = createProfilePanel(() => updateStartButtonState());
 
@@ -115,6 +120,22 @@ function bindMyMapPanel() {
   });
 }
 
+function bindDifficulty() {
+  const summary = document.getElementById('mission-difficulty-summary');
+  const show = () => {
+    const funds = startingFundsOf(selectedDifficulty).toLocaleString('fr-FR');
+    summary.textContent = `${DIFFICULTY_LEVELS.find((level) => level.id === selectedDifficulty).summary} Trésorerie de départ : ${funds} €.`;
+  };
+  for (const input of detailEl.querySelectorAll('input[name="difficulty"]')) {
+    input.checked = input.value === selectedDifficulty;
+    input.addEventListener('change', () => {
+      selectedDifficulty = input.value;
+      show();
+    });
+  }
+  show();
+}
+
 function renderDetail(mission) {
   if (!detailEl) return;
 
@@ -133,10 +154,23 @@ function renderDetail(mission) {
     <ul class="missions-meta">
       <li>Taille de la cité : <strong>${mission.citySize} × ${mission.citySize}</strong></li>
     </ul>
+    <fieldset class="mission-difficulty">
+      <legend>Difficulté</legend>
+      <div class="mission-difficulty__levels">
+        ${DIFFICULTY_LEVELS.map((level) => html`
+          <label class="mission-difficulty__level">
+            <input type="radio" name="difficulty" value="${level.id}">
+            <span>${level.label}</span>
+          </label>
+        `)}
+      </div>
+      <p class="mission-difficulty__summary" id="mission-difficulty-summary"></p>
+    </fieldset>
     <div class="mission-profile" id="mission-profile"></div>
     ${myMapHtml}
   `;
 
+  bindDifficulty();
   profiles.mount(document.getElementById('mission-profile'));
 
   if (isOpenMission(mission)) {
@@ -214,6 +248,7 @@ function startMission() {
   setBootMode('mission');
   setMissionId(mission.id);
   setProfileName(profileName);
+  setChosenDifficulty(selectedDifficulty);
   if (isOpenMission(mission) && selectedMapLayoutId) {
     setMissionMapLayoutId(selectedMapLayoutId);
   } else {

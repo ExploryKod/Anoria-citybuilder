@@ -17,6 +17,18 @@ import { formatEuro, formatYearlyRate } from '../../../../contexts/accounting/pr
 import { buildingName } from '../../shell/CatalogVocabulary.js';
 import { noticeModal } from '../../shell/ConfirmModal.js';
 import { html } from '../../shell/safeHtml.js';
+import { durationLabel } from '../../../../shared/time/durationLabel.js';
+import { getDaysPerMonth } from '../../../../config/events.js';
+
+/** The durations of the form, cash loans then investment loans, the same whoever lends. */
+function fillDurations(select) {
+  select.replaceChildren(...deps.accounting.getLoanDurations().map((group) => {
+    const optgroup = document.createElement('optgroup');
+    optgroup.label = group.label;
+    optgroup.append(...group.options.map((option) => new Option(option.label, String(option.turns), option.preferred, option.preferred)));
+    return optgroup;
+  }));
+}
 
 /**
  * @type {{
@@ -237,26 +249,11 @@ function showLoanForm(loanType, lender = null, { option, button }) {
         loanAmountInput.max = '1000';
         loanAmountInput.value = '500';
       }
-      if (loanDurationInput) {
-        loanDurationInput.innerHTML = `
-                    <option value="10">10 tours</option>
-                    <option value="15">15 tours</option>
-                    <option value="20">20 tours</option>
-                `;
-      }
     } else if (loanType === 'commercial') {
       if (loanAmountInput) {
         loanAmountInput.min = '200';
         loanAmountInput.max = '2000';
         loanAmountInput.value = '1000';
-      }
-      if (loanDurationInput) {
-        loanDurationInput.innerHTML = `
-                    <option value="15">15 tours</option>
-                    <option value="20">20 tours</option>
-                    <option value="25">25 tours</option>
-                    <option value="30">30 tours</option>
-                `;
       }
     } else if (loanType === 'external') {
       if (!lender) throw new Error('[loans] an external loan is contracted with a lender city');
@@ -265,16 +262,9 @@ function showLoanForm(loanType, lender = null, { option, button }) {
         loanAmountInput.max = String(lender.maxAmount);
         loanAmountInput.value = String(Math.min(1000, lender.maxAmount));
       }
-      if (loanDurationInput) {
-        loanDurationInput.innerHTML = `
-                    <option value="15">15 tours</option>
-                    <option value="20">20 tours</option>
-                    <option value="25">25 tours</option>
-                    <option value="30">30 tours</option>
-                `;
-      }
     }
 
+    if (loanDurationInput) fillDurations(loanDurationInput);
     loanFormSection.dataset.loanType = loanType;
     if (lender) {
       loanFormSection.dataset.lenderCity = lender.cityId;
@@ -311,11 +301,13 @@ function updateLoanSummary() {
   const loanType = loanFormSection.dataset.loanType;
   if (!loanType) throw new Error('[loans] the loan form has no loan type: it must be opened by showLoanForm');
 
-  accounting.getLoanTerms({ loanType, amount, durationTurns, lenderCityId: loanFormSection.dataset.lenderCity ?? null }).then(({ yearlyRate, interest, total }) => {
+  accounting.getLoanTerms({ loanType, amount, durationTurns, lenderCityId: loanFormSection.dataset.lenderCity ?? null }).then(({ yearlyRate, interest, total, turnsPerYear, lateSurchargeRate }) => {
     updateLoansElement('loan-principal-display', formatEuro(amount));
     updateLoansElement('loan-rate-display', formatYearlyRate(yearlyRate));
     updateLoansElement('loan-interest-display', formatEuro(interest));
     updateLoansElement('loan-total-display', formatEuro(total));
+    const { payment } = accounting.loanInstallmentOf({ total, interest, interestRate: yearlyRate, turnsPerYear, lateSurchargeRate, duration: durationTurns, amount, remainingTurns: durationTurns, arrearsInterest: 0 });
+    updateLoansElement('loan-installment-display', `${formatEuro(payment)} par jour (${formatEuro(payment * Math.min(durationTurns, getDaysPerMonth()))} par mois)`);
   });
 }
 
@@ -385,7 +377,7 @@ export async function contractLoan() {
     }
 
     // The terms the panel showed: the yearly rate in force and the interest for the loan's duration. The rate is stamped on the contract and never re-read.
-    const { yearlyRate, interest, total } = await accounting.getLoanTerms({ loanType, amount, durationTurns: duration, lenderCityId });
+    const { yearlyRate, interest, total, turnsPerYear, lateSurchargeRate } = await accounting.getLoanTerms({ loanType, amount, durationTurns: duration, lenderCityId });
 
     const loan = {
       id: `loan_${Date.now()}`,
@@ -394,6 +386,8 @@ export async function contractLoan() {
       total,
       interest,
       interestRate: yearlyRate,
+      turnsPerYear,
+      lateSurchargeRate,
       duration,
       remainingTurns: duration,
       lenderBuildingId,
@@ -401,7 +395,7 @@ export async function contractLoan() {
       ...(external ? { lenderCityId, lenderCityName: loanFormSection.dataset.lenderName } : {}),
     };
 
-    await accounting.recordLoanCapital(amount, `Prêt ${loanType} contracté (${duration} tours)`, loan, lenderBuildingId);
+    await accounting.recordLoanCapital(amount, `Prêt ${loanType} contracté (${durationLabel(duration, getDaysPerMonth())})`, loan, lenderBuildingId);
 
     await updateTreasuryDisplay();
 
@@ -413,7 +407,7 @@ export async function contractLoan() {
 
     await noticeModal({
       title: 'Prêt contracté',
-      message: `${formatEuro(amount)} sont versés au Trésor. À rembourser : ${formatEuro(total)} sur ${duration} tours.`,
+      message: `${formatEuro(amount)} sont versés au Trésor. À rembourser : ${formatEuro(total)} sur ${durationLabel(duration, getDaysPerMonth())}.`,
     });
   } catch (error) {
     console.error('Error contracting loan:', error);
@@ -428,7 +422,7 @@ export async function loadActiveLoans() {
 
   try {
     const activeLoans = await deps.accounting.getActiveLoans();
-    activeLoansList.innerHTML = html`${renderActiveLoansHtml(activeLoans, deps.accounting.loanInstallmentOf)}`;
+    activeLoansList.innerHTML = html`${renderActiveLoansHtml(activeLoans, deps.accounting, getDaysPerMonth())}`;
   } catch (error) {
     console.error('Error loading active loans:', error);
     activeLoansList.innerHTML = html`${renderActiveLoansErrorHtml()}`;
@@ -437,7 +431,7 @@ export async function loadActiveLoans() {
 
 /**
  * Traite les paiements de prêts à chaque tour.
- * En cas d'insolvabilité : écritures informatives au journal (sans débit trésorerie).
+ * Ce qui ne peut être payé reste dû : les intérêts deviennent une dette (1688), le capital reste au compte d'emprunt.
  */
 export async function processLoanPayments() {
   if (!deps?.accounting) return;
@@ -448,60 +442,39 @@ export async function processLoanPayments() {
     if (activeLoans.length === 0) return;
 
     for (const loan of activeLoans) {
-      const { payment: monthlyPayment, interest: interestPayment, principal: principalPayment } = accounting.loanInstallmentOf(loan);
-
+      const due = accounting.loanInstallmentOf(loan);
       const budget = await accounting.getTreasurySnapshot();
 
-      if (budget.funds >= monthlyPayment) {
-        await accounting.recordLoanInterest(
-          interestPayment,
-          `Intérêts prêt ${loan.type} (${loan.id})`,
-          loan.id,
-          loan.lenderBuildingId
-        );
+      // What the Treasury holds goes to the oldest debt first, interest before capital; what it cannot cover stays owed.
+      let cash = Math.max(0, Math.round(budget.funds * 100));
+      const take = (amount) => {
+        const paid = Math.min(cash, Math.round(amount * 100));
+        cash -= paid;
+        return paid / 100;
+      };
+      const arrearsInterest = take(due.arrearsInterest);
+      const interest = take(due.interest);
+      const arrearsPrincipal = take(due.arrearsPrincipal);
+      const principal = take(due.principal);
+      const unpaidInterest = (Math.round(due.interest * 100) - Math.round(interest * 100)) / 100;
+      const unpaidPrincipal = (Math.round(due.principal * 100) - Math.round(principal * 100)) / 100;
 
-        await accounting.recordLoanRepayment(
-          principalPayment,
-          `Remboursement prêt ${loan.type} (${loan.id})`,
-          loan.id,
-          loan.lenderBuildingId
-        );
-        continue;
+      if (arrearsInterest > 0) {
+        await accounting.recordLoanArrearsInterest(arrearsInterest, `Intérêts en retard, prêt ${loan.type} (${loan.id})`, loan.id, loan.lenderBuildingId);
       }
-
-      if (budget.funds >= interestPayment && interestPayment > 0) {
-        await accounting.recordLoanInterest(
-          interestPayment,
-          `Intérêts prêt ${loan.type} (${loan.id})`,
-          loan.id,
-          loan.lenderBuildingId
-        );
-
-        if (principalPayment > 0) {
-          await accounting.recordInfoLoanInstallment({
-            interestAmount: 0,
-            principalAmount: principalPayment,
-            loanId: loan.id,
-            loanType: loan.type,
-          });
-        }
-
-        console.warn(
-          `[Loans] Échéance partielle — intérêts payés, capital impayé (${principalPayment}€) pour ${loan.id}`
-        );
-        continue;
+      if (interest > 0) {
+        await accounting.recordLoanInterest(interest, `Intérêts prêt ${loan.type} (${loan.id})`, loan.id, loan.lenderBuildingId);
       }
-
-      await accounting.recordInfoLoanInstallment({
-        interestAmount: interestPayment,
-        principalAmount: principalPayment,
-        loanId: loan.id,
-        loanType: loan.type,
-      });
-
-      console.warn(
-        `[Loans] Défaut de paiement — échéance journalisée (info) pour ${loan.id}`
-      );
+      const repaid = (Math.round(arrearsPrincipal * 100) + Math.round(principal * 100)) / 100;
+      if (repaid > 0) {
+        await accounting.recordLoanRepayment(repaid, `Remboursement prêt ${loan.type} (${loan.id})`, loan.id, loan.lenderBuildingId);
+      }
+      if (unpaidInterest > 0) {
+        await accounting.recordLoanInterestDue(unpaidInterest, `Intérêts impayés, prêt ${loan.type} (${loan.id})`, loan.id);
+      }
+      if (unpaidPrincipal > 0) {
+        await accounting.recordInfoLoanInstallment({ principalAmount: unpaidPrincipal, loanId: loan.id, loanType: loan.type });
+      }
     }
 
     await updateTreasuryDisplay();

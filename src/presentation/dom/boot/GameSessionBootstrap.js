@@ -32,6 +32,8 @@ import {
   clearProfileName,
   consumeBootMode,
   isFreshGameIntent,
+  getChosenDifficulty,
+  clearChosenDifficulty,
   getMissionId,
   getProfileName,
   redirectToLandingUnlessEntryAllowed,
@@ -57,6 +59,7 @@ import {
 } from '../compta/prets/PretsPanel.js';
 import { initJournalPopup } from '../compta/journal/JournalPanel.js';
 import { initSupplyTraceabilityPopup } from '../admin/supply-traceability/SupplyTraceabilityPanel.js';
+import { initBudgetPulseHud } from '../shell/budgetPulseHud.js';
 import { initSupplyBalancePopup } from '../supply-balance/SupplyBalancePanel.js';
 import { initEconomyPopup } from '../economy/EconomyPanel.js';
 import { initNewsEventModal, presentIncomingNewsEvents, waitForNewsModalClosed } from '../intelligence/NewsEventModal.js';
@@ -69,6 +72,8 @@ import { initTutorialPanel } from '../onboarding/TutorialPanel.js';
 import { initTutorialHistory } from '../onboarding/TutorialHistory.js';
 import { activateBuildToolButton } from '../tools/ToolPanel.js';
 import { readGameCitySize, writeGameCitySize } from '../../../core/persistence/game-city/gameCitySize.js';
+import { writeGameDifficulty } from '../../../core/persistence/game-city/gameDifficulty.js';
+import { GUIDED_DIFFICULTY } from '../../../shared/gameplay/difficulty.js';
 
 /** Why a prefab start is refused outside localhost. */
 const PREFAB_DEV_ONLY = '[prefab] the starter prefab is for development only: the production build does not ship it';
@@ -238,6 +243,9 @@ export async function bootstrapGameSession(assetManager) {
   // no menu choice, and the default size was put over a city of another size.
   if (startsFromScratch) {
     await writeGameCitySize(selectedCitySize);
+    // Before any setting is written: what the game starts with follows from it. A mission's card says it (a missing choice throws); the other starts are guided.
+    await writeGameDifficulty(bootMode === 'mission' ? getChosenDifficulty() : GUIDED_DIFFICULTY);
+    clearChosenDifficulty();
   } else {
     selectedCitySize = await readGameCitySize();
   }
@@ -330,6 +338,7 @@ export async function bootstrapGameSession(assetManager) {
     bindProcessLoanPayments: (fn) => bindSessionRuntime({ processLoanPayments: fn }),
     registerHandler: registerAppFunction,
   });
+  initBudgetPulseHud({ accounting: sessionApi.accounting });
   initSupplyTraceabilityPopup({ supply: sessionApi.supply });
   initSupplyBalancePopup({ supply: sessionApi.supply, housing: sessionApi.housing, popupManager });
   initEconomyPopup({ supply: sessionApi.supply, accounting: sessionApi.accounting, popupManager });

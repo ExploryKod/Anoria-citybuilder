@@ -229,12 +229,11 @@ const MILESTONE_DRAFTS = {
     return {
       sourceId: 'city',
       categoryId: 'announcement',
-      title: 'Le Trésor est vide',
+      title: `Trésor vide : ${total.toLocaleString('fr-FR')} € impayés`,
       body: [
-        `Ce mois-ci, l'État n'a pas pu payer **${total.toLocaleString('fr-FR')} €** de ce qu'il devait : les ménages et les entreprises concernés n'ont pas reçu leur dû.`,
-        carried.length > 0 ? `## Reste dû\nRéglé dès que le Trésor le permet, les ménages d'abord.\n${listOf(carried)}` : null,
-        lost.length > 0 ? `## Perdu, jamais rattrapé\n${listOf(lost)}` : null,
-        '## Que faire ?\nL\'État ne dépense pas plus que son Trésor ne contient. Il faut le remplir :\n- **lever des impôts**\n- **vendre à l\'étranger**\n- **emprunter à la banque**',
+        carried.length > 0 ? `## Payé plus tard\n${listOf(carried)}` : null,
+        lost.length > 0 ? `## Perdu\n${listOf(lost)}` : null,
+        '**À faire :** impôts, exportations ou emprunt.',
       ].filter(Boolean).join('\n\n'),
       teaser: 'Les caisses de l\'État sonnent creux…',
       reliability: 'trusted',

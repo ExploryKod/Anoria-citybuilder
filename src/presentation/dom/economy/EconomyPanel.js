@@ -81,6 +81,7 @@ function debtsHtml(economy, borrowing) {
       { cells: ['Prêts', euros(debt.loans), ofGdp(debt.loans)] },
       { cells: ['Découvert de la ville', euros(debt.overdraft), ofGdp(debt.overdraft)] },
       { cells: ['Dettes fournisseurs', euros(debt.suppliers), ofGdp(debt.suppliers)] },
+      { cells: ['Intérêts de prêts impayés', euros(debt.unpaidInterest), ofGdp(debt.unpaidInterest)] },
       { cells: ['Dette brute', euros(debt.gross), percent(ratios.grossDebtOfGdp)], strong: true },
       { cells: ['Trésorerie', euros(debt.cash), ofGdp(debt.cash)], hint: 'l\'argent en caisse, déduit de la dette' },
       { cells: ['Créances', euros(debt.receivables), ofGdp(debt.receivables)], hint: 'ce qu\'on doit à la ville, déduit de la dette' },

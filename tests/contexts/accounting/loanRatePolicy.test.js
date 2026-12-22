@@ -7,6 +7,7 @@ import {
   computeLoanInterestAmount,
   householdSavingsMoveOf,
   loanInstallmentOf,
+  loanScheduleOf,
   policyRateStatusOf,
   savingsRateOf,
 } from '../../../src/contexts/accounting/domain/policies/LoanRatePolicy.js';
@@ -28,11 +29,30 @@ describe('the policy rate and the rates it gives', () => {
     expect(() => computeLoanRate({ loanType: 'mortgage', financialHealthStatus: 'healthy', policyRate: 0.14 })).toThrow();
   });
 
-  test('a loan\'s interest is its yearly rate for the share of a year it lasts, and each turn pays an equal share of it', () => {
-    // 15 turns out of a 60-turn year: a quarter of 20 % on 500.
-    const interest = computeLoanInterestAmount({ amount: 500, yearlyRate: 0.2, durationTurns: 15, turnsPerYear: 60 });
-    expect(interest).toBe(25);
-    expect(loanInstallmentOf({ id: 'l', total: 525, interest, duration: 15 })).toEqual({ payment: 35, interest: 2, principal: 33 });
+  const contract = (amount, yearlyRate, duration) => {
+    const interest = computeLoanInterestAmount({ amount, yearlyRate, durationTurns: duration, turnsPerYear: 60 });
+    return { id: 'l', total: amount + interest, interest, interestRate: yearlyRate, turnsPerYear: 60, lateSurchargeRate: 0.03, duration, amount, remainingTurns: duration, arrearsInterest: 0 };
+  };
+
+  test('a loan is repaid by a constant installment, its interest on the capital still owed', () => {
+    const loan = contract(1000, 0.12, 60);
+    const rows = loanScheduleOf(loan);
+    expect(rows[0].interest).toBe(2);
+    expect(rows.at(-1).balance).toBe(0);
+    // The installment is the same at the start and in the middle (to the centime): the interest falls, the capital repaid grows.
+    expect(rows[30].interest + rows[30].principal).toBeCloseTo(rows[0].interest + rows[0].principal, 2);
+    expect(rows[30].interest).toBeLessThan(rows[0].interest);
+    // A small loan over years still repays something every turn.
+    expect(loanScheduleOf(contract(100, 0.25, 300)).every((row) => row.interest + row.principal > 0)).toBe(true);
+  });
+
+  // Regression: a loan unpaid until its schedule ran out left the list, and its debt was never claimed again.
+  test('what is overdue stays owed past the schedule, with late interest', () => {
+    const due = loanInstallmentOf({ ...contract(600, 0.12, 30), remainingTurns: 0, arrearsInterest: 12 });
+    expect(due.arrearsPrincipal).toBe(600);
+    expect(due.arrearsInterest).toBe(12);
+    // 600 at 12 % a year over a 60-turn year, plus 3 points on the 612 overdue.
+    expect(due.interest).toBe(1.51);
   });
 });
 

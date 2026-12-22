@@ -19,6 +19,7 @@ describe('Treasury initialization races', () => {
     await db.open();
     await db.budget.clear();
     await db.journal.clear();
+    await db.gameSettings.put({ name: 'difficulty', level: 'medium' });
   });
 
   test('concurrent getTreasurySnapshot with empty budget does not throw', async () => {

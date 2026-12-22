@@ -13,7 +13,6 @@ import 'fake-indexeddb/auto';
 globalThis.import = {
     meta: {
         env: {
-            VITE_INITIAL_FUNDS: undefined,
             VITE_DAYS_PER_MONTH: undefined,
             MODE: 'test',
             DEV: false,

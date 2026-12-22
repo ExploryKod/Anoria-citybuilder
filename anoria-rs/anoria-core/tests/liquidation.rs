@@ -145,8 +145,10 @@ fn arrears_aid_liquidations_and_statements_are_those_of_js() {
                             }),
                         })
                         .collect();
-                    let city_loans: Vec<(String, i64)> =
-                        list(&op["cityLoans"]).iter().map(|loan| (text(loan, "loanId").to_owned(), centimes(&loan["amount"]))).collect();
+                    let city_loans: Vec<(String, i64, i64)> = list(&op["cityLoans"])
+                        .iter()
+                        .map(|loan| (text(loan, "loanId").to_owned(), centimes(&loan["amount"]), centimes(&loan["arrearsInterest"])))
+                        .collect();
                     let demolition = Demolition {
                         building: text(op, "building"),
                         accounts: &accounts,

@@ -308,16 +308,11 @@
 }
 
 .loan-input-group input,
+/* Its look is the game's dropdown (administrator-panel.css); here, only its place in the form */
 .loan-input-group select {
-    box-sizing: border-box;
     width: 100%;
+    max-width: none;
     min-height: 44px;
-    padding: 0 12px;
-    border: 1px solid rgba(0, 0, 0, 0.2);
-    border-radius: 8px;
-    background: #fff;
-    color: inherit;
-    font: inherit;
 }
 
 .loan-input-group input:focus-visible,
@@ -448,6 +443,12 @@
     margin: 6px 0 0;
     font-size: 0.8rem;
     color: rgba(0, 0, 0, 0.55);
+}
+
+.loan-overdue {
+    margin: 6px 0 0;
+    font-size: 0.85rem;
+    color: #c62828;
 }
 
 .amortization-schedule {

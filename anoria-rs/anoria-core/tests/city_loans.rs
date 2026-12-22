@@ -40,9 +40,14 @@ fn loans_and_the_minimum_wage_are_settled_as_in_js() {
             .map(|loan| CityLoan {
                 id: text(loan, "id").to_owned(),
                 kind: text(loan, "type").to_owned(),
-                total: centimes(&loan["total"]),
-                interest: centimes(&loan["interest"]),
+                borrowed: centimes(&loan["total"]) - centimes(&loan["interest"]),
+                yearly_rate: loan["interestRate"].as_f64().expect("a rate"),
+                late_surcharge_rate: loan["lateSurchargeRate"].as_f64().expect("a surcharge"),
+                turns_per_year: count(&loan["turnsPerYear"]),
                 duration: count(&loan["duration"]),
+                remaining_turns: count(&loan["remainingTurns"]),
+                outstanding: centimes(&loan["amount"]),
+                arrears_interest: centimes(&loan["arrearsInterest"]),
                 lender_building_id: optional_text(loan, "lenderBuildingId").map(str::to_owned),
             })
             .collect();

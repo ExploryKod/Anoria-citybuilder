@@ -1245,17 +1245,25 @@
    Side actions — gestion / admin / map (center-right)
    ------------------------------------------------------------------------- */
 
+/*
+ * The column hangs from its toggle, under the date / funds / camera block, and unfolds downwards: the toggle stays where it is whether the group is
+ * folded or not. The buttons are a grid that fills columns: as many rows as the room under that block allows (hudTopRight.js measures it), then a new
+ * column on the LEFT of the first one (rtl flow: the first column, with the toggle, stays on the right edge).
+ */
 .hud-side-actions.info-box-stats {
   position: fixed;
-  top: 50%;
+  top: var(--hud-side-actions-top);
   right: max(var(--hud-gutter), env(safe-area-inset-right, 0px));
   bottom: auto;
   left: auto;
-  transform: translateY(-50%);
   z-index: var(--z-index-hud-menu);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--hud-side-actions-rows), var(--hud-chip-height));
+  grid-auto-columns: var(--hud-chip-height);
+  direction: rtl;
+  align-items: start;
+  justify-items: center;
   gap: 6px;
   width: auto;
   max-width: none;
@@ -1265,12 +1273,12 @@
   background: transparent;
   border: none;
   backdrop-filter: none;
-  max-height: calc(100vh - 120px);
-  /* A column (a grid of columns on touch) that is not always full: only its buttons take touches, not the empty cells */
+  /* A grid of columns that is not always full: only its buttons take touches, not the empty cells */
   pointer-events: none;
 }
 
 .hud-side-actions.info-box-stats > * {
+  direction: ltr;
   pointer-events: auto;
 }
 
@@ -1437,33 +1445,6 @@
 
 .hud-fold--collapsed > :not(.hud-fold-toggle) {
   display: none !important;
-}
-
-@media screen and (max-width: 1024px) {
-  /*
-   * Touch: the toggles stay where they are whether their group is folded or not, so the column hangs from its toggle (top right, under the
-   * date / funds / camera buttons) instead of being centred around it, and the construction row starts at the left edge instead of being
-   * centred. The buttons are a grid that fills columns: as many rows as the room under the top-right stack allows (hudTopRight.js measures
-   * it), then a new column on the LEFT of the first one (rtl flow: the first column, with the toggle, stays on the right edge).
-   */
-  .hud-side-actions.info-box-stats {
-    top: var(--hud-side-actions-top-touch);
-    transform: none;
-    display: grid;
-    grid-auto-flow: column;
-    grid-template-rows: repeat(var(--hud-side-actions-rows), var(--hud-chip-height));
-    grid-auto-columns: var(--hud-chip-height);
-    direction: rtl;
-    align-items: start;
-    justify-items: center;
-    gap: 6px;
-    max-height: none;
-    overflow: visible;
-  }
-
-  .hud-side-actions.info-box-stats > * {
-    direction: ltr;
-  }
 }
 
 /*

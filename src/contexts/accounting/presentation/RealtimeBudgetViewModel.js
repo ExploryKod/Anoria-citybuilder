@@ -1,5 +1,7 @@
 import { formatEuro, formatYearlyRate } from './formatMoney.js';
 import { loanInstallmentOf } from '../domain/policies/LoanRatePolicy.js';
+import { durationLabel } from '../../../shared/time/durationLabel.js';
+import { getDaysPerMonth } from '../../../config/events.js';
 
 /** @param {string} status */
 export function financialHealthStatusLabel(status) {
@@ -105,7 +107,7 @@ export function buildLoanInterestDetailHtml(activeLoans) {
   let totalInterest = 0;
   const loanCalculations = activeLoans
     .map((loan) => {
-      // What a turn's installment pays of interest: the loan's whole interest (its yearly rate over its duration) shared over its turns.
+      // What this turn asks of interest: the yearly rate on the capital still owed, plus the late interest on what is overdue.
       const monthlyInterest = loanInstallmentOf(loan).interest;
       totalInterest += monthlyInterest;
 
@@ -119,7 +121,7 @@ export function buildLoanInterestDetailHtml(activeLoans) {
           </div>
           <div class="loan-interest-calculation-details">
             <div class="loan-interest-calculation-detail">
-              <span class="loan-interest-calculation-detail-label">Montant emprunté:</span>
+              <span class="loan-interest-calculation-detail-label">Capital restant dû:</span>
               <span class="loan-interest-calculation-detail-value">${loan.amount.toLocaleString('fr-FR')}€</span>
             </div>
             <div class="loan-interest-calculation-detail">
@@ -128,11 +130,11 @@ export function buildLoanInterestDetailHtml(activeLoans) {
             </div>
             <div class="loan-interest-calculation-detail">
               <span class="loan-interest-calculation-detail-label">Durée:</span>
-              <span class="loan-interest-calculation-detail-value">${loan.duration} tours</span>
+              <span class="loan-interest-calculation-detail-value">${durationLabel(loan.duration, getDaysPerMonth())}</span>
             </div>
             <div class="loan-interest-calculation-detail">
               <span class="loan-interest-calculation-detail-label">Calcul:</span>
-              <span class="loan-interest-calculation-detail-value">${loan.interest.toLocaleString('fr-FR')}€ d'intérêts ÷ ${loan.duration} tours = ${monthlyInterest.toLocaleString('fr-FR')}€/tour</span>
+              <span class="loan-interest-calculation-detail-value">${formatYearlyRate(loan.interestRate)} sur ${loan.amount.toLocaleString('fr-FR')}€ restant dus = ${monthlyInterest.toLocaleString('fr-FR')}€/tour</span>
             </div>
           </div>
         </div>

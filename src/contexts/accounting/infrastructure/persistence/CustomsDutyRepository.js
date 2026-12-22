@@ -6,7 +6,8 @@
  */
 
 import db from '../../../../core/persistence/dexie/db.js';
-import { CUSTOMS_FLOWS, CUSTOMS_RATE_BOUNDS, defaultCustomsDuty } from '../../domain/catalogs/FiscalRateCatalog.js';
+import { CUSTOMS_FLOWS, CUSTOMS_RATE_BOUNDS } from '../../domain/catalogs/FiscalRateCatalog.js';
+import { readDifficultyPreset } from './readDifficultyPreset.js';
 
 const SETTING_NAME = 'customsDuties';
 
@@ -37,10 +38,13 @@ export class CustomsDutyRepository {
    */
   async ensure(tradedGoods) {
     const row = (await this.db.gameSettings.get(SETTING_NAME)) ?? { name: SETTING_NAME, import: {}, export: {} };
-    for (const { good, flows } of tradedGoods) {
-      for (const flow of flows) {
-        if (row[flow][good] === undefined) row[flow][good] = defaultCustomsDuty(flow, good);
-      }
+    const missing = tradedGoods.flatMap(({ good, flows }) => flows.filter((flow) => row[flow][good] === undefined).map((flow) => ({ good, flow })));
+    if (missing.length === 0) return;
+    // The duties a game starts with depend on its difficulty: the level's general duty, unless it sets a good apart.
+    const { customs } = await readDifficultyPreset(this.db);
+    for (const { good, flow } of missing) {
+      const apart = customs.byGood[good]?.[flow];
+      row[flow][good] = apart === undefined ? customs.general[flow] : apart;
     }
     await this.db.gameSettings.put(row);
   }

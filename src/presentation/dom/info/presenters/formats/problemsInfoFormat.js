@@ -103,8 +103,7 @@ export function formatProblemsModel(vm) {
   // The collapse alert of the map (docs/gameplay/PLAN_COLLAPSE.md): the same fact, always to be found here.
   const solidity = formatSolidityModel(vm);
   if (solidity && solidity.status !== 'sound') {
-    const danger = solidity.status === 'at-risk' ? 'il peut s’effondrer à tout moment' : 'il risque de s’effondrer dans les mois qui viennent';
-    groups.push({ title: 'Solidité', lines: [{ emoji: '🏚️', text: `${buildingName(vm.buildingType)} est usé faute d’entretien (${solidity.percent} %) : ${danger}`, kind: 'problem' }] });
+    groups.push({ title: solidity.title, lines: [{ emoji: '🏚️', text: `${buildingName(vm.buildingType)} manque d’entretien (${solidity.percent} %) : ${solidity.danger}`, kind: 'problem' }] });
   }
 
   const purchases = purchaseLines(vm).map(({ emoji, text }) => ({ emoji, text, kind: 'problem' }));

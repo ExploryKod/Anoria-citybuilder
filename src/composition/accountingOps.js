@@ -8,11 +8,7 @@ import {
   getOrCreateAccountingContext,
   resetAccountingContextForTests,
 } from './createAccountingContext.js';
-import {
-  readInitialFundsFromImportMeta,
-  COMMERCIAL_ROUTE_FEE,
-  DEFAULT_INITIAL_FUNDS,
-} from '../contexts/accounting/domain/catalogs/TreasuryCatalog.js';
+import { COMMERCIAL_ROUTE_FEE } from '../contexts/accounting/domain/catalogs/TreasuryCatalog.js';
 
 export {
   createAccountingContext,
@@ -20,11 +16,7 @@ export {
   resetAccountingContextForTests,
 };
 
-export {
-  readInitialFundsFromImportMeta,
-  COMMERCIAL_ROUTE_FEE,
-  DEFAULT_INITIAL_FUNDS,
-};
+export { COMMERCIAL_ROUTE_FEE };
 
 /** @returns {number} One-time fee to open a commercial trade route */
 export function getCommercialRouteFee() {

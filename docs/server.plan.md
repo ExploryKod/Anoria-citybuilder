@@ -17,11 +17,10 @@ Le but : jouer en ligne sur [urbanicompta.fr](https://www.urbanicompta.fr/), dep
 | Limites du compte `demo` | sauvegardes, tailles, parties ouvertes, essayées sur un serveur temporaire ; mémoire du service plafonnée (pas encore essayé sur le VPS) |
 | Mots de passe | 20 caractères au moins, quatre types |
 
-Les tests passent, mais **rien n'a encore été essayé dans un navigateur ni sur le VPS**.
+Les tests passent et le jeu a été essayé en local dans le navigateur, mais **rien n'a encore été essayé sur le VPS**.
 
 ## Reste à faire, dans l'ordre
 
-1. **Essayer en local** (`cargo play` et `pnpm dev`) : connexion, quelques mois sur une partie existante et sur une partie neuve, coupure du serveur puis reprise, sauvegarde, chargement, déconnexion.
-2. **Mettre en ligne** : suivre [la première installation](server.md#la-première-fois). Avant, mettre à l'abri les parties de `demo` à garder.
-3. **Vérifier en ligne**, sur PC et sur téléphone : connexion, reprise après mise en veille, durée du début de mois et données consommées (ni l'une ni l'autre n'est mesurée).
-4. **Sauvegarder la base automatiquement** : aujourd'hui la copie est manuelle.
+1. **Mettre en ligne** : suivre [la première installation](server.md#la-première-fois). Aucune partie existante n'est à conserver.
+2. **Vérifier en ligne**, sur PC et sur téléphone : connexion, reprise après mise en veille, durée du début de mois et données consommées (ni l'une ni l'autre n'est mesurée).
+3. **Sauvegarder la base automatiquement** : aujourd'hui la copie est manuelle.

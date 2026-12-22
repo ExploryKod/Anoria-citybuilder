@@ -49,14 +49,6 @@
     font-weight: 600;
 }
 
-.finances-hamlet-filter {
-    padding: 6px 10px;
-    border-radius: var(--border-radius-small);
-    border: 1px solid rgba(0, 0, 0, 0.2);
-    background: #fff;
-    font: inherit;
-}
-
 .finances-debt-info {
     margin: 15px 0;
     padding: 12px;

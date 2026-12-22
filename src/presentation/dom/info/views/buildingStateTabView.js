@@ -67,7 +67,7 @@ export function renderBuildingStateView(container, model) {
   const sections = [
     { id: 'etat', icon: '🧭', title: 'État', kv: model.state },
     { id: 'personnel', icon: '👷', title: 'Personnel', kv: model.staff },
-    { id: 'solidite', icon: '🧱', title: 'Solidité', solidity: model.solidity },
+    { id: 'solidite', icon: '🧱', title: model.solidity?.title, solidity: model.solidity },
     { id: 'services', icon: '🔧', title: 'Services', services: model.services },
   ].filter((section) => section.kv?.sections?.length || hasServicesToShow(section.services) || section.solidity);
   if (sections.length === 0) return;
@@ -87,12 +87,12 @@ export function renderBuildingStateView(container, model) {
 
     if (section.solidity) {
       // The bar is the building's solidity (green, then amber, then red as it wears); under it, what that means for the player.
-      const bar = shelfLifeBar(section.solidity.percent / 100, { label: 'Solidité', variant: `solidity-${section.solidity.status}` });
+      const bar = shelfLifeBar(section.solidity.percent / 100, { label: section.solidity.title, variant: `solidity-${section.solidity.status}` });
       const text = document.createElement('p');
       text.className = 'building-state-solidity__text';
       text.textContent = `${section.solidity.percent} % — ${section.solidity.text}`;
       // The "?" explains the bar for every building alike: the text is the catalog's, the figures this building's and the game's (SolidityCatalog.js).
-      heading.append(helpButton('building.solidity', {
+      heading.append(helpButton(section.solidity.helpId, {
         state: section.solidity.status,
         figures: {
           percent: section.solidity.percent / 100,

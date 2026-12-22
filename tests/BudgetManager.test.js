@@ -17,7 +17,7 @@ import {
     getOrCreateAccountingContext,
     resetAccountingContextForTests,
 } from '../src/composition/createAccountingContext.js';
-import { DEFAULT_INITIAL_FUNDS } from '../src/contexts/accounting/domain/catalogs/TreasuryCatalog.js';
+import { difficultyPresetOf } from '../src/contexts/accounting/domain/catalogs/DifficultyPresetCatalog.js';
 import { composeLegacyConfigMirror } from '../src/composition/gameConfig.js';
 import appRegistry from '../src/composition/AppRegistry.js';
 import { TimeManager } from '../src/shared/time/TimeManager.js';
@@ -36,6 +36,7 @@ function createTestDb() {
         game: 'name',
         budget: 'name',
         objectives: 'name',
+        gameSettings: 'name',
         journal: '++id, turn, date, type, amount, description',
         foodTraceability: '++id, turn, month, year, date, transactionType, fromId, fromCoords, toId, toCoords, foodType, quantity, price'
     });
@@ -56,7 +57,8 @@ describe('BudgetManager', () => {
         testDb = createTestDb();
         await testDb.open();
         await seedTestHamlet(testDb);
-        
+        await testDb.gameSettings.put({ name: 'difficulty', level: 'medium' });
+
         // Attendre que la base soit complètement prête
         await new Promise(resolve => setTimeout(resolve, 10));
         
@@ -118,17 +120,15 @@ describe('BudgetManager', () => {
             });
         });
 
-        test('crée un budget initial avec les fonds par défaut (config TreasuryCatalog)', async () => {
+        test('crée un budget initial avec la trésorerie de départ du niveau de difficulté', async () => {
             await budgetManager.initialize();
-            
+
             const budget = await budgetManager.getCurrentBudget();
-            
-            // No explicit startingFunds — falls back to the real configured
-            // default (DEFAULT_INITIAL_FUNDS / VITE_INITIAL_FUNDS), not a
-            // hardcoded literal, so this test tracks the actual config.
-            expect(budget.funds).toBe(DEFAULT_INITIAL_FUNDS);
-            expect(budget.initialFunds).toBe(DEFAULT_INITIAL_FUNDS);
-            expect(budget.income).toBe(DEFAULT_INITIAL_FUNDS);
+
+            const { startingFunds } = difficultyPresetOf('medium');
+            expect(budget.funds).toBe(startingFunds);
+            expect(budget.initialFunds).toBe(startingFunds);
+            expect(budget.income).toBe(startingFunds);
             expect(budget.turn).toBe(0);
         });
 

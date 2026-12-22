@@ -15,6 +15,7 @@ import { GetFinancialHealth } from '../contexts/accounting/application/queries/t
 import { InitializeTreasury } from '../contexts/accounting/application/commands/treasury/InitializeTreasury.js';
 import { ForceReinitializeTreasury } from '../contexts/accounting/application/commands/treasury/ForceReinitializeTreasury.js';
 import { GetCityLedgerYearComparison } from '../contexts/accounting/application/queries/city-ledger/GetCityLedgerYearComparison.js';
+import { GetBudgetPulse } from '../contexts/accounting/application/queries/treasury/GetBudgetPulse.js';
 import { GetCityStatements } from '../contexts/accounting/application/queries/city-ledger/GetCityStatements.js';
 import { GetGeneralLedger } from '../contexts/accounting/application/queries/journal/GetGeneralLedger.js';
 import { GetTradeBalance } from '../contexts/accounting/application/queries/journal/GetTradeBalance.js';
@@ -33,6 +34,8 @@ import { RecordLoanCapitalIncome } from '../contexts/accounting/application/serv
 import { RecordLoanInterestExpense } from '../contexts/accounting/application/services/RecordLoanInterestExpense.js';
 import { RecordLoanRepaymentExpense } from '../contexts/accounting/application/services/RecordLoanRepaymentExpense.js';
 import { RecordInfoLoanInstallment } from '../contexts/accounting/application/services/RecordInfoLoanInstallment.js';
+import { RecordLoanArrears } from '../contexts/accounting/application/services/RecordLoanArrears.js';
+import { LOAN_LATE_SURCHARGE_RATE } from '../contexts/accounting/domain/catalogs/LoanDurationCatalog.js';
 import { RecordCommerceImportExpense } from '../contexts/accounting/application/services/RecordCommerceImportExpense.js';
 import { listTradedGoods } from '../shared/trade-catalog/TradeCatalog.js';
 import { RecordCommerceExportIncome } from '../contexts/accounting/application/services/RecordCommerceExportIncome.js';
@@ -46,9 +49,7 @@ import { SessionJournalWriteAdapter } from '../contexts/accounting/infrastructur
 import { DexieObjectiveHistoryRepository } from '../contexts/accounting/infrastructure/dexie/DexieObjectiveHistoryRepository.js';
 import { LegacyGameTimePort } from '../contexts/accounting/infrastructure/adapters/legacy/LegacyGameTimePort.js';
 import sessionJournalStore from '../contexts/accounting/infrastructure/session/SessionJournalStore.js';
-import {
-  readInitialFundsFromImportMeta,
-} from '../contexts/accounting/domain/catalogs/TreasuryCatalog.js';
+import { readDifficultyPreset } from '../contexts/accounting/infrastructure/persistence/readDifficultyPreset.js';
 import { CollectCitizenTaxes } from '../contexts/accounting/application/services/game/CollectCitizenTaxes.js';
 import { GameTreasuryRecording } from '../contexts/accounting/application/services/game/GameTreasuryRecording.js';
 import { JOURNAL_KEPT_FULL_YEARS, ProcessTurnBudget } from '../contexts/accounting/application/services/ProcessTurnBudget.js';
@@ -206,7 +207,7 @@ export function createAccountingContext(deps = {}) {
   const sessionJournalStoreInstance =
     deps.sessionJournalStore ?? deps.journalManager ?? sessionJournalStore;
   const dexieDb = deps.db ?? sessionJournalStoreInstance.db;
-  const defaultInitialFunds = deps.defaultInitialFunds ?? readInitialFundsFromImportMeta();
+  const readStartingFunds = async () => (await readDifficultyPreset(dexieDb)).startingFunds;
   const objectiveHistoryRepository =
     deps.objectiveHistoryRepository ?? new DexieObjectiveHistoryRepository(dexieDb);
   // The customs rate is the city's (one row of the game's database); the other rates are each hamlet's (its own row).
@@ -269,6 +270,9 @@ export function createAccountingContext(deps = {}) {
   const recordInfoLoanInstallment = new RecordInfoLoanInstallment(
     recordLedgerEntryCommand
   );
+  const recordLoanArrears = new RecordLoanArrears(
+    recordLedgerEntryCommand
+  );
   const recordCommerceImportExpense = new RecordCommerceImportExpense(
     recordLedgerEntryCommand
   );
@@ -299,7 +303,7 @@ export function createAccountingContext(deps = {}) {
 
   const initializeTreasury = new InitializeTreasury(
     recordCapitalFundsIncome,
-    defaultInitialFunds,
+    readStartingFunds,
     { hasAnyEntry: async () => (await journalRepository.getJournalEntries()).length > 0 }
   );
   const getTreasurySnapshotQuery = new GetTreasurySnapshot(
@@ -318,8 +322,7 @@ export function createAccountingContext(deps = {}) {
       clear: async () => {
         await sessionJournalStoreInstance.clearAllEntries();
       },
-    },
-    defaultInitialFunds
+    }
   );
   const getFinancialHealthQuery = new GetFinancialHealth(getTreasurySnapshotQuery);
 
@@ -329,6 +332,7 @@ export function createAccountingContext(deps = {}) {
     getTreasurySnapshotQuery,
     gameTimePort
   );
+  const getBudgetPulseQuery = new GetBudgetPulse(journalRepository, getTreasurySnapshotQuery, gameTimePort, getDaysPerMonth);
   const getCityStatementsQuery = new GetCityStatements(journalRepository, getTreasurySnapshotQuery, gameTimePort);
   const getTradeBalanceQuery = new GetTradeBalance(journalRepository, gameTimePort, () => requireActiveHamletId());
   const getGeneralLedgerQuery = new GetGeneralLedger(
@@ -397,6 +401,8 @@ export function createAccountingContext(deps = {}) {
       recordLoanInterestExpense: (params) => recordLoanInterestExpense.execute(params),
       recordLoanRepaymentExpense: (params) => recordLoanRepaymentExpense.execute(params),
       recordInfoLoanInstallment: (params) => recordInfoLoanInstallment.execute(params),
+      recordLoanInterestDue: (params) => recordLoanArrears.due(params),
+      recordLoanArrearsInterest: (params) => recordLoanArrears.pay(params),
     },
   });
 
@@ -1108,6 +1114,11 @@ export function createAccountingContext(deps = {}) {
       return getFinancialHealthQuery.execute();
     },
 
+    /** The budget at a glance, over the last twelve months: see GetBudgetPulse. */
+    async getBudgetPulse() {
+      return getBudgetPulseQuery.execute();
+    },
+
     /** @param {number|null} [startingFunds] */
     async initializeTreasury(startingFunds = null) {
       return initializeTreasury.execute(startingFunds);
@@ -1345,6 +1356,16 @@ export function createAccountingContext(deps = {}) {
     /** @param {Parameters<GameTreasuryRecording['recordLoanRepayment']>} args */
     async recordLoanRepayment(...args) {
       return gameTreasuryRecording.recordLoanRepayment(...args);
+    },
+
+    /** @param {Parameters<GameTreasuryRecording['recordLoanInterestDue']>} args */
+    async recordLoanInterestDue(...args) {
+      return gameTreasuryRecording.recordLoanInterestDue(...args);
+    },
+
+    /** @param {Parameters<GameTreasuryRecording['recordLoanArrearsInterest']>} args */
+    async recordLoanArrearsInterest(...args) {
+      return gameTreasuryRecording.recordLoanArrearsInterest(...args);
     },
 
     /** @param {Parameters<GameTreasuryRecording['recordInfoLoanInstallment']>[0]} params */
@@ -1755,8 +1776,10 @@ export function createAccountingContext(deps = {}) {
       if ((loanType === 'external') !== (lenderCityId !== null)) throw new Error(`[loans] a ${loanType} loan ${loanType === 'external' ? 'must name' : 'has no'} lender city (got ${lenderCityId})`);
       const lenderSpread = lenderCityId === null ? 0 : externalLenderOf(lenderCityId).extraSpread;
       const yearlyRate = computeLoanRate({ loanType, financialHealthStatus: health.status, policyRate: rate, lenderSpread });
-      const interest = computeLoanInterestAmount({ amount, yearlyRate, durationTurns, turnsPerYear: turnsPerYear(getDaysPerMonth()) });
-      return { yearlyRate, interest, total: amount + interest };
+      const yearTurns = turnsPerYear(getDaysPerMonth());
+      const interest = computeLoanInterestAmount({ amount, yearlyRate, durationTurns, turnsPerYear: yearTurns });
+      // What the contract stamps: the year its rate is spread over and the late interest it stipulates, never re-read afterwards.
+      return { yearlyRate, interest, total: amount + interest, turnsPerYear: yearTurns, lateSurchargeRate: LOAN_LATE_SURCHARGE_RATE };
     },
 
     /**
@@ -1833,6 +1856,7 @@ export function createAccountingContext(deps = {}) {
           loans: toEuros(debt.loans),
           overdraft: toEuros(debt.overdraft),
           suppliers: toEuros(debt.suppliers),
+          unpaidInterest: toEuros(debt.unpaidInterest),
           gross: toEuros(debt.gross),
           cash: toEuros(debt.cash),
           receivables: toEuros(debt.receivables),

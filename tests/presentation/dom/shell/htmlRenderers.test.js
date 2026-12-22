@@ -17,7 +17,10 @@ describe('panels built with html``', () => {
 
   test('the loans list shows its structure, not its tags', () => {
     const loan = { id: 'loan_1', type: 'bank', amount: 500, total: 520, interest: 20, interestRate: 0.05, duration: 2, remainingTurns: 2 };
-    const container = show(renderActiveLoansHtml([loan], () => ({ payment: 260, interest: 10, principal: 250 })));
+    const container = show(renderActiveLoansHtml([loan], {
+      loanScheduleOf: () => [{ interest: 10, principal: 250, balance: 250 }, { interest: 10, principal: 250, balance: 0 }],
+      loanInstallmentOf: () => ({ arrearsInterest: 0, arrearsPrincipal: 0 }),
+    }, 1));
     expect(container.querySelectorAll('.loan-item')).toHaveLength(1);
     expect(container.querySelectorAll('.schedule-row')).toHaveLength(2);
     expect(container.textContent).not.toMatch(/[<>]|&lt;|&gt;/);

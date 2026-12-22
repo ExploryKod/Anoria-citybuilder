@@ -169,6 +169,7 @@ const ACCOUNTS = {
         if (draw.below(3) !== 0) continue;
         const amount = draw.below(400) + 1;
         await send('loan_capital', { amount, loanId: `loan-${loan}`, loan: { id: `loan-${loan}`, lenderBuildingId: pick(['bk', 'bk', null]) ?? undefined, remainingTurns: 10 } });
+        if (draw.below(2) === 0) await send('od_loan_interest_due', { amount: draw.below(20) + 1, loanId: `loan-${loan}` });
       }
       for (const kind of ['salary', 'unemployment_benefit', 'sickness_benefit', 'service_subsidy']) {
         const creditor = kind === 'service_subsidy' ? pick(['c01', 'c02', 'gone']) : pick(['h01', 'h02', 'gone']);
@@ -221,7 +222,7 @@ const ACCOUNTS = {
         ...common, findBankBuildingId: async () => bank, findCentralBankId: async () => central,
         getPolicyRateStatus: async () => ({ rate: 0.14, reserveRatio: 0.1, refinancingAvailable: true }), getCapitalStatus: async () => ({ status: 'sound' }),
       });
-      const cityLoans = deriveLoanPortfolio(newestFirst(lines)).loans.filter((loan) => loan.lenderBuildingId === demolished).map((loan) => ({ loanId: loan.id, amount: loan.amount }));
+      const cityLoans = deriveLoanPortfolio(newestFirst(lines)).loans.filter((loan) => loan.lenderBuildingId === demolished).map((loan) => ({ loanId: loan.id, amount: loan.amount, arrearsInterest: loan.arrearsInterest }));
       const liquidated = await attempted(() => new LiquidateDemolishedBuilding({
         ...common, inJournalBatch, listBuildings,
         getAccountsOf: async (id) => ACCOUNTS[id],

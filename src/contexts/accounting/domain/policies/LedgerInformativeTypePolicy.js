@@ -14,7 +14,7 @@ export const INFO_JOURNAL_TYPE_PREFIX = 'info_';
 /** Prefix for idempotence keys of pseudo-movements. */
 export const INFO_BUSINESS_KEY_PREFIX = 'info';
 
-const INFO_SOURCE_TYPES = new Set(['loan_interest', 'loan_repayment']);
+const INFO_SOURCE_TYPES = new Set(['loan_repayment']);
 
 /** @param {string} type */
 export function isInfoPseudoMovementType(type) {
@@ -59,7 +59,7 @@ export function buildInfoMovementBusinessKey(sourceType, entityId, turn) {
 
 /** Display labels keyed by info journal type. */
 export const INFO_JOURNAL_TYPE_LABELS = {
-  info_loan_interest: 'Intérêts prêt (informatif — impayé)',
+  od_loan_interest_due: 'Intérêts de prêt échus non payés (OD)',
   info_loan_repayment: 'Capital prêt (informatif — impayé)',
   // A house's rent for the month, whether or not it could pay it: the debt of a house is what is due less what it paid (see RentDebtPolicy).
   info_rent_due: 'Loyer dû (informatif)',

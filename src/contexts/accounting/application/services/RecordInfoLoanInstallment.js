@@ -3,9 +3,10 @@ import {
   formatInfoMovementDescription,
   infoJournalTypeFor,
 } from '../../domain/policies/LedgerInformativeTypePolicy.js';
+import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
 
 /**
- * Application service — unpaid loan installment (informative journal only, no treasury).
+ * Application service — the principal of a loan installment the Treasury could not pay (informative journal only: the capital is already owed on 164).
  */
 export class RecordInfoLoanInstallment {
   /**
@@ -18,93 +19,25 @@ export class RecordInfoLoanInstallment {
   /**
    * @param {object} params
    * @param {number} params.turn
-   * @param {number} [params.interestAmount]
-   * @param {number} [params.principalAmount]
+   * @param {number} params.principalAmount
    * @param {string} params.loanId
    * @param {string} [params.loanType] — `bank` | `commercial`
-   * @returns {Promise<{ recorded: boolean, skipped: boolean, linesRecorded: number, reason?: string }>}
+   * @returns {Promise<{ recorded: boolean, skipped: boolean, reason?: string }>}
    */
-  async execute({
-    turn,
-    interestAmount = 0,
-    principalAmount = 0,
-    loanId,
-    loanType = 'bank',
-  }) {
-    if (!loanId) {
-      return {
-        recorded: false,
-        skipped: true,
-        linesRecorded: 0,
-        reason: 'missing_loan_id',
-      };
-    }
+  async execute({ turn, principalAmount, loanId, loanType = 'bank' }) {
+    if (!loanId) return { recorded: false, skipped: true, reason: 'missing_loan_id' };
+    const amount = roundToCentime(principalAmount);
+    if (!(amount > 0)) return { recorded: false, skipped: true, reason: 'zero_amount' };
 
-    const roundedInterest = Math.round(interestAmount);
-    const roundedPrincipal = Math.round(principalAmount);
-
-    if (roundedInterest <= 0 && roundedPrincipal <= 0) {
-      return {
-        recorded: false,
-        skipped: true,
-        linesRecorded: 0,
-        reason: 'zero_amount',
-      };
-    }
-
-    let linesRecorded = 0;
     const typeLabel = loanType === 'commercial' ? 'commercial' : 'bank';
-
-    if (roundedInterest > 0) {
-      const sourceType = 'loan_interest';
-      const ledgerResult = await this.recordLedgerEntry.execute({
-        turn,
-        type: infoJournalTypeFor(sourceType),
-        amount: roundedInterest,
-        description: formatInfoMovementDescription(
-          sourceType,
-          `impayés, prêt ${typeLabel} (${loanId})`
-        ),
-        businessKey: buildInfoMovementBusinessKey(sourceType, loanId, turn),
-        loanId,
-      });
-
-      if (!ledgerResult.recorded) {
-        return {
-          recorded: false,
-          skipped: true,
-          linesRecorded,
-          reason: ledgerResult.reason,
-        };
-      }
-      linesRecorded++;
-    }
-
-    if (roundedPrincipal > 0) {
-      const sourceType = 'loan_repayment';
-      const ledgerResult = await this.recordLedgerEntry.execute({
-        turn,
-        type: infoJournalTypeFor(sourceType),
-        amount: roundedPrincipal,
-        description: formatInfoMovementDescription(
-          sourceType,
-          `impayé, prêt ${typeLabel} (${loanId})`
-        ),
-        businessKey: buildInfoMovementBusinessKey(sourceType, loanId, turn),
-        loanId,
-      });
-
-      if (!ledgerResult.recorded) {
-        return {
-          recorded: linesRecorded > 0,
-          skipped: linesRecorded === 0,
-          linesRecorded,
-          reason: ledgerResult.reason,
-        };
-      }
-      linesRecorded++;
-    }
-
-    return { recorded: linesRecorded > 0, skipped: false, linesRecorded };
+    const result = await this.recordLedgerEntry.execute({
+      turn,
+      type: infoJournalTypeFor('loan_repayment'),
+      amount,
+      description: formatInfoMovementDescription('loan_repayment', `impayé, prêt ${typeLabel} (${loanId})`),
+      businessKey: buildInfoMovementBusinessKey('loan_repayment', loanId, turn),
+      loanId,
+    });
+    return result.recorded ? { recorded: true, skipped: false } : { recorded: false, skipped: true, reason: result.reason };
   }
 }

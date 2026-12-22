@@ -30,7 +30,8 @@ export const KEPT_BY_PURGE_TYPES = Object.freeze(new Set([
   'loan_capital',
   'loan_repayment',
   'loan_interest',
-  'info_loan_interest',
+  'od_loan_interest_due',
+  'loan_arrears_interest_paid',
   'info_loan_repayment',
   // Deposit lines: a house's savings at a bank are read from them, pair by pair, and the à-nouveaux has no counterparty.
   ...DEPOSIT_TYPES,
