@@ -23,9 +23,9 @@ Chaque document est décrit en une ligne. Un document ajouté, renommé ou suppr
 | Question | Document |
 |---|---|
 | Comment joue-t-on ? | [Manuel du joueur](gameplay/game_vision.md) |
-| Comment lancer ou publier le serveur ? | [Le serveur](server.md#les-commandes-de-tous-les-jours) |
-| Pourquoi ce choix de sécurité ? | [Les choix et leurs raisons](server.md#les-choix-et-leurs-raisons) |
-| Que reste-t-il pour la mise en ligne ? | [Plan de mise en ligne](server.plan.md) |
+| Comment lancer ou publier le serveur ? | [Le serveur](server/server.md#les-commandes-de-tous-les-jours) |
+| Pourquoi ce choix de sécurité ? | [Les choix et leurs raisons](server/server.md#les-choix-et-leurs-raisons) |
+| Que reste-t-il pour la mise en ligne ? | [Plan de mise en ligne](plan/server.plan.md) |
 | Où est écrite telle donnée ? | [Source de vérité](plan/SOURCE_OF_TRUTH.md) |
 | Quelles règles le code doit-il respecter ? | [Règles du projet](../CLAUDE.md) |
 
@@ -144,7 +144,7 @@ L'état vient de l'en-tête du document ou de ce que décrivent les [règles du 
 | Plan | Sujet | État selon l'en-tête |
 |---|---|---|
 | [Clean Architecture](plan/plan_ca.md) | Sortir de la couche intermédiaire héritée | cap opérationnel |
-| [Câblage par cas d'usage](../plan_use_case_wiring.md) | La suite du précédent | non indiqué |
+| [Câblage par cas d'usage](architecture/plan_use_case_wiring.md) | La suite du précédent | non indiqué |
 | [Refonte de l'interface](plan/refactor_ui.md) | Noms et découpage du code d'interface | non indiqué |
 | [Terrain](plan/tarrain_plan.md) | Une seule tuile d'herbe pour commencer (en anglais) | non indiqué |
 | [Éditeur de nature](editor/nature-editor-plan.md) | Le mode éditeur | en partie en place |
@@ -156,17 +156,18 @@ L'état vient de l'en-tête du document ou de ce que décrivent les [règles du 
 
 | Document | Ce qu'on y trouve |
 |---|---|
-| [Le serveur](server.md) | [Commandes](server.md#les-commandes-de-tous-les-jours) · [modes](server.md#changer-de-mode) · [différences avec un site classique](server.md#ce-qui-change-par-rapport-à-un-site-classique) · [installation sur un VPS](server.md#installer-le-serveur-sur-un-vps) · [sécurité](server.md#la-connexion-et-sa-sécurité) · [choix](server.md#les-choix-et-leurs-raisons) |
-| [Plan de mise en ligne](server.plan.md) | Où on en est et ce qu'il reste à faire |
+| [Le serveur](server/server.md) | [Commandes](server/server.md#les-commandes-de-tous-les-jours) · [modes](server/server.md#changer-de-mode) · [différences avec un site classique](server/server.md#ce-qui-change-par-rapport-à-un-site-classique) · [installation sur un VPS](server/server.md#installer-le-serveur-sur-un-vps) · [sécurité](server/server.md#la-connexion-et-sa-sécurité) · [choix](server/server.md#les-choix-et-leurs-raisons) |
+| [Plan de mise en ligne](plan/server.plan.md) | Où on en est et ce qu'il reste à faire |
 | [Plan de déploiement du jeu](deploy.plan.md) | La première mise en ligne sur un VPS OVHcloud, écrite avant le serveur |
 | [Politique de sécurité](../SECURITY.md) | Signaler une faille (en anglais) |
+| [Dépendances](security/dependencies.md) | Failles des paquets : marche à suivre, choix et failles acceptées |
 
 ## 5. Performance
 
 | Document | Ce qu'on y trouve |
 |---|---|
-| [La simulation en Rust](perf.language.plan.md) | Le plan de la migration et ses étapes |
-| [La performance par le gameplay](perf.gameplay.plan.md) | Réduire le travail à faire |
+| [La simulation en Rust](plan/perf.language.plan.md) | Le plan de la migration et ses étapes |
+| [La performance par le gameplay](plan/perf.gameplay.plan.md) | Réduire le travail à faire |
 | [Performance du tick](plan/upgrade_perf_oct25.md) | Les mesures d'un jour de jeu |
 | [Fluidité de l'affichage](plan/performance.plan.md) | Appels de rendu et bâtiments en retard |
 | [Mise à jour incrémentale de la scène](plan/scene-update-incremental.plan.md) | Ne plus redessiner toute la ville à chaque pose |
