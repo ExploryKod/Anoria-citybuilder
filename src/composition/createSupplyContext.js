@@ -1,6 +1,8 @@
 import { DexieSupplyBuildingRepository } from '../contexts/supply/infrastructure/dexie/DexieSupplyBuildingRepository.js';
 import { GetClientPriorityBoardForBuilding } from '../contexts/supply/application/queries/GetClientPriorityBoardForBuilding.js';
 import { EmptyHubGoods } from '../contexts/supply/application/commands/surplus/EmptyHubGoods.js';
+import { GiveUpDeals } from '../contexts/supply/application/commands/surplus/GiveUpDeals.js';
+import { DescribeHubMoves } from '../contexts/supply/application/queries/DescribeHubMoves.js';
 import { MarkFailedSales } from '../contexts/supply/application/commands/surplus/MarkFailedSales.js';
 import { HubServing } from '../contexts/supply/application/services/HubServing.js';
 import { TransferHubToHub } from '../contexts/supply/application/commands/procurement/TransferHubToHub.js';
@@ -56,9 +58,9 @@ import { ListHubSupplyViews } from '../contexts/supply/application/queries/ListH
 import { ListSupplyStockSnapshots } from '../contexts/supply/application/queries/ListSupplyStockSnapshots.js';
 import { GetHubStorageInfoView } from '../contexts/supply/application/queries/GetHubStorageInfoView.js';
 import {
+  adjustHubStoragePercent,
   cycleHubStorageMode,
-  normalizeHubStorageOrders,
-  tryAdjustHubStoragePercent,
+  hubOrdersOf,
 } from '../contexts/supply/domain/policies/HubStorageOrdersPolicy.js';
 import { getCategoriesForRole } from '../contexts/supply/domain/policies/ResourceRolePolicy.js';
 import { DescribeResidentBasket } from '../contexts/supply/application/queries/DescribeResidentBasket.js';
@@ -300,7 +302,8 @@ export function createSupplyContext({
       },
     },
     new MarkFailedSales(supplyBuildingRepositoryImpl),
-    new EmptyHubGoods(supplyBuildingRepositoryImpl, hubServing)
+    new EmptyHubGoods(supplyBuildingRepositoryImpl, hubServing),
+    new GiveUpDeals(supplyBuildingRepositoryImpl, hubServing)
   );
   const traceability = new SupplyTraceability({
     supplyTraceabilityRepository: supplyTraceabilityRepositoryImpl,
@@ -373,6 +376,14 @@ export function createSupplyContext({
     supplyBuildingRepositoryImpl
   );
   const getHubStorageInfoView = new GetHubStorageInfoView();
+  const describeHubMovesQuery = new DescribeHubMoves(supplyBuildingRepositoryImpl);
+  /** The order of one line of a hub, changed by `change`. */
+  const changeHubOrder = async (buildingId, lineId, change) => {
+    const row = await supplyBuildingRepositoryImpl.findRowById(buildingId);
+    const orders = hubOrdersOf(row.type, row.hubStorageOrders);
+    if (!orders[lineId]) throw new Error(`[hub storage] "${lineId}" is no line of a ${row.type}`);
+    await supplyBuildingRepositoryImpl.updateBuildingFields(buildingId, { hubStorageOrders: { ...orders, [lineId]: change(orders[lineId]) } });
+  };
   const getClientPriorityBoardForBuildingQuery = new GetClientPriorityBoardForBuilding(supplyBuildingRepositoryImpl, {
     listExternalClients: listExternalClientsForCategory,
   });
@@ -562,7 +573,7 @@ export function createSupplyContext({
       return typeof supplyBuildingRepositoryImpl.inUnitOfWork === 'function' ? supplyBuildingRepositoryImpl.inUnitOfWork(traceabilityRun) : traceabilityRun();
     },
 
-    // The pie chart's origin breakdown ("who delivered this part of the stock") names a producer
+    // The origins of each good in the stock ("who delivered this part of the stock") names a producer
     // INSTANCE (see HubLotsPolicy.js's lot keys) that buildingName() can't read — it needs that
     // instance's catalog TYPE. This view has no repository of its own, so the one full-table read it
     // needs happens once, here, before the otherwise-pure GetHubStorageInfoView.execute() runs.
@@ -572,6 +583,7 @@ export function createSupplyContext({
       return getHubStorageInfoView.execute({
         hubKind,
         buildingRow,
+        moves: buildingRow ? await describeHubMovesQuery.execute({ hubId: instanceIdFromHouseRow(buildingRow) }) : {},
         ...options,
         resolveProducerType: (producerId) => typeById.get(producerId) ?? null,
         // A lot filed under a trade city (`city:<id>`, see RunMonthlyCityTradeCycle's imports) is told by its name.
@@ -630,45 +642,47 @@ export function createSupplyContext({
       return describeShelfLifeQuery.execute(params);
     },
 
-    async updateHubStorageOrderMode(hubKind, buildingId, productId) {
-      const row = await supplyBuildingRepositoryImpl.findRowById(buildingId);
-      const productIds = getCategoriesForRole(row?.type, 'hub');
-      const orders = normalizeHubStorageOrders(row?.hubStorageOrders, productIds);
-      orders[productId] = {
-        ...orders[productId],
-        mode: cycleHubStorageMode(orders[productId].mode),
-      };
-      await supplyBuildingRepositoryImpl.updateBuildingFields(buildingId, {
-        hubStorageOrders: orders,
-      });
-      return orders;
+    /** The next mode for a line of a hub (accept, refuse, fetch, empty). */
+    async cycleHubOrderMode(buildingId, lineId) {
+      await changeHubOrder(buildingId, lineId, (order) => ({ ...order, mode: cycleHubStorageMode(order.mode) }));
     },
 
-    async adjustHubStorageOrderShare(hubKind, buildingId, productId, delta) {
+    /** Ten points more or less on a line's ceiling. It may go under what the hub holds: the player says where he wants to go, the stock follows. */
+    async adjustHubOrderCeiling(buildingId, lineId, steps) {
+      await changeHubOrder(buildingId, lineId, (order) => adjustHubStoragePercent(order, steps));
+    },
+
+    /** The lines the player ranked in a hub, the first first: each has its place kept. */
+    async setHubStoragePriority(buildingId, lineIds) {
       const row = await supplyBuildingRepositoryImpl.findRowById(buildingId);
-      const productIds = getCategoriesForRole(row?.type, 'hub');
-      const orders = normalizeHubStorageOrders(row?.hubStorageOrders, productIds);
-      const stocks = row?.stocks ?? {};
-      const totalCapacity = getMaxStockForBuilding(row?.type);
+      const orders = hubOrdersOf(row.type, row.hubStorageOrders);
+      if (lineIds.some((id) => !orders[id]) || new Set(lineIds).size !== lineIds.length) throw new Error(`[hub storage] wrong priority for a ${row.type}: ${lineIds.join(', ')}`);
+      await supplyBuildingRepositoryImpl.updateBuildingFields(buildingId, { hubStoragePriority: [...lineIds] });
+    },
 
-      const currentAmount = Math.max(0, Math.floor(Number(stocks[productId]) || 0));
-
-      const attempt = tryAdjustHubStoragePercent({
-        order: orders[productId],
-        deltaSteps: delta,
-        currentAmount,
-        totalCapacity,
-      });
-
-      if (!attempt.ok) {
-        return attempt;
-      }
-
-      orders[productId] = attempt.order;
+    /**
+     * Sends part of a line's surplus to other hubs, a little each day (EmptyHubGoods).
+     * @param {string} buildingId
+     * @param {string} lineId
+     * @param {ReadonlyArray<{ toId: string, units: number }>} choices
+     */
+    async sendHubSurplus(buildingId, lineId, choices) {
+      const move = (await describeHubMovesQuery.execute({ hubId: buildingId }))[lineId];
+      const total = choices.reduce((sum, choice) => sum + choice.units, 0);
+      const fits = move && total > 0 && total <= move.units && choices.every(({ toId, units }) => units > 0 && units <= (move.hubs.find((hub) => hub.id === toId)?.room ?? 0));
+      // The game goes on while the player chooses: what he saw may be gone.
+      if (!fits) return { sent: false };
+      const row = await supplyBuildingRepositoryImpl.findRowById(buildingId);
       await supplyBuildingRepositoryImpl.updateBuildingFields(buildingId, {
-        hubStorageOrders: orders,
+        hubTransfers: [...(row.hubTransfers ?? []), ...choices.map(({ toId, units }) => ({ good: move.good, toId, units, state: 'moving' }))],
       });
-      return { ok: true, orders };
+      return { sent: true };
+    },
+
+    /** Stops what was on its way out of a hub, for one good. */
+    async stopHubTransfers(buildingId, good) {
+      const row = await supplyBuildingRepositoryImpl.findRowById(buildingId);
+      await supplyBuildingRepositoryImpl.updateBuildingFields(buildingId, { hubTransfers: (row.hubTransfers ?? []).filter((transfer) => transfer.good !== good) });
     },
 
     async getBuildingSupplyView(buildingId) {

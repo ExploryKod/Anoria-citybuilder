@@ -7,18 +7,13 @@ import { HEALTH_SICK_BELOW } from '../shared/population/HealthFactorCatalog.js';
 import { houseInvalidityRule } from '../shared/population/workforceQueries.js';
 import { DistributeCityWorkers } from '../contexts/employment/application/commands/DistributeCityWorkers.js';
 import { GetCityEmploymentSummary } from '../contexts/employment/application/queries/GetCityEmploymentSummary.js';
-import { DexieHamletSkillPriorityRepository } from '../contexts/employment/infrastructure/dexie/DexieHamletSkillPriorityRepository.js';
-import {
-  mergeTabPriorities,
-  resolveSkillPriorityValue,
-  swapSkillPriority,
-} from '../contexts/employment/domain/policies/SkillPriorityPolicy.js';
+import { DexieHamletStaffingRepository } from '../contexts/employment/infrastructure/dexie/DexieHamletStaffingRepository.js';
+import { PRIORITY_BOXES, staffedTypes, staffingPlanOf, staffingRuleOf, withStaffingRule } from '../contexts/employment/domain/policies/StaffingPlanPolicy.js';
 import { getEmploymentSectorName } from '../contexts/employment/domain/catalogs/EmploymentSectorCatalog.js';
 import {
   allPriorityTabs,
   allSocialGroups,
   groupsProvidingSkill,
-  skillsForTab,
   tabForSkill,
   SHARED_SKILL_TAB_ID,
 } from '../contexts/employment/domain/catalogs/HouseGroupSectorEligibilityPolicy.js';
@@ -33,13 +28,14 @@ import {
  * @param {object} [deps]
  * @param {import('../contexts/employment/application/ports/EmploymentBuildingRepository.js').EmploymentBuildingRepository} [deps.employmentBuildingRepository]
  * @param {(house: { type?: string, level?: number }, skillKey: string, requiredLevel: number) => boolean} [deps.citizenProvidesSkillAtLevel]
- * @param {{ preload: (hamletId: string) => Promise<void>, loadUserPriorities: () => Record<string, number>, saveUserPriorities: (priorities: Record<string, number>) => void }} [deps.skillPriorityRepository]
+ * @param {Pick<DexieHamletStaffingRepository, 'preload' | 'choices' | 'change' | 'save'>} [deps.staffingRepository] what the player changed in the staffing plan of each hamlet
  * @param {object} [deps.citizens] the citizens port of the worker distribution (see DistributeCityWorkers.js); the registry's by default
  */
-export function createEmploymentContext({ employmentBuildingRepository, citizenProvidesSkillAtLevel, skillPriorityRepository: injectedSkillPriorityRepository, citizens: injectedCitizens } = {}) {
+export function createEmploymentContext({ employmentBuildingRepository, citizenProvidesSkillAtLevel, staffingRepository: injectedStaffingRepository, citizens: injectedCitizens } = {}) {
   const employmentBuildingRepositoryImpl =
     employmentBuildingRepository ?? new DexieEmploymentBuildingRepository();
-  const skillPriorityRepository = injectedSkillPriorityRepository ?? new DexieHamletSkillPriorityRepository();
+  const staffing = injectedStaffingRepository ?? new DexieHamletStaffingRepository();
+  const staffingPlan = () => staffingPlanOf(staffing.choices());
   // The citizens of the hamlet, as the distribution of the workers needs them: by house, what ails each (an invalid one holds no post), and where each now works.
   const citizenRegistry = injectedCitizens ? null : getOrCreateCitizenRegistry();
   const citizens = injectedCitizens ?? {
@@ -55,83 +51,83 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
     { citizenProvidesSkillAtLevel, citizens },
   );
   const getCityEmploymentSummaryQuery = new GetCityEmploymentSummary(
-    employmentBuildingRepositoryImpl
+    employmentBuildingRepositoryImpl,
+    staffingPlan,
   );
   /** The reading of the last worker distribution, kept for the wage settlement and the wages panel (a reading, not a store: the next pass replaces it). */
   let lastLabourMarket = null;
 
   return {
     employmentBuildingRepository: employmentBuildingRepositoryImpl,
-    skillPriorityRepository,
     distributeCityWorkersCommand,
     getCityEmploymentSummaryQuery,
 
     /**
-     * Priority-tab structure: one per social group (`allSocialGroups()`,
-     * catalog-driven) plus the shared-skill tab — see
-     * HouseGroupSectorEligibilityPolicy.js. `kind` ('group' | 'shared') lets
-     * presentation branch without importing this context's domain catalog
-     * directly (it may only cross into `shared/`, not into another BC's
-     * domain layer — see sessionApi.js's own boundary note). No labels here
-     * (presentation's job — skill labels come from
-     * shared/population/skillCatalog.js, group labels from presentation's
-     * own CitizenStatusPresentation.js) and no need/have numbers (that's
-     * getCityEmploymentSummary().bySkill).
-     * @returns {Array<{ id: string, kind: 'group' | 'shared', skillIds: string[] }>}
+     * The staffing board of the active hamlet: one tab per social group whose houses staff something (two groups never compete for a worker), plus the
+     * shared one when a skill is granted by several, each with its types of workplace that stand in the hamlet: their rule, their posts, who works there.
+     * `figures` are the tab's own share of the hamlet's: its workers, its empty posts, and its people out of work (null for the shared tab: no one group's).
+     * No labels here: they are presentation's job.
+     * @returns {Promise<{ boxes: number, tabs: Array<{ id: string, shared: boolean, figures: { workers: number, vacancies: number, unemployed: { count: number, percentage: number } | null }, blocks: Array<{ type: string, priority: number, limit: number | null, buildings: number, workerNeed: number, open: number, workers: number }> }> }>}
      */
-    getPriorityTabs() {
-      return allPriorityTabs().map((tabId) => ({
-        id: tabId,
-        kind: tabId === SHARED_SKILL_TAB_ID ? 'shared' : 'group',
-        skillIds: [...skillsForTab(tabId)],
-      }));
+    async getStaffingBoard() {
+      const { byType, byGroup } = await getCityEmploymentSummaryQuery.execute();
+      const plan = staffingPlan();
+      const tabs = allPriorityTabs()
+        .filter((tabId) => plan.some((rule) => tabForSkill(getRequiredSkillForBuilding(rule.type)) === tabId))
+        .map((tabId) => {
+          const shared = tabId === SHARED_SKILL_TAB_ID;
+          const blocks = plan
+            .filter((rule) => byType[rule.type] && tabForSkill(getRequiredSkillForBuilding(rule.type)) === tabId)
+            .map((rule) => ({ ...rule, ...byType[rule.type] }));
+          const { unemployed, seeking } = shared ? {} : byGroup[tabId];
+          return {
+            id: tabId,
+            shared,
+            blocks,
+            figures: {
+              workers: blocks.reduce((sum, block) => sum + block.workers, 0),
+              // A post just closed may still have its worker until the plan is applied.
+              vacancies: blocks.reduce((sum, block) => sum + Math.max(0, block.open - block.workers), 0),
+              unemployed: shared ? null : { count: unemployed, percentage: seeking > 0 ? Math.round((unemployed / seeking) * 100) : 0 },
+            },
+          };
+        });
+      return { boxes: PRIORITY_BOXES, tabs };
     },
 
     /**
-     * The skill priorities of a hamlet, read into memory: the player sets them hamlet by hamlet, so this runs when a hamlet becomes the active one
-     * (boot, travel) before anything asks for them.
+     * The staffing plan of a hamlet, read into memory: the player sets it hamlet by hamlet, so this runs when a hamlet becomes the active one
+     * (boot, travel) before anything asks for it.
      * @param {string} hamletId
      */
-    async loadSkillPriorities(hamletId) {
-      await skillPriorityRepository.preload(hamletId);
+    async loadStaffingPlan(hamletId) {
+      await staffing.preload(hamletId);
     },
 
-    /** @param {string} skillId */
-    getSkillPriority(skillId) {
-      const tabSkillIds = skillsForTab(tabForSkill(skillId));
-      const userPriorities = skillPriorityRepository.loadUserPriorities();
-      return resolveSkillPriorityValue(skillId, userPriorities, tabSkillIds);
-    },
+    /** The active hamlet's plan: one rule per type of workplace the market staffs (what the distribution, and the Rust server, hire by). */
+    getStaffingPlan: staffingPlan,
 
-    /** @param {string} tabId */
-    getMergedTabPriorities(tabId) {
-      const userPriorities = skillPriorityRepository.loadUserPriorities();
-      return mergeTabPriorities(userPriorities, skillsForTab(tabId));
+    /**
+     * The rule a type of workplace is staffed under; null for one the market does not staff (the central bank's posts are named).
+     * @param {string} buildingType
+     */
+    getStaffingRule(buildingType) {
+      return staffedTypes().includes(buildingType) ? staffingRuleOf(staffingPlan(), buildingType) : null;
     },
 
     /**
-     * @param {string} skillId
-     * @param {number} newPriority
+     * Changes the box or the open posts of a type, in memory: `applyStaffingPlan` keeps it and hires by it. Several quick changes are applied once.
+     * @param {string} buildingType
+     * @param {{ priority?: number, limit?: number | null }} change
      */
-    updateSkillPrioritySync(skillId, newPriority) {
-      const tabSkillIds = skillsForTab(tabForSkill(skillId));
-      const userPriorities = skillPriorityRepository.loadUserPriorities();
-      const updated = swapSkillPriority(skillId, newPriority, userPriorities, tabSkillIds);
-      skillPriorityRepository.saveUserPriorities(updated);
+    changeStaffingRule(buildingType, change) {
+      staffing.change(withStaffingRule(staffing.choices(), buildingType, change));
     },
 
-    /**
-     * Flat merged map across every tab (skill ids are globally unique, no
-     * collision) — what the monthly redistribution actually reads.
-     * @returns {Record<string, number>}
-     */
-    getAllSkillPriorities() {
-      const userPriorities = skillPriorityRepository.loadUserPriorities();
-      const merged = {};
-      for (const tabId of allPriorityTabs()) {
-        Object.assign(merged, mergeTabPriorities(userPriorities, skillsForTab(tabId)));
-      }
-      return merged;
+    /** Keeps the plan on the hamlet's row and shares the workers out again under it. */
+    async applyStaffingPlan() {
+      await staffing.save();
+      await this.distributeCityWorkers();
     },
 
     getSectorName(sector) {
@@ -151,11 +147,9 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
       return { groups, openToAll: groups.length > 0 && groups.length === allSocialGroups().length };
     },
 
-    /**
-     * @param {{ skillPriorities?: Record<string, number> }} [params]
-     */
-    async distributeCityWorkers(params = {}) {
-      const result = await distributeCityWorkersCommand.execute(params);
+    /** Shares the workers of the active hamlet out over its workplaces, under its staffing plan. */
+    async distributeCityWorkers() {
+      const result = await distributeCityWorkersCommand.execute({ plan: staffingPlan() });
       lastLabourMarket = { rows: result.labourMarket };
       if (tickPerfEnabled()) {
         const { readMs, computeMs, writeMs, laborSources, workplaces, savedWorkplaces } = result.timings;

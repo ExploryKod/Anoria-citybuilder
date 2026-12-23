@@ -50,7 +50,7 @@ export async function startPrefabBench(prefabId, { replay = null, disasters = fa
   await initGameCalendar();
   await ensureHamletCatalog({ requestedId: prefab.hamletId });
   const { runtime, accounting, employment, housing } = bootGameContexts();
-  await employment.loadSkillPriorities(prefab.hamletId);
+  await employment.loadStaffingPlan(prefab.hamletId);
   // The starter city is a guided game, as at boot.
   await writeGameDifficulty(GUIDED_DIFFICULTY);
   await accounting.ensureCustomsDuties();

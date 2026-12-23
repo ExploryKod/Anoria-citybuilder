@@ -9,7 +9,8 @@ import {
   citizenPopFromHouse,
   maxTotalPopForHouse,
 } from '../../../src/contexts/employment/domain/policies/LaborPoolPolicy.js';
-import { computeCityEmploymentSummary } from '../../../src/contexts/employment/domain/computeCityEmploymentSummary.js';
+import { computeCityEmploymentSummary, openPostsInHamlet } from '../../../src/contexts/employment/domain/computeCityEmploymentSummary.js';
+import { staffingPlanOf } from '../../../src/contexts/employment/domain/policies/StaffingPlanPolicy.js';
 import { GetCityEmploymentSummary } from '../../../src/contexts/employment/application/queries/GetCityEmploymentSummary.js';
 import {
   allSocialGroups,
@@ -46,6 +47,11 @@ function workplace(id, { workerNeed, sector, roadCount = 1, worker = 0, type = '
     roadCount,
     workerSources,
   });
+}
+
+/** The summary of a hamlet under its staffing plan. */
+function summaryOf(buildings, choices = {}) {
+  return computeCityEmploymentSummary(buildings, openPostsInHamlet(buildings, staffingPlanOf(choices)));
 }
 
 describe('Employment — GetCityEmploymentSummary', () => {
@@ -90,7 +96,7 @@ describe('Employment — GetCityEmploymentSummary', () => {
 
   describe('computeCityEmploymentSummary', () => {
     test('worker pool excludes a house without a road, but the house still counts as population and unemployed', () => {
-      const summary = computeCityEmploymentSummary([
+      const summary = summaryOf([
         house('h1', 5, 1),
         house('h2', 7, 1, 'House-Red'),
         house('h3', 4, 0), // no road: absent from workerPool (job-matching), present in totalPopulation/unemployed
@@ -104,7 +110,7 @@ describe('Employment — GetCityEmploymentSummary', () => {
     });
 
     test('lack and understaffed: farms without road count; other workplaces need road', () => {
-      const summary = computeCityEmploymentSummary([
+      const summary = summaryOf([
         house('h1', 2, 1),
         workplace('farm-no-road', {
           workerNeed: 3,
@@ -126,15 +132,22 @@ describe('Employment — GetCityEmploymentSummary', () => {
       expect(summary.unemployed).toBe(2);
     });
 
+    test('a post the player closed is no vacancy: it is told apart, by building', () => {
+      const summary = summaryOf([workplace('farm', { workerNeed: 3, sector: 1, worker: 1 })], { 'Farm-Wheat': { priority: 3, limit: 2 } });
+      expect(summary.lack).toBe(1);
+      expect(summary.closedPostsById).toEqual({ farm: 1 });
+      expect(summary.byType['Farm-Wheat']).toEqual({ buildings: 1, workerNeed: 3, open: 2, workers: 1 });
+    });
+
     test('new farm without road absorbs unemployed workers', () => {
-      const summary = computeCityEmploymentSummary([
+      const summary = summaryOf([
         house('h1', 4, 1),
         workplace('farm-a', { workerNeed: 3, sector: 1, worker: 3, roadCount: 0, workerSources: { h1: 3 } }),
       ]);
       expect(summary.unemployed).toBe(1);
       expect(summary.lack).toBe(0);
 
-      const afterFarm = computeCityEmploymentSummary([
+      const afterFarm = summaryOf([
         house('h1', 4, 1),
         workplace('farm-a', { workerNeed: 3, sector: 1, worker: 3, roadCount: 0, workerSources: { h1: 3 } }),
         workplace('farm-b', { workerNeed: 3, sector: 1, worker: 1, roadCount: 0, workerSources: { h1: 1 } }),
@@ -144,7 +157,7 @@ describe('Employment — GetCityEmploymentSummary', () => {
     });
 
     test('unemployed = pool minus assigned on eligible workplaces', () => {
-      const summary = computeCityEmploymentSummary([
+      const summary = summaryOf([
         house('h1', 10, 1),
         workplace('farm', { workerNeed: 3, sector: 1, worker: 2, workerSources: { h1: 2 } }),
         workplace('market', { workerNeed: 2, sector: 2, worker: 2, type: 'Market-Stall-Red', workerSources: { h1: 2 } }),
@@ -156,7 +169,7 @@ describe('Employment — GetCityEmploymentSummary', () => {
     });
 
     test('bySector aggregates eligible workplaces (farms without road included)', () => {
-      const summary = computeCityEmploymentSummary([
+      const summary = summaryOf([
         workplace('farm', { workerNeed: 3, sector: 1, worker: 1 }),
         workplace('market-no-road', {
           workerNeed: 5,
@@ -172,7 +185,7 @@ describe('Employment — GetCityEmploymentSummary', () => {
     });
 
     test('bySkill aggregates by the workplace\'s required skill (the work panel\'s per-tab rows)', () => {
-      const summary = computeCityEmploymentSummary([
+      const summary = summaryOf([
         workplace('farm-a', { workerNeed: 3, sector: 1, worker: 1, type: 'Farm-Wheat' }),
         workplace('farm-b', { workerNeed: 3, sector: 1, worker: 2, type: 'Farm-Carrot' }),
         workplace('market-a', { workerNeed: 2, sector: 2, worker: 0, type: 'Market-Stall-Red' }),
@@ -185,7 +198,7 @@ describe('Employment — GetCityEmploymentSummary', () => {
     });
 
     test('byGroup breaks the pool/assignment down per social group (global aggregate unchanged)', () => {
-      const summary = computeCityEmploymentSummary([
+      const summary = summaryOf([
         house('red-house', 5, 1, 'House-Red'), // artisans
         house('blue-house', 3, 1, 'House-Blue'), // commerçants
         workplace('farm', { workerNeed: 3, sector: 1, worker: 3, workerSources: { 'red-house': 3 } }), // artisans sector
@@ -228,7 +241,7 @@ describe('Employment — GetCityEmploymentSummary', () => {
       // level-1 house can only actually staff the water tank (sector 6), not this
       // farm (sector 1); DistributeCityWorkers is what enforces that via
       // skill matching, and is covered separately.
-      const summary = computeCityEmploymentSummary([
+      const summary = summaryOf([
         createEmploymentBuildingSnapshot({
           id: 'red-house',
           type: 'House-Red',
@@ -252,7 +265,7 @@ describe('Employment — GetCityEmploymentSummary', () => {
 
     // Regression: a class's rate used to leave out the houses no road reaches while the city's own counted them, so the figures did not agree.
     test('a class counts the residents of its houses no road reaches as out of work, like the city does, and says why', () => {
-      const summary = computeCityEmploymentSummary([
+      const summary = summaryOf([
         house('red-connected', 4, 1, 'House-Red'),
         house('red-cut-off', 3, 0, 'House-Red'),
         house('blue-connected', 2, 1, 'House-Blue'),
@@ -277,7 +290,7 @@ describe('Employment — GetCityEmploymentSummary', () => {
         house('House-Blue-1-1', 8, 1),
         workplace('Farm-Wheat-2-2', { workerNeed: 3, sector: 1, worker: 1, workerSources: { 'House-Blue-1-1': 1 } }),
       ]);
-      query = new GetCityEmploymentSummary(repo);
+      query = new GetCityEmploymentSummary(repo, () => staffingPlanOf({}));
     });
 
     test('delegates to repository single read', async () => {

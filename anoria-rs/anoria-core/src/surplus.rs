@@ -5,15 +5,16 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
-use crate::collect::{Collection, Transfer, collect, collects_now, room_for};
+use crate::collect::{Collection, Transfer, collect, collects_now};
 use crate::harvest::is_operational;
 use crate::links::{all_goods, entries, goods, hub_goods, range_of, rebalance, with_role};
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving;
+use crate::storage::{give_up_deals, mode_of, plan, room_for};
 use crate::transfer::move_ages;
 use crate::turn::Economy;
 use crate::world::{
-    Building, Calendar, CarryOver, CollectionRefusals, FailedSale, SaleToHub, Stock, World, add, amount_of, distance, matches, take,
+    Building, Calendar, CarryOver, CollectionRefusals, FailedSale, HubTransfer, SaleToHub, Stock, World, add, amount_of, distance, matches, take,
 };
 
 fn error(message: String) -> PriceError {
@@ -68,12 +69,11 @@ fn destinations(
         if !stored.contains(&category) || !is_operational(catalog, hub)? {
             continue;
         }
-        let max_stock = hub.max_stock.ok_or_else(|| error(format!("{id} declares no maxStock")))?;
-        let room = room_for(category, &stored, &hub.storage_orders, &hub.stocks, max_stock);
+        let room = room_for(catalog, hub, category, &hub.stocks)?;
         if room <= 0 {
             continue;
         }
-        let fetch = hub.storage_orders.get(category).is_some_and(|order| order.mode == "fetch");
+        let fetch = mode_of(catalog, hub, category)? == "fetch";
         found.push((!fetch, distance(from, hub), -room, id.clone()));
     }
     found.sort();
@@ -85,18 +85,19 @@ pub fn empty_goods(catalog: &PriceCatalog, world: &mut World, turn: i64) -> Resu
     let hubs = with_role(catalog, world, "hub", None)?;
     let before: Vec<Building> = hubs.iter().map(|id| world.buildings[id].clone()).collect();
     for (id, hub) in hubs.iter().zip(&before) {
+        let rate = catalog.role_entry(&hub.kind, "hub", None, None)?.and_then(|role| role["emptyRate"].as_i64());
+        let rate = rate.filter(|rate| *rate > 0).ok_or_else(|| error(format!("\"{}\" declares no emptyRate", hub.kind)))?;
+        let sent = run_transfers(catalog, world, id, hub, rate, turn)?;
+
         let mut emptying = BTreeMap::new();
-        for good in hub_goods(catalog, &hub.kind)? {
-            if hub.storage_orders.get(good).is_none_or(|order| order.mode != "empty") {
-                continue;
-            }
-            let stock = amount_of(&hub.stocks, good);
+        let (lines, _) = plan(catalog, hub, &hub.stocks)?;
+        for good in lines.iter().filter(|line| line.mode == "empty").flat_map(|line| line.goods.iter().copied()) {
+            let gone = amount_of(&sent, good);
+            let stock = amount_of(&hub.stocks, good) - gone;
             if stock <= 0 {
                 continue;
             }
-            let rate = catalog.role_entry(&hub.kind, "hub", None, None)?.and_then(|role| role["emptyRate"].as_i64());
-            let rate = rate.filter(|rate| *rate > 0).ok_or_else(|| error(format!("\"{}\" declares no emptyRate", hub.kind)))?;
-            let mut left = stock.min(rate);
+            let mut left = stock.min(rate - gone);
             let mut moved = 0;
             let others: Vec<String> = hubs.iter().filter(|other| *other != id).cloned().collect();
             for (destination, room) in destinations(catalog, world, &others, good, hub, |_| Ok(true))? {
@@ -111,11 +112,42 @@ pub fn empty_goods(catalog: &PriceCatalog, world: &mut World, turn: i64) -> Resu
                     break;
                 }
             }
-            emptying.insert(good.to_owned(), if moved > 0 { "moving" } else { "blocked" }.to_owned());
+            emptying.insert(good.to_owned(), if moved > 0 || gone > 0 { "moving" } else { "blocked" }.to_owned());
         }
         world.buildings.get_mut(id).expect("a hub").marks.hub_emptying = emptying;
     }
     Ok(())
+}
+
+/// The day's part of what the player sent to other hubs; the units that left, by good.
+fn run_transfers(catalog: &PriceCatalog, world: &mut World, id: &str, hub: &Building, rate: i64, turn: i64) -> Result<Stock, PriceError> {
+    let mut sent = Stock::new();
+    let mut left = Vec::new();
+    for transfer in &hub.hub_transfers {
+        let gone = amount_of(&sent, &transfer.good);
+        let stock = amount_of(&hub.stocks, &transfer.good) - gone;
+        let Some(destination) = world.buildings.get(&transfer.to_id) else { continue };
+        if stock <= 0 {
+            continue;
+        }
+        let today = transfer.units.min(stock).min(rate - gone);
+        if today <= 0 {
+            left.push(HubTransfer { state: "moving".to_owned(), ..transfer.clone() });
+            continue;
+        }
+        let works = is_operational(catalog, destination)?;
+        let amount = if works { today.min(room_for(catalog, destination, &transfer.good, &destination.stocks)?) } else { 0 };
+        if amount > 0 {
+            move_goods(catalog, world, id, &transfer.to_id, &transfer.good, amount, turn)?;
+            sent.insert(transfer.good.clone(), gone + amount);
+        }
+        if transfer.units > amount {
+            let state = if amount > 0 { "moving" } else { "blocked" };
+            left.push(HubTransfer { units: transfer.units - amount, state: state.to_owned(), ..transfer.clone() });
+        }
+    }
+    world.buildings.get_mut(id).expect("a hub").hub_transfers = left;
+    Ok(sent)
 }
 
 fn move_goods(
@@ -217,8 +249,7 @@ fn cause(catalog: &PriceCatalog, world: &World, producer: &Building, category: &
     }
     let mut good_has_room = false;
     for hub in with_room {
-        let stored = hub_goods(catalog, &hub.kind)?;
-        good_has_room |= room_for(category, &stored, &hub.storage_orders, &hub.stocks, hub.max_stock.unwrap_or(0)) > 0;
+        good_has_room |= room_for(catalog, hub, category, &hub.stocks)? > 0;
     }
     Ok(if !good_has_room {
         "good_ceiling"
@@ -405,6 +436,8 @@ pub fn run_surplus(
     day_in_month: i64,
 ) -> Result<Vec<(String, Vec<Transfer>)>, PriceError> {
     mark_failed_sales(catalog, world, calendar)?;
+    let hubs = with_role(catalog, world, "hub", None)?;
+    give_up_deals(catalog, world, &hubs)?;
     empty_goods(catalog, world, calendar.turn)?;
     let mut collecting = Vec::new();
     for id in with_role(catalog, world, "hub", None)? {

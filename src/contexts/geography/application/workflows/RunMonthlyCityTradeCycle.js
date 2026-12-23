@@ -481,9 +481,13 @@ export class RunMonthlyCityTradeCycle {
   async #deliver({ relation, offer, hubs, quantity, turn, monthIndex, year }) {
     const cityId = relation.cityId;
     const good = offer.good;
-    const { taken, lots } = await this.#takeFromHubsForClient(hubs, offer.merchantGood, `city:${cityId}`, quantity, turn);
+    // A deal that becomes its good keeps its place: each hub takes in what it had room for before the deals left, and as many as left it.
+    const roomIn = new Map();
+    for (const hub of hubs.filter((one) => this.hubHolds(one, good))) roomIn.set(hub.id, await this.hubRoom(hub, good));
+    const { taken, byHub, lots } = await this.#takeFromHubsForClient(hubs, offer.merchantGood, `city:${cityId}`, quantity, turn);
     if (taken <= 0) return 0;
-    // The hubs just lost their deals: the room and the stocks to file the goods on are the ones they hold now.
+    for (const { hub, amount } of byHub) if (roomIn.has(hub.id)) roomIn.set(hub.id, roomIn.get(hub.id) + amount);
+    // The hubs just lost their deals: the stocks to file the goods on are the ones they hold now.
     const receiving = hubs.filter((hub) => this.hubHolds(hub, good));
 
     const delivery = priceImportDelivery({ cityId, offer, quantity: taken, dutyRate: await this.getCustomsDuty('anoria', 'import', good, turn), worldIndex: await this.worldIndexOf(good, { year, monthIndex }), referencePrice: this.referencePriceOf(good) });
@@ -536,7 +540,7 @@ export class RunMonthlyCityTradeCycle {
     let remaining = taken;
     for (const hub of receiving) {
       if (remaining <= 0) break;
-      const amount = Math.min(remaining, await this.hubRoom(hub, good));
+      const amount = Math.min(remaining, roomIn.get(hub.id));
       if (amount <= 0) continue;
       const nextStock = this.addHubStock(hub, good, amount);
       await this.supplyRepo.saveStocks(hub.id, nextStock);

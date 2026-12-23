@@ -878,11 +878,11 @@ export const BUILDING_ECONOMY = {
       {
         role: 'hub',
         categories: [...MERCHANT_ACTIVITY_GOODS, ...MERCHANT_IMPORT_DEAL_GOODS, ...IMPORTED_GOODS],
-        // Three things in one stock, read apart (one chart each): the deals to sell abroad, the deals to buy from abroad
+        // Three things in one stock, told apart on the one plan of the hub: the goods bought to be sold abroad, the deals to buy from abroad
         // (agreements, not goods yet), and the goods that really arrived.
         storageViews: [
           { id: 'export', label: "Accords d'export", categories: [...MERCHANT_ACTIVITY_GOODS] },
-          { id: 'importDeals', label: "Accords d'import", note: 'Places réservées par des accords : biens physiques à venir', categories: [...MERCHANT_IMPORT_DEAL_GOODS] },
+          { id: 'importDeals', label: "Accords d'import", note: 'Biens en devenir : l’accord est conclu, ils prendront ces places en arrivant d’une autre ville.', categories: [...MERCHANT_IMPORT_DEAL_GOODS] },
           { id: 'import', label: 'Biens importés', categories: [...IMPORTED_GOODS] },
         ],
         totalKey: GOODS_TOTAL_KEY,

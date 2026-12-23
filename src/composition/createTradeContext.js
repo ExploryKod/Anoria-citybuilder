@@ -15,6 +15,7 @@ import { isClimateCrop } from '../shared/climate/ClimatePolicy.js';
 import { TRADE_CATALOG, DIPLOMATIC_GESTURES, characterWordsOf, developmentOf, getTradeCatalogEntry, listTradedGoodIds } from '../shared/trade-catalog/TradeCatalog.js';
 import { canOpenRelation } from '../contexts/geography/application/canOpenRelation.js';
 import { getCategoriesForRole, getTotalKeyForRole } from '../contexts/supply/domain/policies/ResourceRolePolicy.js';
+import { hubRoomFor } from '../contexts/supply/domain/policies/HubStorageOrdersPolicy.js';
 import { harvestReservePerHub, harvestToCome } from '../contexts/supply/domain/policies/HarvestReservePolicy.js';
 import { worldUnitPrice } from '../contexts/geography/domain/policies/WorldPricePolicy.js';
 import { createWorldReferencePrices } from './createWorldReferencePrices.js';
@@ -112,8 +113,12 @@ export function createTradeContext({ supply, accounting }) {
     hubSellingPrice: (hub, good, period) => supply.sellingPriceOf(hub, good, period),
     producerOfLot: (lotKey) => supply.producerOfLot(lotKey),
     hubHolds: (hub, category) => getCategoriesForRole(hub.type, 'hub').includes(category),
-    // The room an import may take in a hub: what is free, less what the coming harvest of the fields will need (an import never keeps the harvest out).
-    hubRoom: async (hub, good) => Math.max(0, hub.maxStock - (hub.stocks[getTotalKeyForRole(hub.type, 'hub')] ?? 0) - (await harvestReserveOf(hub, good))),
+    // The room an import may take in a hub: what the player's storage orders leave the good, and what is free less what the coming harvest of the fields will need
+    // (an import never keeps the harvest out).
+    hubRoom: async (hub, good) => {
+      const free = hub.maxStock - (hub.stocks[getTotalKeyForRole(hub.type, 'hub')] ?? 0) - (await harvestReserveOf(hub, good));
+      return Math.max(0, Math.min(free, hubRoomFor(hub, good, hub.stocks)));
+    },
     // Same shape as takeHubStock: the category and the hub's shared total move together (ResourceStock.js).
     addHubStock: (hub, category, amount) =>
       addCategoryAmount(hub.stocks, category, amount, getCategoriesForRole(hub.type, 'hub'), getTotalKeyForRole(hub.type, 'hub')),

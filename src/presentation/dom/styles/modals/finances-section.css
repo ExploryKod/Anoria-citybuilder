@@ -321,17 +321,14 @@
 
 .finances-message-area.warning {
     background: rgba(255, 193, 7, 0.1);
-    border-left-color: var(--warning);
 }
 
 .finances-message-area.danger {
     background: rgba(156, 41, 57, 0.1);
-    border-left-color: var(--danger);
 }
 
 .finances-message-area.success {
     background: rgba(40, 167, 69, 0.1);
-    border-left-color: var(--success);
 }
 
 .finances-message-text {

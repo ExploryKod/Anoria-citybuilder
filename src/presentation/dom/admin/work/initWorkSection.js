@@ -1,3 +1,5 @@
+import { getGame } from '../../../../composition/sessionShell.js';
+import { getSharedEventBus } from '../../../../composition/sharedEventBus.js';
 import { WorkSectionPresenter } from './WorkSectionPresenter.js';
 
 /**
@@ -12,18 +14,14 @@ export function initWorkSection(deps) {
   const workSection = document.getElementById('admin-section-work');
   if (!workSection) return;
 
-  const presenter = new WorkSectionPresenter(deps);
+  const presenter = new WorkSectionPresenter({ employment: deps.employment, refreshStatus: () => getGame().refreshEmployment() });
   deps.registerAppService?.('workSectionPresenter', presenter);
 
-  const observer = new MutationObserver(() => {
-    if (workSection.classList.contains('active')) {
-      presenter.loadWorkData();
-    }
-  });
-
-  observer.observe(workSection, { attributes: true, attributeFilter: ['class'] });
-
-  if (workSection.classList.contains('active')) {
-    presenter.init();
-  }
+  // Read when it is shown, and again each day while it stays open: the workers are shared out every day.
+  const loadIfShown = () => {
+    if (workSection.classList.contains('active')) void presenter.load();
+  };
+  new MutationObserver(loadIfShown).observe(workSection, { attributes: true, attributeFilter: ['class'] });
+  getSharedEventBus().subscribe('game.turnAdvanced', loadIfShown);
+  loadIfShown();
 }

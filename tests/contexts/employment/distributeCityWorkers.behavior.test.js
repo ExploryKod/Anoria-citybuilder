@@ -20,13 +20,11 @@ import {
   isRoadType,
   isWorkplace,
 } from '../../../src/contexts/employment/domain/policies/BuildingRolePolicy.js';
-import {
-  allocateWorkers,
-  orderSkillsByPriority,
-  orderWorkplacesByPriority,
-  resolveSkillPriority,
-} from '../../../src/contexts/employment/domain/policies/WorkerAllocationPolicy.js';
+import { staffingPlanOf } from '../../../src/contexts/employment/domain/policies/StaffingPlanPolicy.js';
 import { DistributeCityWorkers } from '../../../src/contexts/employment/application/commands/DistributeCityWorkers.js';
+
+/** The plan of a hamlet whose player changed nothing. */
+const plan = staffingPlanOf({});
 
 class InMemoryEmploymentBuildingRepository {
   constructor(buildings = []) {
@@ -150,33 +148,6 @@ describe('Employment — DistributeCityWorkers', () => {
       expect(hasRoadAccess({ roadCount: 1 })).toBe(true);
       expect(hasRoadAccess({ roadCount: 0 })).toBe(false);
     });
-
-    test('skill priority 1 is highest; missing skill is lowest', () => {
-      expect(resolveSkillPriority('fermier', { fermier: 1, 'vente-alimentaire': 6 })).toBe(1);
-      expect(resolveSkillPriority('vente-alimentaire', { fermier: 1, 'vente-alimentaire': 6 })).toBe(6);
-      expect(resolveSkillPriority('unranked', { fermier: 1 })).toBe(99);
-    });
-
-    test('orderSkillsByPriority sorts ascending — this decides which skill DistributeCityWorkers visits first', () => {
-      expect(
-        orderSkillsByPriority(['vente-alimentaire', 'fermier'], { fermier: 1, 'vente-alimentaire': 6 }),
-      ).toEqual(['fermier', 'vente-alimentaire']);
-    });
-
-    test('orderWorkplacesByPriority only computes deficits now (priority moved one level up, to the skill)', () => {
-      const rows = orderWorkplacesByPriority([
-        workplace('low', { workerNeed: 5, sector: 2 }),
-        workplace('high', { workerNeed: 3, sector: 1 }),
-      ]);
-      // No sort — every workplace here already shares one (skill, level)
-      // bucket by construction in DistributeCityWorkers, so input order
-      // (not a sector lookup) is all that's left to preserve.
-      expect(rows.map((r) => r.workplace.id)).toEqual(['low', 'high']);
-
-      const { assignments, remaining } = allocateWorkers(4, rows);
-      expect(assignments).toEqual([{ buildingId: 'low', workers: 4 }]);
-      expect(remaining).toBe(0);
-    });
   });
 
   describe('DistributeCityWorkers — fermier skill (artisans)', () => {
@@ -199,12 +170,12 @@ describe('Employment — DistributeCityWorkers', () => {
     });
 
     test('houses with roads contribute pop; without roads do not', async () => {
-      const result = await useCase.execute({});
+      const result = await useCase.execute({ plan });
       expect(result.availableWorkers).toBe(5);
     });
 
     test('artisans only staff farms, not windmills', async () => {
-      const result = await useCase.execute({});
+      const result = await useCase.execute({ plan });
       expect(result.assignments.find((a) => a.buildingId === 'Windmill-001-5-5')).toBeUndefined();
       expect(repo.get('Windmill-001-5-5').worker).toBe(0);
       expect(repo.get('Farm-Wheat-3-3').worker).toBe(3);
@@ -217,7 +188,7 @@ describe('Employment — DistributeCityWorkers', () => {
       ]);
       useCase = new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens });
 
-      const result = await useCase.execute({});
+      const result = await useCase.execute({ plan });
       expect(result.assignments).toEqual([{ buildingId: 'Farm-Wheat-0-0', workers: 3 }]);
     });
 
@@ -228,7 +199,7 @@ describe('Employment — DistributeCityWorkers', () => {
       ]);
       useCase = new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens });
 
-      const result = await useCase.execute({});
+      const result = await useCase.execute({ plan });
       // Tier 1 grants 'fermier': the farm is staffed from the first level.
       expect(result.availableWorkers).toBe(5);
       expect(result.assignments).toEqual([{ buildingId: 'Farm-Wheat-a', workers: 3 }]);
@@ -242,7 +213,7 @@ describe('Employment — DistributeCityWorkers', () => {
       ]);
       useCase = new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens });
 
-      const { labourMarket } = await useCase.execute({});
+      const { labourMarket } = await useCase.execute({ plan });
 
       // 3 farm jobs, 2 qualified citizens: both work, one job stays vacant, nobody is idle.
       expect(labourMarket).toEqual([{ skill: 'fermier', level: 1, jobs: 3, filled: 2, vacancies: 1, idle: 0 }]);
@@ -262,7 +233,7 @@ describe('Employment — DistributeCityWorkers', () => {
       ]);
       const useCase = new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens });
 
-      const result = await useCase.execute({});
+      const result = await useCase.execute({ plan });
 
       expect(result.availableWorkers).toBe(15);
       expect(repo.get('Farm-Wheat-a').worker).toBe(3);
@@ -281,7 +252,7 @@ describe('Employment — DistributeCityWorkers', () => {
       ]);
       const useCase = new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens });
 
-      await useCase.execute({});
+      await useCase.execute({ plan });
 
       expect(repo.get('Farm-Wheat-a').worker).toBe(3);
       expect(repo.get('Market-Stall-b').worker).toBe(1);
@@ -303,7 +274,7 @@ describe('Employment — DistributeCityWorkers', () => {
       ]);
       const useCase = new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel: sharedSkill, citizens: noCitizens });
 
-      const result = await useCase.execute({});
+      const result = await useCase.execute({ plan });
 
       expect(result.availableWorkers).toBe(4);
       expect(repo.get('Farm-Wheat-a').worker).toBe(4);
@@ -321,7 +292,7 @@ describe('Employment — DistributeCityWorkers', () => {
       ]);
       const useCase = new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens });
 
-      const result = await useCase.execute({});
+      const result = await useCase.execute({ plan });
 
       expect(result.availableWorkers).toBe(12);
       expect(repo.get('Farm-Wheat-a').worker).toBe(12);
@@ -336,7 +307,7 @@ describe('Employment — DistributeCityWorkers', () => {
       ]);
       const useCase = new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens });
 
-      const result = await useCase.execute({});
+      const result = await useCase.execute({ plan });
 
       expect(result.availableWorkers).toBe(5);
       expect(result.assignments).toEqual([{ buildingId: 'WaterTank-x', workers: 2 }]);
@@ -353,7 +324,7 @@ describe('Employment — DistributeCityWorkers', () => {
       ]);
       const useCase = new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens });
 
-      await useCase.execute({});
+      await useCase.execute({ plan });
 
       // 6 citizens total: Hospital (level 2, processed first) takes its
       // full deficit of 4, leaving exactly 2 for Doctor (level 1).
@@ -370,7 +341,7 @@ describe('Employment — DistributeCityWorkers', () => {
       ]);
       const useCase = new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens });
 
-      await useCase.execute({});
+      await useCase.execute({ plan });
 
       // Hospital (level 2) can only draw from the level-2 house: 1 of its
       // 2 citizens. Doctor (level 1) then draws from BOTH the level-1-only
@@ -389,44 +360,48 @@ describe('Employment — DistributeCityWorkers', () => {
       ]);
       const useCase = new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens });
 
-      await useCase.execute({});
+      await useCase.execute({ plan });
 
       expect(repo.get('School-a').worker).toBe(3);
     });
   });
 
-  describe('DistributeCityWorkers — skill priority (2026-09-10 per-group redesign)', () => {
-    // A dual-skilled artisans house (fermier + artisanat, same tier-2 grant
-    // — see socialCategoryCatalog.js) is the one real case where priority
-    // now does something: not enough of its own population for both a farm
-    // AND a pottery workshop, so whichever skill the player ranked higher
-    // in the artisans tab gets first claim on the shared labor.
-    function dualSkillRepo() {
-      return new InMemoryEmploymentBuildingRepository([
-        house('House-Red-1-1', 4, 1, 'House-Red'),
-        workplace('Farm-Wheat-a', { workerNeed: 3, sector: 1, type: 'Farm-Wheat' }),
-        workplace('Factory-Plate-a', { workerNeed: 3, sector: 3, type: 'Factory-Plate' }),
-      ]);
-    }
+  describe('DistributeCityWorkers — the staffing plan', () => {
+    const distribute = async (buildings, choices) => {
+      const repo = new InMemoryEmploymentBuildingRepository(buildings);
+      const result = await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens }).execute({ plan: staffingPlanOf(choices) });
+      return { ...result, workersOf: (id) => repo.get(id).worker };
+    };
+    const wheat = workplace('Farm-Wheat-a', { workerNeed: 3, sector: 1, type: 'Farm-Wheat' });
+    const olive = workplace('Farm-Olive-a', { workerNeed: 3, sector: 1, type: 'Farm-Olive' });
+    const workshop = workplace('Factory-Plate-a', { workerNeed: 3, sector: 3, type: 'Factory-Plate' });
+    const box = (priority, limit = null) => ({ priority, limit });
 
-    test('ranking artisanat above fermier sends the shared labor to the factory first', async () => {
-      const repo = dualSkillRepo();
-      const useCase = new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens });
-
-      await useCase.execute({ skillPriorities: { artisanat: 1, fermier: 2 } });
-
-      expect(repo.get('Factory-Plate-a').worker).toBe(3);
-      expect(repo.get('Farm-Wheat-a').worker).toBe(1);
+    // Regression: only the trades were ranked, so two workplaces of one trade could not be told apart.
+    test('two types that ask the same skill are served in the order of their boxes', async () => {
+      const buildings = [house('H', 4), wheat, olive];
+      const wheatFirst = await distribute(buildings, { 'Farm-Wheat': box(1) });
+      expect([wheatFirst.workersOf('Farm-Wheat-a'), wheatFirst.workersOf('Farm-Olive-a')]).toEqual([3, 1]);
+      const oliveFirst = await distribute(buildings, { 'Farm-Olive': box(1) });
+      expect([oliveFirst.workersOf('Farm-Wheat-a'), oliveFirst.workersOf('Farm-Olive-a')]).toEqual([1, 3]);
     });
 
-    test('flipping the ranking sends the shared labor to the farm instead', async () => {
-      const repo = dualSkillRepo();
-      const useCase = new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens });
+    test('the types of one box share the workers', async () => {
+      const shared = await distribute([house('H', 4), wheat, olive], {});
+      expect([shared.workersOf('Farm-Wheat-a'), shared.workersOf('Farm-Olive-a')]).toEqual([2, 2]);
+    });
 
-      await useCase.execute({ skillPriorities: { fermier: 1, artisanat: 2 } });
+    // Regression: the farm took the level 2 residents, and the workshop stayed empty beside idle farm hands.
+    test('a post is filled from the lowest house that can fill it', async () => {
+      const both = await distribute([house('A-high', 3, 1, 'House-Red', 2), house('B-low', 3, 1, 'House-Red', 1), wheat, workshop], { 'Farm-Wheat': box(1) });
+      expect([both.workersOf('Farm-Wheat-a'), both.workersOf('Factory-Plate-a')]).toEqual([3, 3]);
+    });
 
-      expect(repo.get('Farm-Wheat-a').worker).toBe(3);
-      expect(repo.get('Factory-Plate-a').worker).toBe(1);
+    test('a limit closes posts over all the buildings of the type, leaves the workers to the others, and makes no vacancy', async () => {
+      const second = workplace('Farm-Wheat-b', { workerNeed: 3, sector: 1, type: 'Farm-Wheat' });
+      const limited = await distribute([house('H', 6), wheat, second, olive], { 'Farm-Wheat': box(1, 4) });
+      expect(['Farm-Wheat-a', 'Farm-Wheat-b', 'Farm-Olive-a'].map(limited.workersOf)).toEqual([3, 1, 2]);
+      expect(limited.labourMarket).toEqual([expect.objectContaining({ skill: 'fermier', jobs: 7, filled: 6, vacancies: 1 })]);
     });
   });
 
@@ -437,7 +412,7 @@ describe('Employment — DistributeCityWorkers', () => {
     test('the fit are hired first, the sick only when needed, the invalid never; only the changes are written', async () => {
       const repo = new InMemoryEmploymentBuildingRepository([house('H1', 5, 1), workplace('Farm-Wheat-a', { workerNeed: 3, sector: 1 })]);
       const port = citizensPort({ H1: residents }, (c) => status[c.id] ?? 'fit');
-      await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: port }).execute();
+      await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: port }).execute({ plan });
 
       expect(repo.get('Farm-Wheat-a').worker).toBe(3);
       expect(Object.fromEntries(port.written)).toEqual({ c3: 'Farm-Wheat-a', c4: 'Farm-Wheat-a', c5: 'Farm-Wheat-a' });
@@ -446,7 +421,7 @@ describe('Employment — DistributeCityWorkers', () => {
     test('the sick who had to be hired are counted absent, by workplace and source house', async () => {
       const repo = new InMemoryEmploymentBuildingRepository([house('H1', 3, 1), workplace('Farm-Wheat-a', { workerNeed: 3, sector: 1 })]);
       const port = citizensPort({ H1: [citizen('c1', { health: 30 }), citizen('c2'), citizen('c3')] }, (c) => (c.id === 'c1' ? 'sick' : 'fit'));
-      await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: port }).execute();
+      await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: port }).execute({ plan });
 
       expect(repo.get('Farm-Wheat-a').workerSources).toEqual({ H1: 3 });
       expect(repo.get('Farm-Wheat-a').absentSources).toEqual({ H1: 1 });
@@ -455,7 +430,7 @@ describe('Employment — DistributeCityWorkers', () => {
     test('a house without road access employs nobody: its workers lose their post', async () => {
       const repo = new InMemoryEmploymentBuildingRepository([house('H1', 2, 0), workplace('Farm-Wheat-a', { workerNeed: 3, sector: 1 })]);
       const port = citizensPort({ H1: [citizen('c1', { workplaceId: 'Farm-Wheat-a' }), citizen('c2')] });
-      await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: port }).execute();
+      await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: port }).execute({ plan });
 
       expect(Object.fromEntries(port.written)).toEqual({ c1: null });
     });
@@ -463,7 +438,7 @@ describe('Employment — DistributeCityWorkers', () => {
     test('a resident who works already at the right place is not written again', async () => {
       const repo = new InMemoryEmploymentBuildingRepository([house('H1', 1, 1), workplace('Farm-Wheat-a', { workerNeed: 3, sector: 1 })]);
       const port = citizensPort({ H1: [citizen('c1', { workplaceId: 'Farm-Wheat-a' })] });
-      await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: port }).execute();
+      await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: port }).execute({ plan });
 
       expect(port.written).toEqual([]);
     });
@@ -481,7 +456,7 @@ describe('Employment — DistributeCityWorkers', () => {
 
     test('two administrators are named to the two posts, whatever the labour market does', async () => {
       const repo = new InMemoryEmploymentBuildingRepository([mayorHouse(4), centralBank()]);
-      await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens }).execute();
+      await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens }).execute({ plan });
 
       expect(repo.get('CentralBank-1').worker).toBe(2);
       expect(repo.get('CentralBank-1').appointedFrom).toEqual({ 'House-Mayor-1': 2 });
@@ -491,14 +466,14 @@ describe('Employment — DistributeCityWorkers', () => {
 
     test('a house with a single administrator leaves a post empty', async () => {
       const repo = new InMemoryEmploymentBuildingRepository([mayorHouse(1), centralBank()]);
-      await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens }).execute();
+      await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens }).execute({ plan });
 
       expect(repo.get('CentralBank-1').worker).toBe(1);
     });
 
     test('no house of administrators, no post filled: the bank stays closed (the other categories do not fill it)', async () => {
       const repo = new InMemoryEmploymentBuildingRepository([house('House-Red-1-1', 6, 1, 'House-Red'), centralBank()]);
-      await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens }).execute();
+      await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens }).execute({ plan });
 
       expect(repo.get('CentralBank-1').worker).toBe(0);
     });

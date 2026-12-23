@@ -87,18 +87,18 @@ export function formatShelfLifeTabModel(vm) {
 }
 
 /**
- * The short lines under the hub's pie: how full it is, how long the stock lasts, and what is
- * left of previous harvests. The pie itself carries the goods (icon + amount).
+ * The short lines under the hub's grid: how long the stock lasts, and what is left of previous
+ * harvests. The grid itself says how full the hub is and what it holds (stockGridFormat.js).
  *
  * Against the next harvest: what leaves the hub is drawn when a tick runs, and the harvest of a
  * tick lands before that tick's meal, so a harvest `n` months off only needs the `n - 1` meals
  * before it covered.
  *
- * @param {{ buildingType?: string, currentTotal: number, totalCapacity: number, autonomyMonths?: number | null, carryOverTotal?: number, harvestInMonths?: number | null }} view
+ * @param {{ buildingType?: string, currentTotal: number, autonomyMonths?: number | null, carryOverTotal?: number, harvestInMonths?: number | null }} view
  * @returns {string[]}
  */
 export function formatHubStockSummary(view) {
-  const lines = [`📦 ${view.currentTotal} / ${view.totalCapacity}`];
+  const lines = [];
   if (view.autonomyMonths != null) {
     lines.push(
       view.autonomyMonths >= 1 ? `⏳ Tient environ ${view.autonomyMonths} mois` : "⏳ Tient moins d'un mois"

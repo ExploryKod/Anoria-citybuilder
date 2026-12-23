@@ -1,0 +1,491 @@
+/* The orders of a hub: ranked lines, then the others. Phone first; the panel's own width decides what widens. */
+.hub-orders {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 420px;
+  text-align: left;
+}
+
+/* A tinted band, its lines white cards on it: no border on either. */
+.hub-orders__zone {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 8px;
+  border-radius: 10px;
+  background: rgba(29, 34, 40, 0.05);
+}
+
+.hub-orders__zone.is-target {
+  background: rgba(251, 129, 34, 0.18);
+}
+
+.hub-orders__title,
+.hub-orders__hint {
+  margin: 0;
+  padding: 0 4px;
+}
+
+.hub-orders__title {
+  font-size: 15px;
+}
+
+.hub-orders__hint {
+  margin-top: -4px;
+  color: #5b6470;
+  font-size: 13px;
+}
+
+.hub-orders__drop {
+  margin: 0;
+  padding: 20px 12px;
+  border: 2px dashed #b0bec5;
+  border-radius: 8px;
+  color: #5b6470;
+  font-size: 14px;
+}
+
+.hub-orders__idle > summary,
+.hub-orders__guide > summary {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 4px;
+  color: #5b6470;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.hub-orders__idle > summary::before,
+.hub-orders__guide > summary::before {
+  content: '▸';
+  margin-right: 8px;
+}
+
+.hub-orders__idle[open] > summary::before,
+.hub-orders__guide[open] > summary::before {
+  content: '▾';
+}
+
+.hub-orders__idle .hub-order + .hub-order {
+  margin-top: 8px;
+}
+
+.hub-order {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'grip name figures'
+    'grip bar bar'
+    'grip ceiling mode'
+    'grip notes notes';
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 10px 8px 0;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(29, 34, 40, 0.12);
+}
+
+.hub-order.is-dragged {
+  position: relative;
+  z-index: 2;
+  opacity: 0.85;
+  box-shadow: 0 8px 20px rgba(29, 34, 40, 0.28);
+}
+
+/* Where the dragged line would land. */
+.hub-order.is-before {
+  box-shadow: 0 -6px 0 -2px var(--cta);
+}
+
+.hub-order.is-after {
+  box-shadow: 0 6px 0 -2px var(--cta);
+}
+
+/* The grip alone takes the finger: dragging anywhere else still scrolls the panel. */
+.hub-order__grip {
+  grid-area: grip;
+  align-self: stretch;
+  min-height: 40px;
+  padding: 0;
+  border: none;
+  appearance: none;
+  background: none;
+  color: #78909c;
+  font-size: 20px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.hub-order__name {
+  grid-area: name;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hub-order__rank {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #37474f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hub-order__icon {
+  font-size: 20px;
+}
+
+.hub-order__label {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hub-order__figures {
+  grid-area: figures;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* The place of the good is the pale band; what it holds fills it; what has to go follows in orange. */
+.hub-order__bar {
+  grid-area: bar;
+  position: relative;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #f1f4f5;
+}
+
+.hub-order__share,
+.hub-order__held,
+.hub-order__leaving {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.hub-order__share {
+  background: var(--good);
+  opacity: 0.25;
+}
+
+.hub-order__held {
+  background: var(--good);
+}
+
+.hub-order__leaving {
+  background: repeating-linear-gradient(90deg, #ef6c00 0 6px, #ffcc80 6px 9px);
+}
+
+.hub-order__ceiling {
+  grid-area: ceiling;
+  display: flex;
+  align-items: center;
+  margin-left: -8px;
+}
+
+.hub-order__percent {
+  min-width: 48px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Small to the eye (the disc), 40 px to the finger. */
+.hub-order__step {
+  position: relative;
+  z-index: 0;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  appearance: none;
+  background: none;
+  color: var(--primary);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.hub-order__step::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  z-index: -1;
+  border-radius: 50%;
+  background: rgba(29, 34, 40, 0.08);
+}
+
+.hub-order__step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.hub-order__mode,
+.hub-order__action {
+  min-height: 40px;
+  padding: 0 14px;
+  border: none;
+  appearance: none;
+  border-radius: 8px;
+  background: #eceff1;
+  color: #37474f;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hub-order__mode {
+  grid-area: mode;
+  min-width: 92px;
+}
+
+.hub-order__mode--accept {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+
+.hub-order__mode--refuse {
+  background: #ffebee;
+  color: #c62828;
+}
+
+.hub-order__mode--fetch {
+  background: #e3f2fd;
+  color: #1565c0;
+}
+
+.hub-order__mode--empty {
+  background: #fff3e0;
+  color: #bf4c00;
+}
+
+.hub-order__notes {
+  grid-area: notes;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 13px;
+}
+
+.hub-order__state {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #eceff1;
+  color: #455a64;
+  font-weight: 600;
+}
+
+.hub-order__state.is-full {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+
+.hub-order__state.is-cut,
+.hub-order__state.is-wait {
+  background: #fff3e0;
+  color: #bf4c00;
+}
+
+.hub-order__state.is-none {
+  background: #ffebee;
+  color: #c62828;
+}
+
+.hub-orders__blockers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 4px;
+  color: #5b6470;
+  font-size: 13px;
+}
+
+.hub-orders__blocker {
+  color: var(--primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.hub-order__action--main {
+  background: var(--cta);
+  color: #fff;
+}
+
+.hub-order__action:disabled {
+  background: #eceff1;
+  color: #607d8b;
+  cursor: default;
+}
+
+@container (min-width: 620px) {
+  .hub-order {
+    grid-template-columns: 40px 190px minmax(80px, 1fr) 96px auto auto;
+    grid-template-areas:
+      'grip name bar figures ceiling mode'
+      'grip notes notes notes notes notes';
+  }
+
+  .hub-order__ceiling {
+    margin-left: 0;
+  }
+}
+
+.hub-orders__guide dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0 4px;
+  font-size: 13px;
+  text-align: left;
+}
+
+.hub-orders__guide dt {
+  font-weight: 700;
+}
+
+.hub-orders__guide dd {
+  margin: 0;
+}
+
+/* The hub as it is, or as the orders will have it. */
+.hub-when {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  margin-bottom: 10px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #eceff1;
+}
+
+.hub-when[hidden] {
+  display: none;
+}
+
+.hub-when__choice {
+  min-height: 40px;
+  padding: 0 18px;
+  border: none;
+  appearance: none;
+  border-radius: 8px;
+  background: none;
+  color: #455a64;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hub-when__choice[aria-pressed='true'] {
+  background: #fff;
+  color: #1d2228;
+  box-shadow: 0 1px 2px rgba(29, 34, 40, 0.2);
+}
+
+/* Where the surplus goes: the same cells everywhere, to tick. */
+.surplus {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.surplus-hub__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
+}
+
+.surplus-hub__name {
+  margin: 0;
+  font-size: 15px;
+}
+
+.surplus-hub__far {
+  margin-left: 8px;
+  color: #5b6470;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.surplus-hub__count {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.surplus-hub__all {
+  min-height: 40px;
+  padding: 0 14px;
+  border: none;
+  appearance: none;
+  border-radius: 8px;
+  background: rgba(29, 34, 40, 0.08);
+  color: var(--primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.surplus-arrow {
+  color: var(--cta);
+  font-size: 24px;
+  line-height: 1;
+}
+
+.surplus-cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 40px);
+  gap: 6px;
+}
+
+.surplus-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 2px dashed #b0bec5;
+  appearance: none;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 20px;
+  line-height: 1;
+}
+
+button.surplus-cell {
+  cursor: pointer;
+}
+
+.surplus-cell.is-full {
+  border: 2px solid var(--edge);
+  background: var(--good);
+}
+
+.surplus-cell.is-gone {
+  opacity: 0.2;
+}
+
+.surplus-cell:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

@@ -8,10 +8,8 @@ use crate::ages;
 use crate::harvest::is_operational;
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving;
-use crate::world::{Building, Calendar, StorageOrder, World, add, amount_of, distance, matches, take};
-
-/// The share of a hub a good may fill when the player gave no order, in percent.
-const DEFAULT_PERCENT: i64 = 30;
+use crate::storage::room_for;
+use crate::world::{Building, Calendar, World, add, amount_of, distance, matches, take};
 
 /// What a producer asks for a unit, in centimes.
 pub trait Sellers {
@@ -96,25 +94,6 @@ pub(crate) fn collects_now(catalog: &PriceCatalog, collector: &Value, calendar: 
     Ok(open)
 }
 
-/// How many units of a good the hub's storage orders and free space still let in (`HubStorageOrdersPolicy.js`).
-pub(crate) fn room_for(
-    category: &str,
-    hub_goods: &[&str],
-    orders: &BTreeMap<String, StorageOrder>,
-    stocks: &BTreeMap<String, i64>,
-    capacity: i64,
-) -> i64 {
-    let order = orders.get(category);
-    if order.is_some_and(|order| order.mode == "refuse" || order.mode == "empty") {
-        return 0;
-    }
-    let percent = order.map_or(DEFAULT_PERCENT, |order| (((order.max_percent + 5).div_euclid(10)) * 10).clamp(10, 100));
-    let capacity = capacity.max(0);
-    let ceiling = if hub_goods.contains(&category) { capacity * percent / 100 } else { capacity * DEFAULT_PERCENT / 100 };
-    let held: i64 = hub_goods.iter().map(|good| amount_of(stocks, good).max(0)).sum();
-    (ceiling - amount_of(stocks, category).max(0)).max(0).min((capacity - held).max(0))
-}
-
 /// The age of what the hub took goes with it: the oldest units of each source go first.
 fn carry_ages(
     catalog: &PriceCatalog,
@@ -184,7 +163,6 @@ pub fn collect(
     if capacity <= 0 {
         return Ok(Collection::nothing("hub_full"));
     }
-    let hub_goods = goods(first_role(catalog, &hub.kind, "hub")?.ok_or_else(|| no_role("hub"))?);
 
     let mut running = hub.stocks.clone();
     let mut result = Collection::default();
@@ -229,7 +207,8 @@ pub fn collect(
         for category in sold {
             let available = amount_of(&world.buildings[source_id].stocks, category);
             result.waiting(category, available);
-            let room = room_for(category, &hub_goods, &hub.storage_orders, &running, max_stock);
+            // Asked only when there is something to place: a hub is offered many goods a day, most of them at none.
+            let room = if available > 0 { room_for(catalog, &hub, category, &running)? } else { 0 };
             // The hub pays for what it takes: it takes only what its money and its suppliers' credit cover.
             let price = sellers.selling_price(world, source_id, category)?;
             if price < 0 {

@@ -1,4 +1,4 @@
-import { computeCityEmploymentSummary } from '../../domain/computeCityEmploymentSummary.js';
+import { computeCityEmploymentSummary, openPostsInHamlet } from '../../domain/computeCityEmploymentSummary.js';
 
 /**
  * Query: single read model for employment presentation (status bar, work-section, icons).
@@ -6,9 +6,11 @@ import { computeCityEmploymentSummary } from '../../domain/computeCityEmployment
 export class GetCityEmploymentSummary {
   /**
    * @param {import('../ports/EmploymentBuildingRepository.js').EmploymentBuildingRepository} employmentBuildingRepository
+   * @param {() => ReadonlyArray<import('../../domain/policies/StaffingPlanPolicy.js').StaffingRule>} readPlan the active hamlet's staffing plan
    */
-  constructor(employmentBuildingRepository) {
+  constructor(employmentBuildingRepository, readPlan) {
     this.employmentBuildingRepository = employmentBuildingRepository;
+    this.readPlan = readPlan;
   }
 
   /**
@@ -16,6 +18,6 @@ export class GetCityEmploymentSummary {
    */
   async execute() {
     const buildings = await this.employmentBuildingRepository.listAllSnapshots();
-    return computeCityEmploymentSummary(buildings);
+    return computeCityEmploymentSummary(buildings, openPostsInHamlet(buildings, this.readPlan()));
   }
 }

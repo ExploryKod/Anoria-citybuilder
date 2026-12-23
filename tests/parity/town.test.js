@@ -14,8 +14,7 @@ import { houseCitizenHasSkillAtLevel, residentialGroupForHouseType } from '../..
 import { isInvalid } from '../../src/contexts/housing/domain/policies/InvalidityPolicy.js';
 import { DexieEmploymentBuildingRepository } from '../../src/contexts/employment/infrastructure/dexie/DexieEmploymentBuildingRepository.js';
 import { DistributeCityWorkers } from '../../src/contexts/employment/application/commands/DistributeCityWorkers.js';
-import { orderSkillsByPriority } from '../../src/contexts/employment/domain/policies/WorkerAllocationPolicy.js';
-import { allWorkplaceEmploymentSkills } from '../../src/contexts/employment/domain/policies/WorkplaceSkillRequirementPolicy.js';
+import { PRIORITY_BOXES, staffedTypes, staffingPlanOf } from '../../src/contexts/employment/domain/policies/StaffingPlanPolicy.js';
 import { getDefaultEmployees } from '../../src/contexts/employment/domain/policies/BuildingEmploymentDefaults.js';
 import { DescribeActivitySupplyAccess } from '../../src/contexts/supply/application/queries/DescribeActivitySupplyAccess.js';
 import { DexieCitizenRegistry } from '../../src/shared/citizens/DexieCitizenRegistry.js';
@@ -187,8 +186,9 @@ const harnessCitizen = (citizen) => ({
         if (months > 0) signals.set(row.id, months);
       }
       const famineLimits = draw.chance(0.6);
-      const priorities = Object.fromEntries(allWorkplaceEmploymentSkills().filter(() => draw.chance(0.5)).map((skill) => [skill, 1 + draw.below(4)]));
-      const skillOrder = orderSkillsByPriority(allWorkplaceEmploymentSkills(), priorities);
+      const plan = staffingPlanOf(Object.fromEntries(
+        staffedTypes().filter(() => draw.chance(0.5)).map((type) => [type, { priority: 1 + draw.below(PRIORITY_BOXES), limit: draw.chance(0.4) ? draw.below(4) : null }]),
+      ));
       arrivals = [];
       draws = [];
 
@@ -196,7 +196,7 @@ const harnessCitizen = (citizen) => ({
       standing = await rows();
       const evolved = await evolution.execute({ periodKey: monthIndex });
       const judged = await health.execute({ monthKey: month, periodKey: monthIndex, deathsEnabled: true });
-      const distributed = await workers.execute({ skillPriorities: priorities });
+      const distributed = await workers.execute({ plan });
       const left = await departures.execute({ monthKey: month, signals: { rentUnpaid: signals } });
 
       const after = (await rows()).map(harnessRow);
@@ -223,7 +223,7 @@ const harnessCitizen = (citizen) => ({
         monthIndex,
         patches,
         famineLimits,
-        skillOrder,
+        staffing: plan,
         signals: Object.fromEntries(signals),
         arrivals,
         draws,

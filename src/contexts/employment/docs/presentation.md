@@ -82,7 +82,7 @@ Deux métriques **indépendantes** :
 | **Chômage** | `.display-unemployed-pop` | `unemployed (unemploymentPercentage %)` |
 | **Manque** | `.display-worker-lack` | chiffre rouge seul = `lack` |
 
-Après `DistributeCityWorkers` (allocation gloutonne par priorité secteur) :
+Après `DistributeCityWorkers` (plan d'embauche du hameau, voir [`rules.md`](rules.md) §4) :
 
 - **Chômage > 0** → tous les postes éligibles sont pourvus ; citoyens en surplus.
 - **Manque > 0** → pool épuisé ; certains postes sous-staffés ou vides.
@@ -115,7 +115,7 @@ city.update()
 3. housing.populationGrowth
 4. housing.evolution
 5. supply.syncFactoryWorkerDemand  ← publie employees.worker_need depuis les caps usine
-6. employment.redistribute         ← reset worker=0 puis allocation par priorité secteur
+6. employment.redistribute         ← reset worker=0 puis répartition selon le plan d'embauche
 7. supply.allocateFactoryWorkers   ← répartit employees.worker sur les lignes de denrées
 8. supply.factoryProduction
 9. supply.monthlyCommerce
@@ -125,7 +125,7 @@ city.update()
 `employment.redistribute` appelle uniquement `DistributeCityWorkers`.  
 La demande usine (`worker_need`) et la répartition par ligne (`productWorkerDistribution`) sont owned par **Supply** ; composition enchaîne les deux côtés du tick et lors des edits caps admin (`applyFactoryLineCapChanges`).
 
-Priorités secteur : `getAllSectorPriorities()` (localStorage + défauts `config.employment.defaultPriorities`).
+Plan d'embauche : `getStaffingPlan()`, rangé sur la ligne du hameau ; réglé dans le panneau Travail (`presentation/dom/admin/work/`).
 
 ---
 

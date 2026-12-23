@@ -121,6 +121,7 @@ L'état vient de l'en-tête du document ou de ce que décrivent les [règles du 
 | Document | Ce qu'on y trouve |
 |---|---|
 | [Présentation du domaine](../src/contexts/supply/README.md) | Stocks, flux et consommation (en anglais) |
+| [Ordres de stockage](../src/contexts/supply/docs/storage-orders.md) | Priorités, plafonds et surplus d’un entrepôt, et pourquoi |
 | [Souhaits](../src/contexts/supply/docs/wish.md) | La cible voulue pour la chaîne alimentaire |
 | [Historique des bugs](../src/contexts/supply/docs/history.md) | Symptôme, cause et correctif (en anglais) |
 | [Verrou de période](../src/contexts/supply/docs/period-lock-catalog-refactor.md) | La refonte qui a précédé la couverture par les services (en anglais) |

@@ -1,50 +1,18 @@
-/* Work Section - Labor Allocation inspired by Caesar 3 */
+/* Travail: the staffing plan of the hamlet. Phone first; the panel's own width decides what widens (container queries on .administrator-panel-content). */
 
 .work-board {
-    background: #fafafa;
-    border-radius: var(--border-radius-small);
-    padding: 20px;
     text-align: left;
 }
 
-.work-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 20px;
-}
-
-.work-header-icon {
-    width: 40px;
-    height: 40px;
-    background: var(--cta);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: white;
-    flex-shrink: 0;
-}
-
-.work-header-title {
-    font-size: 24px;
-    font-weight: 600;
-    color: var(--primary);
-    margin: 0;
-    text-align: left;
-}
-
-/* Which hamlet the priorities are for: set apart under the title, since they only hold for that hamlet. */
+/* Which hamlet the plan is for: it only holds for that one. */
 .work-hamlet-banner {
-    margin: 10px 0 16px;
+    margin: 0 0 16px;
     padding: 8px 12px;
-    border-left: 4px solid var(--cta);
     border-radius: 4px;
     background: rgba(0, 0, 0, 0.05);
     color: var(--primary);
     font-size: 14px;
     line-height: 1.4;
-    text-align: left;
 }
 
 .work-hamlet-label {
@@ -56,28 +24,66 @@
     opacity: 0.8;
 }
 
-/* Group tabs — one per social group + "Commun" (shared skills), rendered
-   dynamically by WorkSectionPresenter.js from the catalog (never a fixed
-   count here): each tab's table only ever lists what that group can
-   actually staff, instead of one global sector list implying every citizen
-   could work every sector. */
+.work-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+/* Phone: the sign and the figure on one line. The word stays for screen readers, and the glossary gives it. */
+.work-summary-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.work-summary-item .sign {
+    font-size: 18px;
+}
+
+.work-summary-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.work-summary-value {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--primary);
+}
+
+/* The selected group's own figures, under its tab and in the same columns as the hamlet's: one step smaller. */
+.work-summary--group {
+    margin-bottom: 12px;
+}
+
+.work-summary--group .work-summary-value {
+    font-size: 16px;
+}
+
 .work-group-tabs {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-bottom: 16px;
+    margin-bottom: 12px;
 }
 
 .work-tab-btn {
+    min-height: 40px;
+    padding: 6px 16px;
     border: none;
     border-radius: 999px;
-    padding: 6px 14px;
     background: rgba(29, 34, 40, 0.06);
     color: var(--primary);
     font-size: 14px;
     font-weight: 500;
     cursor: pointer;
-    transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .work-tab-btn:hover {
@@ -90,446 +96,212 @@
     font-weight: 600;
 }
 
-.work-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 16px 0;
-    background: white;
-    border-radius: var(--border-radius-small);
-    box-shadow: 0 1px 2px rgba(29, 34, 40, 0.08);
-    /* Removed overflow: hidden to allow tooltips to display above table */
-}
-
-.work-table tbody {
-    /* Allow tooltips to escape the table bounds */
-    position: relative;
-}
-
-.work-table thead {
+.staffing-hint,
+.staffing-empty {
+    margin: 0 0 12px;
+    font-size: 13px;
+    line-height: 1.4;
     color: #5b6470;
 }
 
-.work-table th {
-    padding: 16px 16px 8px;
-    text-align: left;
-    font-weight: 500;
-    font-size: 13px;
+/* The board keeps its height from one tab to the next. */
+.staffing-board {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 420px;
 }
 
-.work-table th:last-child {
-    border-right: none;
-}
-
-.work-table th.priority-col {
-    width: 80px;
-    text-align: center;
-}
-
-.work-table th.sector-col {
-    width: auto;
-    flex: 1;
-}
-
-.work-table th.need-col,
-.work-table th.have-col {
-    width: 100px;
-    text-align: left;
-}
-
-.work-table tbody tr:last-child {
-    border-bottom: none;
-}
-
-.work-table td {
-    padding: 12px 16px;
-    font-size: 14px;
-    color: var(--primary);
-    text-align: left;
-}
-
-.work-table td.priority-col {
-    text-align: center;
+/* A box is a tinted band, its blocks white cards on it: no border on either. */
+.staffing-box {
     padding: 8px;
+    border-radius: 10px;
+    background: rgba(29, 34, 40, 0.05);
 }
 
-.work-priority-input {
-    width: 50px;
-    padding: 4px 8px;
-    border: 2px solid var(--cta);
-    border-radius: 4px;
-    text-align: center;
-    font-size: 13px;
-    font-weight: 600;
-    background: white;
-    color: var(--primary);
+.staffing-box.is-target {
+    background: rgba(251, 129, 34, 0.22);
 }
 
-.work-priority-input:focus {
-    border-color: var(--lightgreen);
-    box-shadow: 0 0 0 2px rgba(0, 153, 153, 0.2);
-}
-
-.work-priority-input:focus-visible {
-    outline: 2px solid var(--lightgreen);
-    outline-offset: 1px;
-}
-
-.work-table td.sector-col {
-    font-weight: 500;
-}
-
-.work-table td.need-col,
-.work-table td.have-col {
-    font-weight: 500;
-}
-
-.work-need-lack {
-    color: var(--danger);
-    font-weight: 600;
-}
-
-.work-need-ok {
-    color: var(--success);
-}
-
-.work-need-initial {
-    color: #888;
-    font-weight: 400;
-    font-size: 12px;
-    margin-left: 4px;
-}
-
-/* Legend under the table */
-.work-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 20px;
-    margin-top: 10px;
-    padding: 12px 15px;
-    background: rgba(0, 0, 0, 0.03);
-    border-radius: var(--border-radius-small);
-    font-size: 12px;
-    color: #666;
-}
-
-.work-legend-item {
+.staffing-box__head {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
+    min-height: 28px;
 }
 
-.work-legend-label {
-    font-weight: 600;
-    color: var(--primary);
-}
-
-.work-legend-desc {
-    color: #666;
-}
-
-/* Detail containers and tooltips */
-.work-need-container,
-.work-have-container {
-    position: relative;
-    display: inline-block;
-}
-
-.work-detail-tooltip {
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    margin-bottom: 8px;
-    padding: 8px 12px;
-    background: #333;
-    color: white;
-    border-radius: 4px;
-    font-size: 12px;
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s ease;
-    z-index: 1000;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-}
-
-.work-detail-tooltip::after {
-    content: '';
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    border: 5px solid transparent;
-    border-top-color: #333;
-}
-
-.work-need-container:hover .work-detail-tooltip,
-.work-have-container:hover .work-detail-tooltip {
-    opacity: 1;
-}
-
-.work-detail-item {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 2px 0;
-}
-
-.work-detail-item:not(:last-child) {
-    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-    padding-bottom: 4px;
-    margin-bottom: 4px;
-}
-
-.work-detail-label {
-    color: rgba(255, 255, 255, 0.8);
-    font-weight: 400;
-}
-
-.work-detail-value {
-    color: white;
-    font-weight: 600;
-}
-
-.work-summary {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin: 16px 0;
-}
-
-.work-summary-item {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 180px;
-    padding: 16px 20px;
-    background: white;
-    border-radius: var(--border-radius-small);
-    box-shadow: 0 1px 2px rgba(29, 34, 40, 0.08);
-    text-align: left;
-}
-
-.work-summary-label {
-    font-size: 13px;
-    color: var(--primary);
-    font-weight: 500;
-    text-align: left;
-}
-
-.work-summary-value {
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--cta);
-    text-align: left;
-}
-
-.work-summary-value.unemployed {
-    color: var(--warning);
-}
-
-.work-controls {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    margin-top: 25px;
-    padding: 20px;
-    background: rgba(251, 129, 34, 0.05);
-    border-radius: var(--border-radius-small);
-}
-
-.work-control-group {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.work-control-label {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--primary);
-    text-align: left;
-}
-
-.work-control-input-wrapper {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-}
-
-.work-control-buttons {
-    display: flex;
-    gap: 5px;
-    align-items: center;
-}
-
-.work-control-btn {
-    width: 32px;
-    height: 32px;
-    border: 2px solid var(--cta);
-    background: white;
-    color: var(--cta);
-    border-radius: 4px;
-    cursor: pointer;
-    display: flex;
+.staffing-box__rank {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.2s ease;
-    flex-shrink: 0;
-}
-
-.work-control-btn:hover {
-    background: var(--cta);
-    color: white;
-}
-
-.work-control-btn:active {
-    transform: scale(0.95);
-}
-
-.work-control-value {
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--cta);
-    min-width: 80px;
-    text-align: left;
-}
-
-.work-control-info {
-    font-size: 12px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(29, 34, 40, 0.12);
     color: var(--primary);
-    opacity: 0.7;
-    margin-top: 5px;
-    text-align: left;
+    font-size: 13px;
+    font-weight: 700;
 }
 
-.work-control-info-value {
+.staffing-box__label {
+    font-size: 13px;
+    color: #5b6470;
+}
+
+.staffing-box__blocks {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+}
+
+.staffing-box__blocks:not(:empty) {
+    margin-top: 6px;
+}
+
+.staffing-block {
+    display: grid;
+    grid-template-columns: 40px 28px minmax(0, 1fr) auto;
+    grid-template-areas:
+        'grip icon title title'
+        'grip count count posts';
+    align-items: center;
+    column-gap: 8px;
+    padding: 6px 10px 6px 0;
+    border-radius: 8px;
+    background: white;
+    box-shadow: 0 1px 2px rgba(29, 34, 40, 0.12);
+}
+
+/* Over the others, and seen through by the search of the box under the pointer. */
+.staffing-block.is-dragged {
+    position: relative;
+    z-index: 2;
+    pointer-events: none;
+    box-shadow: 0 8px 20px rgba(29, 34, 40, 0.28);
+}
+
+/* The grip alone takes the finger: dragging anywhere else still scrolls the panel. */
+.staffing-block__grip {
+    grid-area: grip;
+    align-self: stretch;
+    min-height: 40px;
+    padding: 0;
+    border: none;
+    appearance: none;
+    background: none;
+    color: #78909c;
+    font-size: 20px;
+    cursor: grab;
+    touch-action: none;
+}
+
+.staffing-block__icon {
+    grid-area: icon;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    font-size: 22px;
+}
+
+.staffing-block__icon :is(img, svg) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.staffing-block__title {
+    grid-area: title;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.staffing-block__need {
+    flex-shrink: 0;
+    font-size: 13px;
+    color: #5b6470;
+}
+
+.staffing-block__name {
+    font-size: 14px;
     font-weight: 600;
-    color: var(--cta);
+    color: var(--primary);
+    overflow-wrap: anywhere;
 }
 
-/*
- * A narrow panel (a phone): the priorities table keeps its four columns but they shrink to what they hold (the activity name takes the rest and wraps),
- * and a tooltip hangs from the right edge of its figure instead of being centred on it, so it can not run out of the panel.
- * The panel's own width decides (a container query on .administrator-panel-content), not the phone's orientation.
- */
-@container (max-width: 560px) {
-    .work-table {
-        table-layout: fixed;
-    }
-
-    .work-table th.priority-col {
-        width: 60px;
-    }
-
-    .work-table th.need-col,
-    .work-table th.have-col {
-        width: 68px;
-    }
-
-    .work-table th,
-    .work-table td {
-        padding-left: 4px;
-        padding-right: 4px;
-    }
-
-    .work-table td.sector-col {
-        overflow-wrap: anywhere;
-    }
-
-    .work-priority-input {
-        width: 44px;
-        padding: 4px;
-    }
-
-    .work-detail-tooltip {
-        left: auto;
-        right: 0;
-        transform: none;
-        white-space: normal;
-        width: max-content;
-        max-width: min(240px, calc(100cqw - 32px));
-    }
-
-    .work-detail-tooltip::after {
-        left: auto;
-        right: 16px;
-        transform: none;
-    }
+.staffing-block__count {
+    grid-area: count;
+    font-size: 12px;
+    color: #5b6470;
 }
 
-/* Mobile Responsive */
-@media screen and (max-width: 1024px) {
-    .work-board {
-        padding: 15px;
-        text-align: left;
-    }
-
-    .work-header-title {
-        font-size: 20px;
-        text-align: left;
-    }
-
-    .work-table {
-        font-size: 12px;
-    }
-
-    .work-table th,
-    .work-table td {
-        padding: 8px;
-        font-size: 12px;
-        text-align: left;
-    }
-
-    .work-table th.priority-col,
-    .work-table td.priority-col {
-        text-align: center;
-    }
-
-    .work-summary {
-        flex-direction: column;
-        gap: 15px;
-        align-items: flex-start;
-    }
-
-    .work-summary-item {
-        text-align: left;
-        width: 100%;
-    }
-
-    .work-control-input-wrapper {
-        flex-direction: column;
-        align-items: flex-start;
-    }
-
-    .work-control-label,
-    .work-control-info {
-        text-align: left;
-    }
+.staffing-block__hired {
+    margin-right: 4px;
+    white-space: nowrap;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--primary);
 }
 
-@media screen and (max-width: 768px) {
-    .work-board {
-        padding: 12px;
-        text-align: left;
-    }
-
-    .work-table th,
-    .work-table td {
-        padding: 6px;
-        font-size: 11px;
-        text-align: left;
-    }
-
-    .work-table th.priority-col,
-    .work-table td.priority-col {
-        text-align: center;
-    }
-
-    .work-summary-item {
-        text-align: left;
-    }
+.staffing-block__hired.is-short {
+    color: var(--danger);
 }
 
+.staffing-block__posts {
+    grid-area: posts;
+    display: flex;
+    align-items: center;
+}
+
+/* Small to the eye (the disc), 40 px to the finger. */
+.staffing-block__step {
+    position: relative;
+    z-index: 0;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    appearance: none;
+    background: none;
+    color: var(--primary);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.staffing-block__step::before {
+    content: '';
+    position: absolute;
+    inset: 7px;
+    z-index: -1;
+    border-radius: 50%;
+    background: rgba(29, 34, 40, 0.08);
+}
+
+.staffing-block__step:hover:not(:disabled)::before {
+    background: rgba(29, 34, 40, 0.18);
+}
+
+.staffing-block__step:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+@container (min-width: 560px) {
+    .work-summary-label {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip-path: none;
+        font-size: 13px;
+        color: #5b6470;
+    }
+
+    .staffing-box__blocks {
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    }
+}

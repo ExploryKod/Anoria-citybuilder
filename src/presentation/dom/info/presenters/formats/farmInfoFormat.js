@@ -4,7 +4,7 @@
 
 import { getBuildingDefinition } from '../../../../../shared/building-catalog/index.js';
 import { html } from '../../../shell/safeHtml.js';
-import { getResourceRoles, getResourceStockShape } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
+import { getResourceRoles } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { buildingName, goodAmount, goodLabel, namesOfBuildings } from '../../../shell/CatalogVocabulary.js';
 import { formatWorkplaceEmployeesPanel } from './workplaceEmployeesFormat.js';
 import { staffingStatusLine } from './staffingReasonFormat.js';
@@ -69,31 +69,6 @@ export function formatFarmOverviewModel(vm) {
   }
 
   return { sections };
-}
-
-/**
- * Stocks tab.
- * @param {import('../../buildingInfoTypes.js').BuildingInfoViewModel} vm
- * @returns {import('../../buildingInfoTypes.js').InfoKvPanelModel}
- */
-export function formatFarmStocksModel(vm) {
-  const { buildingType, stocks: initialStocks } = vm;
-  const houseStocks = initialStocks ?? {};
-  const { totalKey } = getResourceStockShape();
-
-  /** @type {import('../../buildingInfoTypes.js').InfoKvRow[]} */
-  const stockRows = producedCategories(buildingType).map((category) => ({
-    label: productLabel(category),
-    value: goodAmount(category, houseStocks[category] || 0),
-  }));
-  stockRows.push({ label: 'Total', value: goodAmount(totalKey, houseStocks[totalKey] || 0) });
-
-  return {
-    sections: [{
-      title: `Stocks · ${buildingName(buildingType)}`,
-      rows: stockRows,
-    }],
-  };
 }
 
 /**

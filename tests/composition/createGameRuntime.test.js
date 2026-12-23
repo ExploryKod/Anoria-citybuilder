@@ -98,7 +98,6 @@ function baseRuntimeDeps(overrides = {}) {
     getTimeInfo: (turn) => TimeManager.getTimeInfo(turn),
     toSupplySeason: () => 'summer',
     toSupplyMonth: () => 'july',
-    getSkillPriorities: () => ({}),
     ...overrides,
   };
 }

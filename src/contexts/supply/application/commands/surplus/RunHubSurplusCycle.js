@@ -27,6 +27,7 @@ export class RunHubSurplusCycle {
    *   RebalanceHubAllocations behind an adapter that supplies the resource's categories.
    * @param {import('./MarkFailedSales.js').MarkFailedSales} [markFailedSales]
    * @param {import('./EmptyHubGoods.js').EmptyHubGoods} [emptyHubGoods]
+   * @param {import('./GiveUpDeals.js').GiveUpDeals} [giveUpDeals]
    */
   constructor(
     supplyBuildingRepository,
@@ -35,7 +36,8 @@ export class RunHubSurplusCycle {
     processHubCollection,
     rebalanceHubDistributorAllocations = null,
     markFailedSales = null,
-    emptyHubGoods = null
+    emptyHubGoods = null,
+    giveUpDeals = null
   ) {
     this.supplyBuildingRepository = supplyBuildingRepository;
     this.markHubCollectingSchedule = markHubCollectingSchedule;
@@ -44,6 +46,7 @@ export class RunHubSurplusCycle {
     this.rebalanceHubDistributorAllocations = rebalanceHubDistributorAllocations;
     this.markFailedSales = markFailedSales;
     this.emptyHubGoods = emptyHubGoods;
+    this.giveUpDeals = giveUpDeals;
   }
 
   /**
@@ -60,6 +63,8 @@ export class RunHubSurplusCycle {
     const period = { season, month, monthIndex, year, dayInMonth, turn };
     // A producer whose sale window has just closed with goods unsold says so (whichever hubs collect this tick).
     await this.markFailedSales?.execute({ period });
+    // The deals that stand in the place of what the player ranked first leave it before anything moves.
+    await this.giveUpDeals?.execute();
     // Hubs ordered to empty a good give some of it to the others each tick, whatever the collection period.
     await this.emptyHubGoods?.execute({ turn });
     const hubs = await this.supplyBuildingRepository.findByResourceRole('hub');

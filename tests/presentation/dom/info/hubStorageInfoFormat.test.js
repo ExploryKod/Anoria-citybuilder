@@ -1,14 +1,10 @@
 /**
- * Hub panel — the short summary under the pie: capacity, how long the stock lasts, what is old.
+ * Hub panel — the short summary under the grid: how long the stock lasts, what is old.
  */
 import { describe, test, expect } from '@jest/globals';
 import { formatHubStockSummary } from '../../../../src/presentation/dom/info/presenters/formats/hubStorageInfoFormat.js';
 
 describe('formatHubStockSummary', () => {
-  test('always says how full the hub is', () => {
-    expect(formatHubStockSummary({ currentTotal: 670, totalCapacity: 2880 })).toEqual(['📦 670 / 2880']);
-  });
-
   test('says how many months the stock lasts once the hub has been drawn on', () => {
     const lines = formatHubStockSummary({ currentTotal: 670, totalCapacity: 2880, autonomyMonths: 6 });
     expect(lines).toContain('⏳ Tient environ 6 mois');

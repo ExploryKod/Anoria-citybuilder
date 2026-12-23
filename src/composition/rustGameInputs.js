@@ -8,8 +8,6 @@ import { getOrCreateTradeContext } from './createTradeContext.js';
 import { getOrCreateEmploymentContext } from './createEmploymentContext.js';
 import { HamletFiscalRateRepository } from '../contexts/accounting/infrastructure/persistence/HamletFiscalRateRepository.js';
 import { WorldMarketRepository } from '../contexts/geography/infrastructure/dexie/WorldMarketRepository.js';
-import { orderSkillsByPriority } from '../contexts/employment/domain/policies/WorkerAllocationPolicy.js';
-import { allWorkplaceEmploymentSkills } from '../contexts/employment/domain/policies/WorkplaceSkillRequirementPolicy.js';
 import { getGoodCategories } from '../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { getSuppliedCategories, listQuantityConsumerNeeds } from '../shared/building-catalog/resourceRoleQueries.js';
 import { cropHarvestFactor, isClimateCrop } from '../shared/climate/ClimatePolicy.js';
@@ -60,7 +58,7 @@ export async function readConditions(turn) {
     importDuty,
     reachCategories: getSuppliedCategories(),
     needs: listQuantityConsumerNeeds().map((need) => need.categories),
-    skillOrder: orderSkillsByPriority(allWorkplaceEmploymentSkills(), getOrCreateEmploymentContext().getAllSkillPriorities()),
+    staffing: getOrCreateEmploymentContext().getStaffingPlan(),
     loseMode: isLoseMode(),
   };
 }

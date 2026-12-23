@@ -14,6 +14,7 @@ use crate::harvest::is_operational;
 use crate::money::{scale, to_centimes};
 use crate::price::{PriceCatalog, PriceError, Stage};
 use crate::serving::{Market, available_to, deposit, record_demand, take};
+use crate::storage::room_for;
 use crate::world::{Building, Calendar, World, add, take as take_stock};
 
 fn error(message: impl Into<String>) -> PriceError {
@@ -868,7 +869,8 @@ impl<M: Market + Sellers> Trading<'_, M> {
         self.review(relation, entry, &IMPORT, good, delivered > 0, ready, rate)
     }
 
-    /// The room an import may take in a hub: what is free, less what the coming harvest will need.
+    /// The room an import may take in a hub: what the player's storage orders leave the good, and what is free less what the coming harvest
+    /// will need.
     fn hub_room(&self, world: &World, hub_id: &str, good: &str) -> Result<i64, PriceError> {
         let hub = &world.buildings[hub_id];
         let (_, total_key) = self.hub_store(hub)?;
@@ -893,14 +895,24 @@ impl<M: Market + Sellers> Trading<'_, M> {
             to_come += number(&entry["amount"], "yield")? * staffed;
         }
         let reserve = if to_come == 0.0 { 0 } else { (to_come / self.hubs_holding(world, good)?.len().max(1) as f64).ceil() as i64 };
-        Ok((max - held - reserve).max(0))
+        Ok((max - held - reserve).min(room_for(self.catalog, hub, good, &hub.stocks)?).max(0))
     }
 
     /// Takes the deals, books the delivery on the importers' accounts and files the goods in the hubs with room.
     fn deliver(&self, world: &mut World, city_id: &str, offer: &Value, quantity: i64, traded: &mut Traded) -> Result<i64, PriceError> {
         let (good, deal) = (text(&offer["good"], "good")?, text(&offer["merchantGood"], "deal good")?);
         let client = format!("city:{city_id}");
+        // A deal that becomes its good keeps its place: each hub takes in what it had room for before the deals left, and as many as left it.
+        let mut room_in = BTreeMap::new();
+        for hub in self.hubs_holding(world, good)? {
+            room_in.insert(hub.clone(), self.hub_room(world, &hub, good)?);
+        }
         let (by_hub, lots) = self.take_for(world, deal, &client, quantity)?;
+        for one in &by_hub {
+            if let Some(room) = room_in.get_mut(&one.hub) {
+                *room += one.amount;
+            }
+        }
         let taken: i64 = by_hub.iter().map(|one| one.amount).sum();
         if taken <= 0 {
             return Ok(0);
@@ -937,7 +949,7 @@ impl<M: Market + Sellers> Trading<'_, M> {
             if remaining <= 0 {
                 break;
             }
-            let amount = remaining.min(self.hub_room(world, &hub, good)?);
+            let amount = remaining.min(room_in[&hub]);
             if amount <= 0 {
                 continue;
             }

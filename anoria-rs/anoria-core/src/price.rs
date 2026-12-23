@@ -189,6 +189,11 @@ impl PriceCatalog {
         self.cost_window.as_u64().and_then(|months| u32::try_from(months).ok()).ok_or_else(|| missing("the cost window"))
     }
 
+    /// The good an import deal waits for; `None` for a good that is no such deal.
+    pub fn import_good_of(&self, category: &str) -> Option<&str> {
+        self.resources["RESOURCE_CATEGORY_PRESENTATION"][category]["importGood"].as_str()
+    }
+
     pub fn is_service(&self, category: &str) -> Result<bool, PriceError> {
         // A category the catalog does not know is no service: it is refused where its figures are read.
         Ok(self.goods.get(category).is_some_and(|good| good["kind"].as_str() == Some("service")))

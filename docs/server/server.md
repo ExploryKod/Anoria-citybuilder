@@ -171,7 +171,11 @@ Avant de commencer, regarder la place libre du VPS (`df -h`) : les sauvegardes p
 
 2. **Ajouter les limites** : copier `deploy/nginx/anoria-limits.conf` dans `/etc/nginx/conf.d/` sur le VPS.
 
-3. **Relayer vers le serveur** : ajouter les trois blocs `location` de `deploy/nginx/anoria.conf` (`/anoria-api/session`, `/anoria-api/`, `/anoria-ws`) dans le bloc HTTPS de `/etc/nginx/sites-enabled/anoria`.
+3. **Relayer vers le serveur** : copier `deploy/nginx/anoria-server.conf` dans `/etc/nginx/snippets/`, puis ajouter la ligne `include snippets/anoria-server.conf;` dans le bloc du site (celui qui a `root /var/www/anoria/current;`) de `/etc/nginx/sites-enabled/anoria`. Sans éditeur, après une copie de sauvegarde hors de `sites-enabled` :
+
+   ```bash
+   sudo sed -i '/root \/var\/www\/anoria\/current;/a \    include snippets/anoria-server.conf;' "$(readlink -f /etc/nginx/sites-enabled/anoria)"
+   ```
 
    **Ne pas remplacer ce fichier** par celui du dépôt : il contient les lignes HTTPS écrites par Certbot.
 
@@ -202,6 +206,7 @@ Avant de commencer, regarder la place libre du VPS (`df -h`) : les sauvegardes p
 | le serveur, les règles, un catalogue, `anoria-server.service` | `bash deploy/server.sh`, puis `bash deploy/deploy.sh` |
 | `deploy/nginx/anoria-limits.conf` | le recopier dans `/etc/nginx/conf.d/`, puis recharger nginx |
 | `deploy/nginx/anoria.conf` | **reporter à la main les lignes changées** dans le fichier du VPS, puis recharger nginx |
+| `deploy/nginx/anoria-server.conf` | le recopier dans `/etc/nginx/snippets/`, puis recharger nginx |
 
 Aucun script ne touche à nginx. La règle des mots de passe s'applique à la création d'un compte ou au changement de mot de passe : un compte plus ancien garde le sien tant qu'on ne relance pas `deploy/account.sh`.
 
@@ -214,7 +219,8 @@ Pour un autre nom de domaine, changer les `--origin` dans `deploy/anoria-server.
 | `deploy/server.sh` | compile, envoie et redémarre le serveur |
 | `deploy/anoria-server.service` | le service systemd |
 | `deploy/account.sh` | crée un compte sur le VPS |
-| `deploy/nginx/anoria.conf` | les routes du site et le relais vers le serveur |
+| `deploy/nginx/anoria.conf` | les routes du site |
+| `deploy/nginx/anoria-server.conf` | le relais vers le serveur, pris par `include` |
 | `deploy/nginx/anoria-limits.conf` | les limites par visiteur |
 
 Sur le VPS, tout le serveur tient dans `~/anoria-server/` : le binaire, `catalogs/` et `saves/anoria.db`.

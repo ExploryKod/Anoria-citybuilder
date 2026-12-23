@@ -322,6 +322,17 @@ export function getTransportWeight(category) {
 }
 
 /**
+ * The good a deal is about: the one it will bring from abroad, or the one it sells there. Null for a good that is no deal.
+ * @param {string} category
+ * @returns {string | null}
+ */
+export function goodOfDeal(category) {
+  const entry = RESOURCE_CATEGORY_PRESENTATION[category];
+  if (!entry) throw new Error(`[resource-catalog] "${category}" is not in the catalog`);
+  return entry.importGood ?? entry.standsFor ?? null;
+}
+
+/**
  * The imported good a deal turns into.
  * @param {string} dealCategory
  * @returns {string}

@@ -244,10 +244,11 @@ export function createSupplySessionApi(supply) {
     describeSupplyBalance: () => supply.describeSupplyBalance(),
     getHubStorageInfoView: (hubKind, buildingRow, options = {}) =>
       supply.getHubStorageInfoView(hubKind, buildingRow, options),
-    updateHubStorageOrderMode: (hubKind, buildingId, productId) =>
-      supply.updateHubStorageOrderMode(hubKind, buildingId, productId),
-    adjustHubStorageOrderShare: (hubKind, buildingId, productId, delta) =>
-      supply.adjustHubStorageOrderShare(hubKind, buildingId, productId, delta),
+    cycleHubOrderMode: (buildingId, lineId) => supply.cycleHubOrderMode(buildingId, lineId),
+    adjustHubOrderCeiling: (buildingId, lineId, steps) => supply.adjustHubOrderCeiling(buildingId, lineId, steps),
+    setHubStoragePriority: (buildingId, lineIds) => supply.setHubStoragePriority(buildingId, lineIds),
+    sendHubSurplus: (buildingId, lineId, choices) => supply.sendHubSurplus(buildingId, lineId, choices),
+    stopHubTransfers: (buildingId, good) => supply.stopHubTransfers(buildingId, good),
     getClientPriorityBoardForBuilding: (buildingId) => supply.getClientPriorityBoardForBuilding(buildingId),
     saveClientPriorityForBuilding: (buildingId, category, value) => supply.saveClientPriorityForBuilding(buildingId, category, value),
     resetClientPriorityForBuilding: (buildingId, category) => supply.resetClientPriorityForBuilding(buildingId, category),
@@ -262,11 +263,10 @@ export function createSupplySessionApi(supply) {
  */
 export function createEmploymentSessionApi(employment) {
   return Object.freeze({
-    getPriorityTabs: () => employment.getPriorityTabs(),
-    getSkillPriority: (skillId) => employment.getSkillPriority(skillId),
-    getMergedTabPriorities: (tabId) => employment.getMergedTabPriorities(tabId),
-    updateSkillPrioritySync: (skillId, priority) =>
-      employment.updateSkillPrioritySync(skillId, priority),
+    getStaffingBoard: () => employment.getStaffingBoard(),
+    getStaffingRule: (buildingType) => employment.getStaffingRule(buildingType),
+    changeStaffingRule: (buildingType, change) => employment.changeStaffingRule(buildingType, change),
+    applyStaffingPlan: () => employment.applyStaffingPlan(),
     getSectorName: (sector) => employment.getSectorName(sector),
     getStaffingGroups: (buildingType) => employment.getStaffingGroups(buildingType),
     getCityEmploymentSummary: () => employment.getCityEmploymentSummary(),

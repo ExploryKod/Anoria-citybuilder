@@ -13,8 +13,6 @@ import { getGoodCategories } from '../../src/shared/resource-catalog/ResourceCat
 import { isClimateCrop, cropHarvestFactor } from '../../src/shared/climate/ClimatePolicy.js';
 import { TRADE_CATALOG } from '../../src/shared/trade-catalog/TradeCatalog.js';
 import { getOrCreateEmploymentContext } from '../../src/composition/createEmploymentContext.js';
-import { orderSkillsByPriority } from '../../src/contexts/employment/domain/policies/WorkerAllocationPolicy.js';
-import { allWorkplaceEmploymentSkills } from '../../src/contexts/employment/domain/policies/WorkplaceSkillRequirementPolicy.js';
 import { startPrefabBench } from '../helpers/prefabBench.js';
 import { getOrCreateHousingContext } from '../../src/composition/createHousingContext.js';
 import { readDealVolumes } from '../helpers/rustRecording.js';
@@ -70,7 +68,7 @@ const file = process.env.PREFAB_DAY_OUT;
           await housing.evolveHealthOfHouses({ monthKey: info.monthNumber, periodKey: info.monthIndex, deathsEnabled: isLoseMode() });
         }
         const employment = getOrCreateEmploymentContext();
-        await employment.distributeCityWorkers({ skillPriorities: employment.getAllSkillPriorities() });
+        await employment.distributeCityWorkers();
         days.push({ turn: day, dayInMonth: info.dayInMonth });
       }
 
@@ -90,7 +88,7 @@ const file = process.env.PREFAB_DAY_OUT;
         // The journal lines the days wrote (their wording is not compared).
         lines: (await bench.journalWritten()).map((line) => ({ ...line, description: '' })), funds, yieldFactors, dealVolumes, vatRates, worldIndex, importDuty,
         reachCategories: getSuppliedCategories(), needs: listQuantityConsumerNeeds().map((need) => need.categories),
-        skillOrder: orderSkillsByPriority(allWorkplaceEmploymentSkills(), getOrCreateEmploymentContext().getAllSkillPriorities()),
+        staffing: getOrCreateEmploymentContext().getStaffingPlan(),
       }));
     } finally {
       bench.stop();
