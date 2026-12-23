@@ -24,5 +24,6 @@ describe('the price list', () => {
     } finally {
       bench.stop();
     }
-  });
+    // It loads the whole starter city: a few seconds alone, more when the whole suite runs beside it.
+  }, 20000);
 });
