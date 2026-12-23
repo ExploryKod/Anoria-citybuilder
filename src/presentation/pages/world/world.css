@@ -105,11 +105,9 @@
   background: var(--site-surface);
   color: var(--site-text);
   border: 2px solid #17a2b8;
-  border-left-width: 4px;
 }
 
 .world-map-message[data-type='success'] {
   border-color: #28a745;
-  border-left-color: #28a745;
 }
 

@@ -8,7 +8,8 @@ import { createEmptyStocks } from '../shared/building-catalog/resourceRoleQuerie
 import { hamletIdOf, getActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
 import { employmentShortfallCauses, sumShortfallCauses } from '../contexts/employment/domain/policies/EmploymentShortfallPolicy.js';
 import { computeCityFamishedPopulation, computeCityHungerRisk } from '../contexts/housing/domain/policies/FamishedPopulationPolicy.js';
-import { computeCityEmploymentSummary } from '../contexts/employment/domain/computeCityEmploymentSummary.js';
+import { computeCityEmploymentSummary, openPostsInHamlet } from '../contexts/employment/domain/computeCityEmploymentSummary.js';
+import { staffingPlanOf } from '../contexts/employment/domain/policies/StaffingPlanPolicy.js';
 import { createHousingBuildingSnapshot } from '../contexts/housing/domain/HousingBuildingSnapshot.js';
 import { createEmploymentBuildingSnapshot } from '../contexts/employment/domain/EmploymentBuildingSnapshot.js';
 import { isResidentialHouseType } from '../contexts/housing/domain/policies/HouseCapacityPolicy.js';
@@ -214,18 +215,28 @@ export async function getHudPopulationScopeSnapshot(scope = 'active') {
   const totalPop = residential.reduce((sum, house) => sum + house.pop, 0);
   const { famishedPopulation, disettePopulation, penuriePopulation } = computeCityFamishedPopulation(residential);
   const hungerRisk = computeCityHungerRisk(residential);
-  const employment = computeCityEmploymentSummary(rows.map(toEmploymentSnapshot));
+
+  // The posts the player opened are a hamlet's own (its staffing plan), as are its workers: both are worked out hamlet by hamlet.
+  const buildingsByHamlet = new Map();
+  for (const row of rows) {
+    const hamletId = hamletIdOf(row);
+    if (!buildingsByHamlet.has(hamletId)) buildingsByHamlet.set(hamletId, []);
+    buildingsByHamlet.get(hamletId).push(toEmploymentSnapshot(row));
+  }
+  const openPosts = new Map();
+  for (const [hamletId, buildings] of buildingsByHamlet) {
+    const hamlet = await db.hamlets.get(hamletId);
+    if (!hamlet) throw new Error(`[hud] hamlet ${hamletId} has buildings but no row: its staffing plan cannot be read`);
+    // No field: the player changed nothing in this hamlet's plan.
+    for (const [id, posts] of openPostsInHamlet(buildings, staffingPlanOf(hamlet.employmentStaffing ?? {}))) openPosts.set(id, posts);
+  }
+  const employment = computeCityEmploymentSummary([...buildingsByHamlet.values()].flat(), openPosts);
 
   // Why people are out of work and posts empty is worked out hamlet by hamlet (workers do not commute): the country is the sum of its hamlets.
   let employmentCauses = employment.causes;
   let employmentGroupCauses = groupCausesOf(employment);
   if (scope === 'country') {
-    const rowsByHamlet = new Map();
-    for (const row of rows) {
-      const hamletId = hamletIdOf(row);
-      rowsByHamlet.set(hamletId, [...(rowsByHamlet.get(hamletId) ?? []), row]);
-    }
-    const summaries = [...rowsByHamlet.values()].map((hamletRows) => computeCityEmploymentSummary(hamletRows.map(toEmploymentSnapshot)));
+    const summaries = [...buildingsByHamlet.values()].map((buildings) => computeCityEmploymentSummary(buildings, openPosts));
     employmentCauses = sumShortfallCauses(summaries.map((summary) => summary.causes));
     employmentGroupCauses = Object.fromEntries(
       allSocialGroups().map((group) => [group, sumShortfallCauses(summaries.map((summary) => groupCausesOf(summary)[group]))])

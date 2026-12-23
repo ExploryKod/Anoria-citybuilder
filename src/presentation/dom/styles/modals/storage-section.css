@@ -400,7 +400,6 @@
     padding: 10px;
     border-radius: 4px;
     display: block;
-    border-left: 4px solid #4caf50;
 }
 
 .storage-status-warning {
@@ -409,7 +408,6 @@
     padding: 10px;
     border-radius: 4px;
     display: block;
-    border-left: 4px solid #ff9800;
 }
 
 .storage-loading,

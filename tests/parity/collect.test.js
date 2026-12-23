@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { CollectResourceToHub } from '../../src/contexts/supply/application/commands/surplus/CollectResourceToHub.js';
 import { HubServing } from '../../src/contexts/supply/application/services/HubServing.js';
+import { hubLinesOf } from '../../src/contexts/supply/domain/policies/HubStorageOrdersPolicy.js';
 import { buildingCatalog } from '../../src/shared/building-catalog/buildingCatalog.js';
 import { getResourceRoles } from '../../src/shared/building-catalog/resourceRoleQueries.js';
 import { MONTH_IDS } from '../../src/shared/time/TimeCalendar.js';
@@ -42,7 +43,8 @@ function seeded(seed) {
       for (const good of goodsOf(type, 'hub')) {
         if (below(3) === 0) orders[good] = { mode: ['accept', 'refuse', 'fetch', 'empty'][below(4)], maxPercent: 10 * (1 + below(10)) };
       }
-      return place(type, { maxStock: 40 + below(200), hubStorageOrders: orders });
+      const priority = below(2) === 0 ? [] : hubLinesOf(type).map((line) => line.id).filter(() => below(4) === 0).reverse();
+      return place(type, { maxStock: 40 + below(200), hubStorageOrders: orders, hubStoragePriority: priority });
     }));
     const sources = typesWith('producer').flatMap((type) => [1, 2].map(() => place(type, {})));
     const start = structuredClone([...rows.values()]);

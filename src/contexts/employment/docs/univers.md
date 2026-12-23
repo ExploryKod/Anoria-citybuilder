@@ -16,16 +16,14 @@ Règles détaillées (pool, chômage, manque) : [`rules.md`](rules.md).
 - **Fermes** : embauche **sans route**.
 - **Autres postes** : `roadCount > 0` requis.
 
-## 3. Redistribution (gloutonne par priorité)
+## 3. Répartition
 
-1. Reset : `employees.worker = 0` sur tous les postes.
-2. Tri par priorité secteur (**1 = la plus haute** ; config + localStorage).
-3. Affectation : `min(déficit, pool restant)` jusqu'à épuisement du pool.
+Le joueur range chaque type de bâtiment dans une case de priorité (1 à 5) et choisit combien de ses postes sont ouverts : voir [`rules.md`](rules.md) §4.
 
 ## 4. Métriques (read model)
 
 - **Chômage** = citoyens non assignés (`workerPool − totalAssigned`).
-- **Manque** = déficit sur les postes (`Σ max(0, need − worker)`).
+- **Manque** = déficit sur les postes (`Σ max(0, postes ouverts − worker)`).
 - **Icône no-work** = poste routé avec **`worker === 0`** uniquement (pas sous-effectif partiel).
 
 Ne pas confondre chômage et manque — voir [`rules.md`](rules.md) §5.

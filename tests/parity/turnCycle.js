@@ -14,6 +14,7 @@ import { CascadeDestroyHubDistributors } from '../../src/contexts/supply/applica
 import { CollectResourceToHub } from '../../src/contexts/supply/application/commands/surplus/CollectResourceToHub.js';
 import { DiscardMerchantDeals } from '../../src/contexts/supply/application/commands/surplus/DiscardMerchantDeals.js';
 import { EmptyHubGoods } from '../../src/contexts/supply/application/commands/surplus/EmptyHubGoods.js';
+import { GiveUpDeals } from '../../src/contexts/supply/application/commands/surplus/GiveUpDeals.js';
 import { MarkFailedSales } from '../../src/contexts/supply/application/commands/surplus/MarkFailedSales.js';
 import { MarkHubCollectingSchedule } from '../../src/contexts/supply/application/commands/surplus/MarkHubCollectingSchedule.js';
 import { MarkSourceCollectedByHub } from '../../src/contexts/supply/application/commands/surplus/MarkSourceCollectedByHub.js';
@@ -94,6 +95,7 @@ export function createSupplyContext({ rows, money, priceBook, purchasingPower, s
     { execute: async ({ hubId }) => rebalance.execute({ hubId, categories: getCategoriesForRole(rows.get(hubId).type, 'hub') }) },
     new MarkFailedSales(repository),
     new EmptyHubGoods(repository, hubServing),
+    new GiveUpDeals(repository, hubServing),
   );
   const hubLink = new UpdateDistributorHubLink(repository);
   const city = new RunCityResourceCycle(repository, new DistributeResourceToConsumers(repository, money, priceBook, serviceQueue), null, {

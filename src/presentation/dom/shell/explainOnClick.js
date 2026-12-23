@@ -4,7 +4,7 @@
  */
 import { noticeModal } from './ConfirmModal.js';
 
-const EXPLAINABLE = '.hud-pop-rail [title], .journal-summary-item[title], .journal-entry-info[title], .hub-order-emptying[title]';
+const EXPLAINABLE = '.hud-pop-rail [title], .journal-summary-item[title], .journal-entry-info[title]';
 /** What already does something on a click keeps doing only that. */
 const INTERACTIVE = 'button, a, input, select, label, summary, [role="button"], [role="tab"]';
 

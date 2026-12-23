@@ -1,14 +1,8 @@
 /**
- * Thin ECS adapter — monthly worker redistribution via Employment BC only.
- * Factory worker demand/allocation is handled by Supply systems (see pipeline order).
+ * Thin ECS adapter — the day's worker redistribution, under the staffing plan of the hamlet (the Employment BC reads it).
  */
-export function createEmploymentRedistributeSystem({
-  employment,
-  getSkillPriorities,
-}) {
-  return async function employmentRedistribute(_world, context = {}) {
-    await employment.distributeCityWorkers({
-      skillPriorities: getSkillPriorities(),
-    });
+export function createEmploymentRedistributeSystem({ employment }) {
+  return async function employmentRedistribute() {
+    await employment.distributeCityWorkers();
   };
 }

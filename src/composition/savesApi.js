@@ -35,7 +35,8 @@ async function call(method, path, body) {
   let response;
   try {
     const signal = method === 'GET' && path === '/session' ? AbortSignal.timeout(SESSION_TIMEOUT) : undefined;
-    response = await fetch(`${BASE}${path}`, { method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body) });
+    // Never from the browser's cache: a "not found" kept from before the server was there would hide it.
+    response = await fetch(`${BASE}${path}`, { method, headers, signal, cache: 'no-store', body: body === undefined ? undefined : JSON.stringify(body) });
   } catch (error) {
     throw unreachable({ cause: error });
   }

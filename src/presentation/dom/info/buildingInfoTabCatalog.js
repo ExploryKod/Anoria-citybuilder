@@ -6,6 +6,7 @@
 /** @typedef {keyof typeof BUILDING_INFO_TAB_IDS} BuildingInfoTabId */
 
 export const BUILDING_INFO_TAB_IDS = Object.freeze({
+  summary: 'summary',
   foyer: 'foyer',
   state: 'state',
   stocks: 'stocks',
@@ -26,6 +27,7 @@ export const BUILDING_INFO_TAB_IDS = Object.freeze({
 
 /** Default labels — groups may override per tab. */
 export const BUILDING_INFO_TAB_LABELS = Object.freeze({
+  [BUILDING_INFO_TAB_IDS.summary]: '👁️ Résumé',
   [BUILDING_INFO_TAB_IDS.foyer]: '🏠 Bâtiment',
   [BUILDING_INFO_TAB_IDS.state]: '🧭 État',
   [BUILDING_INFO_TAB_IDS.stocks]: '📦 Stocks',
@@ -46,6 +48,7 @@ export const BUILDING_INFO_TAB_LABELS = Object.freeze({
 
 /** What each tab waits for, said while its data is not there ("Chargement …"). */
 export const BUILDING_INFO_TAB_AWAITED = Object.freeze({
+  [BUILDING_INFO_TAB_IDS.summary]: 'du résumé',
   [BUILDING_INFO_TAB_IDS.foyer]: 'des informations du bâtiment',
   [BUILDING_INFO_TAB_IDS.state]: 'de l’état du bâtiment',
   [BUILDING_INFO_TAB_IDS.stocks]: 'des stocks',
@@ -66,6 +69,7 @@ export const BUILDING_INFO_TAB_AWAITED = Object.freeze({
 
 /** All known tab ids (stable order for DOM sync). */
 export const BUILDING_INFO_TAB_ORDER = Object.freeze([
+  BUILDING_INFO_TAB_IDS.summary,
   BUILDING_INFO_TAB_IDS.foyer,
   BUILDING_INFO_TAB_IDS.state,
   BUILDING_INFO_TAB_IDS.stocks,

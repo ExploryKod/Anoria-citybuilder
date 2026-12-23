@@ -72,14 +72,20 @@ describe('formatMessagesModel — why an unstaffed workplace stays empty', () =>
   /** A farm asks for the "fermier" skill, which the catalog gives to artisan houses from tier 1. */
   const farmVm = (byGroup) => ({
     ...workplaceVm('Farm-Wheat', { roads: 0, worker: 0, workerNeed: 3 }),
-    employmentSummary: { byGroup },
+    employmentSummary: { closedPostsById: {}, byGroup },
   });
   /** A workshop asks for "artisanat", which the catalog gives to artisan houses from tier 2 (the farm's skill comes with the village). */
   const workshopVm = (byGroup) => ({
     ...workplaceVm('Factory-Pot', { roads: 1, worker: 0, workerNeed: 2 }),
-    employmentSummary: { byGroup },
+    employmentSummary: { closedPostsById: {}, byGroup },
   });
   const noWorkerAvailable = "Nous manquons de personnel, l'activité est totalement à l'arrêt";
+
+  test('posts the player closed are not complained about', () => {
+    const closed = (count) => ({ ...farmVm({}), uniqueId: 'farm', employmentSummary: { closedPostsById: { farm: count }, byGroup: { artisans: { workerPool: 0, assigned: 0, unemployed: 0 } } } });
+    expect(formatMessagesModel(closed(3)).complaints).toEqual([]);
+    expect(formatMessagesModel(closed(2)).complaints).toHaveLength(1);
+  });
 
   test('says a group has no house at all when none stands', () => {
     const [complaint] = formatMessagesModel(farmVm({ artisans: { workerPool: 0, assigned: 0, unemployed: 0 } })).complaints;
@@ -116,7 +122,7 @@ describe('formatMessagesModel — why an unstaffed workplace stays empty', () =>
   test('a partial staff gets the reason too', () => {
     const model = formatMessagesModel({
       ...workplaceVm('Farm-Wheat', { roads: 0, worker: 1, workerNeed: 3 }),
-      employmentSummary: { byGroup: { artisans: { workerPool: 36, assigned: 36, unemployed: 0, poolByLevel: { 2: 36 } } } },
+      employmentSummary: { closedPostsById: {}, byGroup: { artisans: { workerPool: 36, assigned: 36, unemployed: 0, poolByLevel: { 2: 36 } } } },
     });
     expect(model.complaints[0]).toMatch(/^Nous manquons de personnel pour fonctionner à plein régime — tous les /);
   });

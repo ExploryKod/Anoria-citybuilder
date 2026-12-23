@@ -1,517 +1,110 @@
-import { unresolvedTerm } from '../../shell/CatalogVocabulary.js';
-import { getSkillDisplay } from '../../../../shared/population/skillCatalog.js';
-import { GROUP_CITIZEN_PRESENTATION } from '../../info/population/CitizenStatusPresentation.js';
+import { getResidentialGroupLabel } from '../../shell/ResidentialGroupLabels.js';
 import { listHamlets, requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
-import { html } from '../../shell/safeHtml.js';
+import { showErrorToast } from '../../shell/ToastNotifier.js';
+import { glossaryButton } from '../../shell/glossary.js';
+import { LABOUR_SIGNS, signElement } from '../../shell/SignCatalog.js';
+import { makeBlocksDraggable, renderStaffingBoard } from './staffingBoardView.js';
 
-/**
- * Tab-chrome labels — reuses the exact same French group labels the
- * population panel already shows (CitizenStatusPresentation.js), so this
- * isn't a second, independently-maintained copy of "what an artisan is
- * called". 'Commun' has no equivalent there since it isn't a real social
- * category (see createEmploymentContext.js's `kind: 'shared'`), so it's the
- * one label owned here.
- */
+/** The tab of the skills several groups hold: no social category, so no name in the catalog. */
 const SHARED_TAB_LABEL = 'Commun';
 
 /**
- * @param {string} groupId
- * @returns {string}
+ * Quick changes (posts opened one by one) are applied once, this long after the last (milliseconds): the workers are shared out again each time, and a server
+ * day computed meanwhile is dropped and played again.
  */
-function groupTabLabel(groupId) {
-    return GROUP_CITIZEN_PRESENTATION[groupId]?.label ?? unresolvedTerm('citizen group name', groupId);
+const APPLY_DELAY = 400;
+
+function required(id) {
+  const node = document.getElementById(id);
+  if (!node) throw new Error(`[work] #${id} is missing from game.html`);
+  return node;
 }
 
+/** The Travail section: the staffing plan of the hamlet the player is in (priority boxes, open posts), one tab per social group. */
 export class WorkSectionPresenter {
-    /**
-     * @param {{ employment: object }} deps
-     */
-    constructor(deps) {
-        this.employment = deps.employment;
-        this.workData = null;
+  #applying = null;
+  #board = null;
+  #tabId = null;
+  #drag;
+
+  /**
+   * @param {{ employment: object, refreshStatus: () => Promise<void> }} deps `refreshStatus` redraws the status bar and the map's icons
+   */
+  constructor({ employment, refreshStatus }) {
+    this.employment = employment;
+    this.refreshStatus = refreshStatus;
+    // Each figure has its sign; a narrow panel shows it without its word, which the glossary behind the "?" gives.
+    for (const item of required('work-board').querySelectorAll('[data-sign]')) {
+      const sign = LABOUR_SIGNS[item.dataset.sign];
+      if (!sign) throw new Error(`[work] "${item.dataset.sign}" is not a sign of SignCatalog.js`);
+      item.title = sign.name;
+      item.prepend(signElement(sign));
     }
+    required('work-glossary').append(glossaryButton());
+    this.#drag = makeBlocksDraggable(required('staffing-board'), {
+      onDrop: (type, priority) => this.#change(type, { priority }),
+      onEnd: () => { void this.load(); },
+    });
+  }
 
-    async init() {
-        await this.showActiveHamletName();
-        await this.loadWorkData();
-        // No automatic refresh - data is read directly from IndexedDB when panel opens
-        // Just like info panel, it shows current state at that moment
+  /** Reads the board and draws it. Nothing is drawn under a pressed pointer: the change it ends on, or the next day, loads again. */
+  async load() {
+    const [board, summary, hamlets] = await Promise.all([this.employment.getStaffingBoard(), this.employment.getCityEmploymentSummary(), listHamlets()]);
+    if (this.#drag.held()) return;
+    const hamlet = hamlets.find(({ id }) => id === requireActiveHamletId());
+    if (!hamlet) throw new Error(`[work] active hamlet ${requireActiveHamletId()} is not in the catalogue`);
+    required('work-hamlet-label').textContent = hamlet.name;
+    required('work-employed').textContent = String(summary.totalAssigned);
+    required('work-lack').textContent = String(summary.lack);
+    required('work-unemployed').textContent = `${summary.unemployed} (${summary.unemploymentPercentage} %)`;
+
+    this.#board = board;
+    if (!board.tabs.some((tab) => tab.id === this.#tabId)) this.#tabId = board.tabs[0].id;
+    this.#render();
+  }
+
+  #render() {
+    required('work-group-tabs').replaceChildren(...this.#board.tabs.map((tab) => {
+      const active = tab.id === this.#tabId;
+      const node = document.createElement('button');
+      node.type = 'button';
+      node.className = `work-tab-btn${active ? ' active' : ''}`;
+      node.textContent = tab.shared ? SHARED_TAB_LABEL : getResidentialGroupLabel(tab.id);
+      node.setAttribute('role', 'tab');
+      node.setAttribute('aria-selected', String(active));
+      node.addEventListener('click', () => {
+        this.#tabId = tab.id;
+        this.#render();
+      });
+      return node;
+    }));
+    const { blocks, figures } = this.#board.tabs.find((tab) => tab.id === this.#tabId);
+    required('work-group-employed').textContent = String(figures.workers);
+    required('work-group-lack').textContent = String(figures.vacancies);
+    // The shared tab is no one group's: it has no unemployed of its own.
+    required('work-group-unemployed').textContent = figures.unemployed ? `${figures.unemployed.count} (${figures.unemployed.percentage} %)` : '—';
+    renderStaffingBoard(required('staffing-board'), { boxes: this.#board.boxes, blocks }, {
+      onMove: (type, priority) => this.#change(type, { priority }),
+      onLimit: (type, limit) => this.#change(type, { limit }),
+    });
+  }
+
+  /** Changes a rule, shows it at once, and hires by it a moment after the last change. */
+  #change(type, change) {
+    this.employment.changeStaffingRule(type, change);
+    void this.load();
+    clearTimeout(this.#applying);
+    this.#applying = setTimeout(() => { void this.#apply(); }, APPLY_DELAY);
+  }
+
+  async #apply() {
+    try {
+      await this.employment.applyStaffingPlan();
+      await this.load();
+      await this.refreshStatus();
+    } catch (error) {
+      console.error('[work] the staffing plan could not be applied:', error);
+      showErrorToast(`Les travailleurs n'ont pas pu être répartis : ${error.message}`);
     }
-
-    /** The work figures cover the active hamlet only: name it in the header. */
-    async showActiveHamletName() {
-        const label = document.getElementById('work-hamlet-label');
-        if (!label) return;
-        const activeId = requireActiveHamletId();
-        const active = (await listHamlets()).find((hamlet) => hamlet.id === activeId);
-        if (!active) throw new Error(`[work] active hamlet ${activeId} is not in the catalogue`);
-        label.textContent = active.name;
-    }
-
-    async loadWorkData() {
-        this.workData = this.generatePlaceholderWorkData();
-
-        // Load employee statistics from IndexedDB (independent of service)
-        await this.updateEmployeeStatistics();
-
-        this.render();
-    }
-
-    /**
-     * Update employee statistics from Employment BC read model.
-     */
-    async updateEmployeeStatistics() {
-        try {
-            const summary = await this.employment.getCityEmploymentSummary();
-
-            if (this.workData?.tabs) {
-                for (const tab of this.workData.tabs) {
-                    for (const skill of tab.skills) {
-                        const stats = summary.bySkill[skill.skillId] || {
-                            workerNeed: 0,
-                            workers: 0,
-                            need: 0,
-                        };
-                        skill.workerNeed = stats.workerNeed || 0;
-                        skill.workers = stats.workers || 0;
-                        skill.availableWorkers = summary.workerPool;
-                        skill.initialNeed = skill.workerNeed;
-                        skill.have = skill.workers;
-                        skill.need = stats.need || 0;
-                    }
-                }
-            }
-
-            this.workData.totalEmployed = summary.totalAssigned;
-            this.workData.totalUnemployed = summary.unemployed;
-            this.workData.unemploymentPercentage = summary.unemploymentPercentage;
-            this.workData.totalLack = summary.lack;
-            this.workData.totalAvailable = summary.workerPool;
-            this.workData.totalNeed = summary.totalNeed;
-            this.workData.totalAvailableWorkers = summary.workerPool;
-
-        } catch (error) {
-            console.error('[WorkSection] Error updating employee statistics:', error);
-        }
-    }
-
-    /**
-     * Builds one tab per social group + the shared-skill tab (see
-     * createEmploymentContext.getPriorityTabs — catalog-driven, so a future
-     * 4th social category shows up here with zero code change), one row per
-     * skill that tab actually covers (see SkillPriorityPolicy.js).
-     */
-    generatePlaceholderWorkData() {
-        const previousActiveTabId = this.workData?.activeTabId ?? null;
-
-        const tabs = this.employment.getPriorityTabs().map(({ id, kind, skillIds }) => ({
-            id,
-            label: kind === 'shared' ? SHARED_TAB_LABEL : groupTabLabel(id),
-            skills: skillIds.map((skillId) => ({
-                skillId,
-                label: getSkillDisplay(skillId).label,
-                priority: this.employment.getSkillPriority(skillId),
-                need: 0,
-                initialNeed: 0,
-                have: 0,
-                workerNeed: 0,
-                workers: 0,
-                availableWorkers: 0,
-            })),
-        }));
-
-        const activeTabId = tabs.some((tab) => tab.id === previousActiveTabId)
-            ? previousActiveTabId
-            : (tabs[0]?.id ?? null);
-
-        return {
-            tabs,
-            activeTabId,
-            totalEmployed: 0,
-            totalUnemployed: 0,
-            unemploymentPercentage: 0
-        };
-    }
-
-    #activeTab() {
-        return this.workData?.tabs?.find((tab) => tab.id === this.workData.activeTabId) ?? null;
-    }
-
-    /**
-     * @param {string} skillId
-     * @param {number} priority
-     */
-    updatePriority(skillId, priority) {
-        if (!this.workData) return;
-
-        const activeTab = this.#activeTab();
-        const skillData = activeTab?.skills.find((s) => s.skillId === skillId);
-        if (skillData) {
-            const maxPriority = Math.max(1, activeTab.skills.length);
-            const clampedPriority = Math.max(1, Math.min(maxPriority, priority));
-
-            this.employment.updateSkillPrioritySync(skillId, clampedPriority);
-
-            const tabPriorities = this.employment.getMergedTabPriorities(activeTab.id);
-
-            activeTab.skills.forEach((skill) => {
-                const newPriority = tabPriorities[skill.skillId];
-                if (newPriority !== undefined) {
-                    skill.priority = newPriority;
-                }
-            });
-
-            this.renderWorkTable();
-        }
-    }
-
-    render() {
-        if (!this.workData) return;
-
-        this.renderGroupTabs();
-        this.renderWorkTable();
-        this.renderSummary();
-    }
-
-    /**
-     * Tab strip — one button per social group + "Commun", switching
-     * `activeTabId` and re-rendering the table on click. Rebuilt from
-     * scratch every render, same pattern as renderWorkTable() below.
-     */
-    renderGroupTabs() {
-        const tabsContainer = document.getElementById('work-group-tabs');
-        if (!tabsContainer || !this.workData) return;
-
-        tabsContainer.innerHTML = '';
-
-        this.workData.tabs.forEach((tab) => {
-            const isActive = tab.id === this.workData.activeTabId;
-
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'work-tab-btn' + (isActive ? ' active' : '');
-            btn.id = `work-tab-${tab.id}`;
-            btn.textContent = tab.label;
-            btn.setAttribute('role', 'tab');
-            btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
-            btn.addEventListener('click', () => {
-                if (this.workData.activeTabId === tab.id) return;
-                this.workData.activeTabId = tab.id;
-                this.render();
-            });
-
-            tabsContainer.appendChild(btn);
-        });
-    }
-
-    renderWorkTable() {
-        if (!this.workData) return;
-
-        const tableBody = document.getElementById('work-table-body');
-        if (!tableBody) return;
-
-        // Clear existing rows (except header)
-        tableBody.innerHTML = '';
-
-        const activeTab = this.#activeTab();
-        const maxPriority = Math.max(1, activeTab?.skills.length ?? 1);
-
-        // Generate rows dynamically from the active tab's skills
-        (activeTab?.skills ?? []).forEach(skill => {
-            const row = document.createElement('tr');
-            row.setAttribute('data-skill', skill.skillId);
-
-            // Priority column
-            const priorityCell = document.createElement('td');
-            priorityCell.className = 'priority-col';
-            const priorityInput = document.createElement('input');
-            priorityInput.type = 'number';
-            priorityInput.className = 'work-priority-input';
-            priorityInput.id = `priority-${skill.skillId}`;
-            priorityInput.min = '1';
-            priorityInput.max = maxPriority.toString();
-            priorityInput.step = '1'; // Only allow integers
-            const priorityValue = skill.priority || 1;
-            priorityInput.value = priorityValue;
-            skill.priority = priorityValue;
-            priorityInput.setAttribute('aria-label', `Priorité ${skill.label}`);
-            priorityInput.setAttribute('title', `Priorité entre 1 et ${maxPriority}`);
-
-            // Store max value for validation
-            priorityInput.dataset.maxPriority = maxPriority.toString();
-
-            // Prevent typing invalid values
-            priorityInput.addEventListener('keydown', (e) => {
-                const max = parseInt(priorityInput.dataset.maxPriority);
-                const currentValue = priorityInput.value;
-                const selectionStart = priorityInput.selectionStart;
-                const selectionEnd = priorityInput.selectionEnd;
-
-                // Allow: backspace, delete, tab, escape, enter, and arrow keys
-                if ([8, 9, 27, 13, 46, 37, 38, 39, 40].indexOf(e.keyCode) !== -1 ||
-                    // Allow Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+X
-                    (e.keyCode === 65 && e.ctrlKey === true) ||
-                    (e.keyCode === 67 && e.ctrlKey === true) ||
-                    (e.keyCode === 86 && e.ctrlKey === true) ||
-                    (e.keyCode === 88 && e.ctrlKey === true)) {
-                    return;
-                }
-
-                // Allow numbers only
-                const isNumber = (e.keyCode >= 48 && e.keyCode <= 57) || (e.keyCode >= 96 && e.keyCode <= 105);
-                if (!isNumber) {
-                    e.preventDefault();
-                    return;
-                }
-
-                // Get the digit being typed
-                const digit = String.fromCharCode(e.keyCode >= 96 ? e.keyCode - 48 : e.keyCode);
-
-                // Calculate what the new value would be
-                const beforeSelection = currentValue.substring(0, selectionStart);
-                const afterSelection = currentValue.substring(selectionEnd);
-                const newValueStr = beforeSelection + digit + afterSelection;
-                const newValue = parseInt(newValueStr);
-
-                // Prevent if the new value would exceed max
-                if (!isNaN(newValue) && newValue > max) {
-                    e.preventDefault();
-                    // Set to max value instead
-                    priorityInput.value = max.toString();
-                    priorityInput.setSelectionRange(max.toString().length, max.toString().length);
-                    return;
-                }
-            });
-
-            // Validate and clamp on input
-            priorityInput.addEventListener('input', (e) => {
-                let value = parseInt(e.target.value);
-                const max = parseInt(e.target.dataset.maxPriority);
-
-                // If empty or invalid, allow it temporarily (user might be typing)
-                if (isNaN(value) || value === '') {
-                    return;
-                }
-
-                // Clamp to valid range immediately
-                if (value < 1) {
-                    e.target.value = '1';
-                } else if (value > max) {
-                    e.target.value = max.toString();
-                }
-            });
-
-            // Clamp on blur (when user leaves the field)
-            priorityInput.addEventListener('blur', (e) => {
-                let value = parseInt(e.target.value);
-                const max = parseInt(e.target.dataset.maxPriority);
-
-                // If empty or invalid, set to minimum
-                if (isNaN(value) || value === '' || value < 1) {
-                    e.target.value = '1';
-                    value = 1;
-                } else if (value > max) {
-                    e.target.value = max.toString();
-                    value = max;
-                }
-
-                // Update priority with clamped value (synchronous)
-                this.updatePriority(skill.skillId, value);
-            });
-
-            // Handle paste events to clamp pasted values
-            priorityInput.addEventListener('paste', (e) => {
-                // Allow paste, then validate in next tick
-                setTimeout(() => {
-                    let value = parseInt(e.target.value);
-                    const max = parseInt(e.target.dataset.maxPriority);
-
-                    if (isNaN(value) || value < 1) {
-                        e.target.value = '1';
-                        value = 1;
-                    } else if (value > max) {
-                        e.target.value = max.toString();
-                        value = max;
-                    }
-
-                    // Update if value changed (synchronous)
-                    if (value !== skill.priority) {
-                        this.updatePriority(skill.skillId, value);
-                    }
-                }, 0);
-            });
-
-            // Also handle change event
-            priorityInput.addEventListener('change', (e) => {
-                let value = parseInt(e.target.value);
-                const max = parseInt(e.target.dataset.maxPriority);
-
-                // Clamp value
-                if (isNaN(value) || value < 1) {
-                    value = 1;
-                    e.target.value = '1';
-                } else if (value > max) {
-                    value = max;
-                    e.target.value = max.toString();
-                }
-
-                // Update priority (synchronous)
-                this.updatePriority(skill.skillId, value);
-            });
-
-            priorityCell.appendChild(priorityInput);
-
-            // Skill (activity) name column
-            const skillCell = document.createElement('td');
-            skillCell.className = 'sector-col';
-            skillCell.textContent = skill.label;
-
-            // Need column - remaining workers needed (Caesar 3 style)
-            // Shows: remaining need (initial need in gray if different)
-            const needCell = document.createElement('td');
-            needCell.className = 'need-col';
-            const needContainer = document.createElement('div');
-            needContainer.className = 'work-need-container';
-
-            const remainingNeed = skill.need || 0;
-            const initialNeed = skill.initialNeed || 0;
-
-            const needSpan = document.createElement('span');
-            needSpan.className = remainingNeed > 0 ? 'work-need-lack' : 'work-need-ok';
-            needSpan.setAttribute('data-field', `need-${skill.skillId}`);
-            needSpan.textContent = remainingNeed;
-            needContainer.appendChild(needSpan);
-
-            // Show initial need in gray parentheses if there are workers assigned
-            if (initialNeed > 0 && remainingNeed !== initialNeed) {
-                const initialSpan = document.createElement('span');
-                initialSpan.className = 'work-need-initial';
-                initialSpan.textContent = `(${initialNeed})`;
-                initialSpan.title = 'Besoin initial si aucun ouvrier assigné';
-                needContainer.appendChild(initialSpan);
-            }
-
-            // Add detail tooltip
-            const needDetail = document.createElement('div');
-            needDetail.className = 'work-detail-tooltip';
-            needDetail.innerHTML = html`
-                <div class="work-detail-item">
-                    <span class="work-detail-label">Besoin restant:</span>
-                    <span class="work-detail-value">${remainingNeed}</span>
-                </div>
-                <div class="work-detail-item">
-                    <span class="work-detail-label">Besoin initial:</span>
-                    <span class="work-detail-value">${initialNeed}</span>
-                </div>
-            `;
-            needContainer.appendChild(needDetail);
-            needCell.appendChild(needContainer);
-
-            // Have column - workers currently assigned
-            const haveCell = document.createElement('td');
-            haveCell.className = 'have-col';
-            const haveContainer = document.createElement('div');
-            haveContainer.className = 'work-have-container';
-
-            const haveSpan = document.createElement('span');
-            haveSpan.setAttribute('data-field', `have-${skill.skillId}`);
-            haveSpan.textContent = skill.have || 0;
-            haveContainer.appendChild(haveSpan);
-
-            // Add detail tooltip showing assigned workers and city-wide available
-            const haveDetail = document.createElement('div');
-            haveDetail.className = 'work-detail-tooltip';
-            haveDetail.innerHTML = html`
-                <div class="work-detail-item">
-                    <span class="work-detail-label">Ouvriers assignés:</span>
-                    <span class="work-detail-value">${skill.workers || 0}</span>
-                </div>
-                <div class="work-detail-item" style="border-top: 1px solid rgba(255, 255, 255, 0.3); margin-top: 6px; padding-top: 6px;">
-                    <span class="work-detail-label">Ouvriers disponibles (ville):</span>
-                    <span class="work-detail-value">${skill.availableWorkers || 0}</span>
-                </div>
-            `;
-            haveContainer.appendChild(haveDetail);
-            haveCell.appendChild(haveContainer);
-
-            row.appendChild(priorityCell);
-            row.appendChild(skillCell);
-            row.appendChild(needCell);
-            row.appendChild(haveCell);
-
-            tableBody.appendChild(row);
-        });
-
-        // Add legend after the table (if not already present)
-        this.renderLegend();
-    }
-
-    /**
-     * Renders the legend under the work table
-     */
-    renderLegend() {
-        const tableBody = document.getElementById('work-table-body');
-        if (!tableBody) return;
-
-        const table = tableBody.closest('table');
-        if (!table) return;
-
-        // Check if legend already exists
-        let legend = table.nextElementSibling;
-        if (legend && legend.classList.contains('work-legend')) {
-            // Legend already exists, no need to recreate
-            return;
-        }
-
-        // Create legend
-        legend = document.createElement('div');
-        legend.className = 'work-legend';
-        legend.innerHTML = `
-            <div class="work-legend-item">
-                <span class="work-legend-label">Besoin :</span>
-                <span class="work-legend-desc">Ouvriers encore nécessaires pour cette activité</span>
-            </div>
-            <div class="work-legend-item">
-                <span class="work-legend-label">(n) :</span>
-                <span class="work-legend-desc">Besoin initial si aucun ouvrier n'était assigné</span>
-            </div>
-            <div class="work-legend-item">
-                <span class="work-legend-label">Embauchés :</span>
-                <span class="work-legend-desc">Ouvriers actuellement embauchés dans cette activité</span>
-            </div>
-        `;
-
-        // Insert legend after table
-        table.parentNode.insertBefore(legend, table.nextSibling);
-    }
-
-    renderSummary() {
-        if (!this.workData) return;
-
-        const employedElement = document.getElementById('work-employed');
-        const unemployedElement = document.getElementById('work-unemployed');
-
-        if (employedElement) {
-            employedElement.textContent = this.workData.totalEmployed;
-        }
-
-        if (unemployedElement) {
-            const percentage = this.workData.unemploymentPercentage;
-            const lack = this.workData.totalLack || 0;
-
-            if (lack > 0) {
-                // Show lack if there's a shortage
-                unemployedElement.textContent = `Manque: ${lack} employés`;
-                unemployedElement.style.color = '#b8860b';
-            } else if (this.workData.totalUnemployed > 0) {
-                // Show unemployment if there are available but unassigned workers
-                unemployedElement.textContent = `${this.workData.totalUnemployed} (${percentage}%)`;
-                unemployedElement.style.color = '#666';
-            } else {
-                // All employed
-                unemployedElement.textContent = '0 (0%)';
-                unemployedElement.style.color = '#2d7a2d';
-            }
-        }
-    }
+  }
 }

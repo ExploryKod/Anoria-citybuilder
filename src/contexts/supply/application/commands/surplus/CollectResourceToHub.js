@@ -18,7 +18,7 @@ import {
 } from '../../../domain/policies/ResourceRolePolicy.js';
 import { isWithinRange } from '../../../domain/policies/ResourceRangePolicy.js';
 import { isRoadNeedMet } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
-import { getHubProductRemainingInbound, normalizeHubStorageOrders } from '../../../domain/policies/HubStorageOrdersPolicy.js';
+import { hubRoomFor } from '../../../domain/policies/HubStorageOrdersPolicy.js';
 import { movedAgeBooks } from '../../../domain/policies/StockAgingPolicy.js';
 
 /**
@@ -86,8 +86,6 @@ export class CollectResourceToHub {
 
     // What the hub's storage orders let it take: a good it refuses (or is emptying) comes in at no unit, and one
     // held to a ceiling only up to it. Read against the stock as this pass fills it.
-    const hubGoods = getCategoriesForRole(hub.type, 'hub');
-    const orders = normalizeHubStorageOrders(hub.hubStorageOrders, hubGoods);
     const running = { ...hub.stocks };
 
     await this.pricing.priceBook.ensure(period);
@@ -160,13 +158,8 @@ export class CollectResourceToHub {
       for (const category of sourceCategories) {
         const available = getCategoryAmount(sourceStocks, category);
         waitingAt(category, available);
-        const room = getHubProductRemainingInbound({
-          productId: category,
-          productIds: hubGoods,
-          orders,
-          stocks: running,
-          totalCapacity: hub.maxStock,
-        });
+        // Asked only when there is something to place: a hub is offered many goods a day, most of them at none.
+        const room = available > 0 ? hubRoomFor(hub, category, running) : 0;
         // The hub pays for what it takes, at the price it is traced at: it takes only what its money and its suppliers' credit cover.
         const price = this.pricing.priceBook.sellingPrice(source, category, period);
         if (!(price >= 0)) throw new Error(`[supply] ${source.type} sells ${category} at ${price}: the hub cannot buy it`);

@@ -126,6 +126,7 @@ fn fields(building: &Building) -> Map<String, Value> {
         json!({ "hubReason": said.hub_reason, "goods": goods })
     }));
     put("hubEmptying", json!(marks.hub_emptying));
+    put("hubTransfers", building.hub_transfers.iter().map(|sent| json!({ "good": sent.good, "toId": sent.to_id, "units": sent.units, "state": sent.state })).collect());
     put("activityCollected", map(&marks.activity_collected, |(amount, turn)| json!({ "amount": amount, "turn": turn })));
     put("lastFailedSale", marks.failed_sale.as_ref().map_or(Value::Null, |failed| {
         json!({ "year": failed.year, "monthIndex": failed.month_index, "units": failed.units, "cause": failed.cause })

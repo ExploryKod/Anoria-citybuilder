@@ -1,0 +1,402 @@
+/* The stock of a building as a warehouse seen from above (stockGridView.js), and the Résumé tab that opens its panel (buildingSummaryView.js). Narrow first. */
+
+.stock-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.stock-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+
+.stock-section__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stock-section__title {
+  margin: 0;
+  font-size: 15px;
+}
+
+.stock-section__total {
+  flex: 0 0 auto;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-section__note {
+  margin: 0;
+  color: #607d8b;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.stock-section__lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #455a64;
+  font-size: 13px;
+}
+
+/* How full. */
+.stock-fill {
+  display: flex;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #eceff1;
+}
+
+.stock-fill__held {
+  background: #4a9d5b;
+}
+
+/* The cells: as many columns as the width holds. The fill rises from the floor of the cell. */
+.stock-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 6px;
+}
+
+.stock-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #f1f4f5;
+}
+
+/* A hub seen from above: equal places in whole rows. */
+.stock-plan {
+  container-type: inline-size;
+}
+
+.stock-places {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 4px;
+}
+
+@container (min-width: 560px) {
+  .stock-places {
+    grid-template-columns: repeat(calc(var(--columns) * 2), minmax(0, 1fr));
+  }
+}
+
+.stock-place {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #f1f4f5;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.stock-place--good {
+  background: var(--good);
+}
+
+.stock-group__title--export {
+  --flow: #fb8c00;
+}
+
+.stock-group__title--importDeals {
+  --flow: #1e88e5;
+}
+
+.stock-group__title--import {
+  --flow: #00897b;
+}
+
+/* A place an import deal keeps: empty, only its outline is drawn. */
+.stock-place.is-reserved {
+  border: 2px dashed var(--edge);
+  background: #fff;
+}
+
+/* A good in a place promised to another. */
+.stock-place.is-leaving,
+.stock-key__sample--leaving {
+  border: 2px solid #ef6c00;
+  background: #ffe0b2;
+}
+
+/* A free place that waits for a good the player ranked: its icon, faint, on an empty place. */
+.stock-place--kept {
+  border: 1px solid #90a4ae;
+  color: rgba(29, 34, 40, 0.3);
+}
+
+.stock-key__sample--kept {
+  border: 1px solid #90a4ae;
+  background: #f1f4f5;
+}
+
+.stock-place.is-dimmed {
+  opacity: 0.5;
+}
+
+@container (min-width: 560px) {
+  .stock-place {
+    font-size: 20px;
+  }
+}
+
+.stock-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #455a64;
+  font-size: 13px;
+}
+
+.stock-key__entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stock-key__sample {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 18px;
+  border-radius: 4px;
+}
+
+.stock-key__sample--held {
+  background: #b0bec5;
+}
+
+.stock-key__sample--free {
+  background: #f1f4f5;
+}
+
+.stock-key__sample--reserved {
+  border: 2px dashed #455a64;
+  background: #fff;
+}
+
+.stock-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.stock-group__title {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* A dot in the colour of the flow's button. */
+.stock-group__title::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--flow);
+}
+
+.stock-cell__level {
+  position: absolute;
+  inset: auto 0 0;
+}
+
+.stock-cell__icon,
+.stock-cell__amount {
+  position: relative;
+  line-height: 1;
+}
+
+.stock-cell__icon {
+  font-size: 20px;
+}
+
+.stock-cell__amount {
+  color: #212529;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-goods {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 12px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stock-good {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.stock-good__icon {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.stock-good__words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.stock-good__origin {
+  color: #607d8b;
+  font-size: 12px;
+}
+
+.stock-good--over .stock-good__amount,
+.stock-good--over .stock-good__label {
+  color: #c62828;
+}
+
+.stock-missing__title {
+  margin: 0 0 6px;
+  color: #607d8b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.stock-missing__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stock-missing__good {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f1f4f5;
+  color: #546e7a;
+  font-size: 12px;
+}
+
+/* Résumé tab: the verdict, the figures to know (each opens its tab), what is missing. */
+.building-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  text-align: left;
+}
+
+.building-summary__verdict {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.building-summary__more {
+  align-self: flex-start;
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 0;
+  border: none;
+  appearance: none;
+  background: none;
+  color: #c24100;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.building-summary__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr));
+  gap: 10px;
+}
+
+.building-summary__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 92px;
+  padding: 12px;
+  border: none;
+  border-radius: 10px;
+  appearance: none;
+  background: #f5f7f8;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.building-summary__card:hover {
+  background: #e9eef0;
+}
+
+.building-summary__card:focus-visible,
+.building-summary__more:focus-visible {
+  outline: 2px solid var(--cta);
+  outline-offset: 2px;
+}
+
+.building-summary__card--warning {
+  background: #fff3e0;
+}
+
+.building-summary__card--danger {
+  background: #fdecea;
+}
+
+.building-summary__card-label {
+  color: #546e7a;
+  font-size: 13px;
+}
+
+.building-summary__card-value {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.building-summary__card-note {
+  color: #546e7a;
+  font-size: 12px;
+}
+
+.building-summary__card .stock-fill {
+  margin-top: auto;
+  background: #dfe5e8;
+}

@@ -739,8 +739,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
     if (!getActiveHamletId()) {
       await ensureHamletCatalog({ requestedId: parseGameHamletPath(window.location.pathname) });
     }
-    // The skill priorities are the hamlet's own (set from the work panel while in it): read them in as the hamlet becomes the active one, boot or travel.
-    await employment.loadSkillPriorities(requireActiveHamletId());
+    // The staffing plan is the hamlet's own (set from the work panel while in it): read it in as the hamlet becomes the active one, boot or travel.
+    await employment.loadStaffingPlan(requireActiveHamletId());
     const activeChip = document.getElementById('game-active-hamlet');
     const activeHamlet = (await listHamlets()).find((h) => h.id === getActiveHamletId());
     if (activeChip && activeHamlet) {

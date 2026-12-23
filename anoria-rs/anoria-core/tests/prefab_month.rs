@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use anoria_core::choices::Choices;
 use anoria_core::city::{citizens_from_export, world_from_export};
-use anoria_core::employment::distribute_workers;
+use anoria_core::employment::{distribute_workers, staffing_plan};
 use anoria_core::journal::Journal;
 use anoria_core::ledger::Date;
 use anoria_core::month_play::{Closing, MonthPrices, MonthSettings, play_month};
@@ -61,8 +61,8 @@ fn the_month_is_written_as_in_js() {
     // Sharing the workers out again on the real city gives the posts and the market the game had.
     let mut shared = world.clone();
     let mut citizens = citizens_from_export(&month).expect("the citizens");
-    let order: Vec<String> = list(&month["conditions"]["skillOrder"]).iter().map(|skill| skill.as_str().expect("a skill").to_owned()).collect();
-    let distribution = distribute_workers(&catalog, &mut shared, &mut citizens, &order).expect("the workers are shared out");
+    let plan = staffing_plan(&month["conditions"]["staffing"]).expect("a staffing plan");
+    let distribution = distribute_workers(&catalog, &mut shared, &mut citizens, &plan).expect("the workers are shared out");
     for (id, building) in &world.buildings {
         let again = &shared.buildings[id];
         assert_eq!((&again.worker_sources, &again.absent_sources), (&building.worker_sources, &building.absent_sources), "the posts of {id}");

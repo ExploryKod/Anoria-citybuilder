@@ -1,10 +1,9 @@
 import { isOperational } from '../../../domain/policies/OperationalGatePolicy.js';
 import { matchesSchedule } from '../../../domain/policies/ResourceSchedulePolicy.js';
 import { isWithinRange } from '../../../domain/policies/ResourceRangePolicy.js';
-import { getHubProductRemainingInbound, normalizeHubStorageOrders } from '../../../domain/policies/HubStorageOrdersPolicy.js';
+import { hubRoomFor } from '../../../domain/policies/HubStorageOrdersPolicy.js';
 import {
   getAllCategoriesForRole,
-  getCategoriesForRole,
   getRangeForRole,
   getResourceRoles,
   getTotalKeyForRole,
@@ -94,16 +93,7 @@ export class MarkFailedSales {
     if (withRoom.length === 0) return 'hub_full';
 
     // The hub as a whole has room, but each good has its own ceiling (a share of the hub, set by its storage orders).
-    const withRoomForGood = withRoom.filter((hub) => {
-      const goods = getCategoriesForRole(hub.type, 'hub');
-      return getHubProductRemainingInbound({
-        productId: category,
-        productIds: goods,
-        orders: normalizeHubStorageOrders(hub.hubStorageOrders, goods),
-        stocks: hub.stocks ?? {},
-        totalCapacity: hub.maxStock,
-      }) > 0;
-    });
+    const withRoomForGood = withRoom.filter((hub) => hubRoomFor(hub, category, hub.stocks ?? {}) > 0);
     if (withRoomForGood.length === 0) return 'good_ceiling';
 
     // A hub that had room and a road took only what it could pay (see CollectResourceToHub): it said so on the producer when it left some of its goods. What it could pay is read then, not

@@ -46,7 +46,6 @@
 
 /* Inner section headers */
 .administrator-panel :is(
-  .work-header,
   .health-header,
   .storage-header,
   .report-header,
@@ -89,8 +88,6 @@
   .health-item,
   .health-alert-box,
   .health-summary-box,
-  .work-summary-box,
-  .work-sector-summary,
   .supply-traceability-month-group,
   .supply-traceability-building-section,
   .supply-traceability-entry,
@@ -133,14 +130,11 @@
 }
 
 /* Tables */
-.administrator-panel .work-table th,
-.administrator-panel .work-table td,
 .administrator-panel .finances-table th,
 .administrator-panel .finances-table td {
   border: none;
 }
 
-.administrator-panel .work-table tbody tr,
 .administrator-panel .finances-table tbody tr,
 .administrator-panel .finances-table tfoot tr {
   border: none;
@@ -181,15 +175,12 @@
 }
 
 /* Small controls: flat, background-only states */
-.administrator-panel .finances-tax-btn,
-.administrator-panel .work-priority-btn {
+.administrator-panel .finances-tax-btn {
   border: none;
   box-shadow: none;
 }
 
-.administrator-panel .finances-tax-btn:focus,
-.administrator-panel .work-priority-btn:focus,
-.administrator-panel .work-priority-input:focus {
+.administrator-panel .finances-tax-btn:focus {
   box-shadow: none;
   outline: 2px solid var(--cta);
   outline-offset: 2px;

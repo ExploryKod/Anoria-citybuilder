@@ -6,7 +6,7 @@ import {
 } from '../../../../src/presentation/dom/info/presenters/formats/serviceInfoFormat.js';
 
 const fakeEmployment = {
-  getSkillPriority: () => 2,
+  getStaffingRule: (type) => ({ type, priority: 2, limit: null }),
   getSectorName: () => 'Services Publics',
   getStaffingGroups: () => ({ groups: [{ group: 'scholars', tier: 1 }], openToAll: false }),
 };

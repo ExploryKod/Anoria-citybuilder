@@ -2,6 +2,7 @@ import { describe, test, expect, jest } from '@jest/globals';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createSupplyContext } from './turnCycle.js';
+import { hubLinesOf } from '../../src/contexts/supply/domain/policies/HubStorageOrdersPolicy.js';
 import { buildingCatalog } from '../../src/shared/building-catalog/buildingCatalog.js';
 import { getResourceRoles, getSuppliedCategories, listQuantityConsumerNeeds } from '../../src/shared/building-catalog/resourceRoleQueries.js';
 import { depositKindsOf } from '../../src/shared/building-catalog/depositQueries.js';
@@ -38,7 +39,7 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
   test('writes what drawn turns do', async () => {
     const warned = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const failed = jest.spyOn(console, 'error');
-    const below = seeded(5);
+    const below = seeded(2);
     const rows = new Map();
     const taken = new Set();
     let next = 0;
@@ -60,7 +61,10 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
       for (const good of goods) {
         if (below(4) === 0) orders[good] = { mode: ['accept', 'refuse', 'fetch', 'empty'][below(4)], maxPercent: 10 * (1 + below(10)) };
       }
-      if (goods.length > 0) row.hubStorageOrders = orders;
+      if (goods.length > 0) {
+        row.hubStorageOrders = orders;
+        row.hubStoragePriority = below(2) === 0 ? [] : hubLinesOf(type).map((line) => line.id).filter(() => below(4) === 0).reverse();
+      }
       for (const kind of depositKindsOf(type)) row.stocks[kind] = 1 + below(60);
       rows.set(id, row);
       return id;
@@ -152,7 +156,10 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
           const goods = getResourceRoles(hub.type).filter((entry) => entry.role === 'hub').flatMap((entry) => entry.categories);
           const good = goods[below(goods.length)];
           hub.hubStorageOrders = { ...hub.hubStorageOrders, [good]: { mode: 'empty', maxPercent: 30 } };
-          steps.push({ kind: 'order', hubId: hub.id, good, ...changes() });
+          const others = [...rows.values()].filter((row) => row.type === hub.type && row.id !== hub.id);
+          const held = goods.filter((one) => (hub.stocks[one] ?? 0) > 0);
+          hub.hubTransfers = held.flatMap((one) => others.map((other) => ({ good: one, toId: other.id, units: 1 + below(50), state: 'moving' })));
+          steps.push({ kind: 'order', hubId: hub.id, good, transfers: hub.hubTransfers, ...changes() });
         }
       }
 
@@ -164,12 +171,13 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
       for (const row of rows.values()) {
         if (row.transferRefusal) seen.add('refusal');
         if (row.lastFailedSale) seen.add('failedSale');
+        for (const { state } of row.hubTransfers ?? []) if (state === 'blocked') seen.add('transferBlocked');
         Object.values(row.hubEmptying ?? {}).forEach((state) => seen.add(state));
       }
       steps.push({ kind: 'turn', period, events, ...changes() });
     }
     expect(failed).not.toHaveBeenCalled();
-    expect([...seen]).toEqual(expect.arrayContaining(['spoiled', 'input', 'collected', 'restocked', 'delivered', 'consumed', 'refusal', 'failedSale', 'moving', 'cascade', 'deals']));
+    expect([...seen]).toEqual(expect.arrayContaining(['spoiled', 'input', 'collected', 'restocked', 'delivered', 'consumed', 'refusal', 'failedSale', 'moving', 'transferBlocked', 'cascade', 'deals']));
     warned.mockRestore();
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(

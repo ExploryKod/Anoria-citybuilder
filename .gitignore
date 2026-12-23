@@ -1,6 +1,12 @@
 # Exports of a game (city, journal, flux...): debug material written to docs/ledgers/, the folder itself stays
 docs/ledgers/*
+docs/snapshots/*
+!docs/snapshots/.gitkeep
 !docs/ledgers/.gitkeep
+
+# Private notes: a folder named "private" in any docs folder, at any depth, never goes to git
+**/docs/**/private/
+
 
 # Generated for the Rust parity (docs/perf.language.plan.md): the catalogs (`pnpm catalog:export`) and the bench reference
 /catalogs/

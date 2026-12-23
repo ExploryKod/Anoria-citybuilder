@@ -70,6 +70,7 @@ import { allSocialGroups } from '../../../composition/employmentCatalog.js';
 import { laborSlotFromStats } from '../../../composition/hudPopulationAggregates.js';
 import { getHudPopRailScope, HUD_POP_RAIL_SCOPE_EVENT } from './hudPopRailScope.js';
 import { raw } from './safeHtml.js';
+import { LABOUR_SIGNS } from './SignCatalog.js';
 import { installExplainOnClick } from './explainOnClick.js';
 import {
     HUD_CITY_RESOURCE_PRODUCTS,
@@ -106,7 +107,7 @@ function setHudCount(el, value) {
 }
 
 /** The icon of the vacant posts (the manpower that is missing) under the unemployment: the row's own icon says the unemployment */
-const LACK_ICON = '🙋';
+const LACK_ICON = LABOUR_SIGNS.vacancies.emoji;
 
 /**
  * The labour figures of a row: the unemployment (a percentage) and the vacant posts (a count) stacked, one over the other, so that both can be read

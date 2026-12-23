@@ -48,23 +48,17 @@ export function formatWorkplaceEmployeesPanel(buildingData, employment, staffing
   const workerNeed = staffFigureOf(buildingData, 'worker_need');
   const workers = staffFigureOf(buildingData, 'worker');
   const sector = employees.sector || 0;
-  // Priority is set per skill now, not per sector (see SkillPriorityPolicy.js
-  // — a sector like "Services Publics" spans several unrelated skills, each
-  // ranked independently in its own social-group's work-panel tab).
   const requiredSkill = getBuildingDefinition(buildingType)?.employment?.requiredSkill ?? null;
-  const priority = requiredSkill ? employment.getSkillPriority(requiredSkill) : null;
+  // Set for the type of workplace in the Travail panel; null for a building whose posts are named, not hired (the central bank).
+  const rule = employment.getStaffingRule(buildingType);
 
   return {
     sections: [{
       title: 'Employés',
       rows: [
         { label: 'Secteur', value: `${sector} : ${employment.getSectorName(sector)}` },
-        ...(requiredSkill
-          ? [
-              { label: 'Compétence requise', value: getSkillDisplay(requiredSkill).label },
-              { label: 'Priorité', value: `${priority}` },
-            ]
-          : []),
+        ...(requiredSkill ? [{ label: 'Compétence requise', value: getSkillDisplay(requiredSkill).label }] : []),
+        ...(rule ? [{ label: 'Priorité', value: `${rule.priority}` }] : []),
         { label: staffLabel(buildingType, employment), value: `${workers}/${workerNeed}` },
         // Assigned workers who are sick do not work: only said when there are some.
         ...(absentWorkers > 0 ? [{ label: HEALTH_LABELS.absentWorkers, value: `${absentWorkers} sur ${workers}` }] : []),

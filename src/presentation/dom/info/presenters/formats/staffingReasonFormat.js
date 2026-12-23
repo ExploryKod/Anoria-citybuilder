@@ -74,6 +74,16 @@ export function shortageCause(vm) {
 }
 
 /**
+ * The posts of this building the player closed in the staffing plan (the Travail panel): nobody is missing there, it is a choice.
+ * @param {import('../../buildingInfoTypes.js').BuildingInfoViewModel} vm
+ * @returns {number} 0 when all are open, and when the city's employment was not read
+ */
+export function closedPosts(vm) {
+  // The summary lists only the buildings that have some closed.
+  return vm.employmentSummary?.closedPostsById[vm.uniqueId] ?? 0;
+}
+
+/**
  * The road that brings workers to the place is missing: nobody can come to work, whatever the people.
  * @param {import('../../buildingInfoTypes.js').BuildingInfoViewModel} vm
  * @returns {string | null}
@@ -95,9 +105,14 @@ export function staffingStatusLine(vm) {
   if (!row) return null;
   const workerNeed = staffFigureOf(row, 'worker_need');
   if (workerNeed <= 0) return null;
-  if (staffFigureOf(row, 'worker') >= workerNeed) return 'Emploi complètement pourvu';
+  const missing = workerNeed - staffFigureOf(row, 'worker');
+  if (missing <= 0) return 'Emploi complètement pourvu';
 
-  const reasons = [roadCause(vm), shortageCause(vm)].filter(Boolean);
+  const closed = closedPosts(vm);
+  const closedLine = closed > 0 ? `${closed} poste${closed > 1 ? 's' : ''} fermé${closed > 1 ? 's' : ''} par vous (panneau Travail)` : null;
+  if (closed >= missing) return closedLine;
+
+  const reasons = [closedLine, roadCause(vm), shortageCause(vm)].filter(Boolean);
   // A post with no road and no reading of the city's employment has no known cause: say so, never guess one.
   if (reasons.length === 0) return "Poste non pourvu, cause inconnue : l'emploi de la ville n'a pas été lu";
   return `Poste non pourvu : ${reasons.join(' ; ')}`;

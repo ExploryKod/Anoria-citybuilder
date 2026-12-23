@@ -84,3 +84,4 @@ support legal action against you for your research.
 - Treat everything imported into the game (saved cities, prefabs, mission maps, WebSocket messages) as untrusted:
   validate it and fail loudly on malformed input, and never insert it into the page as raw HTML.
 - Keep dependencies current (`pnpm-lock.yaml` is committed) and review advisories (`pnpm audit`) before releases.
+  The steps and the accepted advisories are in [docs/security/dependencies.md](docs/security/dependencies.md) (in French).

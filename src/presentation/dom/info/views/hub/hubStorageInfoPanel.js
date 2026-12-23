@@ -1,136 +1,46 @@
 import { setBuildingInfoTitle } from '../../layout/buildingInfoLayout.js';
-import { patchHubStoragePieChart, renderHubStoragePieChart } from './hubStoragePieChart.js';
-import { goodLabel } from '../../../shell/CatalogVocabulary.js';
 import { html } from '../../../shell/safeHtml.js';
 import { formatHubStockSummary } from '../../presenters/formats/hubStorageInfoFormat.js';
+import { formatHubOrders } from '../../presenters/formats/hubOrdersFormat.js';
+import { cellSizeOf, HUB_MAX_CELLS, hubStockPlan } from '../../presenters/formats/stockGridFormat.js';
+import { hubStockPlanElement } from '../stockGridView.js';
+import { showWarningToast } from '../../../shell/ToastNotifier.js';
+import { makeHubOrdersDraggable, renderHubOrdersBoard } from './hubOrdersBoardView.js';
+import { askWhereSurplusGoes } from './surplusModal.js';
+import '../../../styles/modals/hub-orders.css';
+
 /**
- * The view the chart draws: a hub that holds several flows of goods (see `storageViews`) draws one flow at a time,
- * the one the player picked; any other hub draws all it holds.
+ * The plan of the hub, whole: picking a flow only dims the others.
+ * @param {object} view
+ * @param {string | null} flowId null for all of it
+ * @param {boolean} planned as the player's orders will have it
+ */
+function stockElementOf(view, flowId, planned) {
+  // A hub of deals has no harvest and nothing left from one: those lines are for a hub that stores a crop or a product.
+  const summary = view.storageViews.length > 0 ? { ...view, harvestInMonths: null, carryOverTotal: 0 } : view;
+  return hubStockPlanElement(hubStockPlan(view, flowId, formatHubStockSummary(summary), planned));
+}
+
+/**
+ * The buttons that switch from one flow to another (none when the hub holds a single flow).
  * @param {object} view
  * @param {string | null} flowId
  */
-function chartViewOf(view, flowId) {
-  const flow = view.storageViews?.find((candidate) => candidate.id === flowId);
-  return flow ? { ...view, pieSegments: flow.pieSegments, currentTotal: flow.total } : view;
-}
-
-/** The orders listed under the selected pill: only the goods of that flow (the whole list for a hub that holds one flow). */
-function ordersViewOf(view, flowId) {
-  const flow = view.storageViews?.find((candidate) => candidate.id === flowId);
-  return flow ? { ...view, lines: flow.lines } : view;
-}
-
-/** The title over the chart: the flow's own name when the hub has several, else "Stock". */
-function chartTitleOf(view, flowId) {
-  return view.storageViews?.find((candidate) => candidate.id === flowId)?.label ?? 'Stock';
-}
-
-/** The sentence the catalog gives a flow, shown under its name (null when it gives none). */
-function chartNoteOf(view, flowId) {
-  return view.storageViews?.find((candidate) => candidate.id === flowId)?.note ?? null;
-}
-
-/** The buttons that switch the chart from one flow to another (none when the hub holds a single flow). */
 function renderFlowTabs(view, flowId) {
   if (!(view.storageViews?.length > 1)) return html``;
-  return html`<div class="hub-flow-tabs" role="tablist">${view.storageViews
+  return html`<div class="hub-flow-tabs" role="tablist">${[{ id: null, label: 'Tout' }, ...view.storageViews]
     .map(
       (flow) =>
-        html`<button type="button" role="tab" class="hub-flow-tab hub-flow-tab--${flow.id}${flow.id === flowId ? ' is-active' : ''}" data-flow="${flow.id}" aria-selected="${flow.id === flowId}">${flow.label}</button>`
+        html`<button type="button" role="tab" class="hub-flow-tab hub-flow-tab--${flow.id ?? 'all'}${flow.id === flowId ? ' is-active' : ''}" data-flow="${flow.id ?? ''}" aria-selected="${flow.id === flowId}">${flow.label}</button>`
     )}</div>`;
 }
 
 /** Marks the flow pill that is picked, and unmarks the others. */
 function markActiveFlow(root, flowId) {
   root.querySelectorAll('.hub-flow-tab').forEach((button) => {
-    const active = button.dataset.flow === flowId;
+    const active = button.dataset.flow === (flowId ?? '');
     button.classList.toggle('is-active', active);
     button.setAttribute('aria-selected', String(active));
-  });
-}
-
-/**
- * @param {HTMLElement} ordersPanel
- * @param {string|null} message
- */
-function setOrderWarning(ordersPanel, message) {
-  clearOrderWarnings(ordersPanel);
-  if (!message) return;
-
-  const el = document.createElement('p');
-  el.className = 'hub-orders-warning';
-  el.setAttribute('role', 'alert');
-  el.textContent = message;
-  ordersPanel.querySelector('.hub-orders-warnings').append(el);
-}
-
-/** @param {HTMLElement} ordersPanel */
-function clearOrderWarnings(ordersPanel) {
-  ordersPanel.querySelectorAll('.hub-orders-warning').forEach((el) => el.remove());
-}
-
-/**
- * What the line says of an order to empty: goods are leaving, nothing can take them, or there is nothing left.
- * @param {{ mode: string, amount: number, emptying: 'moving' | 'blocked' | null }} line
- * @returns {{ icon: string, title: string } | null}
- */
-function emptyingStatus(line) {
-  if (line.mode !== 'empty') return null;
-  if (line.emptying === 'blocked') {
-    return { icon: '⚠️', title: 'Vidage bloqué : aucun autre entrepôt ne peut prendre ce bien (plein, refusé ou hors service).' };
-  }
-  if (line.amount <= 0) return { icon: '✓', title: 'Vidé : plus rien à déplacer.' };
-  return { icon: '🚚', title: 'Vidage en cours : le stock part vers les autres entrepôts.' };
-}
-
-/**
- * @param {HTMLElement} ordersPanel
- * @param {object} view
- * @param {string|null} orderWarning
- */
-function patchOrdersPanelRows(ordersPanel, view, orderWarning) {
-  clearOrderWarnings(ordersPanel);
-
-  const overflowLines = view.lines.filter((line) => line.amount > line.maxCap);
-  if (overflowLines.length > 0) {
-    setOrderWarning(
-      ordersPanel,
-      overflowLines
-        .map(
-          (line) =>
-            `${line.emoji} ${line.label} : ${line.amount} unités en stock pour un plafond de ${line.maxCap} — videz d'abord l'espace.`
-        )
-        .join(' ')
-    );
-  } else if (orderWarning) {
-    setOrderWarning(ordersPanel, orderWarning);
-  }
-
-  view.lines.forEach((line) => {
-    const row = ordersPanel.querySelector(`.hub-order-c3-row[data-product="${line.productId}"]`);
-    if (!row) return;
-
-    row.classList.toggle('hub-order-c3-row--overflow', line.amount > line.maxCap);
-
-    const modeBtn = row.querySelector('[data-action="mode"]');
-    if (modeBtn) {
-      modeBtn.textContent = line.modeLabel;
-      modeBtn.className = `hub-order-mode-btn hub-order-mode-btn--${line.mode}`;
-    }
-
-    const status = row.querySelector('[data-role="emptying"]');
-    if (status) {
-      const emptying = emptyingStatus(line);
-      status.textContent = emptying?.icon ?? '';
-      status.title = emptying?.title ?? '';
-      status.hidden = !emptying;
-    }
-
-    const display = row.querySelector('.hub-order-share-display');
-    if (display) {
-      display.textContent = line.percentLabel;
-      display.title = `Plafond ${line.maxPercent} % → ${line.maxCap} / ${view.totalCapacity} unités`;
-    }
   });
 }
 
@@ -151,68 +61,64 @@ async function readFreshHubView(ctx) {
   return freshView;
 }
 
-/** Redraws the chart of the Stockage tab from a fresh view (set while that tab is on screen), so a change made in the Ordres tab shows there too. */
-let refreshStorageChart = null;
+/** Redraws the grid of the Stockage tab from a fresh view (set while that tab is on screen), so a change made in the Ordres tab shows there too. */
+let refreshStorageGrid = null;
 
 /**
- * The Stockage tab: how full the hub is (a pie), what it holds, and when it collects.
+ * The Stockage tab: how full the hub is (a grid of cells), what it holds, and when it collects.
  *
  * @param {object} params
  */
 export async function renderHubStorageInfoPanel({
   container,
   view,
-  buildingId,
-  supply,
-  buildingRow,
-  supplyView = null,
-  timeContextAhead = null,
 }) {
   if (!container || !view) return;
 
   setBuildingInfoTitle(view.title);
 
-  const ctx = {
-    view,
-    hubKind: view.hubKind,
-    buildingId,
-    supply,
-    buildingRow,
-    supplyView,
-    timeContextAhead,
-    // The flow whose chart is drawn, for a hub that holds several (null when it holds a single one).
-    flowId: view.storageViews?.[0]?.id ?? null,
-  };
+  // The flow that stands out, for a hub that holds several (null: all of it).
+  const ctx = { view, flowId: null, planned: false };
 
   container.innerHTML = html`
     <div class="hub-info-panel">
+      <div class="hub-when" role="group" aria-label="Le stock">
+        <button type="button" class="hub-when__choice" data-planned="no">Maintenant</button>
+        <button type="button" class="hub-when__choice" data-planned="yes">Prévu</button>
+      </div>
       ${renderFlowTabs(view, ctx.flowId)}
-      <section class="hub-storage-chart-section${ctx.flowId ? ` hub-storage-chart-section--${ctx.flowId}` : ''}">
-        <h3 class="hub-storage-chart-title">${chartTitleOf(view, ctx.flowId)}</h3>
-        ${chartNoteOf(view, ctx.flowId) ? html`<p class="hub-storage-chart-note">${chartNoteOf(view, ctx.flowId)}</p>` : ''}
-        ${renderHubStoragePieChart(chartViewOf(view, ctx.flowId), formatHubStockSummary(chartViewOf(view, ctx.flowId)))}
-      </section>
+      <div class="hub-stock"></div>
     </div>
   `;
 
-  const drawChart = () => {
-    const chartView = chartViewOf(ctx.view, ctx.flowId);
-    patchHubStoragePieChart(container, chartView, formatHubStockSummary(chartView), chartTitleOf(ctx.view, ctx.flowId), chartNoteOf(ctx.view, ctx.flowId));
+  const stock = container.querySelector('.hub-stock');
+  const when = container.querySelector('.hub-when');
+  const drawStock = () => {
+    // Without an order of the player that changes something, what is planned is what is there.
+    when.hidden = !ctx.view.plan.lines.some((line) => line.rank !== null || line.surplus > 0);
+    if (when.hidden) ctx.planned = false;
+    when.querySelectorAll('button').forEach((choice) => choice.setAttribute('aria-pressed', String((choice.dataset.planned === 'yes') === ctx.planned)));
+    stock.replaceChildren(stockElementOf(ctx.view, ctx.flowId, ctx.planned));
   };
+  when.addEventListener('click', (event) => {
+    const choice = event.target.closest('[data-planned]');
+    if (!choice) return;
+    ctx.planned = choice.dataset.planned === 'yes';
+    drawStock();
+  });
+  drawStock();
 
-  refreshStorageChart = (freshView) => {
+  refreshStorageGrid = (freshView) => {
     ctx.view = freshView;
-    drawChart();
+    drawStock();
   };
 
   container.querySelector('.hub-flow-tabs')?.addEventListener('click', (event) => {
     const tab = /** @type {HTMLElement} */ (event.target).closest('[data-flow]');
-    if (!tab || tab.dataset.flow === ctx.flowId) return;
-    ctx.flowId = tab.dataset.flow;
+    if (!tab) return;
+    ctx.flowId = tab.dataset.flow || null;
     markActiveFlow(container, ctx.flowId);
-    const section = container.querySelector('.hub-storage-chart-section');
-    if (section) section.className = `hub-storage-chart-section hub-storage-chart-section--${ctx.flowId}`;
-    drawChart();
+    drawStock();
   });
 }
 
@@ -228,7 +134,7 @@ const MODE_DESCRIPTIONS = Object.freeze({
 });
 
 /**
- * The guide to the orders: the cycle of the modes, what each does, what the percentage is, and who wins when goods compete.
+ * What each mode does, folded: the board says the rest.
  * @param {ReadonlyArray<{ id: string, label: string }>} modes
  */
 function renderOrdersGuide(modes) {
@@ -237,134 +143,51 @@ function renderOrdersGuide(modes) {
     if (!description) throw new Error(`[hubStorageInfoPanel] the storage mode "${mode.id}" has no description (MODE_DESCRIPTIONS)`);
     return html`<dt>${mode.label}</dt><dd>${description}</dd>`;
   });
-  return html`
-    <section class="hub-orders-guide" aria-labelledby="hub-orders-guide-title">
-      <h4 id="hub-orders-guide-title" class="hub-orders-guide-title">Les modes</h4>
-      <p class="hub-orders-cycle">${modes.flatMap((mode, index) => (index === 0 ? [html`<strong>${mode.label}</strong>`] : [' → ', html`<strong>${mode.label}</strong>`]))}</p>
-      <dl class="hub-orders-modes">${described}</dl>
-      <p class="hub-orders-note"><strong>Plafond</strong> — le pourcentage est la part de l'entrepôt que ce bien peut remplir au plus.</p>
-      <p class="hub-orders-note"><strong>Égalité</strong> — si plusieurs biens sont à 100 % (ou se chevauchent), la place libre va au premier arrivé.</p>
-    </section>`;
+  return html`<details class="hub-orders__guide"><summary>Que fait chaque mode ?</summary><dl>${described}</dl></details>`;
 }
 
 /**
- * The Ordres tab: for each good the hub holds, what it does with it (the mode) and how much of the hub it may fill (the ceiling).
+ * The Ordres tab: which goods have their place kept and in what order, how much of the hub each may fill, and what the hub does with it.
  *
  * @param {object} params
  */
-export async function renderHubStorageOrdersPanel({
-  container,
-  view,
-  buildingId,
-  supply,
-  buildingRow,
-  supplyView = null,
-  timeContextAhead = null,
-}) {
+export async function renderHubStorageOrdersPanel({ container, view, buildingId, supply, buildingRow, supplyView = null, timeContextAhead = null }) {
   if (!container || !view) return;
-
-  const ctx = {
-    view,
-    hubKind: view.hubKind,
-    buildingId,
-    supply,
-    buildingRow,
-    supplyView,
-    timeContextAhead,
-    flowId: view.storageViews?.[0]?.id ?? null,
-  };
+  const ctx = { view, hubKind: view.hubKind, buildingId, supply, buildingRow, supplyView, timeContextAhead };
 
   container.innerHTML = html`
     <div class="hub-info-panel">
-      ${renderFlowTabs(view, ctx.flowId)}
-      <div class="hub-orders-panel"></div>
+      <div class="hub-orders"></div>
+      ${renderOrdersGuide(view.modes)}
     </div>
   `;
-  const ordersPanel = container.querySelector('.hub-orders-panel');
-  renderHubOrdersPanelShell(ordersPanel, ordersViewOf(ctx.view, ctx.flowId), view.modes);
+  const board = container.querySelector('.hub-orders');
 
-  /** Reads the hub again and redraws the rows (and the chart of the Stockage tab, which shows the same hub). */
-  const refresh = async (orderWarning = null) => {
+  /** Does what the player asked, reads the hub again and redraws the board (and the grid of the Stockage tab, which shows the same hub). */
+  const change = async (work) => {
+    await work();
     const freshView = await readFreshHubView(ctx);
-    patchOrdersPanelRows(ordersPanel, ordersViewOf(freshView, ctx.flowId), orderWarning);
-    refreshStorageChart?.(freshView);
+    draw();
+    refreshStorageGrid?.(freshView);
   };
-
-  container.querySelector('.hub-flow-tabs')?.addEventListener('click', (event) => {
-    const tab = /** @type {HTMLElement} */ (event.target).closest('[data-flow]');
-    if (!tab || tab.dataset.flow === ctx.flowId) return;
-    ctx.flowId = tab.dataset.flow;
-    markActiveFlow(container, ctx.flowId);
-    renderHubOrdersPanelShell(ordersPanel, ordersViewOf(ctx.view, ctx.flowId), ctx.view.modes);
-  });
-
-  ordersPanel.addEventListener('click', async (event) => {
-    const target = /** @type {HTMLElement} */ (event.target);
-    const btn = target.closest('[data-action]');
-    if (!btn || !ordersPanel.contains(btn)) return;
-
-    const row = btn.closest('.hub-order-c3-row');
-    const productId = row?.dataset.product;
-    if (!productId) return;
-
-    const action = btn.getAttribute('data-action');
-    const line = ctx.view.lines.find((entry) => entry.productId === productId);
-
-    if (action === 'mode') {
-      await supply.updateHubStorageOrderMode(ctx.hubKind, buildingId, productId);
-      await refresh();
-      return;
-    }
-
-    if (action === 'percent-dec') {
-      const result = await supply.adjustHubStorageOrderShare(ctx.hubKind, buildingId, productId, -1);
-      if (result?.ok === false && result.reason === 'stock_exceeds_new_max') {
-        const label = line?.label ?? goodLabel(productId);
-        const message = `${line?.emoji ?? ''} ${label} : impossible de réduire à ${result.newPercent ?? '?'} % (${result.newMaxCap} unités) — ${result.currentAmount} déjà en stock. Videz d'abord l'espace.`;
-        await refresh(message);
-        return;
-      }
-      await refresh();
-      return;
-    }
-
-    if (action === 'percent-inc') {
-      await supply.adjustHubStorageOrderShare(ctx.hubKind, buildingId, productId, 1);
-      await refresh();
-    }
-  });
-}
-
-/**
- * @param {HTMLElement} ordersPanel
- * @param {object} view
- * @param {ReadonlyArray<{ id: string, label: string }>} modes
- */
-function renderHubOrdersPanelShell(ordersPanel, view, modes) {
-  ordersPanel.innerHTML = html`
-    <div class="hub-orders-warnings"></div>
-    <h3 class="hub-orders-title">Ordres de stockage</h3>
-    <div class="hub-orders-c3-list">
-      ${view.lines
-        .map(
-          (line) => html`
-        <div class="hub-order-c3-row${line.amount > line.maxCap ? ' hub-order-c3-row--overflow' : ''}" data-product="${line.productId}">
-          <span class="hub-order-c3-icon">${line.emoji}</span>
-          <span class="hub-order-c3-label">${line.label} <span class="hub-order-emptying" data-role="emptying" hidden></span></span>
-          <button type="button" class="hub-order-mode-btn hub-order-mode-btn--${line.mode}" data-action="mode">
-            ${line.modeLabel}
-          </button>
-          <div class="hub-order-share-control">
-            <button type="button" class="hub-order-share-btn" data-action="percent-dec" aria-label="Réduire">−</button>
-            <span class="hub-order-share-display" title="Plafond ${line.maxPercent} % → ${line.maxCap} / ${view.totalCapacity} unités">${line.percentLabel}</span>
-            <button type="button" class="hub-order-share-btn" data-action="percent-inc" aria-label="Augmenter">+</button>
-          </div>
-        </div>
-      `
-        )}
-    </div>
-    ${renderOrdersGuide(modes)}
-  `;
-
-  patchOrdersPanelRows(ordersPanel, view, null);
+  const actions = {
+    onRank: (ids) => change(() => supply.setHubStoragePriority(buildingId, ids)),
+    onMode: (id) => change(() => supply.cycleHubOrderMode(buildingId, id)),
+    onCeiling: (id, steps) => change(() => supply.adjustHubOrderCeiling(buildingId, id, steps)),
+    onStop: (good) => change(() => supply.stopHubTransfers(buildingId, good)),
+    onSurplus: async (id) => {
+      const { move } = ctx.view.plan.lines.find((line) => line.id === id);
+      const choices = await askWhereSurplusGoes({ move, cellSize: cellSizeOf(ctx.view.totalCapacity, HUB_MAX_CELLS) });
+      if (!choices) return;
+      await change(async () => {
+        const { sent } = await supply.sendHubSurplus(buildingId, id, choices);
+        if (!sent) showWarningToast('La place n’est plus libre : les stocks ont changé entre-temps.');
+      });
+    },
+  };
+  function draw() {
+    renderHubOrdersBoard(board, formatHubOrders(ctx.view), actions);
+  }
+  draw();
+  makeHubOrdersDraggable(board, actions.onRank);
 }

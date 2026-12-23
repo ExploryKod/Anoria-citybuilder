@@ -1,0 +1,126 @@
+Gameplay - Urbanicompta
+
+Notes du 22/12
+
+Nova Roma : 
+- or insuffisant pour payer les travaillerurs (par batiment : seul certains)
+- sons
+- musique
+- 3 mesures simple comme point de repère : bonheur / santé (diversité alim, cabinet médical) / intégrité des batiments / 
+- invasions possible - besoin de fer/arme > casernes (chaine de prod). Pas tout sur place : commerce.
+- Besoins important si hiérarchie social plus haute : attire plus dans la maison et ensuite a ou non assez de bonheur (chaque bonheur de maison produit un bonheur total > si sous 50% on attire plus les habitants et la main d'oeuvre va manquer etc...). 
+- Besoin de surplus d'hab pour construire - facile d'allouer l'order des travaillerus (glisser/changer dans un menu qui s'ouvre sur la gauche trés vite). 
+- Indication sur les habitants et les maisons (icones): manques principaux, colère....
+- Mécanisme avec les dieux : donne accés à un arbre technologique et de batiments nouveaux, on voit les chemin à suivre pour obtenir des batiments toujours plus
+- Contrainte du terrain : fertilité, montagne, rivière, cascade.. nécessaure d'un point élevé et tracer des aqueduc : un élement majeur de ce jeu c'est gérer le rapport ville/nature. 
+- On a pas tout sur une ville et on doit recourir au commerce. Des techno aide à baisser prix, augmenter le commerce. 
+- Personnage sont bien visible et on les voit en live construire, détruire, mourir, ramener des truc, se grouper sur les places.... 
+- Les temples sont la clé du système : on offre de l'argent ou on rempli des missions envoyé par les dieux en échange d'accés tech ou de cadeaux des dieux. 
+- On ne peux pas construire si on a pas : parfois besoin d'argent ou de matériaux ou les deux (assez simple : pierre, marbre, fer, ...). Chaine de prod plus complexe ensuite. 
+- Météo dans le jeu (hiver = neige, pluie abondante... risque de grave inondation, possible construction de barrage... dompter les élèments.). 
+
+Budget trés simplifié pour ce jeu, pas réaliste. 
+
+On ne construit rien d'un coup : ça prend le temps complet de ramener d'abord les matériaux puis le chantier. 
+On a accés à un mode planification qui va nous dire les conséquences de nos constructions pour éviter de mauvais plans
+
+Des ensemble complexe de batiment construit sur plusieurs étape offrant plein de bonus : les termes, hippodrome etc...
+
+Des couleurs légère indiquant la santé des batiment, le bonheur... 
+
+Un vrai jeu de lumière (jour/nuit/aube/crepuscule) avec des ombres trés bien pensées. 
+
+Des batiment visiblement fragilisé et reconstruit via les guilde de maçon (ayant besoin de matériaux et outils). 
+
+prod sur charbonnière : chaque batiment a un shema trés simple et claire de son état de prod. 
+
+Caserne de vigile / maçons requis : 2 barre (risque de feu; risque effondrement) sur chaque batiment
+
+Sons qui font peur : quand des ennemies arrive, un effondrement, une tempete qui arrive etc... bref on a de la tension aussi vivante.
+
+Grand chantiers: comme un grand barrage ou un temple complexe, prend parfois des années et on le voit grandir (et o, en attend des bonus immense : prestige etc... donc commerce etc...)
+
+Mécanisme d'épuisement de ressource (relayé par le commerce si épuisé) ou d'épuisement temporaire (animaux, poissons...). 
+
+véritable mer animé : de vrai côtes. 
+
+Une évolution pour des transport plus rapide (type de route...) si je gagne la bonne chaine de prod pour le construire.
+
+
+========== URBANICOMPA
+
+serveur actif et le commentaire : mal placé et pas lié à l'UI. A revoir. 
+
+Le Trésor est vide — à lire dans les archives des dépêches.
+Budget : le passage de la souri pourrait dérouler un petit menu avec le résultat  (+x ou -x), les dettes...
+Menu de droite : trop compliqué et la arrow se ferme au milieu, le placé mieux et ouvrir/fermer vers le bas
+
+Pas de contrainte de terrain (fertilité, mine de x ..., eau, montagne...), emplacement attirant ou moins (selon le terrain pour les batiments...). 
+Pas d'impact sur l'immigration : que l'on soit heureux ou non. Pas de résumé bonheur simple et accessible.
+
+Entrepot : améliorer le rendu visuel
+---> plutôt des cases (grille avec un chiffre min/max et le type de bien/matière réservé pour l'emplacement). Se décide selon les besoins, pas via le joueur mais le joueur peut tout voir. Contrairement à d'autre jeu le notre se distingue car le joueur a peu de levier : il est vraiment comme un maire. C'est des impacts indirecte de ses politique qui vont compter. Là c plus comme simcity. 
+
+Liste qui ne rende pas bien : ce serait mieux des icones avec des sous-texte / chiffres 
+ex : marché > état > on est fatigué en le découvrant, on a pas envie de le consulter et le premier onglet devrait donc être un résumé (comme problèmes).  
+Stock : des cases (comme ci je vois un entrepot mais en dessin plat, une grille avec des chiffres par case, un produit, on découpe en fonction des nombres. avec icones (emoji). Des pastilles qui filtre si on différencie par type de magasins au sein d'un marché (ou type 
+
+Grand livre : les menu deroulant de type navigateur c gtrés moche, réévcrire un beau css. Aligné bien à gauche. 
+
+On dit même des fermes qu'elle risque de s'effondrer : pour les fermes ça fait pas sens.
+
+Beaucoup de manque de padding/margin sous des texte etc... dans les différentes UI du jeu.
+
+==== 23/12
+
+● The home, finance and panel UI had a big pass on 21-22/12. What's left is mostly in your own notes from 22/12 (docs/gameplay/Notes_perso_gameplay_v1). I compared them with the code but haven't run the game, so
+  I can't judge how things look.
+
+  Done in the last commits
+  - Home and login: account header, login drawer, lighter dialogs, grouped game menu.
+  - Missions: tidied cards, difficulty choice.
+  - Panels: a shared frame, loading states, stable modal heights and a trade chart.
+  - Server: the player is told when it is connecting, slow or not working.
+
+  Your notes
+
+  ┌──────────────────────────────────────────────────────┬────────────────────────────────────────────────────────────────────────────────┐
+  │                         Note                         │                                     State                                      │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────┤
+  │ Budget summary on hover (result, debts)              │ Done: coloured dot and panel; tap on mobile                                    │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────┤
+  │ Farms that "collapse"                                │ Done: they are now "négligée" or "à l'abandon"                                 │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────┤
+  │ Server chip and its comment badly placed             │ Reworked on 22/12; for you to judge on screen                                  │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────┤
+  │ "Le Trésor est vide" in the dépêche archives         │ Messages were shortened; I didn't check this one                               │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────┤
+  │ Right-hand menu too complicated, arrow in the middle │ Still open as far as I can see                                                 │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────┤
+  │ Building panel (e.g. market) opening on a summary    │ To do: "Problèmes" is still last in the tab order                              │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────┤
+  │ Stock as a grid of cells with icons and numbers      │ To do: I found a pie chart, no grid                                            │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────┤
+  │ Lists replaced by icons with short figures           │ To do                                                                          │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────┤
+  │ Grand livre dropdowns                                │ To do: still native browser menus                                              │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────┤
+  │ Missing padding and margins                          │ Partly done; needs a screen-by-screen pass                                     │
+  ├──────────────────────────────────────────────────────┼────────────────────────────────────────────────────────────────────────────────┤
+  │ Simple happiness summary                             │ To do, but it is gameplay first: no happiness measure for residents exists yet │
+  └──────────────────────────────────────────────────────┴────────────────────────────────────────────────────────────────────────────────┘
+
+  The older code refactor (docs/plan/refactor_ui.md) is finished except for some technical debt. The hex world map (map_pages.plan.md) has not started.
+
+  The order I suggest
+  1. Building panel: a summary tab first, the stock grid, and icons instead of lists. This fixes the "tired just looking at it" problem.
+  2. Right-hand menu: simplify it, with the toggle opening downwards.
+  3. Dropdowns and spacing: one shared dropdown style, then the padding pass.
+  4. Happiness, health and building condition: three simple indicators, once you decide what makes up happiness and how it affects immigration.
+  
+  ====
+  
+  route relié ou non :peu importe ? Or c important. (placement)
+  bat detruit l'arvre
+  vider surplus, bouger = cout de MO (surtt sitrajet ...° hub
+  

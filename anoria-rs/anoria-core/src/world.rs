@@ -56,6 +56,10 @@ pub struct Building {
     pub max_stock: Option<i64>,
     /// What the player lets a hub take, by good; a good with no order is accepted up to the default share.
     pub storage_orders: BTreeMap<String, StorageOrder>,
+    /// The lines the player ranked, the first first: each has its place kept.
+    pub storage_priority: Vec<String>,
+    /// What the player sends to other hubs, a little each day.
+    pub hub_transfers: Vec<HubTransfer>,
     /// The age of each perishable good's stock.
     pub stock_ages: BTreeMap<String, Batches>,
     /// A hub could not pay this producer in full.
@@ -207,6 +211,16 @@ pub struct CutOff {
     pub year: i64,
     pub month_index: i64,
     pub categories: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct HubTransfer {
+    pub good: String,
+    pub to_id: String,
+    /// What is left to move.
+    pub units: i64,
+    /// `moving` or `blocked`.
+    pub state: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]

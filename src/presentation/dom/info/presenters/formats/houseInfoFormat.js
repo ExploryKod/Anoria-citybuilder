@@ -32,6 +32,7 @@ import { formatHousePopulationPresentation } from '../../population/formatHouseP
 import { describeActivitySupplyGap } from '../../../shell/BuildingNotifications.js';
 import { getServiceCategoryDisplay } from './serviceCategoryPresentation.js';
 import { html, raw } from '../../../shell/safeHtml.js';
+import { LABOUR_SIGNS, UNEMPLOYED_SIGN_HTML } from '../../../shell/SignCatalog.js';
 
 /**
  * @param {import('../../buildingInfoTypes.js').BuildingInfoViewModel} vm
@@ -56,10 +57,6 @@ export function formatHouseLayoutOptions() {
     hubOverlayMode: null,
   };
 }
-
-/** The unemployment icon, the same picture as the HUD's "Chômage" tab (game.html) and the buildings' no-work status. */
-// Markup the code itself wrote, so `raw`: the chips that show it put their `emoji` through `html`, which would otherwise show the tag as text.
-const UNEMPLOYED_ICON_HTML = raw('<img src="/resources/textures/status/no-work_colored.png" alt="" class="building-info-building-icon" decoding="async" />');
 
 /**
  * Where a household's people work: one entry per type of building that employs some of them (the most first). The ones with no job are in the
@@ -117,12 +114,12 @@ function problemsOf(vm) {
         houseHolds: (skill, level) => houseSkillLevel(vm.buildingType, vm.houseLevel, skill) >= level,
       });
       causes = [
-        { emoji: '🎓', count: noSkill, label: 'sans compétence', ariaLabel: `${noSkill} sans emploi : des postes sont libres, mais ils n'ont pas la compétence` },
-        { emoji: '🪑', count: noPost, label: 'sans poste', ariaLabel: `${noPost} sans emploi : aucun poste libre pour eux` },
-        { emoji: '🛣️', count: noRoad, label: 'sans route', ariaLabel: `${noRoad} sans emploi : la maison n'est reliée à aucun lieu de travail` },
+        { emoji: LABOUR_SIGNS.unemployedNoSkill.emoji, count: noSkill, label: 'sans compétence', ariaLabel: `${noSkill} sans emploi : des postes sont libres, mais ils n'ont pas la compétence` },
+        { emoji: LABOUR_SIGNS.unemployedNoPosts.emoji, count: noPost, label: 'sans poste', ariaLabel: `${noPost} sans emploi : aucun poste libre pour eux` },
+        { emoji: LABOUR_SIGNS.unemployedNoRoad.emoji, count: noRoad, label: 'sans route', ariaLabel: `${noRoad} sans emploi : la maison n'est reliée à aucun lieu de travail` },
       ];
     }
-    unemployed = { emoji: UNEMPLOYED_ICON_HTML, count: withoutJob, label: 'sans emploi', ariaLabel: `${withoutJob} de cette maison sont sans emploi`, causes };
+    unemployed = { emoji: UNEMPLOYED_SIGN_HTML, count: withoutJob, label: 'sans emploi', ariaLabel: `${withoutJob} de cette maison sont sans emploi`, causes };
   }
   const hungry = Math.max(0, Math.floor(vm.lastConsumption?.totalUnfed) || 0);
   // The hungry are told apart: could not pay the food on sale (disette) or nothing to buy (pénurie), see HungerCausePolicy.js.

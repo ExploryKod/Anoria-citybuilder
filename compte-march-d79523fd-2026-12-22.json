@@ -1,0 +1,5472 @@
+{
+  "building": {
+    "id": "d79523fd-d9c8-46e6-8ce4-6339f0e98934",
+    "type": "Market-Stall-Red",
+    "accountKind": null
+  },
+  "cash": -85.19,
+  "cashMovements": [
+    {
+      "account": "607",
+      "label": "Achats de marchandises",
+      "detail": "Biens achetés à un fournisseur",
+      "good": null,
+      "tone": "purchase",
+      "amount": -875.91
+    },
+    {
+      "account": "707",
+      "label": "Ventes de marchandises",
+      "detail": "Ventes du bâtiment",
+      "good": null,
+      "tone": "sales",
+      "amount": 571.32
+    },
+    {
+      "account": "101",
+      "label": "Capital",
+      "detail": "Fonds propres reçus de la ville",
+      "good": null,
+      "tone": "capital",
+      "amount": 431.55
+    },
+    {
+      "account": "6411",
+      "label": "Salaires, appointements",
+      "detail": "Salaires des ouvriers du bâtiment",
+      "good": null,
+      "tone": "personnel",
+      "amount": -148.92
+    },
+    {
+      "account": "645",
+      "label": "Charges de sécurité sociale et de prévoyance",
+      "detail": "Cotisations patronales",
+      "good": null,
+      "tone": "personnel",
+      "amount": -37.23
+    },
+    {
+      "account": "6132",
+      "label": "Locations immobilières",
+      "detail": "Loyer du local d’activité",
+      "good": null,
+      "tone": "purchase",
+      "amount": -26
+    }
+  ],
+  "lastMonth": {
+    "statement": {
+      "sections": [
+        {
+          "id": "operatingIncome",
+          "label": "Produits d'exploitation",
+          "direction": "income",
+          "lines": [
+            {
+              "id": "goodsSold",
+              "label": "Ventes de marchandises",
+              "accounts": [
+                "707"
+              ],
+              "tone": "sales",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "productionSold",
+              "label": "Production vendue (biens et services)",
+              "accounts": [
+                "701",
+                "702",
+                "703",
+                "704",
+                "705",
+                "706",
+                "708"
+              ],
+              "tone": "sales",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "storedProduction",
+              "label": "Production stockée",
+              "accounts": [
+                "713"
+              ],
+              "tone": "sales",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "subsidies",
+              "label": "Subventions d'exploitation",
+              "accounts": [
+                "74"
+              ],
+              "tone": "subsidy-received",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "otherIncome",
+              "label": "Autres produits",
+              "accounts": [
+                "75",
+                "78"
+              ],
+              "tone": "sales",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        },
+        {
+          "id": "operatingCharges",
+          "label": "Charges d'exploitation",
+          "direction": "charge",
+          "lines": [
+            {
+              "id": "merchandisePurchases",
+              "label": "Achats de marchandises",
+              "accounts": [
+                "607",
+                "608"
+              ],
+              "tone": "purchase",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "materialPurchases",
+              "label": "Achats de matières premières et autres approvisionnements",
+              "accounts": [
+                "601",
+                "602"
+              ],
+              "tone": "purchase",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "stockVariation",
+              "label": "Variation de stock de marchandises",
+              "accounts": [
+                "603"
+              ],
+              "tone": "purchase",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "externalCharges",
+              "label": "Autres achats et charges externes",
+              "accounts": [
+                "604",
+                "605",
+                "606",
+                "61",
+                "62"
+              ],
+              "tone": "external",
+              "amount": 2,
+              "items": [
+                {
+                  "account": "6132",
+                  "label": "Locations immobilières",
+                  "detail": "Loyer du local dû, pas encore payé",
+                  "good": null,
+                  "perProduct": false,
+                  "tone": "purchase",
+                  "amount": 2
+                }
+              ]
+            },
+            {
+              "id": "taxes",
+              "label": "Impôts, taxes et versements assimilés",
+              "accounts": [
+                "63"
+              ],
+              "tone": "tax-paid",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "wages",
+              "label": "Salaires",
+              "accounts": [
+                "641"
+              ],
+              "tone": "personnel",
+              "amount": 12,
+              "items": [
+                {
+                  "account": "6411",
+                  "label": "Salaires",
+                  "detail": "Salaires dus, pas encore payés",
+                  "good": null,
+                  "perProduct": false,
+                  "tone": "personnel",
+                  "amount": 12
+                }
+              ]
+            },
+            {
+              "id": "socialCharges",
+              "label": "Cotisations sociales",
+              "accounts": [
+                "645",
+                "647"
+              ],
+              "tone": "personnel",
+              "amount": 3,
+              "items": [
+                {
+                  "account": "645",
+                  "label": "Cotisations sociales",
+                  "detail": "Cotisations dues, pas encore payées",
+                  "good": null,
+                  "perProduct": false,
+                  "tone": "personnel",
+                  "amount": 3
+                }
+              ]
+            },
+            {
+              "id": "depreciation",
+              "label": "Dotations aux amortissements",
+              "accounts": [
+                "681"
+              ],
+              "tone": "external",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "otherCharges",
+              "label": "Autres charges",
+              "accounts": [
+                "648",
+                "65"
+              ],
+              "tone": "subsidy-given",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 17
+        },
+        {
+          "id": "financialIncome",
+          "label": "Produits financiers",
+          "direction": "income",
+          "lines": [
+            {
+              "id": "financialIncomeLine",
+              "label": "Intérêts et produits assimilés",
+              "accounts": [
+                "76"
+              ],
+              "tone": "sales",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        },
+        {
+          "id": "financialCharges",
+          "label": "Charges financières",
+          "direction": "charge",
+          "lines": [
+            {
+              "id": "financialChargesLine",
+              "label": "Intérêts et charges assimilées",
+              "accounts": [
+                "66"
+              ],
+              "tone": "financial",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        },
+        {
+          "id": "exceptionalIncome",
+          "label": "Produits exceptionnels",
+          "direction": "income",
+          "lines": [
+            {
+              "id": "exceptionalIncomeLine",
+              "label": "Produits exceptionnels",
+              "accounts": [
+                "77"
+              ],
+              "tone": "sales",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        },
+        {
+          "id": "exceptionalCharges",
+          "label": "Charges exceptionnelles",
+          "direction": "charge",
+          "lines": [
+            {
+              "id": "exceptionalChargesLine",
+              "label": "Charges exceptionnelles",
+              "accounts": [
+                "67"
+              ],
+              "tone": "external",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        },
+        {
+          "id": "workersParticipation",
+          "label": "Participation des salariés aux résultats",
+          "direction": "charge",
+          "lines": [
+            {
+              "id": "workersParticipationLine",
+              "label": "Participation des salariés aux résultats",
+              "accounts": [
+                "691"
+              ],
+              "tone": "personnel",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        },
+        {
+          "id": "profitTax",
+          "label": "Impôts sur les bénéfices",
+          "direction": "charge",
+          "lines": [
+            {
+              "id": "profitTaxLine",
+              "label": "Impôts sur les bénéfices",
+              "accounts": [
+                "695",
+                "698"
+              ],
+              "tone": "tax-paid",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        }
+      ],
+      "results": {
+        "operating": -17,
+        "financial": 0,
+        "current": -17,
+        "exceptional": 0,
+        "net": -17
+      },
+      "commercialMargin": 0,
+      "goodsSold": 0
+    },
+    "ratios": {
+      "unitsSold": null,
+      "averagePrice": null,
+      "costPerUnit": null,
+      "resultPerUnit": null,
+      "turnover": 0,
+      "valueAdded": -2,
+      "valueAddedRate": null,
+      "labourCost": 15,
+      "labourShare": null,
+      "ebe": -17,
+      "operatingResult": -17,
+      "netResult": -17,
+      "caf": -17,
+      "cafRate": null,
+      "variableCharges": 0,
+      "fixedCharges": 17,
+      "subsidies": 0,
+      "otherNonSalesIncome": 0,
+      "variableMarginRate": null,
+      "breakEven": null,
+      "safetyMargin": null,
+      "safetyIndex": null
+    },
+    "allocation": {
+      "dividends": 0,
+      "retained": 0
+    },
+    "wagesReceived": 0,
+    "publicWageReceived": 0,
+    "benefitReceived": 0,
+    "participationReceived": 0,
+    "dividendReceived": 0,
+    "incomeTaxRefunded": 0,
+    "servicesPaid": 0,
+    "goodsBought": 0,
+    "rentPaid": 0,
+    "incomeTax": 0,
+    "citizenTax": 0,
+    "employeeContributionPaid": 0,
+    "householdResult": 0,
+    "details": {
+      "services": [],
+      "goods": []
+    },
+    "spoilage": {
+      "units": 0,
+      "lostRevenue": 0
+    }
+  },
+  "monthToDate": {
+    "statement": {
+      "sections": [
+        {
+          "id": "operatingIncome",
+          "label": "Produits d'exploitation",
+          "direction": "income",
+          "lines": [
+            {
+              "id": "goodsSold",
+              "label": "Ventes de marchandises",
+              "accounts": [
+                "707"
+              ],
+              "tone": "sales",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "productionSold",
+              "label": "Production vendue (biens et services)",
+              "accounts": [
+                "701",
+                "702",
+                "703",
+                "704",
+                "705",
+                "706",
+                "708"
+              ],
+              "tone": "sales",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "storedProduction",
+              "label": "Production stockée",
+              "accounts": [
+                "713"
+              ],
+              "tone": "sales",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "subsidies",
+              "label": "Subventions d'exploitation",
+              "accounts": [
+                "74"
+              ],
+              "tone": "subsidy-received",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "otherIncome",
+              "label": "Autres produits",
+              "accounts": [
+                "75",
+                "78"
+              ],
+              "tone": "sales",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        },
+        {
+          "id": "operatingCharges",
+          "label": "Charges d'exploitation",
+          "direction": "charge",
+          "lines": [
+            {
+              "id": "merchandisePurchases",
+              "label": "Achats de marchandises",
+              "accounts": [
+                "607",
+                "608"
+              ],
+              "tone": "purchase",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "materialPurchases",
+              "label": "Achats de matières premières et autres approvisionnements",
+              "accounts": [
+                "601",
+                "602"
+              ],
+              "tone": "purchase",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "stockVariation",
+              "label": "Variation de stock de marchandises",
+              "accounts": [
+                "603"
+              ],
+              "tone": "purchase",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "externalCharges",
+              "label": "Autres achats et charges externes",
+              "accounts": [
+                "604",
+                "605",
+                "606",
+                "61",
+                "62"
+              ],
+              "tone": "external",
+              "amount": 2,
+              "items": [
+                {
+                  "account": "6132",
+                  "label": "Locations immobilières",
+                  "detail": "Loyer du local dû, pas encore payé",
+                  "good": null,
+                  "perProduct": false,
+                  "tone": "purchase",
+                  "amount": 2
+                }
+              ]
+            },
+            {
+              "id": "taxes",
+              "label": "Impôts, taxes et versements assimilés",
+              "accounts": [
+                "63"
+              ],
+              "tone": "tax-paid",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "wages",
+              "label": "Salaires",
+              "accounts": [
+                "641"
+              ],
+              "tone": "personnel",
+              "amount": 12,
+              "items": [
+                {
+                  "account": "6411",
+                  "label": "Salaires",
+                  "detail": "Salaires dus, pas encore payés",
+                  "good": null,
+                  "perProduct": false,
+                  "tone": "personnel",
+                  "amount": 12
+                }
+              ]
+            },
+            {
+              "id": "socialCharges",
+              "label": "Cotisations sociales",
+              "accounts": [
+                "645",
+                "647"
+              ],
+              "tone": "personnel",
+              "amount": 3,
+              "items": [
+                {
+                  "account": "645",
+                  "label": "Cotisations sociales",
+                  "detail": "Cotisations dues, pas encore payées",
+                  "good": null,
+                  "perProduct": false,
+                  "tone": "personnel",
+                  "amount": 3
+                }
+              ]
+            },
+            {
+              "id": "depreciation",
+              "label": "Dotations aux amortissements",
+              "accounts": [
+                "681"
+              ],
+              "tone": "external",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "otherCharges",
+              "label": "Autres charges",
+              "accounts": [
+                "648",
+                "65"
+              ],
+              "tone": "subsidy-given",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 17
+        },
+        {
+          "id": "financialIncome",
+          "label": "Produits financiers",
+          "direction": "income",
+          "lines": [
+            {
+              "id": "financialIncomeLine",
+              "label": "Intérêts et produits assimilés",
+              "accounts": [
+                "76"
+              ],
+              "tone": "sales",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        },
+        {
+          "id": "financialCharges",
+          "label": "Charges financières",
+          "direction": "charge",
+          "lines": [
+            {
+              "id": "financialChargesLine",
+              "label": "Intérêts et charges assimilées",
+              "accounts": [
+                "66"
+              ],
+              "tone": "financial",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        },
+        {
+          "id": "exceptionalIncome",
+          "label": "Produits exceptionnels",
+          "direction": "income",
+          "lines": [
+            {
+              "id": "exceptionalIncomeLine",
+              "label": "Produits exceptionnels",
+              "accounts": [
+                "77"
+              ],
+              "tone": "sales",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        },
+        {
+          "id": "exceptionalCharges",
+          "label": "Charges exceptionnelles",
+          "direction": "charge",
+          "lines": [
+            {
+              "id": "exceptionalChargesLine",
+              "label": "Charges exceptionnelles",
+              "accounts": [
+                "67"
+              ],
+              "tone": "external",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        },
+        {
+          "id": "workersParticipation",
+          "label": "Participation des salariés aux résultats",
+          "direction": "charge",
+          "lines": [
+            {
+              "id": "workersParticipationLine",
+              "label": "Participation des salariés aux résultats",
+              "accounts": [
+                "691"
+              ],
+              "tone": "personnel",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        },
+        {
+          "id": "profitTax",
+          "label": "Impôts sur les bénéfices",
+          "direction": "charge",
+          "lines": [
+            {
+              "id": "profitTaxLine",
+              "label": "Impôts sur les bénéfices",
+              "accounts": [
+                "695",
+                "698"
+              ],
+              "tone": "tax-paid",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        }
+      ],
+      "results": {
+        "operating": -17,
+        "financial": 0,
+        "current": -17,
+        "exceptional": 0,
+        "net": -17
+      },
+      "commercialMargin": 0,
+      "goodsSold": 0
+    },
+    "ratios": {
+      "unitsSold": null,
+      "averagePrice": null,
+      "costPerUnit": null,
+      "resultPerUnit": null,
+      "turnover": 0,
+      "valueAdded": -2,
+      "valueAddedRate": null,
+      "labourCost": 15,
+      "labourShare": null,
+      "ebe": -17,
+      "operatingResult": -17,
+      "netResult": -17,
+      "caf": -17,
+      "cafRate": null,
+      "variableCharges": 0,
+      "fixedCharges": 17,
+      "subsidies": 0,
+      "otherNonSalesIncome": 0,
+      "variableMarginRate": null,
+      "breakEven": null,
+      "safetyMargin": null,
+      "safetyIndex": null
+    },
+    "allocation": {
+      "dividends": 0,
+      "retained": 0
+    },
+    "wagesReceived": 0,
+    "publicWageReceived": 0,
+    "benefitReceived": 0,
+    "participationReceived": 0,
+    "dividendReceived": 0,
+    "incomeTaxRefunded": 0,
+    "servicesPaid": 0,
+    "goodsBought": 0,
+    "rentPaid": 0,
+    "incomeTax": 0,
+    "citizenTax": 0,
+    "employeeContributionPaid": 0,
+    "householdResult": 0,
+    "details": {
+      "services": [],
+      "goods": []
+    },
+    "spoilage": {
+      "units": 0,
+      "lostRevenue": 0
+    }
+  },
+  "year": {
+    "statement": {
+      "sections": [
+        {
+          "id": "operatingIncome",
+          "label": "Produits d'exploitation",
+          "direction": "income",
+          "lines": [
+            {
+              "id": "goodsSold",
+              "label": "Ventes de marchandises",
+              "accounts": [
+                "707"
+              ],
+              "tone": "sales",
+              "amount": 187.73,
+              "items": [
+                {
+                  "account": "707",
+                  "label": "Ventes de marchandises",
+                  "detail": "Ventes du bâtiment",
+                  "good": null,
+                  "perProduct": false,
+                  "tone": "sales",
+                  "amount": 187.73
+                }
+              ]
+            },
+            {
+              "id": "productionSold",
+              "label": "Production vendue (biens et services)",
+              "accounts": [
+                "701",
+                "702",
+                "703",
+                "704",
+                "705",
+                "706",
+                "708"
+              ],
+              "tone": "sales",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "storedProduction",
+              "label": "Production stockée",
+              "accounts": [
+                "713"
+              ],
+              "tone": "sales",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "subsidies",
+              "label": "Subventions d'exploitation",
+              "accounts": [
+                "74"
+              ],
+              "tone": "subsidy-received",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "otherIncome",
+              "label": "Autres produits",
+              "accounts": [
+                "75",
+                "78"
+              ],
+              "tone": "sales",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 187.73
+        },
+        {
+          "id": "operatingCharges",
+          "label": "Charges d'exploitation",
+          "direction": "charge",
+          "lines": [
+            {
+              "id": "merchandisePurchases",
+              "label": "Achats de marchandises",
+              "accounts": [
+                "607",
+                "608"
+              ],
+              "tone": "purchase",
+              "amount": 594.94,
+              "items": [
+                {
+                  "account": "607",
+                  "label": "Achats de marchandises",
+                  "detail": "Biens achetés à un fournisseur",
+                  "good": "wheat",
+                  "perProduct": true,
+                  "tone": "purchase",
+                  "amount": 460.3
+                },
+                {
+                  "account": "607",
+                  "label": "Achats de marchandises",
+                  "detail": "Biens achetés à un fournisseur",
+                  "good": "bread",
+                  "perProduct": true,
+                  "tone": "purchase",
+                  "amount": 134.64
+                }
+              ]
+            },
+            {
+              "id": "materialPurchases",
+              "label": "Achats de matières premières et autres approvisionnements",
+              "accounts": [
+                "601",
+                "602"
+              ],
+              "tone": "purchase",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "stockVariation",
+              "label": "Variation de stock de marchandises",
+              "accounts": [
+                "603"
+              ],
+              "tone": "purchase",
+              "amount": 18.48,
+              "items": [
+                {
+                  "account": "6037",
+                  "label": "Variation des stocks de marchandises",
+                  "detail": "Le stock a baissé : des achats d’avant sont consommés",
+                  "good": null,
+                  "perProduct": false,
+                  "tone": "purchase",
+                  "amount": 18.48
+                }
+              ]
+            },
+            {
+              "id": "externalCharges",
+              "label": "Autres achats et charges externes",
+              "accounts": [
+                "604",
+                "605",
+                "606",
+                "61",
+                "62"
+              ],
+              "tone": "external",
+              "amount": 18,
+              "items": [
+                {
+                  "account": "6132",
+                  "label": "Locations immobilières",
+                  "detail": "Loyer du local dû, pas encore payé",
+                  "good": null,
+                  "perProduct": false,
+                  "tone": "purchase",
+                  "amount": 14
+                },
+                {
+                  "account": "6132",
+                  "label": "Locations immobilières",
+                  "detail": "Loyer du local d’activité",
+                  "good": null,
+                  "perProduct": false,
+                  "tone": "purchase",
+                  "amount": 4
+                }
+              ]
+            },
+            {
+              "id": "taxes",
+              "label": "Impôts, taxes et versements assimilés",
+              "accounts": [
+                "63"
+              ],
+              "tone": "tax-paid",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "wages",
+              "label": "Salaires",
+              "accounts": [
+                "641"
+              ],
+              "tone": "personnel",
+              "amount": 108.28,
+              "items": [
+                {
+                  "account": "6411",
+                  "label": "Salaires",
+                  "detail": "Salaires dus, pas encore payés",
+                  "good": null,
+                  "perProduct": false,
+                  "tone": "personnel",
+                  "amount": 84
+                },
+                {
+                  "account": "6411",
+                  "label": "Salaires, appointements",
+                  "detail": "Salaires des ouvriers du bâtiment",
+                  "good": null,
+                  "perProduct": false,
+                  "tone": "personnel",
+                  "amount": 24.28
+                }
+              ]
+            },
+            {
+              "id": "socialCharges",
+              "label": "Cotisations sociales",
+              "accounts": [
+                "645",
+                "647"
+              ],
+              "tone": "personnel",
+              "amount": 27.07,
+              "items": [
+                {
+                  "account": "645",
+                  "label": "Cotisations sociales",
+                  "detail": "Cotisations dues, pas encore payées",
+                  "good": null,
+                  "perProduct": false,
+                  "tone": "personnel",
+                  "amount": 21
+                },
+                {
+                  "account": "645",
+                  "label": "Charges de sécurité sociale et de prévoyance",
+                  "detail": "Cotisations patronales",
+                  "good": null,
+                  "perProduct": false,
+                  "tone": "personnel",
+                  "amount": 6.07
+                }
+              ]
+            },
+            {
+              "id": "depreciation",
+              "label": "Dotations aux amortissements",
+              "accounts": [
+                "681"
+              ],
+              "tone": "external",
+              "amount": 0,
+              "items": []
+            },
+            {
+              "id": "otherCharges",
+              "label": "Autres charges",
+              "accounts": [
+                "648",
+                "65"
+              ],
+              "tone": "subsidy-given",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 766.77
+        },
+        {
+          "id": "financialIncome",
+          "label": "Produits financiers",
+          "direction": "income",
+          "lines": [
+            {
+              "id": "financialIncomeLine",
+              "label": "Intérêts et produits assimilés",
+              "accounts": [
+                "76"
+              ],
+              "tone": "sales",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        },
+        {
+          "id": "financialCharges",
+          "label": "Charges financières",
+          "direction": "charge",
+          "lines": [
+            {
+              "id": "financialChargesLine",
+              "label": "Intérêts et charges assimilées",
+              "accounts": [
+                "66"
+              ],
+              "tone": "financial",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        },
+        {
+          "id": "exceptionalIncome",
+          "label": "Produits exceptionnels",
+          "direction": "income",
+          "lines": [
+            {
+              "id": "exceptionalIncomeLine",
+              "label": "Produits exceptionnels",
+              "accounts": [
+                "77"
+              ],
+              "tone": "sales",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        },
+        {
+          "id": "exceptionalCharges",
+          "label": "Charges exceptionnelles",
+          "direction": "charge",
+          "lines": [
+            {
+              "id": "exceptionalChargesLine",
+              "label": "Charges exceptionnelles",
+              "accounts": [
+                "67"
+              ],
+              "tone": "external",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        },
+        {
+          "id": "workersParticipation",
+          "label": "Participation des salariés aux résultats",
+          "direction": "charge",
+          "lines": [
+            {
+              "id": "workersParticipationLine",
+              "label": "Participation des salariés aux résultats",
+              "accounts": [
+                "691"
+              ],
+              "tone": "personnel",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        },
+        {
+          "id": "profitTax",
+          "label": "Impôts sur les bénéfices",
+          "direction": "charge",
+          "lines": [
+            {
+              "id": "profitTaxLine",
+              "label": "Impôts sur les bénéfices",
+              "accounts": [
+                "695",
+                "698"
+              ],
+              "tone": "tax-paid",
+              "amount": 0,
+              "items": []
+            }
+          ],
+          "total": 0
+        }
+      ],
+      "results": {
+        "operating": -579.04,
+        "financial": 0,
+        "current": -579.04,
+        "exceptional": 0,
+        "net": -579.04
+      },
+      "commercialMargin": -407.21,
+      "goodsSold": 187.73
+    },
+    "ratios": {
+      "unitsSold": null,
+      "averagePrice": null,
+      "costPerUnit": null,
+      "resultPerUnit": null,
+      "turnover": 187.73,
+      "valueAdded": -443.69,
+      "valueAddedRate": -2.3634475043946095,
+      "labourCost": 135.35,
+      "labourShare": null,
+      "ebe": -579.04,
+      "operatingResult": -579.04,
+      "netResult": -579.04,
+      "caf": -579.04,
+      "cafRate": -3.0844297661535185,
+      "variableCharges": 613.42,
+      "fixedCharges": 153.35,
+      "subsidies": 0,
+      "otherNonSalesIncome": 0,
+      "variableMarginRate": -2.26756512011932,
+      "breakEven": null,
+      "safetyMargin": null,
+      "safetyIndex": null
+    },
+    "allocation": {
+      "dividends": 0,
+      "retained": 0
+    },
+    "wagesReceived": 0,
+    "publicWageReceived": 0,
+    "benefitReceived": 0,
+    "participationReceived": 0,
+    "dividendReceived": 0,
+    "incomeTaxRefunded": 0,
+    "servicesPaid": 0,
+    "goodsBought": 0,
+    "rentPaid": 0,
+    "incomeTax": 0,
+    "citizenTax": 0,
+    "employeeContributionPaid": 0,
+    "householdResult": 0,
+    "details": {
+      "services": [],
+      "goods": []
+    },
+    "spoilage": {
+      "units": 0,
+      "lostRevenue": 0
+    }
+  },
+  "lines": [
+    {
+      "id": 92,
+      "turn": 5,
+      "year": 0,
+      "month": 2,
+      "type": "company_capital_received",
+      "account": "101",
+      "amount": 431.55,
+      "description": "Fonds propres reçus de la ville par Marché - Février 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 208,
+      "turn": 5,
+      "year": 0,
+      "month": 2,
+      "type": "premises_rent_paid",
+      "account": "6132",
+      "amount": 2,
+      "description": "Loyer du local Marché - Janvier 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 360,
+      "turn": 10,
+      "year": 0,
+      "month": 3,
+      "type": "premises_rent_paid",
+      "account": "6132",
+      "amount": 2,
+      "description": "Loyer du local Marché - Février 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 712,
+      "turn": 15,
+      "year": 0,
+      "month": 4,
+      "type": "premises_rent_paid",
+      "account": "6132",
+      "amount": 2,
+      "description": "Loyer du local Marché - Mars 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 1086,
+      "turn": 20,
+      "year": 0,
+      "month": 5,
+      "type": "producer_wage",
+      "account": "6411",
+      "amount": 18.52,
+      "description": "Salaires des ouvriers Marché → Commerçants (2 ouvriers à 9.26 €) - Avril 0",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 1089,
+      "turn": 20,
+      "year": 0,
+      "month": 5,
+      "type": "employer_contribution",
+      "account": "645",
+      "amount": 4.63,
+      "description": "Cotisations patronales Marché - Avril 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 1091,
+      "turn": 20,
+      "year": 0,
+      "month": 5,
+      "type": "premises_rent_paid",
+      "account": "6132",
+      "amount": 2,
+      "description": "Loyer du local Marché - Avril 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 1112,
+      "turn": 21,
+      "year": 0,
+      "month": 5,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.46,
+      "description": "producer_revenue carrot x1",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 1114,
+      "turn": 21,
+      "year": 0,
+      "month": 5,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.01,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 1116,
+      "turn": 21,
+      "year": 0,
+      "month": 5,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.48,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 1118,
+      "turn": 21,
+      "year": 0,
+      "month": 5,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.48,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 1120,
+      "turn": 21,
+      "year": 0,
+      "month": 5,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.46,
+      "description": "producer_revenue carrot x1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 1122,
+      "turn": 21,
+      "year": 0,
+      "month": 5,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.01,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 1124,
+      "turn": 21,
+      "year": 0,
+      "month": 5,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.46,
+      "description": "producer_revenue carrot x1",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 1126,
+      "turn": 21,
+      "year": 0,
+      "month": 5,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.46,
+      "description": "producer_revenue carrot x1",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 1128,
+      "turn": 21,
+      "year": 0,
+      "month": 5,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.01,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 1130,
+      "turn": 21,
+      "year": 0,
+      "month": 5,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.01,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "8179b3d8-a657-4b04-8dc1-740ab0d983bc"
+    },
+    {
+      "id": 1132,
+      "turn": 21,
+      "year": 0,
+      "month": 5,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 4.02,
+      "description": "producer_revenue cabbage x2",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 1134,
+      "turn": 21,
+      "year": 0,
+      "month": 5,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.01,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 1136,
+      "turn": 21,
+      "year": 0,
+      "month": 5,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.01,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 1138,
+      "turn": 21,
+      "year": 0,
+      "month": 5,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 4.02,
+      "description": "producer_revenue cabbage x2",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 1140,
+      "turn": 21,
+      "year": 0,
+      "month": 5,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.01,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "b17e2954-d3ab-4ad5-b4a9-24e6db4f41d6"
+    },
+    {
+      "id": 1142,
+      "turn": 21,
+      "year": 0,
+      "month": 5,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 4.02,
+      "description": "producer_revenue cabbage x2",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 1203,
+      "turn": 25,
+      "year": 0,
+      "month": 6,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 2.96,
+      "description": "Achats HT Blé : Marché avec Grenier - Mai 0",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 1205,
+      "turn": 25,
+      "year": 0,
+      "month": 6,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 4.52,
+      "description": "Achats HT Carotte : Marché avec Grenier - Mai 0",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 1207,
+      "turn": 25,
+      "year": 0,
+      "month": 6,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 13.58,
+      "description": "Achats HT Chou : Marché avec Grenier - Mai 0",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 1422,
+      "turn": 25,
+      "year": 0,
+      "month": 6,
+      "type": "producer_wage",
+      "account": "6411",
+      "amount": 17.6,
+      "description": "Salaires des ouvriers Marché → Commerçants (2 ouvriers à 8.80 €) - Mai 0",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 1425,
+      "turn": 25,
+      "year": 0,
+      "month": 6,
+      "type": "employer_contribution",
+      "account": "645",
+      "amount": 4.4,
+      "description": "Cotisations patronales Marché - Mai 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 1427,
+      "turn": 25,
+      "year": 0,
+      "month": 6,
+      "type": "premises_rent_paid",
+      "account": "6132",
+      "amount": 2,
+      "description": "Loyer du local Marché - Mai 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 1445,
+      "turn": 25,
+      "year": 0,
+      "month": 6,
+      "type": "od_stock_up_merchandise",
+      "account": "6037",
+      "amount": 0.72,
+      "description": "[OD] Variation de stock - Mai 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 1454,
+      "turn": 26,
+      "year": 0,
+      "month": 6,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.21,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 1456,
+      "turn": 26,
+      "year": 0,
+      "month": 6,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.38,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 1458,
+      "turn": 26,
+      "year": 0,
+      "month": 6,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.38,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 1460,
+      "turn": 26,
+      "year": 0,
+      "month": 6,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.38,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 1462,
+      "turn": 26,
+      "year": 0,
+      "month": 6,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.38,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 1464,
+      "turn": 26,
+      "year": 0,
+      "month": 6,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.38,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 1466,
+      "turn": 26,
+      "year": 0,
+      "month": 6,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.38,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 1468,
+      "turn": 26,
+      "year": 0,
+      "month": 6,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.38,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 1470,
+      "turn": 26,
+      "year": 0,
+      "month": 6,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.38,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 1472,
+      "turn": 26,
+      "year": 0,
+      "month": 6,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.38,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "b17e2954-d3ab-4ad5-b4a9-24e6db4f41d6"
+    },
+    {
+      "id": 1474,
+      "turn": 26,
+      "year": 0,
+      "month": 6,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.38,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 1584,
+      "turn": 30,
+      "year": 0,
+      "month": 7,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 15,
+      "description": "Achats HT Soupe au chou : Marché avec Grenier - Juin 0",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 1812,
+      "turn": 30,
+      "year": 0,
+      "month": 7,
+      "type": "producer_wage",
+      "account": "6411",
+      "amount": 16.72,
+      "description": "Salaires des ouvriers Marché → Commerçants (2 ouvriers à 8.36 €) - Juin 0",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 1815,
+      "turn": 30,
+      "year": 0,
+      "month": 7,
+      "type": "employer_contribution",
+      "account": "645",
+      "amount": 4.18,
+      "description": "Cotisations patronales Marché - Juin 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 1817,
+      "turn": 30,
+      "year": 0,
+      "month": 7,
+      "type": "premises_rent_paid",
+      "account": "6132",
+      "amount": 2,
+      "description": "Loyer du local Marché - Juin 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 1830,
+      "turn": 30,
+      "year": 0,
+      "month": 7,
+      "type": "od_stock_down_merchandise",
+      "account": "6037",
+      "amount": 0.72,
+      "description": "[OD] Variation de stock - Juin 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 1833,
+      "turn": 31,
+      "year": 0,
+      "month": 7,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.09,
+      "description": "producer_revenue carrot x1",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 1835,
+      "turn": 31,
+      "year": 0,
+      "month": 7,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.76,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 1837,
+      "turn": 31,
+      "year": 0,
+      "month": 7,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.72,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 1839,
+      "turn": 31,
+      "year": 0,
+      "month": 7,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.72,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 1841,
+      "turn": 31,
+      "year": 0,
+      "month": 7,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.91,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 1843,
+      "turn": 31,
+      "year": 0,
+      "month": 7,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.09,
+      "description": "producer_revenue carrot x1",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 1845,
+      "turn": 31,
+      "year": 0,
+      "month": 7,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.76,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 1847,
+      "turn": 31,
+      "year": 0,
+      "month": 7,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.72,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "8179b3d8-a657-4b04-8dc1-740ab0d983bc"
+    },
+    {
+      "id": 1849,
+      "turn": 31,
+      "year": 0,
+      "month": 7,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.72,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 1851,
+      "turn": 31,
+      "year": 0,
+      "month": 7,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.91,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 1853,
+      "turn": 31,
+      "year": 0,
+      "month": 7,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.09,
+      "description": "producer_revenue carrot x1",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 1855,
+      "turn": 31,
+      "year": 0,
+      "month": 7,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.76,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 1857,
+      "turn": 31,
+      "year": 0,
+      "month": 7,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.09,
+      "description": "producer_revenue carrot x1",
+      "counterpartyBuildingId": "b17e2954-d3ab-4ad5-b4a9-24e6db4f41d6"
+    },
+    {
+      "id": 1859,
+      "turn": 31,
+      "year": 0,
+      "month": 7,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.52,
+      "description": "producer_revenue cabbage x2",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 1861,
+      "turn": 33,
+      "year": 0,
+      "month": 7,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.84,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 1863,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 5.86,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 1865,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.8,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 1867,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.93,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 1869,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 5.86,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 1871,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.04,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 1873,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 4.08,
+      "description": "producer_revenue cabbageSoup x2",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 1875,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.93,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 1877,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.93,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 1879,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.04,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 1881,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.93,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 1883,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.04,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 1885,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.93,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 1887,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.04,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 1889,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.93,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "8179b3d8-a657-4b04-8dc1-740ab0d983bc"
+    },
+    {
+      "id": 1891,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 4.08,
+      "description": "producer_revenue cabbageSoup x2",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 1893,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.93,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 1895,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.93,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 1897,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.93,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 1899,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.93,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 1901,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.04,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 1903,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.04,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "b17e2954-d3ab-4ad5-b4a9-24e6db4f41d6"
+    },
+    {
+      "id": 1905,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 4.08,
+      "description": "producer_revenue cabbageSoup x2",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 1946,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 3,
+      "description": "Achats HT Blé : Marché avec Grenier - Juillet 0",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 1948,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 4.64,
+      "description": "Achats HT Carotte : Marché avec Grenier - Juillet 0",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 1950,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 5.76,
+      "description": "Achats HT Chou : Marché avec Grenier - Juillet 0",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 1952,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 6,
+      "description": "Achats HT Soupe au chou : Marché avec Grenier - Juillet 0",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 2149,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_wage",
+      "account": "6411",
+      "amount": 7.94,
+      "description": "Salaires des ouvriers Marché → Commerçants (2 ouvriers à 7.94 €) - Juillet 0",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 2152,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "producer_wage",
+      "account": "6411",
+      "amount": 7.94,
+      "description": "Salaires des ouvriers Marché → Commerçants (2 ouvriers à 7.94 €) - Juillet 0",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 2155,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "employer_contribution",
+      "account": "645",
+      "amount": 3.97,
+      "description": "Cotisations patronales Marché - Juillet 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 2157,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "premises_rent_paid",
+      "account": "6132",
+      "amount": 2,
+      "description": "Loyer du local Marché - Juillet 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 2185,
+      "turn": 35,
+      "year": 0,
+      "month": 8,
+      "type": "od_stock_up_merchandise",
+      "account": "6037",
+      "amount": 6,
+      "description": "[OD] Variation de stock - Juillet 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 2188,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.19,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 2190,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 2192,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.19,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 2194,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 2196,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.19,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 2198,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.19,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 2200,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 2202,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.19,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 2204,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 2206,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.19,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 2208,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 2210,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "8179b3d8-a657-4b04-8dc1-740ab0d983bc"
+    },
+    {
+      "id": 2212,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.06,
+      "description": "producer_revenue cabbageSoup x2",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 2214,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 2216,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 2218,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.06,
+      "description": "producer_revenue cabbageSoup x2",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 2220,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "b17e2954-d3ab-4ad5-b4a9-24e6db4f41d6"
+    },
+    {
+      "id": 2222,
+      "turn": 36,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.06,
+      "description": "producer_revenue cabbageSoup x2",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 2224,
+      "turn": 37,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.19,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 2226,
+      "turn": 37,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 2228,
+      "turn": 37,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.19,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 2230,
+      "turn": 37,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.19,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 2232,
+      "turn": 37,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 2234,
+      "turn": 37,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 2236,
+      "turn": 37,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 2238,
+      "turn": 37,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 2240,
+      "turn": 37,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 2242,
+      "turn": 38,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.19,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 2244,
+      "turn": 38,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.19,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 2246,
+      "turn": 38,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.19,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 2248,
+      "turn": 38,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 2250,
+      "turn": 38,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 2252,
+      "turn": 39,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.19,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 2254,
+      "turn": 39,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.19,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 2256,
+      "turn": 39,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.19,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 2258,
+      "turn": 39,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 2260,
+      "turn": 39,
+      "year": 0,
+      "month": 8,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.53,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 2329,
+      "turn": 40,
+      "year": 0,
+      "month": 9,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.69,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 2331,
+      "turn": 40,
+      "year": 0,
+      "month": 9,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.06,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 2333,
+      "turn": 40,
+      "year": 0,
+      "month": 9,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.16,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 2335,
+      "turn": 40,
+      "year": 0,
+      "month": 9,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.69,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 2337,
+      "turn": 40,
+      "year": 0,
+      "month": 9,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.16,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "8179b3d8-a657-4b04-8dc1-740ab0d983bc"
+    },
+    {
+      "id": 2339,
+      "turn": 40,
+      "year": 0,
+      "month": 9,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.69,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 2341,
+      "turn": 40,
+      "year": 0,
+      "month": 9,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.69,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 2343,
+      "turn": 40,
+      "year": 0,
+      "month": 9,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.69,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 2345,
+      "turn": 40,
+      "year": 0,
+      "month": 9,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.69,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 2347,
+      "turn": 40,
+      "year": 0,
+      "month": 9,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.69,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "b17e2954-d3ab-4ad5-b4a9-24e6db4f41d6"
+    },
+    {
+      "id": 2349,
+      "turn": 40,
+      "year": 0,
+      "month": 9,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.69,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 2388,
+      "turn": 40,
+      "year": 0,
+      "month": 9,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 54.23,
+      "description": "Achats HT Pain : Marché avec Grenier - Août 0",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 2390,
+      "turn": 40,
+      "year": 0,
+      "month": 9,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 58.5,
+      "description": "Achats HT Soupe au chou : Marché avec Grenier - Août 0",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 2626,
+      "turn": 40,
+      "year": 0,
+      "month": 9,
+      "type": "producer_wage",
+      "account": "6411",
+      "amount": 15.08,
+      "description": "Salaires des ouvriers Marché → Commerçants (2 ouvriers à 7.54 €) - Août 0",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 2630,
+      "turn": 40,
+      "year": 0,
+      "month": 9,
+      "type": "employer_contribution",
+      "account": "645",
+      "amount": 3.77,
+      "description": "Cotisations patronales Marché - Août 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 2632,
+      "turn": 40,
+      "year": 0,
+      "month": 9,
+      "type": "premises_rent_paid",
+      "account": "6132",
+      "amount": 2,
+      "description": "Loyer du local Marché - Août 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 2659,
+      "turn": 40,
+      "year": 0,
+      "month": 9,
+      "type": "od_stock_down_merchandise",
+      "account": "6037",
+      "amount": 4.06,
+      "description": "[OD] Variation de stock - Août 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 2663,
+      "turn": 41,
+      "year": 0,
+      "month": 9,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.5,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 2665,
+      "turn": 41,
+      "year": 0,
+      "month": 9,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.5,
+      "description": "producer_revenue cabbage x1",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 2667,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.88,
+      "description": "producer_revenue bread x3",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 2669,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.54,
+      "description": "producer_revenue cabbageSoup x2",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 2671,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.92,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 2673,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.54,
+      "description": "producer_revenue cabbageSoup x2",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 2675,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.31,
+      "description": "producer_revenue cabbageSoup x3",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 2677,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.92,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 2679,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.92,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 2681,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.54,
+      "description": "producer_revenue cabbageSoup x2",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 2683,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.92,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 2685,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.54,
+      "description": "producer_revenue cabbageSoup x2",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 2687,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.92,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 2689,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.54,
+      "description": "producer_revenue cabbageSoup x2",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 2691,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.92,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "8179b3d8-a657-4b04-8dc1-740ab0d983bc"
+    },
+    {
+      "id": 2693,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.77,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "8179b3d8-a657-4b04-8dc1-740ab0d983bc"
+    },
+    {
+      "id": 2695,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.31,
+      "description": "producer_revenue cabbageSoup x3",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 2697,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.92,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 2699,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.92,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 2701,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.77,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 2703,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.96,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 2705,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.54,
+      "description": "producer_revenue cabbageSoup x2",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 2707,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.08,
+      "description": "producer_revenue cabbageSoup x4",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 2709,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.31,
+      "description": "producer_revenue cabbageSoup x3",
+      "counterpartyBuildingId": "b17e2954-d3ab-4ad5-b4a9-24e6db4f41d6"
+    },
+    {
+      "id": 2711,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.08,
+      "description": "producer_revenue cabbageSoup x4",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 2772,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 3.08,
+      "description": "Achats HT Blé : Marché avec Grenier - Septembre 0",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 2774,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 9.3,
+      "description": "Achats HT Chou : Marché avec Grenier - Septembre 0",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 2963,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "producer_wage",
+      "account": "6411",
+      "amount": 14.32,
+      "description": "Salaires des ouvriers Marché → Commerçants (2 ouvriers à 7.16 €) - Septembre 0",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 2967,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "employer_contribution",
+      "account": "645",
+      "amount": 3.58,
+      "description": "Cotisations patronales Marché - Septembre 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 2969,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "premises_rent_paid",
+      "account": "6132",
+      "amount": 2,
+      "description": "Loyer du local Marché - Septembre 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 2996,
+      "turn": 45,
+      "year": 0,
+      "month": 10,
+      "type": "od_stock_up_merchandise",
+      "account": "6037",
+      "amount": 10.06,
+      "description": "[OD] Variation de stock - Septembre 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 3000,
+      "turn": 46,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.77,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 3002,
+      "turn": 46,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.77,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 3004,
+      "turn": 46,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.77,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 3006,
+      "turn": 46,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.77,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 3008,
+      "turn": 46,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.77,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 3010,
+      "turn": 46,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.77,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 3012,
+      "turn": 46,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.77,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 3014,
+      "turn": 46,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.77,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 3016,
+      "turn": 47,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.77,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 3018,
+      "turn": 47,
+      "year": 0,
+      "month": 10,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.77,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 3091,
+      "turn": 50,
+      "year": 0,
+      "month": 11,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 37.4,
+      "description": "Achats HT Pain : Marché avec Grenier - Octobre 0",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 3093,
+      "turn": 50,
+      "year": 0,
+      "month": 11,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 63,
+      "description": "Achats HT Soupe au chou : Marché avec Grenier - Octobre 0",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 3296,
+      "turn": 50,
+      "year": 0,
+      "month": 11,
+      "type": "producer_wage",
+      "account": "6411",
+      "amount": 13.6,
+      "description": "Salaires des ouvriers Marché → Commerçants (2 ouvriers à 6.80 €) - Octobre 0",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 3299,
+      "turn": 50,
+      "year": 0,
+      "month": 11,
+      "type": "employer_contribution",
+      "account": "645",
+      "amount": 3.4,
+      "description": "Cotisations patronales Marché - Octobre 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 3301,
+      "turn": 50,
+      "year": 0,
+      "month": 11,
+      "type": "premises_rent_paid",
+      "account": "6132",
+      "amount": 2,
+      "description": "Loyer du local Marché - Octobre 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 3323,
+      "turn": 50,
+      "year": 0,
+      "month": 11,
+      "type": "od_stock_down_merchandise",
+      "account": "6037",
+      "amount": 10.5,
+      "description": "[OD] Variation de stock - Octobre 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 3327,
+      "turn": 51,
+      "year": 0,
+      "month": 11,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.49,
+      "description": "producer_revenue cabbageSoup x1",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 3333,
+      "turn": 55,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 4.35,
+      "description": "producer_revenue wheat x5",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 3335,
+      "turn": 55,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 4.35,
+      "description": "producer_revenue wheat x5",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 3337,
+      "turn": 55,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.48,
+      "description": "producer_revenue wheat x4",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 3339,
+      "turn": 55,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.48,
+      "description": "producer_revenue wheat x4",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 3341,
+      "turn": 55,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.48,
+      "description": "producer_revenue wheat x4",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 3343,
+      "turn": 55,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.61,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "8179b3d8-a657-4b04-8dc1-740ab0d983bc"
+    },
+    {
+      "id": 3345,
+      "turn": 55,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 4.35,
+      "description": "producer_revenue wheat x5",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 3347,
+      "turn": 55,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.61,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 3349,
+      "turn": 55,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.61,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 3351,
+      "turn": 55,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 4.35,
+      "description": "producer_revenue wheat x5",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 3353,
+      "turn": 55,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.61,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "b17e2954-d3ab-4ad5-b4a9-24e6db4f41d6"
+    },
+    {
+      "id": 3355,
+      "turn": 55,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.48,
+      "description": "producer_revenue wheat x4",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 3572,
+      "turn": 55,
+      "year": 0,
+      "month": 12,
+      "type": "producer_wage",
+      "account": "6411",
+      "amount": 12.92,
+      "description": "Salaires des ouvriers Marché → Commerçants (2 ouvriers à 6.46 €) - Novembre 0",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 3575,
+      "turn": 55,
+      "year": 0,
+      "month": 12,
+      "type": "employer_contribution",
+      "account": "645",
+      "amount": 3.23,
+      "description": "Cotisations patronales Marché - Novembre 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 3577,
+      "turn": 55,
+      "year": 0,
+      "month": 12,
+      "type": "premises_rent_paid",
+      "account": "6132",
+      "amount": 2,
+      "description": "Loyer du local Marché - Novembre 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 3609,
+      "turn": 55,
+      "year": 0,
+      "month": 12,
+      "type": "od_stock_up_merchandise",
+      "account": "6037",
+      "amount": 16.98,
+      "description": "[OD] Variation de stock - Novembre 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 3613,
+      "turn": 56,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 4.35,
+      "description": "producer_revenue wheat x5",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 3615,
+      "turn": 56,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 4.35,
+      "description": "producer_revenue wheat x5",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 3617,
+      "turn": 56,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.48,
+      "description": "producer_revenue wheat x4",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 3619,
+      "turn": 56,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.48,
+      "description": "producer_revenue wheat x4",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 3621,
+      "turn": 56,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.48,
+      "description": "producer_revenue wheat x4",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 3623,
+      "turn": 56,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.61,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "8179b3d8-a657-4b04-8dc1-740ab0d983bc"
+    },
+    {
+      "id": 3625,
+      "turn": 56,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 4.35,
+      "description": "producer_revenue wheat x5",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 3627,
+      "turn": 56,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.61,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 3629,
+      "turn": 56,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.61,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 3631,
+      "turn": 56,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 4.35,
+      "description": "producer_revenue wheat x5",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 3633,
+      "turn": 56,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.61,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "b17e2954-d3ab-4ad5-b4a9-24e6db4f41d6"
+    },
+    {
+      "id": 3635,
+      "turn": 56,
+      "year": 0,
+      "month": 12,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 4.35,
+      "description": "producer_revenue wheat x5",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 3698,
+      "turn": 60,
+      "year": 1,
+      "month": 1,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 125.35,
+      "description": "Achats HT Blé : Marché avec Grenier - Décembre 0",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 4038,
+      "turn": 60,
+      "year": 1,
+      "month": 1,
+      "type": "producer_wage",
+      "account": "6411",
+      "amount": 12.28,
+      "description": "Salaires des ouvriers Marché → Commerçants (2 ouvriers à 6.14 €) - Décembre 0",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 4041,
+      "turn": 60,
+      "year": 1,
+      "month": 1,
+      "type": "employer_contribution",
+      "account": "645",
+      "amount": 3.07,
+      "description": "Cotisations patronales Marché - Décembre 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 4043,
+      "turn": 60,
+      "year": 1,
+      "month": 1,
+      "type": "premises_rent_paid",
+      "account": "6132",
+      "amount": 2,
+      "description": "Loyer du local Marché - Décembre 0",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 4087,
+      "turn": 61,
+      "year": 1,
+      "month": 1,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.08,
+      "description": "producer_revenue wheat x4",
+      "counterpartyBuildingId": "14a4b3c7-8454-46c1-81ae-2a90bfefa233"
+    },
+    {
+      "id": 4089,
+      "turn": 61,
+      "year": 1,
+      "month": 1,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.12,
+      "description": "producer_revenue wheat x6",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 4091,
+      "turn": 61,
+      "year": 1,
+      "month": 1,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.12,
+      "description": "producer_revenue wheat x6",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 4093,
+      "turn": 61,
+      "year": 1,
+      "month": 1,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.6,
+      "description": "producer_revenue wheat x5",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 4095,
+      "turn": 61,
+      "year": 1,
+      "month": 1,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.12,
+      "description": "producer_revenue wheat x6",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 4097,
+      "turn": 61,
+      "year": 1,
+      "month": 1,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.6,
+      "description": "producer_revenue wheat x5",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 4099,
+      "turn": 61,
+      "year": 1,
+      "month": 1,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.08,
+      "description": "producer_revenue wheat x4",
+      "counterpartyBuildingId": "8179b3d8-a657-4b04-8dc1-740ab0d983bc"
+    },
+    {
+      "id": 4101,
+      "turn": 61,
+      "year": 1,
+      "month": 1,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.12,
+      "description": "producer_revenue wheat x6",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 4103,
+      "turn": 61,
+      "year": 1,
+      "month": 1,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.12,
+      "description": "producer_revenue wheat x6",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 4105,
+      "turn": 61,
+      "year": 1,
+      "month": 1,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.08,
+      "description": "producer_revenue wheat x4",
+      "counterpartyBuildingId": "b17e2954-d3ab-4ad5-b4a9-24e6db4f41d6"
+    },
+    {
+      "id": 4107,
+      "turn": 61,
+      "year": 1,
+      "month": 1,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.12,
+      "description": "producer_revenue wheat x6",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 4109,
+      "turn": 63,
+      "year": 1,
+      "month": 1,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.35,
+      "description": "producer_revenue wheat x5",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 4111,
+      "turn": 63,
+      "year": 1,
+      "month": 1,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.35,
+      "description": "producer_revenue wheat x5",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 4113,
+      "turn": 63,
+      "year": 1,
+      "month": 1,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.88,
+      "description": "producer_revenue wheat x4",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 4115,
+      "turn": 63,
+      "year": 1,
+      "month": 1,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.88,
+      "description": "producer_revenue wheat x4",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 4164,
+      "turn": 65,
+      "year": 1,
+      "month": 2,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 121.6,
+      "description": "Achats HT Blé : Marché avec Grenier - Janvier 1",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 4370,
+      "turn": 65,
+      "year": 1,
+      "month": 2,
+      "type": "producer_wage",
+      "account": "6411",
+      "amount": 12,
+      "description": "Salaires des ouvriers Marché → Commerçants (2 ouvriers à 6.00 €) - Janvier 1",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 4373,
+      "turn": 65,
+      "year": 1,
+      "month": 2,
+      "type": "employer_contribution",
+      "account": "645",
+      "amount": 3,
+      "description": "Cotisations patronales Marché - Janvier 1",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 4375,
+      "turn": 65,
+      "year": 1,
+      "month": 2,
+      "type": "premises_rent_paid",
+      "account": "6132",
+      "amount": 2,
+      "description": "Loyer du local Marché - Janvier 1",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 4406,
+      "turn": 65,
+      "year": 1,
+      "month": 2,
+      "type": "od_stock_down_merchandise",
+      "account": "6037",
+      "amount": 18.48,
+      "description": "[OD] Variation de stock - Janvier 1",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 4410,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.98,
+      "description": "producer_revenue wheat x2",
+      "counterpartyBuildingId": "14a4b3c7-8454-46c1-81ae-2a90bfefa233"
+    },
+    {
+      "id": 4412,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.22,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "14a4b3c7-8454-46c1-81ae-2a90bfefa233"
+    },
+    {
+      "id": 4414,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.33,
+      "description": "producer_revenue bread x3",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 4416,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.47,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 4418,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.33,
+      "description": "producer_revenue bread x3",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 4420,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.98,
+      "description": "producer_revenue wheat x2",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 4422,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.33,
+      "description": "producer_revenue bread x3",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 4424,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.98,
+      "description": "producer_revenue wheat x2",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 4426,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.47,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 4428,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.22,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 4430,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.47,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 4432,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.22,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 4434,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.33,
+      "description": "producer_revenue bread x3",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 4436,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.98,
+      "description": "producer_revenue wheat x2",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 4438,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.33,
+      "description": "producer_revenue bread x3",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 4440,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.98,
+      "description": "producer_revenue wheat x2",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 4442,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.22,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "8179b3d8-a657-4b04-8dc1-740ab0d983bc"
+    },
+    {
+      "id": 4444,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.98,
+      "description": "producer_revenue wheat x2",
+      "counterpartyBuildingId": "8179b3d8-a657-4b04-8dc1-740ab0d983bc"
+    },
+    {
+      "id": 4446,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.47,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 4448,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.33,
+      "description": "producer_revenue bread x3",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 4450,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.98,
+      "description": "producer_revenue wheat x2",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 4452,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.22,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 4454,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.22,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 4456,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.98,
+      "description": "producer_revenue wheat x2",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 4458,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.33,
+      "description": "producer_revenue bread x3",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 4460,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.47,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 4462,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.33,
+      "description": "producer_revenue bread x3",
+      "counterpartyBuildingId": "b17e2954-d3ab-4ad5-b4a9-24e6db4f41d6"
+    },
+    {
+      "id": 4464,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.98,
+      "description": "producer_revenue wheat x2",
+      "counterpartyBuildingId": "b17e2954-d3ab-4ad5-b4a9-24e6db4f41d6"
+    },
+    {
+      "id": 4466,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.45,
+      "description": "producer_revenue wheat x5",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 4468,
+      "turn": 66,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.22,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 4470,
+      "turn": 67,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.45,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "14a4b3c7-8454-46c1-81ae-2a90bfefa233"
+    },
+    {
+      "id": 4472,
+      "turn": 67,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.11,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "14a4b3c7-8454-46c1-81ae-2a90bfefa233"
+    },
+    {
+      "id": 4474,
+      "turn": 67,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.22,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 4476,
+      "turn": 67,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.9,
+      "description": "producer_revenue wheat x2",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 4478,
+      "turn": 67,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.22,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 4480,
+      "turn": 67,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.45,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 4482,
+      "turn": 67,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.45,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 4484,
+      "turn": 67,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.45,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 4486,
+      "turn": 67,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.11,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 4488,
+      "turn": 67,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.22,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 4490,
+      "turn": 67,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.45,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 4492,
+      "turn": 67,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.45,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 4494,
+      "turn": 67,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.11,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 4496,
+      "turn": 67,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.11,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 4498,
+      "turn": 67,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.45,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 4500,
+      "turn": 68,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.42,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "14a4b3c7-8454-46c1-81ae-2a90bfefa233"
+    },
+    {
+      "id": 4502,
+      "turn": 68,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.11,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 4504,
+      "turn": 68,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.42,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 4506,
+      "turn": 68,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.11,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 4508,
+      "turn": 68,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.42,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 4510,
+      "turn": 68,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.42,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 4512,
+      "turn": 68,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.11,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 4514,
+      "turn": 68,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.42,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 4516,
+      "turn": 68,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.11,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 4518,
+      "turn": 68,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.11,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 4520,
+      "turn": 69,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.11,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 4522,
+      "turn": 69,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.11,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 4524,
+      "turn": 69,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.11,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 4526,
+      "turn": 69,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.39,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 4528,
+      "turn": 69,
+      "year": 1,
+      "month": 2,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.39,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 4589,
+      "turn": 70,
+      "year": 1,
+      "month": 3,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 102.6,
+      "description": "Achats HT Blé : Marché avec Grenier - Février 1",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 4591,
+      "turn": 70,
+      "year": 1,
+      "month": 3,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 104.72,
+      "description": "Achats HT Pain : Marché avec Grenier - Février 1",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 4793,
+      "turn": 70,
+      "year": 1,
+      "month": 3,
+      "type": "od_payable_wage",
+      "account": "6411",
+      "amount": 12,
+      "description": "[OD] Salaires des ouvriers Marché → Commerçants non payés - Février 1",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 4794,
+      "turn": 70,
+      "year": 1,
+      "month": 3,
+      "type": "od_payable_contribution",
+      "account": "645",
+      "amount": 3,
+      "description": "[OD] Cotisations patronales Marché non payées - Février 1",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 4796,
+      "turn": 70,
+      "year": 1,
+      "month": 3,
+      "type": "od_payable_premises_rent",
+      "account": "6132",
+      "amount": 2,
+      "description": "[OD] Loyer du local Marché non payé - Février 1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 4820,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.35,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "14a4b3c7-8454-46c1-81ae-2a90bfefa233"
+    },
+    {
+      "id": 4822,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.84,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "14a4b3c7-8454-46c1-81ae-2a90bfefa233"
+    },
+    {
+      "id": 4824,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.92,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 4826,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.35,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 4828,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.92,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 4830,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.35,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 4832,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.96,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 4834,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.7,
+      "description": "producer_revenue wheat x2",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 4836,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.05,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 4838,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.05,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 4840,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.05,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 4842,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.05,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 4844,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.7,
+      "description": "producer_revenue wheat x2",
+      "counterpartyBuildingId": "8179b3d8-a657-4b04-8dc1-740ab0d983bc"
+    },
+    {
+      "id": 4846,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.05,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 4848,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.05,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 4850,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.05,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 4852,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.05,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 4854,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.05,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "b17e2954-d3ab-4ad5-b4a9-24e6db4f41d6"
+    },
+    {
+      "id": 4856,
+      "turn": 71,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.05,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 4858,
+      "turn": 72,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.35,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 4860,
+      "turn": 72,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.35,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 4862,
+      "turn": 72,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.35,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 4864,
+      "turn": 72,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.35,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 4866,
+      "turn": 72,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.35,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 4868,
+      "turn": 72,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.35,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "8179b3d8-a657-4b04-8dc1-740ab0d983bc"
+    },
+    {
+      "id": 4870,
+      "turn": 72,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.35,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 4872,
+      "turn": 72,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.35,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 4874,
+      "turn": 72,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.35,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 4876,
+      "turn": 73,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.35,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 4878,
+      "turn": 73,
+      "year": 1,
+      "month": 3,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 0.35,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 4880,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.04,
+      "description": "producer_revenue wheat x2",
+      "counterpartyBuildingId": "14a4b3c7-8454-46c1-81ae-2a90bfefa233"
+    },
+    {
+      "id": 4882,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "14a4b3c7-8454-46c1-81ae-2a90bfefa233"
+    },
+    {
+      "id": 4884,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 4886,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.02,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "2fcde356-6707-4328-9d59-42126468c304"
+    },
+    {
+      "id": 4888,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 4,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 4890,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.02,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "37e1e935-ceee-49ae-b17c-9e3f4eda7658"
+    },
+    {
+      "id": 4892,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 4.54,
+      "description": "producer_revenue bread x2",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 4894,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.02,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "4f37fb98-ff59-414f-995f-4fbcbf9c2d76"
+    },
+    {
+      "id": 4896,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.02,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 4898,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.27,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 4900,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.02,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 4902,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.27,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "7808a458-bebf-46df-bcff-3a5e4499be6f"
+    },
+    {
+      "id": 4904,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.27,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "790cf9aa-978c-4647-a16b-cab3dbb548da"
+    },
+    {
+      "id": 4906,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.27,
+      "description": "producer_revenue bread x1",
+      "counterpartyBuildingId": "7e4d8caf-c39b-4c68-bc34-c1e473e147bd"
+    },
+    {
+      "id": 4908,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.02,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "8179b3d8-a657-4b04-8dc1-740ab0d983bc"
+    },
+    {
+      "id": 4910,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 2.04,
+      "description": "producer_revenue wheat x2",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 4912,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.02,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "8fbaff7b-316f-4385-aa3f-483e02172eb9"
+    },
+    {
+      "id": 4914,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.02,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "a75d97f3-493e-4f5d-a459-917d2d9e8302"
+    },
+    {
+      "id": 4916,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.02,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "a90ef6f0-f1b5-4b18-8c13-e032cdc195e8"
+    },
+    {
+      "id": 4918,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 1.02,
+      "description": "producer_revenue wheat x1",
+      "counterpartyBuildingId": "b17e2954-d3ab-4ad5-b4a9-24e6db4f41d6"
+    },
+    {
+      "id": 4920,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_revenue",
+      "account": "707",
+      "amount": 3.06,
+      "description": "producer_revenue wheat x3",
+      "counterpartyBuildingId": "b2aea00e-9138-4e00-b1fd-06048c07c1c6"
+    },
+    {
+      "id": 4975,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 91.2,
+      "description": "Achats HT Blé : Marché avec Grenier - Mars 1",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 4977,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 11.22,
+      "description": "Achats HT Pain : Marché avec Grenier - Mars 1",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 5178,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "od_payable_wage",
+      "account": "6411",
+      "amount": 12,
+      "description": "[OD] Salaires des ouvriers Marché → Commerçants non payés - Mars 1",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 5179,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "od_payable_contribution",
+      "account": "645",
+      "amount": 3,
+      "description": "[OD] Cotisations patronales Marché non payées - Mars 1",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 5181,
+      "turn": 75,
+      "year": 1,
+      "month": 4,
+      "type": "od_payable_premises_rent",
+      "account": "6132",
+      "amount": 2,
+      "description": "[OD] Loyer du local Marché non payé - Mars 1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 5258,
+      "turn": 80,
+      "year": 1,
+      "month": 5,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 19.55,
+      "description": "Achats HT Blé : Marché avec Grenier - Avril 1",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 5260,
+      "turn": 80,
+      "year": 1,
+      "month": 5,
+      "type": "producer_purchase",
+      "account": "607",
+      "amount": 18.7,
+      "description": "Achats HT Pain : Marché avec Grenier - Avril 1",
+      "counterpartyBuildingId": "cdd58a0f-f503-40ac-99cd-1300263cfc41"
+    },
+    {
+      "id": 5458,
+      "turn": 80,
+      "year": 1,
+      "month": 5,
+      "type": "od_payable_wage",
+      "account": "6411",
+      "amount": 12,
+      "description": "[OD] Salaires des ouvriers Marché → Commerçants non payés - Avril 1",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 5459,
+      "turn": 80,
+      "year": 1,
+      "month": 5,
+      "type": "od_payable_contribution",
+      "account": "645",
+      "amount": 3,
+      "description": "[OD] Cotisations patronales Marché non payées - Avril 1",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 5461,
+      "turn": 80,
+      "year": 1,
+      "month": 5,
+      "type": "od_payable_premises_rent",
+      "account": "6132",
+      "amount": 2,
+      "description": "[OD] Loyer du local Marché non payé - Avril 1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 5721,
+      "turn": 85,
+      "year": 1,
+      "month": 6,
+      "type": "od_payable_wage",
+      "account": "6411",
+      "amount": 12,
+      "description": "[OD] Salaires des ouvriers Marché → Commerçants non payés - Mai 1",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 5722,
+      "turn": 85,
+      "year": 1,
+      "month": 6,
+      "type": "od_payable_contribution",
+      "account": "645",
+      "amount": 3,
+      "description": "[OD] Cotisations patronales Marché non payées - Mai 1",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 5724,
+      "turn": 85,
+      "year": 1,
+      "month": 6,
+      "type": "od_payable_premises_rent",
+      "account": "6132",
+      "amount": 2,
+      "description": "[OD] Loyer du local Marché non payé - Mai 1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 5971,
+      "turn": 90,
+      "year": 1,
+      "month": 7,
+      "type": "od_payable_wage",
+      "account": "6411",
+      "amount": 12,
+      "description": "[OD] Salaires des ouvriers Marché → Commerçants non payés - Juin 1",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 5972,
+      "turn": 90,
+      "year": 1,
+      "month": 7,
+      "type": "od_payable_contribution",
+      "account": "645",
+      "amount": 3,
+      "description": "[OD] Cotisations patronales Marché non payées - Juin 1",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 5974,
+      "turn": 90,
+      "year": 1,
+      "month": 7,
+      "type": "od_payable_premises_rent",
+      "account": "6132",
+      "amount": 2,
+      "description": "[OD] Loyer du local Marché non payé - Juin 1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 6229,
+      "turn": 95,
+      "year": 1,
+      "month": 8,
+      "type": "od_payable_wage",
+      "account": "6411",
+      "amount": 12,
+      "description": "[OD] Salaires des ouvriers Marché → Commerçants non payés - Juillet 1",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 6230,
+      "turn": 95,
+      "year": 1,
+      "month": 8,
+      "type": "od_payable_contribution",
+      "account": "645",
+      "amount": 3,
+      "description": "[OD] Cotisations patronales Marché non payées - Juillet 1",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 6232,
+      "turn": 95,
+      "year": 1,
+      "month": 8,
+      "type": "od_payable_premises_rent",
+      "account": "6132",
+      "amount": 2,
+      "description": "[OD] Loyer du local Marché non payé - Juillet 1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    },
+    {
+      "id": 6473,
+      "turn": 100,
+      "year": 1,
+      "month": 9,
+      "type": "od_payable_wage",
+      "account": "6411",
+      "amount": 12,
+      "description": "[OD] Salaires des ouvriers Marché → Commerçants non payés - Août 1",
+      "counterpartyBuildingId": "8ef5bbc1-60d1-4fb1-a540-2deeb79bf27c"
+    },
+    {
+      "id": 6474,
+      "turn": 100,
+      "year": 1,
+      "month": 9,
+      "type": "od_payable_contribution",
+      "account": "645",
+      "amount": 3,
+      "description": "[OD] Cotisations patronales Marché non payées - Août 1",
+      "counterpartyBuildingId": null
+    },
+    {
+      "id": 6476,
+      "turn": 100,
+      "year": 1,
+      "month": 9,
+      "type": "od_payable_premises_rent",
+      "account": "6132",
+      "amount": 2,
+      "description": "[OD] Loyer du local Marché non payé - Août 1",
+      "counterpartyBuildingId": "5b5b5e44-0a87-4097-8d71-8d6b8804b348"
+    }
+  ]
+}

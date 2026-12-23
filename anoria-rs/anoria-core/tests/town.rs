@@ -6,7 +6,7 @@ mod common;
 
 use std::collections::{BTreeMap, VecDeque};
 
-use anoria_core::employment::{SkillMarket, distribute_workers};
+use anoria_core::employment::{SkillMarket, distribute_workers, staffing_plan};
 use anoria_core::health::{Month, evolve_health};
 use anoria_core::housing::{Evolution, Growth, LevelChange, Unmet, evolve_houses, grow_population, run_departures};
 use anoria_core::people::{Citizen, Citizens};
@@ -129,9 +129,9 @@ fn the_town_does_what_the_js_does() {
         );
         run(if draws.is_empty() { Ok(()) } else { panic!("{at}: draws left") });
 
-        let order: Vec<String> = list(&step["skillOrder"]).iter().map(|skill| skill.as_str().expect("a skill").to_owned()).collect();
+        let plan = staffing_plan(&step["staffing"]).expect("a staffing plan");
         let distribution =
-            distribute_workers(&catalog, &mut world, &mut citizens, &order).unwrap_or_else(|error| panic!("{at}: {error}"));
+            distribute_workers(&catalog, &mut world, &mut citizens, &plan).unwrap_or_else(|error| panic!("{at}: {error}"));
         assert_eq!(distribution.available_workers, whole(&expected["available"]), "{at}: available");
         let market: Vec<SkillMarket> = list(&expected["labourMarket"])
             .iter()

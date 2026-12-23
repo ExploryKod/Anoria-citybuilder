@@ -199,6 +199,7 @@
                 <div class="info-building__tabs-wrap">
                 <div id="info-building-tabs" class="info-building__tabs" role="tablist" aria-label="Sections du bâtiment">
                     <button type="button" role="tab" id="tab-foyer" data-tab="foyer" aria-controls="panel-foyer" aria-selected="true" tabindex="0">🏠 Bâtiment</button>
+                    <button type="button" role="tab" id="tab-summary" data-tab="summary" aria-controls="panel-summary" aria-selected="false" tabindex="-1" hidden>👁️ Résumé</button>
                     <button type="button" role="tab" id="tab-state" data-tab="state" aria-controls="panel-state" aria-selected="false" tabindex="-1" hidden>🧭 État</button>
                     <button type="button" role="tab" id="tab-diet" data-tab="diet" aria-controls="panel-diet" aria-selected="false" tabindex="-1" hidden>🍽️ Régime</button>
                     <button type="button" role="tab" id="tab-stocks" data-tab="stocks" aria-controls="panel-stocks" aria-selected="false" tabindex="-1" hidden>📦 Stocks</button>
@@ -227,6 +228,7 @@
                 </div>
                 <div class="info-building__body">
                     <div id="panel-foyer" role="tabpanel" class="info-building__tabpanel is-active" aria-labelledby="tab-foyer" tabindex="0"></div>
+                    <div id="panel-summary" role="tabpanel" class="info-building__tabpanel" aria-labelledby="tab-summary" tabindex="0" hidden></div>
                     <div id="panel-state" role="tabpanel" class="info-building__tabpanel" aria-labelledby="tab-state" tabindex="0" hidden></div>
                     <div id="panel-diet" role="tabpanel" class="info-building__tabpanel" aria-labelledby="tab-diet" tabindex="0" hidden></div>
                     <div id="panel-stocks" role="tabpanel" class="info-building__tabpanel" aria-labelledby="tab-stocks" tabindex="0" hidden></div>
@@ -819,7 +821,7 @@
                                 <span class="pop-detail-value pop-detail-value--scoped">0</span>                            </span>
                         </div>
                         <div class="pop-detail-metric pop-group-row" data-metric="pop" data-social-group="merchants">
-                            <span class="pop-detail-emoji" title="Commerçants" aria-hidden="true">⚖️</span>
+                            <span class="pop-detail-emoji" title="Commerçants" aria-hidden="true">🛒</span>
                             <span class="pop-detail-values">
                                 <span class="pop-detail-value pop-detail-value--scoped">0</span>                            </span>
                         </div>
@@ -849,7 +851,7 @@
                                 <span class="pop-detail-value pop-detail-value--scoped">0</span>                            </span>
                         </div>
                         <div class="pop-detail-metric pop-group-row" data-metric="workers" data-social-group="merchants">
-                            <span class="pop-detail-emoji" title="Commerçants" aria-hidden="true">⚖️</span>
+                            <span class="pop-detail-emoji" title="Commerçants" aria-hidden="true">🛒</span>
                             <span class="pop-detail-values">
                                 <span class="pop-detail-value pop-detail-value--scoped">0</span>                            </span>
                         </div>
@@ -1025,7 +1027,7 @@
                     </section>
                     <section class="pop-labor-group" data-labor-group="merchants" aria-label="Commerçants">
                         <div class="pop-detail-metric pop-group-row" data-metric="labor" data-social-group="merchants">
-                            <span class="pop-detail-emoji" title="Commerçants" aria-hidden="true">⚖️</span>
+                            <span class="pop-detail-emoji" title="Commerçants" aria-hidden="true">🛒</span>
                             <span class="pop-detail-values">
                                 <span class="pop-detail-value pop-detail-value--scoped">0%</span>                            </span>
                         </div>
@@ -1217,6 +1219,10 @@
             <button type="button" id="legend-toolbar-btn" class="help-menu__btn" data-group="legendToolbar">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
                 <span>Légende des boutons</span>
+            </button>
+            <button type="button" id="glossary-btn" class="help-menu__btn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg>
+                <span>Glossaire des signes</span>
             </button>
             <button type="button" id="tutorial-history-btn" class="help-menu__btn" hidden>
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg>
@@ -2575,54 +2581,55 @@
                             <path d="m21.82 15.82-1.41 1.41"/>
                         </svg>
                         Travail
+                        <span id="work-glossary"></span>
                     </div>
                     <div class="administrator-section-content">
                         <div class="work-board" id="work-board">
-                            <div class="work-header">
-                                <div class="work-header-icon">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-hammer">
-                                        <path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9"/>
-                                        <path d="M17.64 15 22 10.64"/>
-                                        <path d="m14.91 7.79-3.64-3.64a1.4 1.4 0 0 0-3.71 1.47l2.35 2.35"/>
-                                    </svg>
-                                </div>
-                                <h3 class="work-header-title">Allocation de la Main-d'œuvre</h3>
-                            </div>
-
-                            <!-- The priorities below are those of the hamlet the player is in: to set another hamlet's, go to that hamlet. -->
+                            <!-- The plan below is that of the hamlet the player is in: to set another hamlet's, go to that hamlet. -->
                             <p class="work-hamlet-banner" role="status">
                                 Hameau : <strong id="work-hamlet-label" class="work-hamlet-label"></strong>
-                                <span class="work-hamlet-banner__hint">— ces priorités ne valent que pour ce hameau ; pour régler un autre hameau, rendez-vous dans ce hameau.</span>
+                                <span class="work-hamlet-banner__hint">— ces réglages ne valent que pour lui.</span>
                             </p>
 
-                            <div class="work-group-tabs" id="work-group-tabs" role="tablist" aria-label="Groupes sociaux">
-                                <!-- Tabs are generated dynamically, one per social group + "Commun" -->
-                            </div>
-
-                            <table class="work-table">
-                                <thead>
-                                    <tr>
-                                        <th class="priority-col">Priorité</th>
-                                        <th class="sector-col">Activité</th>
-                                        <th class="need-col">Besoin</th>
-                                        <th class="have-col">Embauchés</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="work-table-body">
-                                    <!-- Rows are generated dynamically for the active group tab's skills -->
-                                </tbody>
-                            </table>
-
                             <div class="work-summary">
-                                <div class="work-summary-item">
-                                    <span class="work-summary-label">Main-d'œuvre employée</span>
-                                    <span class="work-summary-value" id="work-employed">0</span>
+                                <div class="work-summary-item" data-sign="employed">
+                                    <span class="work-summary-label">Employés</span>
+                                    <span class="work-summary-value" id="work-employed">…</span>
                                 </div>
-                                <div class="work-summary-item">
-                                    <span class="work-summary-label">Main-d'œuvre au chômage</span>
-                                    <span class="work-summary-value unemployed" id="work-unemployed">0 (0%)</span>
+                                <div class="work-summary-item" data-sign="vacancies">
+                                    <span class="work-summary-label">Postes vides</span>
+                                    <span class="work-summary-value" id="work-lack">…</span>
+                                </div>
+                                <div class="work-summary-item" data-sign="unemployed">
+                                    <span class="work-summary-label">Sans emploi</span>
+                                    <span class="work-summary-value" id="work-unemployed">…</span>
                                 </div>
                             </div>
+
+                            <div class="work-group-tabs" id="work-group-tabs" role="tablist" aria-label="Groupes sociaux">
+                                <!-- One tab per social group whose houses staff something: WorkSectionPresenter.js -->
+                            </div>
+
+                            <!-- The same three figures for the group of the selected tab -->
+                            <div class="work-summary work-summary--group">
+                                <div class="work-summary-item" data-sign="employed">
+                                    <span class="work-summary-label">Employés</span>
+                                    <span class="work-summary-value" id="work-group-employed">…</span>
+                                </div>
+                                <div class="work-summary-item" data-sign="vacancies">
+                                    <span class="work-summary-label">Postes vides</span>
+                                    <span class="work-summary-value" id="work-group-lack">…</span>
+                                </div>
+                                <div class="work-summary-item" data-sign="unemployed">
+                                    <span class="work-summary-label">Sans emploi</span>
+                                    <span class="work-summary-value" id="work-group-unemployed">…</span>
+                                </div>
+                            </div>
+
+                            <p class="staffing-hint">Glissez un bâtiment par <span aria-hidden="true">⠿</span> vers une priorité. Fermez des postes avec − : le bâtiment produit moins, mais libère des bras pour les autres.</p>
+
+                            <!-- The priority boxes and their blocks: staffingBoardView.js -->
+                            <div class="staffing-board" id="staffing-board"></div>
 
                         </div>
                     </div>

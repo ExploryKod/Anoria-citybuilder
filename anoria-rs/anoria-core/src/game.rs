@@ -20,7 +20,7 @@ use crate::month_play::write_off_vacant_rents;
 use crate::price::PriceError;
 use crate::rents::rent_arrears_months;
 use crate::collect::Sellers;
-use crate::employment::{SkillMarket, distribute_workers};
+use crate::employment::{SkillMarket, StaffingRule, distribute_workers, staffing_plan};
 use crate::people::Citizens;
 use crate::rules::{WageMove, crop_harvest_factor};
 use crate::harvest::Conditions;
@@ -42,8 +42,8 @@ pub struct Month {
     pub reach_categories: Vec<String>,
     /// The goods of each need the houses use up.
     pub needs: Vec<Vec<String>>,
-    /// The skills the workplaces ask, the player's first ones first.
-    pub skill_order: Vec<String>,
+    /// How the player staffs each type of workplace.
+    pub staffing: Vec<StaffingRule>,
     /// The mode that has defeat: hunger and poor health kill.
     pub lose_mode: bool,
 }
@@ -66,7 +66,7 @@ impl Month {
             deal_volumes: figures("dealVolumes")?.into_iter().map(|(good, volume)| (good, volume as i64)).collect(),
             reach_categories: names(&recorded["reachCategories"], "reachCategories")?,
             needs: needs.iter().map(|need| names(need, "needs")).collect::<Result<_, _>>()?,
-            skill_order: names(&recorded["skillOrder"], "skillOrder")?,
+            staffing: staffing_plan(&recorded["staffing"])?,
             lose_mode: recorded["loseMode"].as_bool().ok_or_else(|| missing("loseMode"))?,
         })
     }
@@ -315,7 +315,7 @@ impl Game {
             let found = evolve_health(&prices.catalog, &mut world, &mut citizens, &judged, &mut || Ok(chance.borrow_mut().draw())).map_err(failed)?;
             (health_deaths, suicides) = (found.deaths, found.suicides);
         }
-        let distribution = distribute_workers(&prices.catalog, &mut world, &mut citizens, &month.skill_order)
+        let distribution = distribute_workers(&prices.catalog, &mut world, &mut citizens, &month.staffing)
             .map_err(|error| format!("turn {turn}: {error:?}"))?;
         // The supply counts the workers who are there: the sick stay at home.
         for building in world.buildings.values_mut() {

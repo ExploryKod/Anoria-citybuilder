@@ -20,7 +20,6 @@ import { formatServicesModel } from './formats/servicesInfoFormat.js';
 import { renderBuildingStateView } from '../views/buildingStateTabView.js';
 import {
   formatFarmOverviewModel,
-  formatFarmStocksModel,
   formatFarmTradeModel,
   formatFarmStaffModel,
   formatFarmLayoutHeader,
@@ -48,11 +47,14 @@ import {
 } from './formats/hubStorageInfoFormat.js';
 import {
   formatMarketOverviewModel,
-  formatMarketStocksModel,
   formatMarketStaffModel,
   formatMarketLayoutHeader,
   formatMarketLayoutOptions,
 } from './formats/marketInfoFormat.js';
+import { marketStockSections, producerStockSections } from './formats/stockGridFormat.js';
+import { formatBuildingSummaryModel } from './formats/buildingSummaryFormat.js';
+import { renderStockTab } from '../views/stockGridView.js';
+import { renderBuildingSummaryView } from '../views/buildingSummaryView.js';
 import { renderNatureResourceView, renderNatureCollectorsView } from '../views/natureResourceView.js';
 import {
   formatNatureResourceModel,
@@ -111,6 +113,40 @@ const stateTabSpec = ({ state, staff }) => ({
   format: (vm) => ({ state: state(vm), staff: staff(vm), services: formatServicesModel(vm), solidity: formatSolidityModel(vm) }),
   render: (container, model) => renderBuildingStateView(container, model),
 });
+
+/**
+ * The Résumé tab, the first of every workplace: is all well, and the few figures to know, each opening the tab that says more.
+ * @param {(vm: object) => Parameters<typeof formatBuildingSummaryModel>[1]} stockOf what the group says of its stock (null: it holds nothing)
+ * @returns {import('../buildingInfoTypes.js').BuildingInfoTabSpec}
+ */
+const summaryTabSpec = (stockOf) => ({
+  id: BUILDING_INFO_TAB_IDS.summary,
+  format: (vm) => formatBuildingSummaryModel(vm, stockOf(vm)),
+  render: (container, model) => renderBuildingSummaryView(container, model),
+});
+
+/** The Stocks tab of a building whose stock is read as sections (stockGridFormat.js). */
+const stocksTabSpec = (sectionsOf) => ({
+  id: BUILDING_INFO_TAB_IDS.stocks,
+  format: sectionsOf,
+  render: (container, sections) => renderStockTab(container, sections),
+});
+
+/** A market is short of whatever it sells and has none of. */
+const marketStockSummary = (vm) => {
+  const stocks = marketStockSections(vm);
+  return { tabId: BUILDING_INFO_TAB_IDS.stocks, stocks, missing: stocks.flatMap((section) => section.missing) };
+};
+
+/** A farm or a workshop between two harvests holds nothing, and that is no shortage. */
+const producerStockSummary = (vm) => ({
+  tabId: BUILDING_INFO_TAB_IDS.stocks,
+  stocks: producerStockSections(vm).map((section) => ({ ...section, title: '📦 Stock' })),
+  missing: [],
+});
+
+const hubStockSummary = (vm) =>
+  vm.hubView ? { tabId: BUILDING_INFO_TAB_IDS.foyer, stocks: [{ title: '📦 Stock', total: vm.hubView.currentTotal, capacity: vm.hubView.totalCapacity }], missing: [] } : null;
 
 /** The État tab of a building that has nothing but its solidity to say about its state (a house, a generic building): hidden for one with no bar. */
 const SOLIDITY_ONLY_STATE_TAB_SPEC = Object.freeze({
@@ -191,6 +227,7 @@ export const BUILDING_INFO_GROUP_DEFS = Object.freeze({
     formatLayoutOptions: formatHubStorageLayoutOptions,
     formatLayoutHeader: formatHubStorageLayoutHeader,
     tabs: [
+      summaryTabSpec(hubStockSummary),
       {
         id: BUILDING_INFO_TAB_IDS.foyer,
         label: '📦 Stockage',
@@ -217,13 +254,10 @@ export const BUILDING_INFO_GROUP_DEFS = Object.freeze({
     formatLayoutOptions: formatFarmLayoutOptions,
     formatLayoutHeader: formatFarmLayoutHeader,
     tabs: [
+      summaryTabSpec(producerStockSummary),
+      stocksTabSpec(producerStockSections),
       stateTabSpec({ state: formatFarmOverviewModel, staff: formatFarmStaffModel }),
       PROBLEMS_TAB_SPEC,
-      {
-        id: BUILDING_INFO_TAB_IDS.stocks,
-        format: formatFarmStocksModel,
-        render: (container, model) => renderKvPanelView(container, model),
-      },
       {
         id: BUILDING_INFO_TAB_IDS.shelfLife,
         format: formatShelfLifeTabModel,
@@ -242,13 +276,10 @@ export const BUILDING_INFO_GROUP_DEFS = Object.freeze({
     formatLayoutOptions: formatMarketLayoutOptions,
     formatLayoutHeader: formatMarketLayoutHeader,
     tabs: [
+      summaryTabSpec(marketStockSummary),
+      stocksTabSpec(marketStockSections),
       stateTabSpec({ state: formatMarketOverviewModel, staff: formatMarketStaffModel }),
       PROBLEMS_TAB_SPEC,
-      {
-        id: BUILDING_INFO_TAB_IDS.stocks,
-        format: formatMarketStocksModel,
-        render: (container, model) => renderKvPanelView(container, model),
-      },
       ...WORKPLACE_CONTEXT_TAB_SPECS,
       FINANCE_TAB_SPEC,
     ],
@@ -257,6 +288,7 @@ export const BUILDING_INFO_GROUP_DEFS = Object.freeze({
     formatLayoutOptions: formatServiceLayoutOptions,
     formatLayoutHeader: formatServiceLayoutHeader,
     tabs: [
+      summaryTabSpec(() => null),
       stateTabSpec({ state: formatServiceOverviewModel, staff: formatServiceStaffModel }),
       PROBLEMS_TAB_SPEC,
       ...WORKPLACE_CONTEXT_TAB_SPECS,

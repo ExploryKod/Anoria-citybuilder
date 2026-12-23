@@ -36,7 +36,6 @@ import { tickPerfEnabled } from '../core/diagnostics/tickPerf.js';
  * @param {(time: number) => object} [deps.getTimeInfo]
  * @param {Function} deps.toSupplySeason
  * @param {Function} deps.toSupplyMonth
- * @param {() => Record<string, number>} deps.getSkillPriorities
  */
 export function createGameRuntime({
   parcels,
@@ -50,7 +49,6 @@ export function createGameRuntime({
   getTimeInfo: getTimeInfoDep,
   toSupplySeason,
   toSupplyMonth,
-  getSkillPriorities,
 }) {
   if (!parcels) {
     throw new Error('createGameRuntime: parcels context required');
@@ -75,9 +73,6 @@ export function createGameRuntime({
   }
   if (!land) {
     throw new Error('createGameRuntime: land context required');
-  }
-  if (typeof getSkillPriorities !== 'function') {
-    throw new Error('createGameRuntime: getSkillPriorities required');
   }
 
   const getTimeInfo = getTimeInfoDep ?? resolveGetTimeInfo();
@@ -109,10 +104,7 @@ export function createGameRuntime({
     onPopulationDeparted: (departure) =>
       getSharedEventBus().publish({ type: 'housing.populationDeparted', ...departure }),
   });
-  const employmentRedistribute = createEmploymentRedistributeSystem({
-    employment,
-    getSkillPriorities,
-  });
+  const employmentRedistribute = createEmploymentRedistributeSystem({ employment });
   // What the Rust server computes is left out of a day it computed (`context.hosted`).
   const ownDay = (system) => (world, context) => (context.hosted ? undefined : system(world, context));
 

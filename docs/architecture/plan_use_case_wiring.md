@@ -4,7 +4,7 @@
 >
 > **Priorité :** uniquement ce qui change le graphe de dépendances. Les dettes résiduelles sont **notées**, pas traitées dans ce plan.
 >
-> Suite directe de [`docs/plan_ca.md`](docs/plan_ca.md) (barres A→F ✅). Ce fichier est le **cap opérationnel suivant**.
+> Suite directe de [`docs/plan_ca.md`](../plan/plan_ca.md) (barres A→F ✅). Ce fichier est le **cap opérationnel suivant**.
 
 ---
 
@@ -73,7 +73,7 @@ sessionApi = {
 }
 ```
 
-Implémentation live : [`src/composition/sessionApi.js`](src/composition/sessionApi.js) + champ `sessionRuntime.sessionApi`.
+Implémentation live : [`src/composition/sessionApi.js`](../../src/composition/sessionApi.js) + champ `sessionRuntime.sessionApi`.
 
 - **Commands** (écriture) et **queries** (lecture) explicites — pas d’accès aux repositories depuis le DOM.
 - Les panels feront `initX(sessionApi.…)` (Barres 2–4) ; le flux Three place/bulldoze utilise déjà `sessionApi.construction`.
@@ -116,7 +116,7 @@ Chaque barre = jouable + `npm test` vert (dont `boundaries`) + un parcours manue
 | | |
 |---|---|
 | **Meurt** | Imports `composition/facades/appRuntime` depuis `presentation/**` |
-| **Fait** | Nouveau [`composition/sessionShell.js`](src/composition/sessionShell.js) (pause/popup/handlers/time — shell ≠ BC) ; 32 fichiers presentation retargetés ; `facades/appRuntime.js` = re-exports legacy pour tests / hors presentation |
+| **Fait** | Nouveau [`composition/sessionShell.js`](../../src/composition/sessionShell.js) (pause/popup/handlers/time — shell ≠ BC) ; 32 fichiers presentation retargetés ; `facades/appRuntime.js` = re-exports legacy pour tests / hors presentation |
 | **Sortie** | `rg "facades/appRuntime" src/presentation` = 0 |
 | **Reste** | Locator shell encore via getters (`getPopupManager`…) — acceptable pour Barre 2 ; injection constructeur panel = raffinement ultérieur (dette) |
 
