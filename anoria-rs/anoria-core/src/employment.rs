@@ -1,7 +1,9 @@
-//! The distribution of the workers (`DistributeCityWorkers.js`): the appointed posts first, then skill by skill in the player's order,
-//! the higher levels before the lower, and then who works where (`WorkforceAssignmentPolicy.js`).
+//! The distribution of the workers (`DistributeCityWorkers.js`): the appointed posts first, then the others under the player's staffing
+//! plan (`StaffingPlanPolicy.js`, `WorkerAllocationPolicy.js`), and then who works where (`WorkforceAssignmentPolicy.js`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+use serde_json::Value;
 
 use crate::links::road_met;
 use crate::people::{Citizen, Citizens, is_invalid, seeking_work, skill_level};
@@ -26,8 +28,41 @@ pub struct Distribution {
     pub labour_market: Vec<SkillMarket>,
 }
 
+/// How the player staffs one type of workplace: its priority box (1 is served first) and how many posts of the whole type are open (none
+/// given: all of them).
+#[derive(Debug, Clone, PartialEq)]
+pub struct StaffingRule {
+    pub kind: String,
+    pub priority: i64,
+    pub limit: Option<i64>,
+}
+
+/// The staffing plan as the game sends it, in the catalog's order.
+pub fn staffing_plan(value: &Value) -> Result<Vec<StaffingRule>, String> {
+    let rules = value.as_array().ok_or("the month's conditions give no staffing")?;
+    rules
+        .iter()
+        .map(|rule| {
+            let kind = rule["type"].as_str().ok_or("a staffing rule names no type")?.to_owned();
+            let priority = rule["priority"].as_i64().ok_or_else(|| format!("the staffing rule of {kind} gives no priority"))?;
+            let limit = match &rule["limit"] {
+                Value::Null if rule.get("limit").is_some() => None,
+                given => Some(given.as_i64().ok_or_else(|| format!("the staffing rule of {kind} gives no limit"))?),
+            };
+            Ok(StaffingRule { kind, priority, limit })
+        })
+        .collect()
+}
+
+/// A type hiring in its box: its open posts, one building after the other, and the houses that can fill them, the lowest first.
+struct Hiring {
+    posts: VecDeque<(String, i64)>,
+    houses: VecDeque<usize>,
+}
+
 struct Workplace<'c> {
     id: String,
+    kind: String,
     need: i64,
     skill: Option<&'c str>,
     level: i64,
@@ -39,12 +74,12 @@ fn error(message: String) -> PriceError {
     PriceError::new(message)
 }
 
-/// `skill_order` is the skills the workplaces ask, the player's first ones first.
+/// Shares the workers out over the workplaces, under the player's staffing plan.
 pub fn distribute_workers(
     catalog: &PriceCatalog,
     world: &mut World,
     citizens: &mut Citizens,
-    skill_order: &[String],
+    plan: &[StaffingRule],
 ) -> Result<Distribution, PriceError> {
     let sick_below = catalog.health_figure("HEALTH_SICK_BELOW")?;
     let invalid_after = catalog.health_figure("INVALIDITY_MONTHS")?;
@@ -71,6 +106,7 @@ pub fn distribute_workers(
         let employment = &definition["employment"];
         let workplace = Workplace {
             id: id.clone(),
+            kind: building.kind.clone(),
             need,
             skill: employment["requiredSkill"].as_str(),
             level: employment["requiredSkillLevel"].as_i64().unwrap_or(1),
@@ -124,44 +160,67 @@ pub fn distribute_workers(
         named.insert(workplace.id.clone(), from);
     }
 
-    for skill in skill_order {
-        let mut levels: Vec<i64> =
-            market.iter().filter(|workplace| workplace.skill == Some(skill)).map(|workplace| workplace.level).collect();
-        levels.sort_unstable_by(|a, b| b.cmp(a));
-        levels.dedup();
-        for level in levels {
-            let qualified = qualifying(skill, level)?;
-            let mut available: i64 = qualified.iter().map(|&index| pool[index]).sum();
-            for workplace in market.iter().filter(|workplace| workplace.skill == Some(skill) && workplace.level == level) {
-                if available <= 0 {
-                    break;
+    // The open posts: a type's limit fills its buildings one after the other. The others are closed by the player, no vacancies.
+    let mut left: BTreeMap<&str, Option<i64>> = plan.iter().map(|rule| (rule.kind.as_str(), rule.limit)).collect();
+    let mut open: BTreeMap<String, i64> = BTreeMap::new();
+    for workplace in &market {
+        let Some(limit) = left.get_mut(workplace.kind.as_str()) else {
+            return Err(error(format!("{} ({}) has no rule in the staffing plan", workplace.id, workplace.kind)));
+        };
+        let posts = limit.map_or(workplace.need, |left| workplace.need.min(left));
+        if let Some(left) = limit {
+            *left -= posts;
+        }
+        open.insert(workplace.id.clone(), posts);
+    }
+
+    // Box after box; in a box each type hires one worker in turn, from the lowest house that can fill the post: the residents of a higher
+    // one stay free for the posts only they can fill.
+    let boxes: BTreeSet<i64> = plan.iter().map(|rule| rule.priority).collect();
+    for priority in boxes {
+        let mut hiring = Vec::new();
+        for rule in plan.iter().filter(|rule| rule.priority == priority) {
+            let mut posts = VecDeque::new();
+            let mut houses = Vec::new();
+            for workplace in market.iter().filter(|workplace| workplace.kind == rule.kind) {
+                let Some(skill) = workplace.skill else { return Err(error(format!("{} asks no skill", workplace.id))) };
+                if posts.is_empty() {
+                    houses = qualifying(skill, workplace.level)?;
+                    houses.sort_by_key(|&index| sources[index].1.level);
                 }
-                let mut hired = (workplace.need - workers.get(&workplace.id).copied().unwrap_or(0)).min(available);
-                if hired <= 0 {
-                    continue;
-                }
-                available -= hired;
-                *workers.entry(workplace.id.clone()).or_default() += hired;
-                // Each workplace draws its own workers from the houses in the order the pool is spent.
-                let from = drawn.entry(workplace.id.clone()).or_default();
-                for &index in &qualified {
-                    if hired <= 0 {
-                        break;
-                    }
-                    let take = pool[index].min(hired);
-                    if take <= 0 {
-                        continue;
-                    }
-                    pool[index] -= take;
-                    hired -= take;
-                    *from.entry(sources[index].0.clone()).or_default() += take;
-                }
+                posts.push_back((workplace.id.clone(), open[&workplace.id]));
             }
+            hiring.push(Hiring { posts, houses: houses.into() });
+        }
+        while !hiring.is_empty() {
+            hiring.retain_mut(|kind| {
+                while kind.posts.front().is_some_and(|(_, left)| *left == 0) {
+                    kind.posts.pop_front();
+                }
+                while kind.houses.front().is_some_and(|&index| pool[index] <= 0) {
+                    kind.houses.pop_front();
+                }
+                let (Some((id, left)), Some(&index)) = (kind.posts.front_mut(), kind.houses.front()) else { return false };
+                *left -= 1;
+                pool[index] -= 1;
+                *workers.entry(id.clone()).or_default() += 1;
+                *drawn.entry(id.clone()).or_default().entry(sources[index].0.clone()).or_default() += 1;
+                true
+            });
         }
     }
 
+    // The skills in the catalog's order, as the plan has the types.
+    let mut skills: Vec<&str> = Vec::new();
+    for rule in plan {
+        let skill = catalog.definition(&rule.kind)?["employment"]["requiredSkill"].as_str();
+        let Some(skill) = skill else { return Err(error(format!("{} is in the staffing plan and asks no skill", rule.kind))) };
+        if !skills.contains(&skill) {
+            skills.push(skill);
+        }
+    }
     let mut labour_market = Vec::new();
-    for skill in skill_order {
+    for skill in skills {
         let mut levels = Vec::new();
         for workplace in market.iter().filter(|workplace| workplace.skill == Some(skill)) {
             if !levels.contains(&workplace.level) {
@@ -170,10 +229,14 @@ pub fn distribute_workers(
         }
         for level in levels {
             let at_level = || market.iter().filter(|workplace| workplace.skill == Some(skill) && workplace.level == level);
-            let jobs: i64 = at_level().map(|workplace| workplace.need).sum();
+            let jobs: i64 = at_level().map(|workplace| open[&workplace.id]).sum();
+            // Every post of the skill is closed: there is no market to read.
+            if jobs == 0 {
+                continue;
+            }
             let filled: i64 = at_level().map(|workplace| workers.get(&workplace.id).copied().unwrap_or(0)).sum();
             let idle = qualifying(skill, level)?.iter().map(|&index| pool[index]).sum();
-            labour_market.push(SkillMarket { skill: skill.clone(), level, jobs, filled, vacancies: (jobs - filled).max(0), idle });
+            labour_market.push(SkillMarket { skill: skill.to_owned(), level, jobs, filled, vacancies: jobs - filled, idle });
         }
     }
 

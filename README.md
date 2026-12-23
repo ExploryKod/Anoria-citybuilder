@@ -47,7 +47,7 @@ cargo test --manifest-path anoria-rs/Cargo.toml
 
 ### Le serveur
 
-Sauvegardes en ligne, comptes, calcul des jours, commandes de tous les jours et installation sur un VPS : voir [la documentation du serveur](docs/server.md).
+Sauvegardes en ligne, comptes, calcul des jours, commandes de tous les jours et installation sur un VPS : voir [la documentation du serveur](docs/server/server.md).
 
 ### Codes triche
 

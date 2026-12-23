@@ -3,17 +3,17 @@
  */
 
 import { getResidentialGroupLabel } from '../../shell/ResidentialGroupLabels.js';
+import { GROUP_SIGNS } from '../../shell/SignCatalog.js';
 
 /**
  * The citizens of one social category: named after the category the catalog gives its house
- * (`Artisans` → "citoyens artisans"), so renaming it there renames it here. Only the
- * emoji is a look of this screen.
+ * (`Artisans` → "citoyens artisans"), so renaming it there renames it here. Its
+ * emoji is the sign it has on every screen.
  * @param {string} group
- * @param {string} emoji
  */
-const citizensOf = (group, emoji) =>
+const citizensOf = (group) =>
   Object.freeze({
-    emoji,
+    emoji: GROUP_SIGNS[group].emoji,
     get label() {
       return `Citoyens ${getResidentialGroupLabel(group)}`;
     },
@@ -27,10 +27,10 @@ const citizensOf = (group, emoji) =>
 
 /** @type {Readonly<Record<string, { label: string, emoji: string, singular: string, plural: string }>>} */
 export const GROUP_CITIZEN_PRESENTATION = Object.freeze({
-  artisans: citizensOf('artisans', '🔨'),
-  merchants: citizensOf('merchants', '🛒'),
-  scholars: citizensOf('scholars', '📚'),
-  administrators: citizensOf('administrators', '🏛️'),
+  artisans: citizensOf('artisans'),
+  merchants: citizensOf('merchants'),
+  scholars: citizensOf('scholars'),
+  administrators: citizensOf('administrators'),
 });
 
 // Skill display (label/emoji + preferred order) lives in

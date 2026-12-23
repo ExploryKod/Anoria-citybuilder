@@ -28,7 +28,7 @@ Si le terminal ne trouve pas `cargo` : `source "$HOME/.cargo/env"`.
 
 En local, les sauvegardes sont dans `saves/anoria.db`.
 
-Le serveur n'accepte que les pages dont l'adresse lui est donnée (`--origin`). `cargo play` et `cargo ville` autorisent `http://localhost:5173` (`anoria-rs/.cargo/config.toml`). Pour jouer depuis un téléphone sur le même réseau, lancer `pnpm dev --host` et ajouter l'adresse du PC :
+Le serveur n'accepte que les pages dont l'adresse lui est donnée (`--origin`). `cargo play` et `cargo ville` autorisent `http://localhost:5173` (`anoria-rs/.cargo/config.toml`). Pour jouer depuis un téléphone sur le même réseau, lancer `pnpm dev --host` (seulement sur un réseau de confiance, avec Vite à jour : [pourquoi](../security/dependencies.md#les-choix-et-leurs-raisons)) et ajouter l'adresse du PC :
 
 ```bash
 cargo play --origin http://192.168.1.20:5173
@@ -159,7 +159,7 @@ Host anoria-deploy
 
 ### La première fois
 
-Ces étapes ajoutent le serveur à un site **déjà publié en HTTPS** (nginx, certificat, `/var/www/anoria`, `snippets/anoria-security.conf`). Pour monter ce site : [deploy.plan.md](deploy.plan.md).
+Ces étapes ajoutent le serveur à un site **déjà publié en HTTPS** (nginx, certificat, `/var/www/anoria`, `snippets/anoria-security.conf`). Pour monter ce site : [deploy.plan.md](../deploy.plan.md).
 
 Avant de commencer, regarder la place libre du VPS (`df -h`) : les sauvegardes peuvent prendre jusqu'à 2 Go, et chaque copie de la base autant (voir [le plafond global](#les-limites-par-compte)).
 
@@ -171,7 +171,11 @@ Avant de commencer, regarder la place libre du VPS (`df -h`) : les sauvegardes p
 
 2. **Ajouter les limites** : copier `deploy/nginx/anoria-limits.conf` dans `/etc/nginx/conf.d/` sur le VPS.
 
-3. **Relayer vers le serveur** : ajouter les trois blocs `location` de `deploy/nginx/anoria.conf` (`/anoria-api/session`, `/anoria-api/`, `/anoria-ws`) dans le bloc HTTPS de `/etc/nginx/sites-enabled/anoria`.
+3. **Relayer vers le serveur** : copier `deploy/nginx/anoria-server.conf` dans `/etc/nginx/snippets/`, puis ajouter la ligne `include snippets/anoria-server.conf;` dans le bloc du site (celui qui a `root /var/www/anoria/current;`) de `/etc/nginx/sites-enabled/anoria`. Sans éditeur, après une copie de sauvegarde hors de `sites-enabled` :
+
+   ```bash
+   sudo sed -i '/root \/var\/www\/anoria\/current;/a \    include snippets/anoria-server.conf;' "$(readlink -f /etc/nginx/sites-enabled/anoria)"
+   ```
 
    **Ne pas remplacer ce fichier** par celui du dépôt : il contient les lignes HTTPS écrites par Certbot.
 
@@ -202,6 +206,7 @@ Avant de commencer, regarder la place libre du VPS (`df -h`) : les sauvegardes p
 | le serveur, les règles, un catalogue, `anoria-server.service` | `bash deploy/server.sh`, puis `bash deploy/deploy.sh` |
 | `deploy/nginx/anoria-limits.conf` | le recopier dans `/etc/nginx/conf.d/`, puis recharger nginx |
 | `deploy/nginx/anoria.conf` | **reporter à la main les lignes changées** dans le fichier du VPS, puis recharger nginx |
+| `deploy/nginx/anoria-server.conf` | le recopier dans `/etc/nginx/snippets/`, puis recharger nginx |
 
 Aucun script ne touche à nginx. La règle des mots de passe s'applique à la création d'un compte ou au changement de mot de passe : un compte plus ancien garde le sien tant qu'on ne relance pas `deploy/account.sh`.
 
@@ -214,7 +219,8 @@ Pour un autre nom de domaine, changer les `--origin` dans `deploy/anoria-server.
 | `deploy/server.sh` | compile, envoie et redémarre le serveur |
 | `deploy/anoria-server.service` | le service systemd |
 | `deploy/account.sh` | crée un compte sur le VPS |
-| `deploy/nginx/anoria.conf` | les routes du site et le relais vers le serveur |
+| `deploy/nginx/anoria.conf` | les routes du site |
+| `deploy/nginx/anoria-server.conf` | le relais vers le serveur, pris par `include` |
 | `deploy/nginx/anoria-limits.conf` | les limites par visiteur |
 
 Sur le VPS, tout le serveur tient dans `~/anoria-server/` : le binaire, `catalogs/` et `saves/anoria.db`.
@@ -287,4 +293,4 @@ Restent possibles : un visiteur peut occuper les 3 places de démonstration, ou 
 
 ## Le plan en cours
 
-La mise en ligne et ce qu'il reste à faire : [server.plan.md](server.plan.md). La migration vers Rust : [perf.language.plan.md](perf.language.plan.md).
+La mise en ligne et ce qu'il reste à faire : [server.plan.md](../plan/server.plan.md). La migration vers Rust : [perf.language.plan.md](../plan/perf.language.plan.md).

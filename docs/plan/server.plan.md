@@ -1,6 +1,6 @@
 # Plan : mettre le serveur en ligne
 
-Ce fichier est un plan : ce qui est fait et ce qui reste à faire. Le fonctionnement, les choix et leurs raisons sont dans [server.md](server.md).
+Ce fichier est un plan : ce qui est fait et ce qui reste à faire. Le fonctionnement, les choix et leurs raisons sont dans [server.md](../server/server.md).
 
 Le but : jouer en ligne sur [urbanicompta.fr](https://www.urbanicompta.fr/), depuis un PC ou un téléphone, avec les jours calculés par le serveur.
 
@@ -21,6 +21,6 @@ Les tests passent et le jeu a été essayé en local dans le navigateur, mais **
 
 ## Reste à faire, dans l'ordre
 
-1. **Mettre en ligne** : suivre [la première installation](server.md#la-première-fois). Aucune partie existante n'est à conserver.
+1. **Mettre en ligne** : suivre [la première installation](../server/server.md#la-première-fois). Aucune partie existante n'est à conserver.
 2. **Vérifier en ligne**, sur PC et sur téléphone : connexion, reprise après mise en veille, durée du début de mois et données consommées (ni l'une ni l'autre n'est mesurée).
 3. **Sauvegarder la base automatiquement** : aujourd'hui la copie est manuelle.

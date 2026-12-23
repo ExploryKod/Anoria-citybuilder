@@ -1,6 +1,6 @@
 import { getResourceRoles, getResourceStockShape, getSuppliedCategories } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { buildingNameInSentence, goodAmount, goodLabel, namesOfBuildings } from '../../../shell/CatalogVocabulary.js';
-import { roadCause, shortageCause } from './staffingReasonFormat.js';
+import { closedPosts, roadCause, shortageCause } from './staffingReasonFormat.js';
 import { staffFigureOf } from '../../../../../shared/building-catalog/staffingFigures.js';
 import { asksPublicAid, PUBLIC_AID_REQUEST_EMOJI } from './problemsInfoFormat.js';
 import { departureCauses } from '../../../../../shared/population/DepartureCauseCatalog.js';
@@ -62,6 +62,8 @@ function personnelComplaint(vm) {
   const workerNeed = staffFigureOf(row, 'worker_need');
   const workers = staffFigureOf(row, 'worker');
   if (workerNeed <= 0) return null;
+  // The posts the player closed are a choice, not a shortage: nothing to complain about when no other is empty.
+  if (closedPosts(vm) >= workerNeed - workers) return null;
 
   const cause = shortageCause(vm);
   const because = cause ? ` — ${cause}` : '';

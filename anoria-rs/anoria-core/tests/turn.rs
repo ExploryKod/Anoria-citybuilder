@@ -13,7 +13,7 @@ use anoria_core::harvest::Conditions;
 use anoria_core::price::{PriceCatalog, PriceError};
 use anoria_core::serving::Market;
 use anoria_core::turn::{Economy, Event, Turn, run};
-use anoria_core::world::{Building, Calendar, StorageOrder, World};
+use anoria_core::world::{Building, Calendar, HubTransfer, StorageOrder, World};
 use anoria_core::{links, surplus};
 use common::world::building_of;
 use common::*;
@@ -162,6 +162,15 @@ fn a_turn_does_what_the_js_does() {
             "order" => {
                 let hub = world.buildings.get_mut(text(step, "hubId")).expect("a hub");
                 hub.storage_orders.insert(text(step, "good").to_owned(), StorageOrder { mode: "empty".to_owned(), max_percent: 30 });
+                hub.hub_transfers = list(&step["transfers"])
+                    .iter()
+                    .map(|sent| HubTransfer {
+                        good: text(sent, "good").to_owned(),
+                        to_id: text(sent, "toId").to_owned(),
+                        units: whole(&sent["units"]),
+                        state: text(sent, "state").to_owned(),
+                    })
+                    .collect();
             }
             _ => {
                 let date = &step["period"];

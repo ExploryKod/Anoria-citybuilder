@@ -27,37 +27,12 @@ export function isEmploymentWorkplaceType(buildingType) {
 
 /** Monthly redistribution after house pop / workplace changes. */
 export async function redistributeCityEmployment() {
-  const employment = getOrCreateEmploymentContext();
-  await employment.distributeCityWorkers({
-    skillPriorities: employment.getAllSkillPriorities(),
-  });
+  await getOrCreateEmploymentContext().distributeCityWorkers();
 }
 
 /** @param {string} buildingType */
 export function getBuildingSector(buildingType) {
   return getBuildingEmploymentSector(buildingType);
-}
-
-export function getPriorityTabs() {
-  return getOrCreateEmploymentContext().getPriorityTabs();
-}
-
-/** @param {string} skillId */
-export function getSkillPriority(skillId) {
-  return getOrCreateEmploymentContext().getSkillPriority(skillId);
-}
-
-/** @param {string} tabId */
-export function getMergedTabPriorities(tabId) {
-  return getOrCreateEmploymentContext().getMergedTabPriorities(tabId);
-}
-
-export function getAllSkillPriorities() {
-  return getOrCreateEmploymentContext().getAllSkillPriorities();
-}
-
-export function updateSkillPrioritySync(skillId, newPriority) {
-  getOrCreateEmploymentContext().updateSkillPrioritySync(skillId, newPriority);
 }
 
 /** @param {number} sector */

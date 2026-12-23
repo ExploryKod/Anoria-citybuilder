@@ -2,7 +2,7 @@ import { compareIds } from '../../../../shared/ordering/compareIds.js';
 import { isOperational } from './OperationalGatePolicy.js';
 import { manhattanDistance } from './ResourceRangePolicy.js';
 import { getCategoriesForRole } from './ResourceRolePolicy.js';
-import { normalizeHubStorageOrders, getHubProductRemainingInbound } from './HubStorageOrdersPolicy.js';
+import { hubLinesOf, hubOrdersOf, hubRoomFor } from './HubStorageOrdersPolicy.js';
 
 /**
  * Where goods that need a place go: a producer selling to a hub, a hub being emptied. The hubs that can take the
@@ -13,6 +13,8 @@ import { normalizeHubStorageOrders, getHubProductRemainingInbound } from './HubS
  * A hub is left out when it does not store that good, is not working (no road or no staff), refuses it or is
  * emptying it, or has no room left (for the good's own ceiling, and the hub's shared space).
  */
+
+const modeFor = (hub, category) => hubOrdersOf(hub.type, hub.hubStorageOrders)[hubLinesOf(hub.type).find((line) => line.goods.includes(category)).id].mode;
 
 /**
  * @param {object} params
@@ -31,16 +33,9 @@ export function rankHubDestinations({ hubs, category, from, excludeId = null, in
     if (!productIds.includes(category)) continue;
     if (!isOperational({ type: hub.type, roadCount: hub.roadCount, worker: hub.worker, workerNeed: hub.workerNeed })) continue;
 
-    const orders = normalizeHubStorageOrders(hub.hubStorageOrders, productIds);
-    const room = getHubProductRemainingInbound({
-      productId: category,
-      productIds,
-      orders,
-      stocks: hub.stocks ?? {},
-      totalCapacity: hub.maxStock,
-    });
+    const room = hubRoomFor(hub, category, hub.stocks ?? {});
     if (!(room > 0)) continue;
-    candidates.push({ hub, room, mode: orders[category].mode });
+    candidates.push({ hub, room, mode: modeFor(hub, category) });
   }
 
   return candidates.sort(

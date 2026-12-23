@@ -50,6 +50,7 @@ pub mod rules;
 pub mod savings;
 pub mod serving;
 pub mod statements;
+mod storage;
 pub mod surplus;
 pub mod transfer;
 pub mod turn;

@@ -265,6 +265,10 @@ columns (keep the essential ones) rather than shrinking everything. Add the `@me
 border, or raised native style), and the same goes for a card in a panel, a table in a card, a field in a group. Reset the browser's default button style (`border: none`,
 `appearance: none`) when the frame is carried elsewhere. The keyboard focus ring stays: it is a state, not a frame.
 
+**No thick accent border on one side.** Never mark a card, a cell, a note or a title with a thick coloured line on a single side (`border-left: 4px solid …`, a `border-top`, or the same
+drawn with an inset `box-shadow`), above all with rounded corners: the line bends at the corners and looks bad. To tell a kind or a state apart, use a pale background, a small
+coloured dot, an icon, the colour of the text, or a thin border that is the same on all four sides. A flat underline under the selected tab stays allowed.
+
 **A modal has its own size.** Every modal or panel gets a `min-height` (within its `max-height`, so it still fits a phone): the content alone must not decide the height, or the box
 jumps while it loads and changes shape from one tab or content to the next. The body scrolls inside it.
 

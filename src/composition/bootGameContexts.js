@@ -100,7 +100,6 @@ export function bootGameContexts() {
     getTimeInfo: (turn) => TimeManager.getTimeInfo(turn),
     toSupplySeason,
     toSupplyMonth,
-    getSkillPriorities: () => employment.getAllSkillPriorities(),
   });
 
   return {

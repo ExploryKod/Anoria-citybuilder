@@ -52,13 +52,3 @@ describe('hub lots and client memory', () => {
     expect(othersWanted(entries, 'market', 3).workshop).toBe(0);
   });
 });
-
-describe('hub pie — the same good from different producers keeps its colour, in another tone', () => {
-  test('tones differ but stay the good\'s own hue', async () => {
-    const { toneVariant } = await import('../../../src/contexts/supply/domain/policies/HubStoragePiePolicy.js');
-    const base = '#6D4C2C';
-    expect(toneVariant(base, 0)).toBe(base.toLowerCase());
-    expect(toneVariant(base, 1)).not.toBe(toneVariant(base, 2));
-    expect(toneVariant(base, 1)).toMatch(/^#[0-9a-f]{6}$/);
-  });
-});

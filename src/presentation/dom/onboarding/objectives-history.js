@@ -62,7 +62,7 @@ class ObjectivesHistory {
             `;
 
             let html = `
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 3px solid var(--cta); padding-bottom: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid #e0e0e0; padding-bottom: 12px;">
                     <h2 style="margin: 0; color: var(--cta); font-size: 22px;">📜 Historique des Objectifs</h2>
                     <button id="close-history-btn" style="background: var(--cta); color: white; border: none; border-radius: 10px; padding: 8px 16px; cursor: pointer; font-weight: 600; font-size: 14px;">Fermer</button>
                 </div>

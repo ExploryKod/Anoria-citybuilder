@@ -1,5 +1,6 @@
 import { rankHubDestinations } from '../../../domain/policies/HubDestinationPolicy.js';
-import { listHubEmptyProductIds, normalizeHubStorageOrders } from '../../../domain/policies/HubStorageOrdersPolicy.js';
+import { hubRoomFor, planHubStorage } from '../../../domain/policies/HubStorageOrdersPolicy.js';
+import { isOperational } from '../../../domain/policies/OperationalGatePolicy.js';
 import { getCategoriesForRole, getRoleEntry, getTotalKeyForRole } from '../../../domain/policies/ResourceRolePolicy.js';
 import { addCategoryAmount, createResourceStock, takeCategoryAmount } from '../../../domain/value-objects/ResourceStock.js';
 import { movedAgeBooks } from '../../../domain/policies/StockAgingPolicy.js';
@@ -10,6 +11,10 @@ import { movedAgeBooks } from '../../../domain/policies/StockAgingPolicy.js';
  * keeps its provenance. When no hub can take it, nothing moves and the order is reported "blocked": the goods stay
  * where they are, nothing is lost. `hubEmptying` on the hub says, per good, whether it is moving or blocked, for the
  * hub's info panel.
+ *
+ * What the player sent himself goes first, at the same pace: `hubTransfers` on the hub, a list of `{ good, toId, units, state }` where `units` is what is left to move
+ * and `state` tells whether it is `moving` or `blocked` (the other hub has no room, or does not work). An entry ends when it is done, when there is none of the good
+ * left, or when the other hub is gone.
  */
 export class EmptyHubGoods {
   /**
@@ -30,20 +35,19 @@ export class EmptyHubGoods {
     let movedTotal = 0;
 
     for (const hub of hubs) {
-      const productIds = getCategoriesForRole(hub.type, 'hub');
-      const orders = normalizeHubStorageOrders(hub.hubStorageOrders, productIds);
-      const emptying = {};
+      const rate = getRoleEntry(hub.type, 'hub')?.emptyRate;
+      if (!Number.isFinite(rate) || rate <= 0) {
+        throw new Error(`[EmptyHubGoods] "${hub.type}" declares no emptyRate on its hub role in buildingEconomy.js`);
+      }
+      const sent = await this.#runTransfers(hub, rate, turn);
+      for (const units of Object.values(sent)) movedTotal += units;
 
-      for (const good of listHubEmptyProductIds(orders)) {
-        const stock = hub.stocks?.[good] ?? 0;
+      const emptying = {};
+      for (const good of planHubStorage(hub, hub.stocks ?? {}).lines.filter((line) => line.mode === 'empty').flatMap((line) => line.goods)) {
+        const stock = (hub.stocks?.[good] ?? 0) - (sent[good] ?? 0);
         if (stock <= 0) continue;
 
-        const rate = getRoleEntry(hub.type, 'hub')?.emptyRate;
-        if (!Number.isFinite(rate) || rate <= 0) {
-          throw new Error(`[EmptyHubGoods] "${hub.type}" declares no emptyRate on its hub role in buildingEconomy.js`);
-        }
-
-        let left = Math.min(stock, rate);
+        let left = Math.min(stock, rate - (sent[good] ?? 0));
         let moved = 0;
         const others = await this.supplyBuildingRepository.findByResourceRole('hub');
         for (const { hub: destination, room } of rankHubDestinations({ hubs: others, category: good, from: hub, excludeId: hub.id })) {
@@ -55,7 +59,7 @@ export class EmptyHubGoods {
           if (left <= 0) break;
         }
 
-        emptying[good] = moved > 0 ? 'moving' : 'blocked';
+        emptying[good] = moved > 0 || sent[good] > 0 ? 'moving' : 'blocked';
         movedTotal += moved;
       }
 
@@ -65,6 +69,33 @@ export class EmptyHubGoods {
     }
 
     return { moved: movedTotal };
+  }
+
+  /** The day's part of what the player sent to other hubs. @returns {Promise<Record<string, number>>} the units that left, by good */
+  async #runTransfers(hub, rate, turn) {
+    const sent = {};
+    if (!(hub.hubTransfers?.length > 0)) return sent;
+    const left = [];
+    for (const transfer of hub.hubTransfers) {
+      const { good, toId } = transfer;
+      const destination = await this.supplyBuildingRepository.findById(toId);
+      const stock = (hub.stocks?.[good] ?? 0) - (sent[good] ?? 0);
+      if (!destination || stock <= 0) continue;
+      const today = Math.min(transfer.units, stock, rate - (sent[good] ?? 0));
+      if (today <= 0) {
+        left.push({ good, toId, units: transfer.units, state: 'moving' });
+        continue;
+      }
+      const works = isOperational({ type: destination.type, roadCount: destination.roadCount, worker: destination.worker, workerNeed: destination.workerNeed });
+      const amount = works ? Math.min(today, hubRoomFor(destination, good, destination.stocks ?? {})) : 0;
+      if (amount > 0) {
+        await this.#move(hub.id, toId, good, amount, turn);
+        sent[good] = (sent[good] ?? 0) + amount;
+      }
+      if (transfer.units > amount) left.push({ good, toId, units: transfer.units - amount, state: amount > 0 ? 'moving' : 'blocked' });
+    }
+    await this.supplyBuildingRepository.updateBuildingFields(hub.id, { hubTransfers: left });
+    return sent;
   }
 
   async #move(fromId, toId, good, amount, turn) {

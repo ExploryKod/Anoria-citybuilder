@@ -32,8 +32,9 @@ describe('buildingInfoGroupRegistry tabs', () => {
     }
   });
 
-  test('hub storage exposes storage, orders, shelf life, état, context tabs and finance', () => {
+  test('hub storage exposes its summary, storage, orders, shelf life, état, context tabs and finance', () => {
     expect(tabIds(BUILDING_INFO_GROUPS.hubStorage)).toEqual([
+      BUILDING_INFO_TAB_IDS.summary,
       BUILDING_INFO_TAB_IDS.foyer,
       BUILDING_INFO_TAB_IDS.orders,
       BUILDING_INFO_TAB_IDS.shelfLife,

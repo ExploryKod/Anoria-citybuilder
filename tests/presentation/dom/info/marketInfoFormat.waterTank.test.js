@@ -5,10 +5,8 @@
  * just because it legally omits `totalKey`.
  */
 import { describe, test, expect } from '@jest/globals';
-import {
-  formatMarketOverviewModel,
-  formatMarketStocksModel,
-} from '../../../../src/presentation/dom/info/presenters/formats/marketInfoFormat.js';
+import { formatMarketOverviewModel } from '../../../../src/presentation/dom/info/presenters/formats/marketInfoFormat.js';
+import { marketStockSections } from '../../../../src/presentation/dom/info/presenters/formats/stockGridFormat.js';
 
 function tankVm(stocks = {}) {
   return {
@@ -31,14 +29,10 @@ describe('formatMarketOverviewModel — WaterTank (no hub leg)', () => {
   });
 });
 
-describe('formatMarketStocksModel — WaterTank (single-category, no declared totalKey)', () => {
+describe('marketStockSections — WaterTank (single-category, no declared totalKey)', () => {
   test('shows the water stock, not an empty panel', () => {
-    const model = formatMarketStocksModel(tankVm({ water: 42 }));
-    expect(model.sections).toEqual([
-      {
-        title: 'Stock · Citerne',
-        rows: [{ label: 'Eau', value: '42/480 mètres cubes' }],
-      },
-    ]);
+    const [section] = marketStockSections(tankVm({ water: 42 }));
+    expect(section).toMatchObject({ title: '💧 Eau', total: 42, capacity: 480 });
+    expect(section.held).toMatchObject([{ label: 'Eau', amountText: '42 mètres cubes' }]);
   });
 });

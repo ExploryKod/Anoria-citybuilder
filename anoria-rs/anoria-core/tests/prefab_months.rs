@@ -109,6 +109,10 @@ fn decimal(value: &Value) -> Value {
 fn stocked(mut world: World) -> World {
     for building in world.buildings.values_mut() {
         building.stocks.retain(|_, units| *units != 0);
+        // A figure read from JSON may be one bit off (1.4000000000000001 is read 1.4): the demands are compared to the billionth.
+        for outcome in building.outcomes.values_mut() {
+            outcome.demand = (outcome.demand * 1e9).round() / 1e9;
+        }
     }
     world
 }

@@ -3408,7 +3408,6 @@ button.building-info-metric-card[aria-pressed="true"] {
 .building-info-messages-item {
     padding: 8px 12px;
     background: #ffebee;
-    border-left: 3px solid #c62828;
     border-radius: 4px;
     font-size: 13px;
     font-weight: 600;
@@ -3446,165 +3445,6 @@ button.building-info-metric-card[aria-pressed="true"] {
     color: #495057;
 }
 
-.hub-orders-panel {
-    border: 1px solid #e9ecef;
-    border-radius: 8px;
-    padding: 10px 12px;
-    background: #fafafa;
-}
-
-.hub-orders-title {
-    margin: 0 0 6px;
-    font-size: 15px;
-}
-
-.hub-orders-c3-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-/* How the orders work: the cycle of the modes, then one term and its meaning per line, all aligned left. */
-.hub-orders-guide {
-    margin-top: 18px;
-    padding-top: 14px;
-    border-top: 1px solid #e9ecef;
-    text-align: left;
-    font-size: 13px;
-    color: #495057;
-}
-
-.hub-orders-guide-title {
-    margin: 0 0 6px;
-    font-size: 14px;
-    color: #343a40;
-}
-
-.hub-orders-cycle {
-    margin: 0 0 10px;
-    white-space: nowrap;
-    overflow-x: auto;
-}
-
-.hub-orders-modes {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 6px 14px;
-    margin: 0 0 12px;
-}
-
-.hub-orders-modes dt {
-    font-weight: 700;
-    color: #343a40;
-}
-
-.hub-orders-modes dd {
-    margin: 0;
-}
-
-.hub-orders-note {
-    margin: 0 0 6px;
-}
-
-@media (max-width: 600px) {
-    .hub-orders-modes {
-        grid-template-columns: 1fr;
-        gap: 0;
-    }
-
-    .hub-orders-modes dd {
-        margin-bottom: 8px;
-    }
-}
-
-.hub-order-c3-row {
-    display: grid;
-    grid-template-columns: 28px 1fr minmax(88px, auto) minmax(96px, auto);
-    align-items: center;
-    gap: 8px;
-    padding: 6px 8px;
-    border: 1px solid #e9ecef;
-    border-radius: 6px;
-    background: #fff;
-    font-size: 13px;
-}
-
-.hub-order-c3-icon {
-    font-size: 18px;
-    text-align: center;
-}
-
-.hub-order-c3-label {
-    font-weight: 600;
-    color: #343a40;
-}
-
-.hub-order-mode-btn {
-    border: 1px solid #ced4da;
-    border-radius: 4px;
-    padding: 5px 8px;
-    background: #f8f9fa;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    text-align: center;
-}
-
-.hub-order-mode-btn--accept {
-    background: #e8f5e9;
-    border-color: #a5d6a7;
-    color: #2e7d32;
-}
-
-.hub-order-mode-btn--refuse {
-    background: #ffebee;
-    border-color: #ef9a9a;
-    color: #c62828;
-}
-
-.hub-order-mode-btn--empty {
-    background: #fff3e0;
-    border-color: #ffcc80;
-    color: #e65100;
-}
-
-.hub-order-emptying {
-    margin-left: 6px;
-    font-size: 14px;
-    cursor: pointer;
-}
-
-.hub-order-mode-btn--fetch {
-    background: #e3f2fd;
-    border-color: #90caf9;
-    color: #1565c0;
-}
-
-.hub-order-share-control {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 4px;
-}
-
-.hub-order-share-btn {
-    width: 26px;
-    height: 26px;
-    border: 1px solid #ced4da;
-    border-radius: 4px;
-    background: #fff;
-    font-size: 16px;
-    line-height: 1;
-    cursor: pointer;
-}
-
-.hub-order-share-display {
-    min-width: 36px;
-    text-align: center;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-}
-
 .hub-storage-chart-section {
     border: 1px solid #e9ecef;
     border-radius: 8px;
@@ -3612,31 +3452,15 @@ button.building-info-metric-card[aria-pressed="true"] {
     background: #fff;
 }
 
-.hub-storage-chart-title {
-    margin: 0 0 10px;
-    font-size: 14px;
-    font-weight: 600;
-    text-align: left;
-}
-
-/* The sentence a flow carries under its name (e.g. what the places of the import agreements stand for): left, small, wraps. */
-.hub-storage-chart-note {
-    margin: -6px 0 10px;
-    font-size: 12px;
-    color: #607d8b;
-    text-align: left;
-    overflow-wrap: anywhere;
-}
-
 .hub-flow-tabs {
     display: flex;
     gap: 6px;
     justify-content: flex-start;
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-wrap: wrap;
 }
 
 .hub-flow-tab {
+    min-height: 40px;
     border: 2px solid transparent;
     border-radius: 999px;
     padding: 6px 16px;
@@ -3656,6 +3480,11 @@ button.building-info-metric-card[aria-pressed="true"] {
     outline-offset: 2px;
 }
 
+.hub-flow-tab--all.is-active {
+    background: #37474f;
+    color: #fff;
+}
+
 .hub-flow-tab--export.is-active {
     background: #fff3e0;
     border-color: #fb8c00;
@@ -3672,26 +3501,6 @@ button.building-info-metric-card[aria-pressed="true"] {
     background: #e0f2f1;
     border-color: #00897b;
     color: #00695c;
-}
-
-/* The two flows of a trade warehouse read apart: the chart's frame takes its flow's colour. */
-.hub-storage-chart-section--export {
-    border-top: 3px solid #fb8c00;
-    padding-top: 8px;
-}
-
-.hub-storage-chart-section--importDeals {
-    border-top: 3px solid #1e88e5;
-    padding-top: 8px;
-}
-
-.hub-storage-chart-section--import {
-    border-top: 3px solid #00897b;
-    padding-top: 8px;
-}
-
-.hub-pie-legend-item--elsewhere {
-    color: #78909c;
 }
 
 /* A phone stacks everything, left aligned; a wide panel puts the pie in the left column (centred there, so it does not move when the
@@ -3786,11 +3595,6 @@ button.building-info-metric-card[aria-pressed="true"] {
     display: block;
 }
 
-.hub-pie-label {
-    font-size: 16px;
-    pointer-events: none;
-}
-
 .hub-pie-qty {
     font-size: 11px;
     font-weight: 700;
@@ -3812,37 +3616,6 @@ button.building-info-metric-card[aria-pressed="true"] {
     font-size: 12px;
 }
 
-.hub-pie-legend-item--origin {
-    padding-left: 18px;
-    font-size: 12px;
-    opacity: 0.85;
-}
-
-.hub-pie-legend-item--over {
-    color: #c62828;
-    font-weight: 600;
-}
-
-.hub-pie-legend-swatch {
-    display: inline-flex;
-    width: 28px;
-    height: 10px;
-    border-radius: 3px;
-    overflow: hidden;
-    flex-shrink: 0;
-}
-
-.hub-pie-legend-swatch-dark,
-.hub-pie-legend-swatch-pale {
-    flex: 1;
-    height: 100%;
-}
-
-.hub-pie-legend-emoji {
-    font-size: 16px;
-    line-height: 1;
-}
-
 .hub-pie-caption {
     margin: 0;
     font-size: 13px;
@@ -3853,22 +3626,6 @@ button.building-info-metric-card[aria-pressed="true"] {
 
 .hub-pie-summary-line {
     display: block;
-}
-
-.hub-orders-warning {
-    margin: 0 0 10px;
-    padding: 8px 10px;
-    border-radius: 6px;
-    background: #fff3cd;
-    border: 1px solid #ffecb5;
-    color: #856404;
-    font-size: 12px;
-    line-height: 1.45;
-}
-
-.hub-order-c3-row--overflow {
-    border-color: #ffc9c9;
-    background: #fff5f5;
 }
 
 /* Close button inside header */
@@ -3936,7 +3693,6 @@ button.building-info-metric-card[aria-pressed="true"] {
 /* Warning message style */
 .info-building-item.success-message {
     background: #e8f5e9;
-    border-left: 4px solid #4caf50;
     color: #2d7a2d;
     padding: 12px 16px;
     border-radius: 4px;
@@ -3946,7 +3702,6 @@ button.building-info-metric-card[aria-pressed="true"] {
 
 .info-building-item.warning-message {
     background-color: #fff3cd;
-    border-left: 4px solid var(--warning);
     padding: 10px 12px;
     margin: 8px 0;
     border-radius: 4px;
@@ -3957,7 +3712,6 @@ button.building-info-metric-card[aria-pressed="true"] {
 
 .info-building-item.error-message {
     background-color: #ffebee;
-    border-left: 4px solid #f44336;
     padding: 10px 12px;
     margin: 8px 0;
     border-radius: 4px;
@@ -4252,6 +4006,23 @@ select.company-aid-field {
 .help-btn:hover,
 .help-btn:focus-visible {
     opacity: 1;
+}
+
+/* A sign of SignCatalog.js: an emoji, or an image of the same size. */
+.sign {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 1.3em;
+    height: 1.3em;
+    line-height: 1;
+}
+
+.sign img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
 }
 
 /* A line of text with a "?" after it, above a table that has no title of its own (the balance of the accounts). */

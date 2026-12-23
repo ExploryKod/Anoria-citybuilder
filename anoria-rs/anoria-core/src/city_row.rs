@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use crate::serving::{ClientSetting, Demand};
 use crate::world::{
     Ban, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, FailedSale, HubLink, InputsTaken, Marks, Missed, Outcome, SaleToHub,
-    ShortfallMonth, Shortfalls, StorageOrder,
+    HubTransfer, ShortfallMonth, Shortfalls, StorageOrder,
 };
 
 fn text<'a>(value: &'a Value, field: &str) -> &'a str {
@@ -156,6 +156,18 @@ pub fn building_of(row: &Value) -> (String, Building) {
             mode: text(order, "mode").to_owned(),
             max_percent: whole(&order["maxPercent"]),
         }),
+        storage_priority: names(&row["hubStoragePriority"]),
+        hub_transfers: row["hubTransfers"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|sent| HubTransfer {
+                good: text(sent, "good").to_owned(),
+                to_id: text(sent, "toId").to_owned(),
+                units: whole(&sent["units"]),
+                state: text(sent, "state").to_owned(),
+            })
+            .collect(),
         stock_ages: map_of(&row["stockAges"], |batches| {
             list(batches).iter().map(|batch| (whole(&batch[0]) as u32, whole(&batch[1]))).collect()
         }),

@@ -10,13 +10,15 @@ let modalCount = 0;
  * @param {object} options
  * @param {string} options.title
  * @param {string} options.message
- * @param {Array<string | { label: string, text: string }>} [options.items] One entry each, listed under the message with no bullet and aligned left like the
+ * @param {Array<string | { label: string, text: string, icon?: HTMLElement }>} [options.items] One entry each, listed under the message with no bullet and aligned left like the
  *   message: a plain line, or a line with a bold `label` above its `text` (a line break in `text` is kept).
+ * @param {HTMLElement} [options.content] What the player picks from before answering, under the message.
+ * @param {(controls: { confirm: HTMLButtonElement }) => void} [options.onOpen] Hands the button of the answer over, for a `content` that decides when it can be pressed.
  * @param {string} options.confirmLabel
  * @param {string} options.cancelLabel
  * @returns {Promise<boolean>} true when the player confirms.
  */
-export function confirmModal({ title, message, items = [], confirmLabel, cancelLabel }) {
+export function confirmModal({ title, message, items = [], content: picker = null, onOpen = null, confirmLabel, cancelLabel }) {
   return new Promise((resolve) => {
     const modal = document.createElement('div');
     modal.className = 'news-event-modal confirm-modal active';
@@ -53,7 +55,8 @@ export function confirmModal({ title, message, items = [], confirmLabel, cancelL
         } else {
           const label = document.createElement('h3');
           label.className = 'confirm-modal-item-label';
-          label.textContent = item.label;
+          if (item.icon) label.append(item.icon);
+          label.append(item.label);
           const text = document.createElement('div');
           text.className = 'confirm-modal-item-text';
           renderRichText(text, item.text);
@@ -63,6 +66,8 @@ export function confirmModal({ title, message, items = [], confirmLabel, cancelL
       }
       content.appendChild(list);
     }
+
+    if (picker) content.append(picker);
 
     const footer = document.createElement('div');
     footer.className = 'news-event-modal-footer';
@@ -92,6 +97,7 @@ export function confirmModal({ title, message, items = [], confirmLabel, cancelL
     confirm.addEventListener('click', () => answer(true));
 
     document.body.appendChild(modal);
+    onOpen?.({ confirm });
     // Focus starts on "no": a stray Enter must not destroy anything.
     session = createModalFocusSession({ panel: modal, onEscape: () => answer(false), initialFocus: cancelLabel === null ? confirm : cancel });
   });
@@ -99,7 +105,7 @@ export function confirmModal({ title, message, items = [], confirmLabel, cancelL
 
 /**
  * A message the player must read before going on (a refusal, a result), in the look of the game's modals: one button, no choice.
- * @param {{ title: string, message: string, items?: Array<string | { label: string, text: string }>, closeLabel?: string }} options
+ * @param {{ title: string, message: string, items?: Array<string | { label: string, text: string, icon?: HTMLElement }>, closeLabel?: string }} options
  * @returns {Promise<void>}
  */
 export async function noticeModal({ title, message, items = [], closeLabel = 'Fermer' }) {

@@ -68,14 +68,27 @@ Règles strictes :
 
 ---
 
-## 4. Redistribution (gloutonne par priorité)
+## 4. Répartition : le plan d'embauche
 
-1. Réinitialiser tous les postes : `employees.worker = 0` (conserver `workerNeed`, `sector`).
-2. Trier les postes par **priorité de secteur** (1 = la plus haute).
-3. Pour chaque poste éligible (avec route) :
-   - affecter `min(besoin restant, pool restant)`
-   - ne jamais dépasser `workerNeed`
-   - s’arrêter quand le pool ouvrier est épuisé.
+Le joueur règle, par **type de bâtiment** et par hameau (`StaffingPlanPolicy.js`, panneau Travail) :
+
+- la **case de priorité**, de 1 (servie en premier) à 5 ; 3 par défaut ;
+- le nombre de **postes ouverts** pour tout le type (`null` : tous, ceux des bâtiments à venir compris). Un poste fermé est un choix du joueur : personne n'y est
+  embauché, et ce n'est **pas un poste vide** (ni dans le manque, ni dans les salaires, ni dans les plaintes du bâtiment).
+
+La répartition (`DistributeCityWorkers`, `WorkerAllocationPolicy.js`) repart de zéro chaque jour :
+
+1. Les cases sont servies dans l'ordre.
+2. Dans une case, chaque type embauche un travailleur à tour de rôle ; un type remplit ses bâtiments l'un après l'autre (par id).
+3. Un poste prend son travailleur dans la maison **du plus bas niveau** qui peut le pourvoir.
+
+Pourquoi :
+
+- **Le type, pas la compétence** : on classait les compétences, donc deux fermes différentes ne pouvaient pas être départagées.
+- **La maison la plus basse d'abord** : une ferme servie en premier prenait les habitants de niveau 2, et l'atelier qu'eux seuls peuvent tenir restait vide à côté
+  de fermiers sans emploi.
+
+Le serveur Rust fait la même chose (`anoria-core/src/employment.rs`) ; les deux sont comparés par `tests/parity/town.test.js`.
 
 ---
 
@@ -104,7 +117,7 @@ unemploymentPercentage = round(unemployed / laborPool × 100)   si laborPool > 0
 Mesure les **postes ouvriers non pourvus** (y compris sous-effectif partiel) sur les bâtiments éligibles.
 
 ```
-lack = Σ max(0, workerNeed − employees.worker)   (postes éligibles, avec route)
+lack = Σ max(0, postes ouverts − employees.worker)   (postes éligibles, avec route ; un poste fermé par le joueur ne compte pas, voir §4)
 ```
 
 - Affichage : chiffre rouge seul (ex. `5`), sans icône dédiée dans la barre.
@@ -185,7 +198,7 @@ pas au chômage.
 
 La répartition des travailleurs ne tourne que pour **le hameau affiché** (`isActiveHamletRow`, `DexieEmploymentBuildingRepository`) : un hameau non visité est **gelé** et garde les travailleurs de sa dernière visite. C'est voulu (une scène à la fois).
 
-- Le panneau d'admin « Allocation de la Main-d'œuvre » règle les priorités **du hameau où l'on est** (rangées sur la ligne du hameau, `employmentSkillPriorities`) ; pour un autre hameau, il faut s'y rendre. Une bannière nomme le hameau.
+- Le panneau d'admin « Travail » règle le plan d'embauche **du hameau où l'on est** (rangé sur la ligne du hameau, `employmentStaffing`) ; pour un autre hameau, il faut s'y rendre. Une bannière nomme le hameau.
 - La vue « pays » du panneau Emploi additionne tous les hameaux : ceux qui ne sont pas visités y figurent **avec leurs chiffres gelés**, ce qui reste utile à lire. Ne pas la lire comme un état courant.
 
 **Règle :** ne pas créer de compétence accordée par deux catégories. Si un besoin de design l'exige vraiment, décider d'abord comment ses postes sont

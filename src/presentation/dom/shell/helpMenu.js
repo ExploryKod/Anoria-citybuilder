@@ -1,5 +1,7 @@
+import { openGlossary } from './glossary.js';
+
 /**
- * The "Aide" menu of the right column: the legend, the tutorial, its history and the objectives behind one button. The four keep their ids and their own
+ * The "Aide" menu of the right column: the legend, the glossary, the tutorial, its history and the objectives behind one button. They keep their ids and their own
  * handlers; the menu only shows them, and closes once one is pressed.
  */
 
@@ -21,6 +23,10 @@ export function initHelpMenu() {
     button.classList.toggle('active', open);
     button.setAttribute('aria-expanded', open ? 'true' : 'false');
   };
+
+  const glossary = document.getElementById('glossary-btn');
+  if (!glossary) throw new Error('helpMenu: #glossary-btn is missing from game.html');
+  glossary.addEventListener('click', () => { void openGlossary(); });
 
   button.addEventListener('click', () => setOpen(menu.hidden));
   // An entry opens its own panel: the menu leaves the screen to it.

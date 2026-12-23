@@ -14,13 +14,19 @@ import {
 } from './catalogs/HouseGroupSectorEligibilityPolicy.js';
 import { getRequiredSkillForBuilding, isAppointedWorkplace } from './policies/WorkplaceSkillRequirementPolicy.js';
 import { employmentShortfallCauses } from './policies/EmploymentShortfallPolicy.js';
+import { openPostsOf } from './policies/StaffingPlanPolicy.js';
 import { residentsSeekingWork } from '../../../shared/population/workforceQueries.js';
 
 /**
  * Pure read model: city-wide employment summary from building snapshots.
  *
+ * A vacancy (`lack`, `need`) is an OPEN post nobody fills: the posts the player closed in the staffing plan are told apart (`closedPostsById`).
+ *
  * @param {ReadonlyArray<import('./EmploymentBuildingSnapshot.js').EmploymentBuildingSnapshot>} buildings
+ * @param {Map<string, number>} openPosts the open posts of each workplace (`openPostsInHamlet`, worked out hamlet by hamlet)
  * @returns {{
+ *   byType: Readonly<Record<string, { buildings: number, workerNeed: number, open: number, workers: number }>>,
+ *   closedPostsById: Readonly<Record<string, number>>,
  *   workerPool: number,
  *   totalPopulation: number,
  *   totalAssigned: number,
@@ -34,7 +40,11 @@ import { residentsSeekingWork } from '../../../shared/population/workforceQuerie
  *   byGroup: Readonly<Record<string, { workerPool: number, assigned: number, seeking: number, unemployed: number, unemployedNoRoad: number, poolByLevel: Readonly<Record<number, number>> }>>,
  * }}
  */
-export function computeCityEmploymentSummary(buildings) {
+export function computeCityEmploymentSummary(buildings, openPosts) {
+  /** @type {Record<string, { buildings: number, workerNeed: number, open: number, workers: number }>} */
+  const byType = {};
+  /** @type {Record<string, number>} */
+  const closedPostsById = {};
   let workerPool = 0;
   let totalAssigned = 0;
   let totalNeed = 0;
@@ -74,9 +84,20 @@ export function computeCityEmploymentSummary(buildings) {
     const need = building.workerNeed || 0;
     const sector = building.sector || 0;
 
+    const open = openPosts.get(building.id);
+    if (open === undefined) throw new Error(`[employment] the open posts of ${building.id} (${building.type}) are not told`);
+    const vacant = Math.max(0, open - worker);
+
     totalAssigned += worker;
     totalNeed += need;
-    lack += Math.max(0, need - worker);
+    lack += vacant;
+    if (open < need) closedPostsById[building.id] = need - open;
+
+    byType[building.type] ??= { buildings: 0, workerNeed: 0, open: 0, workers: 0 };
+    byType[building.type].buildings += 1;
+    byType[building.type].workerNeed += need;
+    byType[building.type].open += open;
+    byType[building.type].workers += worker;
 
     if (worker === 0 && need > 0) {
       understaffedBuildingIds.push(building.id);
@@ -87,7 +108,7 @@ export function computeCityEmploymentSummary(buildings) {
     }
     bySector[sector].workerNeed += need;
     bySector[sector].workers += worker;
-    bySector[sector].need = Math.max(0, bySector[sector].workerNeed - bySector[sector].workers);
+    bySector[sector].need += vacant;
 
     const skillId = getRequiredSkillForBuilding(building.type);
     if (skillId) {
@@ -96,7 +117,7 @@ export function computeCityEmploymentSummary(buildings) {
       }
       bySkill[skillId].workerNeed += need;
       bySkill[skillId].workers += worker;
-      bySkill[skillId].need = Math.max(0, bySkill[skillId].workerNeed - bySkill[skillId].workers);
+      bySkill[skillId].need += vacant;
     }
   }
 
@@ -138,8 +159,20 @@ export function computeCityEmploymentSummary(buildings) {
     understaffedBuildingIds: Object.freeze([...understaffedBuildingIds]),
     bySector: Object.freeze(bySector),
     bySkill: Object.freeze(bySkill),
+    byType: Object.freeze(byType),
+    closedPostsById: Object.freeze(closedPostsById),
     byGroup,
   });
+}
+
+/**
+ * The open posts of the workplaces of ONE hamlet under its staffing plan (a type's limit covers its buildings of that hamlet).
+ * @param {ReadonlyArray<import('./EmploymentBuildingSnapshot.js').EmploymentBuildingSnapshot>} buildings
+ * @param {ReadonlyArray<import('./policies/StaffingPlanPolicy.js').StaffingRule>} plan
+ * @returns {Map<string, number>}
+ */
+export function openPostsInHamlet(buildings, plan) {
+  return openPostsOf(buildings.filter((building) => isEligibleWorkplace(building) && !isAppointedWorkplace(building.type)), plan);
 }
 
 /**
