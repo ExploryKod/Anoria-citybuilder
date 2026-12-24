@@ -163,7 +163,7 @@ impl<'a> CityEconomy<'a> {
         let (mut bought, mut sold) = (0.0, 0.0);
         for row in self.deliveries {
             let kind = row["transactionType"].as_str().unwrap_or("");
-            if !["source_to_hub", "source_to_distributor", "hub_to_building", "distributor_to_consumer"].contains(&kind) {
+            if !["source_to_hub", "hub_to_hub", "source_to_distributor", "hub_to_building", "distributor_to_consumer"].contains(&kind) {
                 continue;
             }
             let wrong = || error(format!("a delivery is missing a figure: {row}"));
@@ -294,6 +294,7 @@ impl Economy for CityEconomy<'_> {
                 let price = self.selling_price(world, &bought.hub_id, &bought.category)?;
                 self.buy(&bought.buyer_id, &bought.category, bought.quantity * price)?;
             }
+            Event::HubSale(sale) => self.buy(&sale.buyer_id, &sale.category, sale.quantity * sale.unit_price)?,
             Event::Collected { hub_id, transfers } => {
                 for transfer in transfers {
                     let price = self.selling_price(world, &transfer.source_id, &transfer.category)?;

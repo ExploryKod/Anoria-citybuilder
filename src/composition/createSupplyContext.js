@@ -3,6 +3,7 @@ import { GetClientPriorityBoardForBuilding } from '../contexts/supply/applicatio
 import { EmptyHubGoods } from '../contexts/supply/application/commands/surplus/EmptyHubGoods.js';
 import { GiveUpDeals } from '../contexts/supply/application/commands/surplus/GiveUpDeals.js';
 import { DescribeHubMoves } from '../contexts/supply/application/queries/DescribeHubMoves.js';
+import { QuoteHubTransfer } from '../contexts/supply/application/queries/QuoteHubTransfer.js';
 import { MarkFailedSales } from '../contexts/supply/application/commands/surplus/MarkFailedSales.js';
 import { HubServing } from '../contexts/supply/application/services/HubServing.js';
 import { TransferHubToHub } from '../contexts/supply/application/commands/procurement/TransferHubToHub.js';
@@ -302,7 +303,11 @@ export function createSupplyContext({
       },
     },
     new MarkFailedSales(supplyBuildingRepositoryImpl),
-    new EmptyHubGoods(supplyBuildingRepositoryImpl, hubServing),
+    new EmptyHubGoods(supplyBuildingRepositoryImpl, hubServing, {
+      priceBook,
+      purchasingPower: purchasingPowerOf,
+      recordHubSale: (sale) => traceability.recordHubSale(sale),
+    }),
     new GiveUpDeals(supplyBuildingRepositoryImpl, hubServing)
   );
   const traceability = new SupplyTraceability({
@@ -377,6 +382,11 @@ export function createSupplyContext({
   );
   const getHubStorageInfoView = new GetHubStorageInfoView();
   const describeHubMovesQuery = new DescribeHubMoves(supplyBuildingRepositoryImpl);
+  const quoteHubTransferQuery = new QuoteHubTransfer(supplyBuildingRepositoryImpl, {
+    priceBook,
+    purchasingPower: purchasingPowerOf,
+    cashOf: (buildingId) => consumerMoney.companyFundsOf(buildingId),
+  });
   /** The order of one line of a hub, changed by `change`. */
   const changeHubOrder = async (buildingId, lineId, change) => {
     const row = await supplyBuildingRepositoryImpl.findRowById(buildingId);
@@ -660,8 +670,14 @@ export function createSupplyContext({
       await supplyBuildingRepositoryImpl.updateBuildingFields(buildingId, { hubStoragePriority: [...lineIds] });
     },
 
+    /** What sending a surplus would cost and bring to each hub, at today's prices (QuoteHubTransfer). @param {string} buildingId @param {object} move a line's `move` */
+    async quoteHubTransfer(buildingId, move) {
+      const turn = getSessionGameTime();
+      return quoteHubTransferQuery.execute({ hubId: buildingId, move, period: { ...getTimeInfo(turn), turn } });
+    },
+
     /**
-     * Sends part of a line's surplus to other hubs, a little each day (EmptyHubGoods).
+     * Sends part of a line's surplus to other hubs, which buy it, a little each day (EmptyHubGoods).
      * @param {string} buildingId
      * @param {string} lineId
      * @param {ReadonlyArray<{ toId: string, units: number }>} choices

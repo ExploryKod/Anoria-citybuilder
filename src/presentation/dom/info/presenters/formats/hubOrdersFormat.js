@@ -1,5 +1,6 @@
 import { goodLabel } from '../../../shell/CatalogVocabulary.js';
 import { getResourceCategoryColors } from '../../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
+import { formatEuro } from '../../../../../contexts/accounting/presentation/formatMoney.js';
 import { stockIcon } from './stockGridFormat.js';
 
 /**
@@ -17,16 +18,21 @@ import { stockIcon } from './stockGridFormat.js';
  * @property {{ held: number, leaving: number, share: number, color: string }} bar parts of the bar, in percent of it: what stays, what has to go, where its place ends
  * @property {{ tone: 'full' | 'cut' | 'none' | 'wait' | 'quiet', icon: string, text: string } | null} state
  * @property {{ units: number, possible: boolean } | null} surplus what could be sent to other hubs
- * @property {{ units: number, blocked: boolean, good: string } | null} moving what is on its way to other hubs
+ * @property {{ units: number, state: 'moving' | 'blocked' | 'unpaid', good: string } | null} moving what is on its way to other hubs
  */
 
 const isTaking = (line) => line.mode === 'accept' || line.mode === 'fetch';
+
+/** Several hubs may be buying: it moves as long as one does, and what is told otherwise is the money before the room (the player can act on it). */
+const stateOfTransfers = (transfers) => ['moving', 'unpaid', 'blocked'].find((state) => transfers.some((transfer) => transfer.state === state));
 
 function stateOf(line, waits, deals, going) {
   if (line.mode === 'refuse') return { tone: 'quiet', icon: '🚫', text: line.held > 0 ? 'N’entre plus' : 'Refusé' };
   if (line.mode === 'empty') {
     if (line.held === 0) return { tone: 'quiet', icon: '✓', text: 'Vidé' };
-    return line.emptying === 'blocked' ? { tone: 'none', icon: '⚠️', text: 'Bloqué : aucun entrepôt n’a de place' } : { tone: 'wait', icon: '🚚', text: 'Se vide' };
+    if (line.emptying === 'blocked') return { tone: 'none', icon: '⚠️', text: 'Bloqué : aucun entrepôt n’a de place' };
+    if (line.emptying === 'unpaid') return { tone: 'none', icon: '💰', text: 'Bloqué : aucun entrepôt ne peut payer' };
+    return { tone: 'wait', icon: '🚚', text: 'Se vide' };
   }
   if (line.surplus > 0) {
     // The deals of a line give their place up by themselves (GiveUpDeals); what is on its way is told apart. The rest is for the player to send.
@@ -73,7 +79,7 @@ export function formatHubOrders(view) {
         bar: { held: part(line.held - line.surplus), leaving: part(line.surplus), share: part(isTaking(line) ? line.share : 0), color: getResourceCategoryColors(line.id).dark },
         state: stateOf(line, waits, line.deal ? view.lines.find((good) => good.productId === line.deal).amount : 0, going),
         surplus: line.move ? { units: line.move.units, possible: line.move.hubs.length > 0 } : null,
-        moving: going > 0 ? { units: going, blocked: line.transfers.every((transfer) => transfer.state === 'blocked'), good: line.transfers[0].good } : null,
+        moving: going > 0 ? { units: going, state: stateOfTransfers(line.transfers), good: line.transfers[0].good } : null,
       },
     };
   });
@@ -97,6 +103,35 @@ export function surplusCells(move, cellSize) {
   const cut = (units) => Array.from({ length: Math.ceil(units / cellSize) }, (_, index) => Math.min(cellSize, units - index * cellSize));
   // More free places than there is to move would only be noise.
   return { source: cut(move.units), hubs: move.hubs.map((hub) => ({ ...hub, cells: cut(Math.min(hub.room, move.units)) })) };
+}
+
+/**
+ * What a transfer does to each company, in figures to read: the seller is paid and gains (or loses), the buyer pays and sells the good on at another price.
+ * @param {{ cash: Record<string, number>, forecast: Function }} quote QuoteHubTransfer's
+ * @param {ReadonlyArray<{ toId: string, units: number }>} choices
+ * @returns {{ seller: SurplusFigure[], buyers: Record<string, SurplusFigure[]> }}
+ * @typedef {{ label: string, value: string, tone?: 'up' | 'down' }} SurplusFigure
+ */
+export function surplusFigures(quote, choices) {
+  const { seller, buyers } = quote.forecast(choices);
+  const turned = (before, after) => (before === after ? formatEuro(after) : `${formatEuro(before)} → ${formatEuro(after)}`);
+  const buyerOf = (id, { pays, cashAfter, priceBefore, priceAfter }) => {
+    const percent = Math.round((priceAfter / priceBefore - 1) * 100);
+    const change = percent === 0 ? '' : ` (${percent > 0 ? '+' : '−'}${Math.abs(percent)} %)`;
+    return [
+      { label: 'Paie', value: formatEuro(pays) },
+      { label: 'Caisse', value: turned(quote.cash[id], cashAfter), ...(cashAfter < 0 ? { tone: 'down' } : {}) },
+      // What the buyer's own clients will pay: dearer is what the transfer costs the city.
+      { label: 'Revendra l’unité', value: `${turned(priceBefore, priceAfter)}${change}`, ...(priceAfter > priceBefore ? { tone: 'down' } : priceAfter < priceBefore ? { tone: 'up' } : {}) },
+    ];
+  };
+  return {
+    seller: [
+      { label: 'Encaisse', value: formatEuro(seller.revenue) },
+      seller.gain < 0 ? { label: 'Perd', value: formatEuro(-seller.gain), tone: 'down' } : { label: 'Gagne', value: formatEuro(seller.gain), ...(seller.gain > 0 ? { tone: 'up' } : {}) },
+    ],
+    buyers: Object.fromEntries(Object.entries(buyers).map(([id, buyer]) => [id, buyerOf(id, buyer)])),
+  };
 }
 
 /**

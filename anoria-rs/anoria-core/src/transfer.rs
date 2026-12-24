@@ -68,7 +68,7 @@ pub(crate) fn move_ages(
 }
 
 /// How a buyer spreads its purchase: each unit comes from the good that has had the smallest spend so far.
-fn share_by_expenditure(
+pub(crate) fn share_by_expenditure(
     caps: &[i64],
     units: i64,
     price_of: impl Fn(usize, i64) -> Result<i64, PriceError>,

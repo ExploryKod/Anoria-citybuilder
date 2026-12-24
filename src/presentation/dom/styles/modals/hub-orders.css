@@ -444,6 +444,50 @@
   cursor: pointer;
 }
 
+/* What the sale does to a company: a label over its figure, two or three on a line. */
+.surplus-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 8px 0 0;
+}
+
+/* The resale price has its own line on a phone from the start, so ticking a cell moves nothing. */
+.surplus-figure:nth-child(3) {
+  flex: 1 0 200px;
+}
+
+.surplus-figure dt {
+  color: #5b6470;
+  font-size: 13px;
+}
+
+.surplus-figure dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.surplus-figure dd.is-up {
+  color: #2e7d32;
+}
+
+.surplus-figure dd.is-down {
+  color: #b3261e;
+}
+
+.surplus-hub__poor,
+.surplus-note {
+  margin: 6px 0 0;
+  color: #5b6470;
+  font-size: 13px;
+}
+
+.surplus-hub__poor {
+  color: #b3261e;
+}
+
 .surplus-arrow {
   color: var(--cta);
   font-size: 24px;

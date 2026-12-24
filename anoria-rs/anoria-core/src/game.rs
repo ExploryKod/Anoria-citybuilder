@@ -462,6 +462,7 @@ impl Game {
                     let unit = price(&bought.hub_id, &bought.category)?;
                     row("hub_to_building", &bought.hub_id, &bought.buyer_id, &bought.category, bought.quantity, unit);
                 }
+                Event::HubSale(sale) => row("hub_to_hub", &sale.seller_id, &sale.buyer_id, &sale.category, sale.quantity, sale.unit_price),
                 Event::Collected { hub_id, transfers } => {
                     for t in transfers {
                         let unit = price(&t.source_id, &t.category)?;

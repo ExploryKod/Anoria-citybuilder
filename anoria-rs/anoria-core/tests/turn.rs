@@ -72,7 +72,7 @@ impl Households for Drawn<'_> {
 
 impl Economy for Drawn<'_> {
     fn purchasing_power(&self, buyer_id: &str) -> Result<i64, PriceError> {
-        Ok(self.money("b", buyer_id, 4, 500, 10_000_000))
+        Ok(self.money("b", buyer_id, 4, 150, 10_000_000))
     }
 }
 
@@ -83,6 +83,9 @@ fn traced(event: &Event) -> Value {
         }
         Event::InputPurchase(bought) => {
             json!({"type": "input", "buyer": bought.buyer_id, "hub": bought.hub_id, "category": bought.category, "quantity": bought.quantity})
+        }
+        Event::HubSale(sale) => {
+            json!({"type": "hubSale", "seller": sale.seller_id, "buyer": sale.buyer_id, "category": sale.category, "quantity": sale.quantity, "unitPrice": sale.unit_price})
         }
         Event::Collected { hub_id, transfers } => json!({"type": "collected", "hub": hub_id, "transfers": transfers
             .iter()

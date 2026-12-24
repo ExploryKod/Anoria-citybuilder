@@ -5,6 +5,7 @@ import db from '../../src/core/persistence/dexie/db.js';
 import { getOrCreateAccountingContext } from '../../src/composition/createAccountingContext.js';
 import { getOrCreateSupplyContext } from '../../src/composition/createSupplyContext.js';
 import { ClimateRepository } from '../../src/contexts/supply/infrastructure/dexie/ClimateRepository.js';
+import { DexieSupplyTraceabilityRepository } from '../../src/contexts/supply/infrastructure/dexie/DexieSupplyTraceabilityRepository.js';
 import { WorldMarketRepository } from '../../src/contexts/geography/infrastructure/dexie/WorldMarketRepository.js';
 import { listTradedGoodIds } from '../../src/shared/trade-catalog/TradeCatalog.js';
 import { getOrCreateTradeContext } from '../../src/composition/createTradeContext.js';
@@ -28,6 +29,19 @@ const file = process.env.PREFAB_MONTHS_OUT;
  * embargoes a partner decrees of its own accord.
  */
 const provoked = process.env.PREFAB_MONTHS_SCENARIO === 'trade';
+
+/**
+ * The same scenario has a sale between two hubs in the month under way (what a surplus sent from one to the other leaves in the trace), so it goes through to the month's
+ * settlement. The server starts from the starter city too: it is given this delivery (`deliveries`).
+ */
+const HUB_SELLER = { id: '9101dc05-005a-40a8-b1b0-068907e24961', type: 'TradeWarehouse', x: 8, y: 5 };
+const HUB_BUYER = { id: '7a675d36-279d-40ed-8a76-45742bbdf8be', type: 'Warehouse', x: 4, y: 4 };
+
+async function sellBetweenHubs(turn) {
+  const { year, monthIndex } = TimeManager.getTimeInfo(turn);
+  await new DexieSupplyTraceabilityRepository().recordHubToHub(turn, monthIndex, year, HUB_SELLER, HUB_BUYER, 'wood', 10, 1.5);
+  return db.supplyTraceability.filter((row) => row.transactionType === 'hub_to_hub').toArray();
+}
 
 /** The draws of the month's trade, fixed and low enough that partners decree embargoes of their own. */
 const PROVOKED_DRAWS = [0.001, 0.6, 0.3, 0.9, 0.004];
@@ -76,6 +90,7 @@ async function provokeTrade(context) {
         return announcements;
       };
       if (provoked) await provokeTrade(context);
+      const deliveries = provoked ? await sellBetweenHubs(bench.prefab.turn) : [];
       const first = bench.prefab.turn + 1;
       useGameTurnForTests(first);
       const conditions = await readConditions(first);
@@ -115,8 +130,12 @@ async function provokeTrade(context) {
       expect(bench.errors()).toEqual([]);
       expect(turns.filter((day) => TimeManager.getTimeInfo(day.turn).dayInMonth === 1)).toHaveLength(4);
       expect([climateDraws.length, worldClimateDraws.length]).toEqual([2, 2]);
+      if (provoked) {
+        const sales = turns.flatMap((day) => day.lines).filter((line) => [line.accountBuildingId, line.counterpartyBuildingId].sort().join() === [HUB_SELLER.id, HUB_BUYER.id].sort().join());
+        expect(sales.map((line) => line.type).sort()).toEqual(['producer_purchase', 'producer_revenue']);
+      }
       mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, JSON.stringify({ conditions, choices, worldDraws, climateDraws, worldClimateDraws, tradeDraws, trade, turns, ...settings }));
+      writeFileSync(file, JSON.stringify({ deliveries, conditions, choices, worldDraws, climateDraws, worldClimateDraws, tradeDraws, trade, turns, ...settings }));
     } finally {
       WorldMarketRepository.prototype.save = save;
       ClimateRepository.prototype.save = saveClimate;

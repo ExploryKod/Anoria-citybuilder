@@ -481,6 +481,27 @@ export class SupplyTraceability {
   }
 
   /**
+   * What a hub sold to another hub, at the average price of the units that went (they differ in freshness), logged like any other sale of the chain: the month's
+   * settlement credits the seller and charges the buyer.
+   * @param {{ period: object, sellerId: string, buyerId: string, category: string, quantity: number, unitPrice: number }} sale
+   */
+  async recordHubSale({ period, sellerId, buyerId, category, quantity, unitPrice }) {
+    const seller = await this.supplyBuildingRepository.findRowById(sellerId);
+    const buyer = await this.supplyBuildingRepository.findRowById(buyerId);
+    if (!seller || !buyer) throw new Error(`[traceability] a sale between hubs names an unknown hub ${!seller ? sellerId : buyerId}`);
+    await this.traceabilityRepository.recordHubToHub(
+      turnOf(period),
+      period.monthIndex,
+      period.year,
+      { id: seller.id, x: seller.x, y: seller.y, type: seller.type },
+      { id: buyer.id, x: buyer.x, y: buyer.y, type: buyer.type },
+      category,
+      quantity,
+      unitPrice
+    );
+  }
+
+  /**
    * What the merchants sold to a warehouse when a city delivered an import: a sale from the importing house to the hub,
    * at the price the merchants set (the cost of the import plus their margin) — not at the value chain's ladder price —
    * so the month's settlement credits the house and charges the warehouse exactly that.

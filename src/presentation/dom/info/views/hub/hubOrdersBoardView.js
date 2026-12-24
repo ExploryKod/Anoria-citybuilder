@@ -43,9 +43,10 @@ function notesElement(row, actions) {
     notes.append(state);
   }
   if (row.moving) {
-    const { units, blocked, good } = row.moving;
+    const { units, state, good } = row.moving;
+    const said = { moving: `🚚 ${units} en route`, blocked: `⚠️ ${units} bloqués : l’autre entrepôt est plein`, unpaid: `💰 ${units} bloqués : l’autre entrepôt ne peut pas payer` }[state];
     notes.append(
-      el('span', `hub-order__state ${blocked ? 'is-none' : 'is-wait'}`, blocked ? `⚠️ ${units} bloqués : l’autre entrepôt est plein` : `🚚 ${units} en route`),
+      el('span', `hub-order__state ${state === 'moving' ? 'is-wait' : 'is-none'}`, said),
       button('hub-order__action', 'Arrêter', `${row.name} : arrêter le déplacement`, `${row.id}:stop`, () => actions.onStop(good))
     );
   }

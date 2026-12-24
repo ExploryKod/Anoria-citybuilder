@@ -95,7 +95,7 @@ export class GetHubStorageInfoView {
         lines: Object.freeze(plan.lines.map((line) => Object.freeze({
           ...line,
           modeLabel: HUB_STORAGE_MODE_LABELS[line.mode],
-          // While emptying: 'moving' (goods are leaving) or 'blocked' (no other hub can take them), else null.
+          // While emptying: 'moving' (goods are leaving), 'blocked' (no other hub has room) or 'unpaid' (none can pay), else null.
           emptying: line.mode === 'empty' ? (buildingRow.hubEmptying?.[line.goods.find((good) => good !== line.deal)] ?? null) : null,
           transfers: (buildingRow.hubTransfers ?? []).filter((transfer) => line.goods.includes(transfer.good)),
           move: moves[line.id] ?? null,

@@ -36,6 +36,17 @@ describe('compactFlowsOfMonth — a settled month keeps the sums of its transfer
     expect((await db.supplyTraceability.toArray()).filter((row) => row.month === 3)).toHaveLength(1);
   });
 
+  test('what a hub sells to another hub is a sale of the one, a purchase and a stock cost of the other', async () => {
+    const seller = { id: SELLER, x: 1, y: 1, type: 'Warehouse' };
+    const buyer = { id: BUYER, x: 2, y: 2, type: 'Warehouse' };
+    await repository.recordHubToHub(10, 2, 1, seller, buyer, 'wood', 10, 1.5);
+
+    expect(await repository.sumGoodsFlowsByPair(1, 2)).toEqual([{ sellerId: SELLER, buyerId: BUYER, good: 'wood', amountHT: 15 }]);
+    expect(await repository.sumTradeOf(SELLER, 1, 2)).toEqual({ bought: 0, sold: 15 });
+    expect(await repository.sumTradeOf(BUYER, 1, 2)).toEqual({ bought: 15, sold: 0 });
+    expect(await repository.sumInflowCosts({ fromKey: 14, toKey: 14 })).toEqual([{ buyerId: BUYER, category: 'wood', stage: 'hub', quantity: 10, amount: 15 }]);
+  });
+
   test('sumChainFlows tells what the producers sold on, what the houses were sold and what was lost, over a range of months', async () => {
     const farm = { id: SELLER, x: 1, y: 1, type: 'Farm-Wheat' };
     const hub = { id: BUYER, x: 2, y: 2, type: 'Windmill-001' };

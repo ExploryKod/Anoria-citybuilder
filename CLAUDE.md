@@ -65,6 +65,18 @@ Write few tests, and only for what must not break: the core rules (calendar, jou
 year and rate labels) and a bug that was just fixed (a regression test). Never write a test that checks a
 feature was removed, nor one per UI wording or per small change. A test is not a rule: the rule lives here.
 
+## Checks: as long as the change deserves, no longer
+
+Long checks slow everything down: run each at its moment, not after every step.
+
+- **While working**: only the tests of what is being changed.
+- **A rule that changes on both sides (JS and Rust)**: the drawn scenario of that rule (`tests/parity/turn.test.js` and the like, well under a minute), recorded and replayed once.
+- **At the end of a feature**: the whole Jest suite, ESLint and the build, once.
+- **The whole months of the starter city** (`tests/parity/prefabMonth*.test.js`, several minutes each): only when the change touches the accounting or the month's settlement, or before
+  putting the game online. Record only the scenario that goes through the change. Never for a change of interface.
+
+Say which checks were not run, and why.
+
 ## A catalog or default change that moves a building's stored fields updates the prefab too
 
 `src/shared/prefabs/anoria-tour-107/` is a real city exported at a turn, bundled as the game's starter prefab.

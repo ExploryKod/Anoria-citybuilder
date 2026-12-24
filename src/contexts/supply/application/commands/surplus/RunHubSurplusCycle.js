@@ -65,8 +65,8 @@ export class RunHubSurplusCycle {
     await this.markFailedSales?.execute({ period });
     // The deals that stand in the place of what the player ranked first leave it before anything moves.
     await this.giveUpDeals?.execute();
-    // Hubs ordered to empty a good give some of it to the others each tick, whatever the collection period.
-    await this.emptyHubGoods?.execute({ turn });
+    // Hubs ordered to empty a good sell some of it to the others each tick, whatever the collection period.
+    await this.emptyHubGoods?.execute(period);
     const hubs = await this.supplyBuildingRepository.findByResourceRole('hub');
     const isCollectionPeriod = hubs.some((hub) =>
       matchesSchedule(getCollectionSchedule(hub.type), { month, monthIndex, year })

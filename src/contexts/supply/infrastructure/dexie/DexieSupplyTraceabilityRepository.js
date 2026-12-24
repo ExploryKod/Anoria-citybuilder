@@ -5,7 +5,10 @@ import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
 
 /** The transfers by which a building sells its goods on. */
-const SOLD_ON_TYPES = Object.freeze(['source_to_hub', 'source_to_distributor', 'hub_to_building', 'distributor_to_consumer']);
+const SOLD_ON_TYPES = Object.freeze(['source_to_hub', 'hub_to_hub', 'source_to_distributor', 'hub_to_building', 'distributor_to_consumer']);
+
+/** The deliveries a buyer resells, with the stage that buys: what its stock cost it. */
+const RESALE_STAGE_BY_TYPE = Object.freeze({ source_to_hub: 'hub', hub_to_hub: 'hub', source_to_distributor: 'distributor' });
 
 /**
  * Dexie adapter — resource supply chain audit log (`supplyTraceability` table).
@@ -187,7 +190,7 @@ export class DexieSupplyTraceabilityRepository {
   async sumGoodsFlowsByPair(year, monthIndex) {
     const goods = getGoodCategories();
     // The goods a distributor sells to the houses are not here: each delivery is paid when it is made (RecordConsumerPurchases).
-    const rows = (await this.#rowsOfMonth(year, monthIndex, ['source_to_hub', 'source_to_distributor', 'hub_to_building'])).filter((row) => goods.includes(row.foodType));
+    const rows = (await this.#rowsOfMonth(year, monthIndex, SOLD_ON_TYPES.filter((type) => type !== 'distributor_to_consumer'))).filter((row) => goods.includes(row.foodType));
     const pairs = new Map();
     for (const row of rows) {
       if (!row.fromId) throw new Error(`[traceability] goods transfer ${row.id} names no seller`);
@@ -212,7 +215,7 @@ export class DexieSupplyTraceabilityRepository {
     await this.#flush();
     const rows = await this.db.supplyTraceability
       .where('transactionType')
-      .anyOf(['source_to_hub', 'source_to_distributor'])
+      .anyOf(Object.keys(RESALE_STAGE_BY_TYPE))
       .filter((row) => {
         const key = row.year * MONTHS_PER_YEAR + row.month;
         return row.hamletId === hamletId && key >= fromKey && key <= toKey && goods.includes(row.foodType);
@@ -225,7 +228,7 @@ export class DexieSupplyTraceabilityRepository {
       const sum = sums.get(key) ?? {
         buyerId: row.toId,
         category: row.foodType,
-        stage: row.transactionType === 'source_to_hub' ? 'hub' : 'distributor',
+        stage: RESALE_STAGE_BY_TYPE[row.transactionType],
         quantity: 0,
         amount: 0,
       };
@@ -246,7 +249,7 @@ export class DexieSupplyTraceabilityRepository {
    */
   async sumTradeOf(buildingId, year, monthIndex) {
     const goods = getGoodCategories();
-    const rows = (await this.#rowsOfMonth(year, monthIndex, ['source_to_hub', 'source_to_distributor', 'hub_to_building', 'distributor_to_consumer'])).filter((row) => goods.includes(row.foodType));
+    const rows = (await this.#rowsOfMonth(year, monthIndex, SOLD_ON_TYPES)).filter((row) => goods.includes(row.foodType));
     let bought = 0;
     let sold = 0;
     for (const row of rows) {
@@ -257,7 +260,7 @@ export class DexieSupplyTraceabilityRepository {
   }
 
   /**
-   * The units each building sold in a month, goods and services alike: what a producer or a hub sold to another stage (source_to_hub,
+   * The units each building sold in a month, goods and services alike: what a producer or a hub sold to another company (source_to_hub, hub_to_hub,
    * source_to_distributor, hub_to_building), what a market delivered to the houses (distributor_to_consumer). It is the quantity a unit cost
    * (the month's charges over the units sold) is read against.
    * @param {number} year
@@ -265,7 +268,7 @@ export class DexieSupplyTraceabilityRepository {
    * @returns {Promise<Map<string, number>>} seller id → units
    */
   async sumUnitsSoldBySeller(year, monthIndex) {
-    const rows = await this.#rowsOfMonth(year, monthIndex, ['source_to_hub', 'source_to_distributor', 'hub_to_building', 'distributor_to_consumer']);
+    const rows = await this.#rowsOfMonth(year, monthIndex, SOLD_ON_TYPES);
     const units = new Map();
     for (const row of rows) {
       if (!row.fromId) throw new Error(`[traceability] transfer ${row.id} names no seller`);
@@ -449,6 +452,11 @@ export class DexieSupplyTraceabilityRepository {
   /** A producer's harvest bought by a hub on that turn — the only proof it really delivered. */
   async recordSourceToHub(turn, month, year, source, hub, foodType, quantity, price) {
     await this.addTransaction(turn, month, year, 'source_to_hub', source, hub, foodType, quantity, price);
+  }
+
+  /** What a hub sold to another hub (the surplus sent by the player, a good being emptied): two companies, so a sale and a purchase. */
+  async recordHubToHub(turn, month, year, seller, buyer, foodType, quantity, price) {
+    await this.addTransaction(turn, month, year, 'hub_to_hub', seller, buyer, foodType, quantity, price);
   }
 
   /** What a building drew from a hub for a recipe, bought at the hub's price (the hub's sale, the building's purchase). */

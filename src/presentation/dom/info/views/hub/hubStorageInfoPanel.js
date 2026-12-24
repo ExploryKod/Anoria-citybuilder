@@ -130,7 +130,7 @@ const MODE_DESCRIPTIONS = Object.freeze({
   accept: "L'entrepôt reçoit ce bien, jusqu'au plafond.",
   refuse: "L'entrepôt n'en reçoit plus ; ce qu'il en garde reste en place.",
   fetch: "Les producteurs qui vendent ce bien viennent d'abord ici, avant l'entrepôt le plus proche.",
-  empty: "L'entrepôt donne ce bien aux autres, un peu chaque jour (d'abord à ceux en « Amener », puis aux plus proches), et n'en reçoit plus.",
+  empty: "L'entrepôt vend ce bien aux autres, un peu chaque jour (d'abord à ceux en « Amener », puis aux plus proches), et n'en reçoit plus.",
 });
 
 /**
@@ -177,7 +177,8 @@ export async function renderHubStorageOrdersPanel({ container, view, buildingId,
     onStop: (good) => change(() => supply.stopHubTransfers(buildingId, good)),
     onSurplus: async (id) => {
       const { move } = ctx.view.plan.lines.find((line) => line.id === id);
-      const choices = await askWhereSurplusGoes({ move, cellSize: cellSizeOf(ctx.view.totalCapacity, HUB_MAX_CELLS) });
+      const quote = await supply.quoteHubTransfer(buildingId, move);
+      const choices = await askWhereSurplusGoes({ move, cellSize: cellSizeOf(ctx.view.totalCapacity, HUB_MAX_CELLS), quote });
       if (!choices) return;
       await change(async () => {
         const { sent } = await supply.sendHubSurplus(buildingId, id, choices);

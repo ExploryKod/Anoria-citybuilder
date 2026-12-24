@@ -10,7 +10,7 @@ use crate::harvest::{self, Conditions, Purchase, is_operational};
 use crate::links::{self, entries, goods, holds, range_of, road_met, with_role};
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving::Market;
-use crate::surplus::run_surplus;
+use crate::surplus::{HubSale, run_surplus};
 use crate::transfer::{Moved, transfer};
 use crate::world::{Calendar, World, amount_of, distance, take};
 
@@ -41,6 +41,7 @@ pub struct Turn<'a> {
 pub enum Event {
     Spoiled { building_id: String, category: String, quantity: i64 },
     InputPurchase(Purchase),
+    HubSale(HubSale),
     Collected { hub_id: String, transfers: Vec<Transfer> },
     Restocked { distributor_id: String, transfers: Vec<Moved> },
     Delivered { distributor_id: String, transfers: Vec<Handed> },
@@ -205,7 +206,7 @@ fn update_reach(catalog: &PriceCatalog, world: &mut World, categories: &[String]
     Ok(())
 }
 
-fn record(world: &World, economy: &impl Economy, events: &mut Vec<Event>, event: Event) -> Result<(), PriceError> {
+pub(crate) fn record(world: &World, economy: &impl Economy, events: &mut Vec<Event>, event: Event) -> Result<(), PriceError> {
     economy.note(world, &event)?;
     events.push(event);
     Ok(())
@@ -222,7 +223,7 @@ pub fn run(catalog: &PriceCatalog, world: &mut World, economy: &impl Economy, tu
             record(world, economy, &mut events, Event::InputPurchase(purchase))?;
         }
     }
-    let collected = run_surplus(catalog, world, economy, turn.calendar, turn.day_in_month)?;
+    let collected = run_surplus(catalog, world, economy, turn, &mut events)?;
     for (hub_id, transfers) in collected {
         record(world, economy, &mut events, Event::Collected { hub_id, transfers })?;
     }

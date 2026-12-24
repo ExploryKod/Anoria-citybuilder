@@ -74,7 +74,7 @@ const file = process.env.PREFAB_DAY_OUT;
 
       const after = await buildings();
       const moves = (await db.supplyTraceability.orderBy(':id').offset(traced).toArray())
-        .filter((row) => ['source_to_hub', 'source_to_distributor', 'hub_to_building', 'distributor_to_consumer'].includes(row.transactionType))
+        .filter((row) => ['source_to_hub', 'hub_to_hub', 'source_to_distributor', 'hub_to_building', 'distributor_to_consumer'].includes(row.transactionType))
         .map(({ transactionType, fromId, toId, foodType, quantity, price }) => ({ transactionType, fromId, toId, foodType, quantity, price }));
       const funds = {};
       for (const row of after.filter((each) => each.kind === 'house')) funds[row.instanceId] = await accounting.getBuildingAccountBalance(row.instanceId, 'particulier');

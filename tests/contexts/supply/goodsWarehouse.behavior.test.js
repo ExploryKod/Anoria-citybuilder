@@ -20,6 +20,9 @@ import { RunHubSurplusCycle } from '../../../src/contexts/supply/application/com
 import { EmptyHubGoods } from '../../../src/contexts/supply/application/commands/surplus/EmptyHubGoods.js';
 import { createBuildingInstanceId } from '../../../src/shared/building-identity/index.js';
 import { ProduceResource } from '../../../src/contexts/supply/application/commands/harvest/ProduceResource.js';
+import { QuoteHubTransfer } from '../../../src/contexts/supply/application/queries/QuoteHubTransfer.js';
+import { PriceBook } from '../../../src/contexts/supply/application/services/PriceBook.js';
+import { openingUnitCost, priceFromCost, unitPriceOf } from '../../../src/shared/resource-catalog/ValueChainCatalog.js';
 import { referencePriceBook } from '../../helpers/referencePriceBook.js';
 
 class InMemoryRepository {
@@ -76,6 +79,13 @@ function cycleOver(repo) {
   );
   return new RunHubSurplusCycle(repo, new MarkHubCollectingSchedule(repo), new ResetSourcesCollectedFlag(repo), process);
 }
+
+const period = { turn: 1, year: 1, monthIndex: 6 };
+const potPrice = unitPriceOf('Warehouse', 'pot');
+
+/** The emptying of the hubs, the sales between them kept in `sales`. */
+const emptyingOver = (repo, { sales, purchasingPower = async () => Infinity }) =>
+  new EmptyHubGoods(repo, new HubServing(repo), { priceBook: referencePriceBook, purchasingPower, recordHubSale: async (sale) => { sales.push(sale); } });
 
 const ids = (...names) => Object.fromEntries(names.map((name) => [name, createBuildingInstanceId()]));
 
@@ -225,20 +235,70 @@ describe('Supply — goods warehouse', () => {
         { id: id.source, type: 'Warehouse', x: 0, y: 0, stocks: { pot: 50, goods: 50 }, lots: { pot: { 'Factory-Pot': 50 } }, hubStorageOrders: orderFor('empty') },
         { id: id.target, type: 'Warehouse', x: 4, y: 0, stocks: {} },
       ]);
-      const empty = new EmptyHubGoods(repo, new HubServing(repo));
+      const sales = [];
+      const empty = emptyingOver(repo, { sales });
 
-      await empty.execute();
+      await empty.execute(period);
       expect(repo.raw.get(id.source).stocks.pot).toBe(30); // one tick's worth: the catalog's emptyRate
       expect(repo.raw.get(id.target).stocks.pot).toBe(20);
       expect(repo.raw.get(id.target).stocks.goods).toBe(20);
       // Where it came from is kept, and so is the hub it came through.
       expect(repo.raw.get(id.target).lots.pot).toEqual({ 'Factory-Pot|Warehouse': 20 });
       expect(repo.raw.get(id.source).hubEmptying).toEqual({ pot: 'moving' });
+      // Two companies: what moved was sold, at the warehouse's price.
+      expect(sales).toEqual([expect.objectContaining({ sellerId: id.source, buyerId: id.target, category: 'pot', quantity: 20, unitPrice: potPrice })]);
 
       repo.raw.get(id.target).hubStorageOrders = orderFor('refuse'); // nobody can take it any more
-      await empty.execute();
+      await empty.execute(period);
       expect(repo.raw.get(id.source).stocks.pot).toBe(30); // nothing lost, nothing moved
       expect(repo.raw.get(id.source).hubEmptying).toEqual({ pot: 'blocked' });
+      expect(sales).toHaveLength(1);
+    });
+
+    test('a surplus sent by the player is bought as far as the other hub can pay, then waits for its money', async () => {
+      const id = ids('source', 'target');
+      const repo = new InMemoryRepository([
+        { id: id.source, type: 'Warehouse', x: 0, y: 0, stocks: { pot: 50, goods: 50 }, hubTransfers: [{ good: 'pot', toId: id.target, units: 15, state: 'moving' }] },
+        { id: id.target, type: 'Warehouse', x: 4, y: 0, stocks: {} },
+      ]);
+      const sales = [];
+      // Enough for five units, and what is bought is no longer there to spend.
+      const purchasingPower = async () => Math.max(0, potPrice * 5.5 - sales.reduce((sum, sale) => sum + sale.quantity * sale.unitPrice, 0));
+      const empty = emptyingOver(repo, { sales, purchasingPower });
+
+      await empty.execute(period);
+      expect(repo.raw.get(id.target).stocks.pot).toBe(5);
+      expect(repo.raw.get(id.source).hubTransfers).toEqual([{ good: 'pot', toId: id.target, units: 10, state: 'moving' }]);
+
+      await empty.execute(period);
+      expect(repo.raw.get(id.target).stocks.pot).toBe(5);
+      expect(repo.raw.get(id.source).hubTransfers).toEqual([{ good: 'pot', toId: id.target, units: 10, state: 'unpaid' }]);
+    });
+
+    test('the forecast of a transfer tells what each company pays or earns, and the price the buyer will sell at', async () => {
+      const id = ids('source', 'target');
+      const repo = new InMemoryRepository([
+        { id: id.source, type: 'Warehouse', x: 0, y: 0, stocks: { pot: 50, goods: 50 } },
+        { id: id.target, type: 'Warehouse', x: 4, y: 0, stocks: {} },
+      ]);
+      // The buyer has paid 10 units 3 € so far; the seller's pots cost it the opening cost.
+      const priceBook = new PriceBook({
+        sumInflowCosts: async ({ toKey }) => (toKey === 18 ? [{ buyerId: id.target, category: 'pot', stage: 'hub', quantity: 10, amount: 30 }] : []),
+        loadProducerCosting: async () => ({}),
+        loadScarcity: async () => new Map(),
+      });
+      const quote = await new QuoteHubTransfer(repo, { priceBook, purchasingPower: async () => 100, cashOf: async () => 80 })
+        .execute({ hubId: id.source, move: { good: 'pot', units: 30, hubs: [{ id: id.target }] }, period });
+
+      const cost = openingUnitCost('hub', 'pot');
+      const { seller, buyers, affordable } = quote.forecast([{ toId: id.target, units: 10 }]);
+      expect(seller.revenue).toBeCloseTo(potPrice * 10, 2);
+      expect(seller.gain).toBeCloseTo((potPrice - cost) * 10, 2);
+      expect(buyers[id.target].cashAfter).toBeCloseTo(80 - potPrice * 10, 2);
+      expect(buyers[id.target].priceBefore).toBeCloseTo(priceFromCost('hub', 3), 2);
+      expect(buyers[id.target].priceAfter).toBeCloseTo(priceFromCost('hub', (3 + potPrice) / 2), 2);
+      expect(affordable).toBe(true);
+      expect(quote.forecast([{ toId: id.target, units: 30 }]).affordable).toBe(false);
     });
   });
 });

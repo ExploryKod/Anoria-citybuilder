@@ -5,14 +5,16 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
+use crate::ages;
+use crate::book::PriceBook;
 use crate::collect::{Collection, Transfer, collect, collects_now};
 use crate::harvest::is_operational;
 use crate::links::{all_goods, entries, goods, hub_goods, range_of, rebalance, with_role};
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving;
 use crate::storage::{give_up_deals, mode_of, plan, room_for};
-use crate::transfer::move_ages;
-use crate::turn::Economy;
+use crate::transfer::{move_ages, share_by_expenditure};
+use crate::turn::{Economy, Event, Turn, record};
 use crate::world::{
     Building, Calendar, CarryOver, CollectionRefusals, FailedSale, HubTransfer, SaleToHub, Stock, World, add, amount_of, distance, matches, take,
 };
@@ -80,14 +82,31 @@ fn destinations(
     Ok(found.into_iter().map(|(.., room, id)| (id, -room)).collect())
 }
 
-/// A hub ordered to empty a good gives some of it to the other hubs, a little each turn.
-pub fn empty_goods(catalog: &PriceCatalog, world: &mut World, turn: i64) -> Result<(), PriceError> {
+/// What a hub sold to another hub: two companies, so a sale and a purchase.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HubSale {
+    pub seller_id: String,
+    pub buyer_id: String,
+    pub category: String,
+    pub quantity: i64,
+    /// What a unit was paid on average, in centimes.
+    pub unit_price: i64,
+}
+
+/// A hub ordered to empty a good sells some of it to the other hubs, a little each turn, as far as they can pay.
+fn empty_goods(
+    catalog: &PriceCatalog,
+    world: &mut World,
+    economy: &impl Economy,
+    turn: &Turn,
+    events: &mut Vec<Event>,
+) -> Result<(), PriceError> {
     let hubs = with_role(catalog, world, "hub", None)?;
     let before: Vec<Building> = hubs.iter().map(|id| world.buildings[id].clone()).collect();
     for (id, hub) in hubs.iter().zip(&before) {
         let rate = catalog.role_entry(&hub.kind, "hub", None, None)?.and_then(|role| role["emptyRate"].as_i64());
         let rate = rate.filter(|rate| *rate > 0).ok_or_else(|| error(format!("\"{}\" declares no emptyRate", hub.kind)))?;
-        let sent = run_transfers(catalog, world, id, hub, rate, turn)?;
+        let sent = run_transfers(catalog, world, economy, id, hub, rate, turn, events)?;
 
         let mut emptying = BTreeMap::new();
         let (lines, _) = plan(catalog, hub, &hub.stocks)?;
@@ -99,20 +118,29 @@ pub fn empty_goods(catalog: &PriceCatalog, world: &mut World, turn: i64) -> Resu
             }
             let mut left = stock.min(rate - gone);
             let mut moved = 0;
+            let mut unpaid = false;
             let others: Vec<String> = hubs.iter().filter(|other| *other != id).cloned().collect();
             for (destination, room) in destinations(catalog, world, &others, good, hub, |_| Ok(true))? {
                 let amount = left.min(room);
                 if amount <= 0 {
                     continue;
                 }
-                move_goods(catalog, world, id, &destination, good, amount, turn)?;
-                left -= amount;
-                moved += amount;
+                let bought = sell(catalog, world, economy, id, &destination, good, amount, turn, events)?;
+                unpaid |= bought < amount;
+                left -= bought;
+                moved += bought;
                 if left <= 0 {
                     break;
                 }
             }
-            emptying.insert(good.to_owned(), if moved > 0 || gone > 0 { "moving" } else { "blocked" }.to_owned());
+            let state = if moved > 0 || gone > 0 {
+                "moving"
+            } else if unpaid {
+                "unpaid"
+            } else {
+                "blocked"
+            };
+            emptying.insert(good.to_owned(), state.to_owned());
         }
         world.buildings.get_mut(id).expect("a hub").marks.hub_emptying = emptying;
     }
@@ -120,7 +148,17 @@ pub fn empty_goods(catalog: &PriceCatalog, world: &mut World, turn: i64) -> Resu
 }
 
 /// The day's part of what the player sent to other hubs; the units that left, by good.
-fn run_transfers(catalog: &PriceCatalog, world: &mut World, id: &str, hub: &Building, rate: i64, turn: i64) -> Result<Stock, PriceError> {
+#[allow(clippy::too_many_arguments)]
+fn run_transfers(
+    catalog: &PriceCatalog,
+    world: &mut World,
+    economy: &impl Economy,
+    id: &str,
+    hub: &Building,
+    rate: i64,
+    turn: &Turn,
+    events: &mut Vec<Event>,
+) -> Result<Stock, PriceError> {
     let mut sent = Stock::new();
     let mut left = Vec::new();
     for transfer in &hub.hub_transfers {
@@ -136,18 +174,65 @@ fn run_transfers(catalog: &PriceCatalog, world: &mut World, id: &str, hub: &Buil
             continue;
         }
         let works = is_operational(catalog, destination)?;
-        let amount = if works { today.min(room_for(catalog, destination, &transfer.good, &destination.stocks)?) } else { 0 };
+        let fits = if works { today.min(room_for(catalog, destination, &transfer.good, &destination.stocks)?) } else { 0 };
+        let amount = if fits > 0 { sell(catalog, world, economy, id, &transfer.to_id, &transfer.good, fits, turn, events)? } else { 0 };
         if amount > 0 {
-            move_goods(catalog, world, id, &transfer.to_id, &transfer.good, amount, turn)?;
             sent.insert(transfer.good.clone(), gone + amount);
         }
         if transfer.units > amount {
-            let state = if amount > 0 { "moving" } else { "blocked" };
+            let state = if amount > 0 {
+                "moving"
+            } else if fits > 0 {
+                "unpaid"
+            } else {
+                "blocked"
+            };
             left.push(HubTransfer { units: transfer.units - amount, state: state.to_owned(), ..transfer.clone() });
         }
     }
     world.buildings.get_mut(id).expect("a hub").hub_transfers = left;
     Ok(sent)
+}
+
+/// One hub sells a good to another at its price by the freshness of the units, as far as the buyer can pay; the units that went. A deal is no good: it has no
+/// price and changes hub for nothing.
+#[allow(clippy::too_many_arguments)]
+fn sell(
+    catalog: &PriceCatalog,
+    world: &mut World,
+    economy: &impl Economy,
+    seller_id: &str,
+    buyer_id: &str,
+    good: &str,
+    amount: i64,
+    turn: &Turn,
+    events: &mut Vec<Event>,
+) -> Result<i64, PriceError> {
+    let now = turn.calendar.turn;
+    if !catalog.is_good(good) {
+        move_goods(catalog, world, seller_id, buyer_id, good, amount, now)?;
+        return Ok(amount);
+    }
+    let base = economy.selling_price(world, seller_id, good)?;
+    let seller = &world.buildings[seller_id];
+    let book = seller.stock_ages.get(good).map_or(&[][..], Vec::as_slice);
+    let ages = ages::reconcile(book, amount_of(&seller.stocks, good), now as u32);
+    let price_of = |_: usize, nth: i64| PriceBook::fresh_unit_price(catalog, base, &seller.kind, good, &ages, nth, now as u32, turn.days_per_month);
+    let (amounts, spent) = share_by_expenditure(&[amount], amount, price_of, economy.purchasing_power(buyer_id)?)?;
+    let quantity = amounts[0];
+    if quantity == 0 {
+        return Ok(0);
+    }
+    move_goods(catalog, world, seller_id, buyer_id, good, quantity, now)?;
+    let sale = HubSale {
+        seller_id: seller_id.to_owned(),
+        buyer_id: buyer_id.to_owned(),
+        category: good.to_owned(),
+        quantity,
+        unit_price: (2 * spent[0] + quantity) / (2 * quantity),
+    };
+    record(world, economy, events, Event::HubSale(sale))?;
+    Ok(quantity)
 }
 
 fn move_goods(
@@ -427,18 +512,19 @@ fn best_hub(
 }
 
 /// One turn of the hubs: failed sales, emptying, flags, and in a collection period each producer sells to the best hub, what it could not
-/// take going on to the next. Returns what each hub that collected bought.
+/// take going on to the next. Tells the sales between hubs as they are made, and returns what each hub that collected bought.
 pub fn run_surplus(
     catalog: &PriceCatalog,
     world: &mut World,
     economy: &impl Economy,
-    calendar: &Calendar,
-    day_in_month: i64,
+    turn: &Turn,
+    events: &mut Vec<Event>,
 ) -> Result<Vec<(String, Vec<Transfer>)>, PriceError> {
+    let calendar = turn.calendar;
     mark_failed_sales(catalog, world, calendar)?;
     let hubs = with_role(catalog, world, "hub", None)?;
     give_up_deals(catalog, world, &hubs)?;
-    empty_goods(catalog, world, calendar.turn)?;
+    empty_goods(catalog, world, economy, turn, events)?;
     let mut collecting = Vec::new();
     for id in with_role(catalog, world, "hub", None)? {
         if collects(catalog, &world.buildings[&id], calendar)? {
@@ -451,7 +537,7 @@ pub fn run_surplus(
         return Ok(Vec::new());
     }
     reset_collected(catalog, world, calendar, true, true)?;
-    if day_in_month == 1 {
+    if turn.day_in_month == 1 {
         for id in with_role(catalog, world, "producer", None)? {
             let marks = &mut world.buildings.get_mut(&id).expect("a producer").marks;
             marks.sales_to_hub.retain(|sale| sale.year == calendar.year);

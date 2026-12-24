@@ -84,7 +84,7 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
       isServiceCutOff: async ({ houseId, service }) => hash(`c ${service} ${houseId} ${now}`) % 6 === 0,
     };
     const priceBook = { ensure: async () => {}, sellingPrice: (source, category) => price(category, source.id) };
-    const purchasingPower = async ({ buyerId }) => (hash(`b ${buyerId} ${now}`) % 4 === 0 ? (hash(`m ${buyerId} ${now}`) % 500) / 100 : 100000);
+    const purchasingPower = async ({ buyerId }) => (hash(`b ${buyerId} ${now}`) % 4 === 0 ? (hash(`m ${buyerId} ${now}`) % 150) / 100 : 100000);
     const serviceQueue = { order: async (rule, asked) => [...asked].sort((a, b) => b.pop - a.pop || (a.id < b.id ? -1 : 1)) };
     let events = [];
     const centimes = (transfers) => transfers.map((t) => ({ ...t, unitPrice: t.unitPrice === undefined || t.unitPrice === null ? null : Math.round(t.unitPrice * 100) }));
@@ -171,13 +171,14 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
       for (const row of rows.values()) {
         if (row.transferRefusal) seen.add('refusal');
         if (row.lastFailedSale) seen.add('failedSale');
-        for (const { state } of row.hubTransfers ?? []) if (state === 'blocked') seen.add('transferBlocked');
+        for (const { state } of row.hubTransfers ?? []) if (state !== 'moving') seen.add(state === 'blocked' ? 'transferBlocked' : 'transferUnpaid');
         Object.values(row.hubEmptying ?? {}).forEach((state) => seen.add(state));
       }
       steps.push({ kind: 'turn', period, events, ...changes() });
     }
     expect(failed).not.toHaveBeenCalled();
-    expect([...seen]).toEqual(expect.arrayContaining(['spoiled', 'input', 'collected', 'restocked', 'delivered', 'consumed', 'refusal', 'failedSale', 'moving', 'transferBlocked', 'cascade', 'deals']));
+    const awaited = ['spoiled', 'input', 'collected', 'restocked', 'delivered', 'consumed', 'refusal', 'failedSale', 'moving', 'transferBlocked', 'transferUnpaid', 'hubSale', 'cascade', 'deals'];
+    expect(awaited.filter((what) => !seen.has(what))).toEqual([]);
     warned.mockRestore();
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(

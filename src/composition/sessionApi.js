@@ -247,6 +247,7 @@ export function createSupplySessionApi(supply) {
     cycleHubOrderMode: (buildingId, lineId) => supply.cycleHubOrderMode(buildingId, lineId),
     adjustHubOrderCeiling: (buildingId, lineId, steps) => supply.adjustHubOrderCeiling(buildingId, lineId, steps),
     setHubStoragePriority: (buildingId, lineIds) => supply.setHubStoragePriority(buildingId, lineIds),
+    quoteHubTransfer: (buildingId, move) => supply.quoteHubTransfer(buildingId, move),
     sendHubSurplus: (buildingId, lineId, choices) => supply.sendHubSurplus(buildingId, lineId, choices),
     stopHubTransfers: (buildingId, good) => supply.stopHubTransfers(buildingId, good),
     getClientPriorityBoardForBuilding: (buildingId) => supply.getClientPriorityBoardForBuilding(buildingId),

@@ -199,6 +199,13 @@ impl PriceCatalog {
         Ok(self.goods.get(category).is_some_and(|good| good["kind"].as_str() == Some("service")))
     }
 
+    /// Whether a category is a good with a price of its own (`getGoodCategories`): no service, no deal.
+    pub fn is_good(&self, category: &str) -> bool {
+        self.goods.get(category).is_some_and(|good| {
+            !matches!(good["kind"].as_str(), Some("service" | "importDeal")) && good["standsFor"].is_null() && good["baseValue"].is_number()
+        })
+    }
+
     pub fn building_types(&self) -> impl Iterator<Item = &str> {
         self.buildings.keys().map(String::as_str)
     }

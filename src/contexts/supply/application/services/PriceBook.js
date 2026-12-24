@@ -131,6 +131,26 @@ export class PriceBook {
     return state.averageCosts.get(`${building.id}|${category}`) ?? openingUnitCost(stage, category);
   }
 
+  /**
+   * What a hub will sell a good at next month, once this month's deliveries count in its average cost, and what it would be with more units bought: the forecast of a
+   * purchase on the price its own clients pay.
+   * @param {{ id: string, type: string }} hub
+   * @param {string} category
+   * @param {{ year: number, monthIndex: number }} period the month being played
+   * @returns {Promise<(purchase: { quantity: number, amount: number }) => number>} the unit price after a purchase of `quantity` units for `amount` euros in all (none: 0 and 0)
+   */
+  async nextPriceOf(hub, category, period) {
+    const key = monthKeyOf(period);
+    const rows = await this.sumInflowCosts({ fromKey: key + 1 - COST_WINDOW_MONTHS, toKey: key });
+    const before = rows.find((row) => row.buyerId === hub.id && row.category === category) ?? { quantity: 0, amount: 0 };
+    const stage = stageOfBuildingType(hub.type);
+    return ({ quantity, amount }) => {
+      const units = before.quantity + quantity;
+      const cost = units > 0 ? roundToCentime((before.amount + amount) / units) : openingUnitCost(stage, category);
+      return this.#withUnsoldRisk(hub, category, priceFromCost(stage, cost));
+    };
+  }
+
   /** A good's price less the risk its seller carries of the stock going bad unsold; a service keeps its price. */
   #withUnsoldRisk(building, category, price) {
     if (getServiceCategories().includes(category)) return price;

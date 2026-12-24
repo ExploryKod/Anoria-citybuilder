@@ -120,7 +120,7 @@ fn stocked(mut world: World) -> World {
 #[test]
 #[ignore = "needs the generated months and the catalogs"]
 fn the_server_plays_two_months_as_the_game_does() {
-    plays_as_recorded("prefab-months.json");
+    plays_as_recorded("prefab-months.json", false);
 }
 
 /// The same turns on a made-up trade (`PREFAB_MONTHS_SCENARIO=trade`, `PREFAB_MONTHS_OUT=.../prefab-months-trade.json`): embargoes on
@@ -128,14 +128,20 @@ fn the_server_plays_two_months_as_the_game_does() {
 #[test]
 #[ignore = "needs the generated months and the catalogs"]
 fn the_server_plays_a_provoked_trade_as_the_game_does() {
-    plays_as_recorded("prefab-months-trade.json");
+    plays_as_recorded("prefab-months-trade.json", true);
 }
 
-fn plays_as_recorded(file: &str) {
+fn plays_as_recorded(file: &str, sold_between_hubs: bool) {
     let recorded = read(&format!("{ROOT}/tests/parity/reference/{file}"));
     let mut city = read(&format!("{ROOT}/{PREFAB}/city-2026-10-25-132501.json"));
     city["config"]["hamletId"] = city["citizens"][0]["hamletId"].clone();
-    let transactions = read(&format!("{ROOT}/{PREFAB}/transactions-2026-10-25-132501.json"));
+    let mut transactions = read(&format!("{ROOT}/{PREFAB}/transactions-2026-10-25-132501.json"));
+    if sold_between_hubs {
+        // The sale between two hubs the scenario adds to the starter city's deliveries.
+        let deliveries = list(&recorded["deliveries"]);
+        assert_eq!(deliveries.len(), 1);
+        transactions.as_array_mut().expect("the deliveries").extend(deliveries.iter().cloned());
+    }
     let catalogs = catalogs();
     let catalog = PriceCatalog::from_export(&catalogs).expect("a complete catalog");
     let mut journal = Journal::default();

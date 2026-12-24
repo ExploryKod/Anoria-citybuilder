@@ -65,7 +65,7 @@ fn inflows(transactions: &[Value], goods: &BTreeSet<&str>, window: (u32, u32)) -
     let mut sums: BTreeMap<(String, String), Inflow> = BTreeMap::new();
     for row in transactions {
         let stage = match row["transactionType"].as_str() {
-            Some("source_to_hub") => Stage::Hub,
+            Some("source_to_hub" | "hub_to_hub") => Stage::Hub,
             Some("source_to_distributor") => Stage::Distributor,
             _ => continue,
         };

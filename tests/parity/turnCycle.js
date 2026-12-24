@@ -94,7 +94,11 @@ export function createSupplyContext({ rows, money, priceBook, purchasingPower, s
     new ProcessHubCollection(repository, collect, new SetHubCollectingFlag(repository), new MarkSourceCollectedByHub(repository)),
     { execute: async ({ hubId }) => rebalance.execute({ hubId, categories: getCategoriesForRole(rows.get(hubId).type, 'hub') }) },
     new MarkFailedSales(repository),
-    new EmptyHubGoods(repository, hubServing),
+    new EmptyHubGoods(repository, hubServing, {
+      priceBook,
+      purchasingPower,
+      recordHubSale: async ({ sellerId, buyerId, category, quantity, unitPrice }) => events().push({ type: 'hubSale', seller: sellerId, buyer: buyerId, category, quantity, unitPrice: Math.round(unitPrice * 100) }),
+    }),
     new GiveUpDeals(repository, hubServing),
   );
   const hubLink = new UpdateDistributorHubLink(repository);

@@ -106,7 +106,7 @@ pub fn goods_pairs(catalog: &PriceCatalog, deliveries: &[Value], year: u32, mont
     let mut pairs: Vec<(&str, &str, &str, f64)> = Vec::new();
     for row in deliveries {
         let kind = row["transactionType"].as_str();
-        if row["year"] != year || row["month"] != month_index || !matches!(kind, Some("source_to_hub" | "source_to_distributor" | "hub_to_building")) {
+        if row["year"] != year || row["month"] != month_index || !matches!(kind, Some("source_to_hub" | "hub_to_hub" | "source_to_distributor" | "hub_to_building")) {
             continue;
         }
         let text = |field: &str| row[field].as_str().ok_or_else(|| format!("a delivery without `{field}`: {row}"));
