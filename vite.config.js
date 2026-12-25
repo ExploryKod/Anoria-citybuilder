@@ -11,6 +11,7 @@ const cleanRoutes = [
   { path: '/hamlets', file: '/hamlets.html' },
   { path: '/world', file: '/world.html' },
   { path: '/missions', file: '/missions.html' },
+  { path: '/profile', file: '/profile.html' },
   { path: '/editor', file: '/editor.html' },
   { path: '/settings', file: '/settings.html' },
   { path: '/privacy', file: '/privacy.html' },
@@ -51,6 +52,7 @@ export default defineConfig(({ mode }) => {
         hamlets: resolve(__dirname, 'hamlets.html'),
         world: resolve(__dirname, 'world.html'),
         missions: resolve(__dirname, 'missions.html'),
+        profile: resolve(__dirname, 'profile.html'),
         editor: resolve(__dirname, 'editor.html'),
         settings: resolve(__dirname, 'settings.html'),
         privacy: resolve(__dirname, 'privacy.html'),
@@ -67,7 +69,7 @@ export default defineConfig(({ mode }) => {
     createMapsIndexPlugin(mapsDir),
     createDevLogPlugin(__dirname),
     {
-      // The game's version (package.json, raised by deploy/deploy.sh at each publication) replaces {{APP_VERSION}} in the pages, in `vite` and in `vite build`.
+      // The game's version (package.json, raised by deploy/front.sh at each publication) replaces {{APP_VERSION}} in the pages, in `vite` and in `vite build`.
       name: 'inject-app-version',
       transformIndexHtml: {
         order: 'pre',

@@ -1,0 +1,236 @@
+/*
+ * Who is there (profilePanel.js), at the right of a page's header: the account (its crest and pseudo), then the profile, whose name and buttons are held
+ * together by one pale background. Each says its kind in a small word over its name.
+ */
+.who-bar {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+
+.who-bar__account,
+.who-bar__profile {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.who-bar__account {
+  gap: 8px;
+}
+
+.who-bar__account[hidden] {
+  display: none;
+}
+
+.who-bar__crest {
+  flex: none;
+}
+
+.who-bar__profile {
+  gap: 8px;
+  padding: 2px 6px 2px 14px;
+  border-radius: var(--border-radius-medium);
+  background: rgba(29, 34, 40, 0.06);
+}
+
+/* On its own page the profile is the title: its buttons need nothing around them */
+.who-bar--own-page .who-bar__profile {
+  padding: 0;
+  background: none;
+}
+
+.who-bar__whose {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.who-bar__kind {
+  color: var(--site-text-muted);
+  font-size: 0.8rem;
+}
+
+.who-bar__name {
+  max-width: 180px;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who-bar__actions {
+  display: flex;
+  flex: none;
+}
+
+.who-bar__action {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--site-text);
+  cursor: pointer;
+}
+
+.who-bar__action[hidden] {
+  display: none;
+}
+
+.who-bar__action:hover {
+  background: rgba(29, 34, 40, 0.07);
+}
+
+.who-bar__action:focus-visible {
+  outline: 2px solid var(--cta);
+  outline-offset: 2px;
+}
+
+/* The icons are masks, so they take the button's colour */
+.who-bar__icon {
+  width: 22px;
+  height: 22px;
+  background: currentColor;
+}
+
+.who-bar__icon--manage {
+  -webkit-mask: url('/icons/user-pen.svg') center / contain no-repeat;
+  mask: url('/icons/user-pen.svg') center / contain no-repeat;
+}
+
+.who-bar__icon--page {
+  -webkit-mask: url('/icons/file-user.svg') center / contain no-repeat;
+  mask: url('/icons/file-user.svg') center / contain no-repeat;
+}
+
+.who-bar__icon--help {
+  -webkit-mask: url('/icons/circle-question-mark.svg') center / contain no-repeat;
+  mask: url('/icons/circle-question-mark.svg') center / contain no-repeat;
+}
+
+/* A tablet held upright, a phone held sideways: the title keeps the first line, the account and the profile take the next one, one at each end */
+@media (max-width: 900px) {
+  .site-header:has(.who-bar:not(.who-bar--own-page)) {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .who-bar:not(.who-bar--own-page) {
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
+}
+
+/* A phone held upright: one under the other, the profile across the whole width */
+@media (max-width: 480px) {
+  .who-bar:not(.who-bar--own-page) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .who-bar:not(.who-bar--own-page) .who-bar__profile {
+    justify-content: space-between;
+  }
+
+  .site-header:has(.who-bar--own-page) {
+    flex-wrap: wrap;
+  }
+
+  .who-bar--own-page {
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
+}
+
+/* The dialog of the profiles (profilePanel.js), on the base of the saved games' (saves.css) */
+.profile-dialog .server-indicator {
+  color: var(--site-text-muted);
+  font-size: 0.85rem;
+}
+
+.profile-dialog .server-light {
+  width: 8px;
+  height: 8px;
+}
+
+/* The new name and its button on one line, the button as wide as its word */
+.profile-dialog .saves-new {
+  display: flex;
+}
+
+.profile-dialog .saves-new input {
+  flex: 1 1 140px;
+  width: auto;
+  min-width: 0;
+}
+
+.profile-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-list li {
+  display: flex;
+  gap: 4px;
+}
+
+.saves-dialog .profile-pick,
+.saves-dialog .profile-delete {
+  min-height: 44px;
+  background: none;
+}
+
+.saves-dialog .profile-pick {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.saves-dialog .profile-pick[aria-pressed='true'] {
+  background: var(--cta-tint);
+  font-weight: 700;
+}
+
+/* The mark says it besides the colour */
+.profile-pick[aria-pressed='true']::after {
+  content: '✓' / '';
+  float: right;
+  margin-left: 8px;
+}
+
+.saves-dialog .profile-delete {
+  min-width: 44px;
+  color: var(--site-text-muted);
+}
+
+.profile-note,
+.profile-error {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.profile-note {
+  color: var(--site-text-muted);
+}
+
+.profile-error {
+  color: #b91c1c;
+}
+
+.profile-error:empty {
+  display: none;
+}

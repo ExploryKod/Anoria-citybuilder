@@ -13,19 +13,21 @@
     <main class="site-page missions-page">
         <header class="site-header">
             <a href="/" class="site-back" aria-label="Retour au menu principal" title="Menu principal"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></a>
-            <h1>Choisir une mission</h1>
+            <h1 id="missions-title">Choisir une mission</h1>
+            <div id="mission-profile"></div>
         </header>
 
         <div class="missions-layout">
-            <aside class="missions-list-col" aria-label="Liste des missions">
-                <ul id="missions-list" class="missions-list"></ul>
-            </aside>
+            <!-- The missions, twice: a list beside the card, a drop-down over it on a narrow screen (missions.css shows one of them) -->
+            <div id="missions-list" class="missions-list" role="radiogroup" aria-labelledby="missions-title"></div>
+            <select id="missions-select" class="missions-select" aria-labelledby="missions-title"></select>
 
-            <section id="mission-detail" class="missions-detail" aria-live="polite"></section>
+            <section id="mission-detail" class="missions-detail" aria-labelledby="mission-name"></section>
         </div>
 
         <footer class="missions-actions">
-            <button type="button" id="mission-start-btn" class="site-btn site-btn--primary site-btn--inline" disabled>
+            <p id="mission-start-note" class="missions-actions__note" role="status"></p>
+            <button type="button" id="mission-start-btn" class="site-btn site-btn--primary site-btn--inline" aria-describedby="mission-start-note" disabled>
                 Commencer la mission
             </button>
         </footer>

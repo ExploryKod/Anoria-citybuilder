@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#fb8122" />
+    <title>Urbanicompta — Profil</title>
+    <link rel="stylesheet" href="/src/presentation/pages/profile/profile.css">
+</head>
+<body>
+    <main class="site-page profile-page">
+        <header class="site-header">
+            <a href="/missions" class="site-back" aria-label="Retour au choix de la mission" title="Missions"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></a>
+            <div class="profile-page__title">
+                <p id="profile-kind" class="profile-page__kind" hidden>Profil</p>
+                <h1 id="profile-name">Profil</h1>
+            </div>
+            <div id="profile-actions"></div>
+        </header>
+
+        <p id="profile-note" class="profile-page__note" role="status"></p>
+        <div id="profile-retry" hidden></div>
+
+        <!-- What a profile keeps from one game to the next, on the server. Nothing feeds these parts yet: each says it is empty (main.js). -->
+        <div id="profile-parts" class="profile-parts" hidden></div>
+    </main>
+
+    <script type="module" src="/src/presentation/pages/profile/main.js"></script>
+</body>
+</html>

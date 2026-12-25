@@ -1,0 +1,111 @@
+@import '../site/site.css';
+
+.profile-page .site-header {
+  border-bottom-width: 1px;
+  border-bottom-color: var(--site-border-light);
+}
+
+.profile-page__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-page__title h1 {
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.profile-page__kind {
+  margin: 0;
+  color: var(--site-text-muted);
+  font-size: 0.8rem;
+}
+
+.profile-page__note {
+  margin: 0 0 20px;
+  color: var(--site-text-muted);
+  font-size: 0.95rem;
+}
+
+.profile-page__note:empty {
+  display: none;
+}
+
+/* The parts of a profile: one under the other on a phone, two by two as soon as there is room */
+.profile-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 16px;
+}
+
+.profile-parts[hidden] {
+  display: none;
+}
+
+.profile-part {
+  min-height: 104px;
+  padding: 20px;
+  border-radius: var(--border-radius);
+  background: var(--site-input-bg);
+  box-shadow: 0 1px 4px rgba(29, 34, 40, 0.1);
+}
+
+/* An odd last part takes the whole line, rather than leave a hole beside it */
+.profile-part:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.profile-part h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+/* The icons are masks, so they take the colour given here; they only go with the title, which says it all */
+.profile-part__icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  background: var(--site-text-muted);
+  -webkit-mask: center / contain no-repeat;
+  mask: center / contain no-repeat;
+}
+
+.profile-part__icon--trophy {
+  -webkit-mask-image: url('/icons/trophy.svg');
+  mask-image: url('/icons/trophy.svg');
+}
+
+.profile-part__icon--gift {
+  -webkit-mask-image: url('/icons/gift.svg');
+  mask-image: url('/icons/gift.svg');
+}
+
+.profile-part__icon--package {
+  -webkit-mask-image: url('/icons/package.svg');
+  mask-image: url('/icons/package.svg');
+}
+
+.profile-part__icon--clipboard-list {
+  -webkit-mask-image: url('/icons/clipboard-list.svg');
+  mask-image: url('/icons/clipboard-list.svg');
+}
+
+.profile-part__icon--compass {
+  -webkit-mask-image: url('/icons/compass.svg');
+  mask-image: url('/icons/compass.svg');
+}
+
+.profile-part__icon--book-open {
+  -webkit-mask-image: url('/icons/book-open.svg');
+  mask-image: url('/icons/book-open.svg');
+}
+
+.profile-part p {
+  margin: 0;
+  color: var(--site-text-muted);
+  font-size: 0.95rem;
+}

@@ -502,10 +502,22 @@ export const HELP = Object.freeze({
     message: 'Le **serveur** est un programme lancé à part, qui aide le jeu.\n\nVous choisissez de l’utiliser **ou non**, avant une partie : le jeu reste **complet** dans les deux cas.',
     items: [
       { label: 'Avec le serveur', text: 'Il **calcule les jours** de la ville (production, commerce, habitants, comptes) bien plus vite que le navigateur. Il **garde vos sauvegardes** sur votre compte, et vos **profils**.' },
-      { label: 'Sans le serveur', text: 'Tout se calcule **dans votre navigateur**, sans connexion : le jeu se joue partout, même hors ligne. C’est **plus lent** quand la ville grandit, et **la partie ne se sauvegarde pas** ; les missions se jouent avec le profil Alekso.' },
+      { label: 'Sans le serveur', text: 'Tout se calcule **dans votre navigateur**, sans connexion : le jeu se joue partout, même hors ligne. C’est **plus lent** quand la ville grandit, et **la partie ne se sauvegarde pas** ; les profils créés restent dans ce navigateur.' },
       { label: 'Pourquoi un choix', text: 'Le serveur demande d’être lancé et de se connecter. Certains joueurs veulent jouer simplement et tout de suite ; d’autres veulent une grande ville et des sauvegardes.' },
       { label: 'Les voyants', text: '**Vert** : le serveur répond. **Orange** : il est activé mais ne répond pas (lancez-le, puis « Réessayer »). **Rond barré** : vous l’avez désactivé.' },
       { label: 'Quand le changer', text: 'Le choix compte pour la **prochaine partie** ouverte. Il ne se change pas en pleine partie.' },
+    ],
+  },
+  // The "?" beside the profile's name, on the missions page and on the profile's page.
+  'profile.role': {
+    about: 'les profils',
+    title: 'Qu’est-ce qu’un profil ?',
+    message: 'Un **profil** est le **joueur** qui mène une mission.\n\nUne partie se termine, le profil **continue** : il passe d’une mission à l’autre.',
+    items: [
+      { label: 'Plusieurs profils', text: 'Un même compte peut en avoir plusieurs, un pour **chaque personne** qui joue, par exemple.' },
+      { label: 'La page du profil', text: 'Elle est prévue pour son **score**, ses **bonus**, les **biens** à réutiliser, ses **rapports de mission**, ses **quêtes** et ses **révisions**, pour revoir ce que le jeu apprend. Le jeu n’en donne pas encore : la page est vide pour le moment.' },
+      { label: 'Avec le serveur', text: 'Le profil est gardé sur **votre compte** : vous le retrouvez sur un autre appareil. Lui seul a une page.' },
+      { label: 'Sans le serveur', text: 'Le profil reste dans **ce navigateur** : il sert à jouer, n’a pas de page, et disparaît si vous effacez les données du navigateur.' },
     ],
   },
   'city.ownership.shareholders': {

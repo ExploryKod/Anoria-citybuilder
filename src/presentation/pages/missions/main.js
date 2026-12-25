@@ -1,10 +1,10 @@
 import {
+  ALL_MISSIONS,
   STORY_MISSIONS,
-  OPEN_MISSIONS,
   getMissionById,
   isOpenMission,
 } from './missionCatalog.js';
-import { createProfilePanel } from './profilePanel.js';
+import { createProfilePanel } from '../profile/profilePanel.js';
 import { html } from '../../dom/shell/safeHtml.js';
 import {
   setBootMode,
@@ -13,6 +13,7 @@ import {
   setChosenDifficulty,
 } from '../site/bootSession.js';
 import { DIFFICULTY_LEVELS, GUIDED_DIFFICULTY } from '../../../shared/gameplay/difficulty.js';
+import { SERVER_STATES, switchServer } from '../../../composition/serverStatus.js';
 import { startingFundsOf } from '../../../composition/difficultyOverview.js';
 import {
   setMissionMapLayoutId,
@@ -31,7 +32,13 @@ bootSiteChrome();
 
 const listEl = document.getElementById('missions-list');
 const detailEl = document.getElementById('mission-detail');
+const selectEl = document.getElementById('missions-select');
+const profileEl = document.getElementById('mission-profile');
+const startNoteEl = document.getElementById('mission-start-note');
 const startBtn = document.getElementById('mission-start-btn');
+if (!listEl || !selectEl || !detailEl || !profileEl || !startNoteEl || !startBtn) {
+  throw new Error('[missions] an element of the page is missing from missions.html');
+}
 
 /** @type {import('../../../contexts/world-layout/domain/EditorMapLayout.js').EditorMapSummary[]} */
 let mapSummaries = [];
@@ -42,21 +49,33 @@ let selectedMapLayoutId = null;
 /** The level shown ticked on the card, kept from one mission to another. */
 let selectedDifficulty = GUIDED_DIFFICULTY;
 
-const profiles = createProfilePanel(() => updateStartButtonState());
+const profiles = createProfilePanel({ host: profileEl, onChange: () => updateStart() });
 
 function getSelectedMission() {
   return getMissionById(selectedMissionId);
 }
 
-function updateStartButtonState() {
-  if (!startBtn) return;
-  const openReady = !isOpenMission(getSelectedMission()) || Boolean(selectedMapLayoutId);
-  startBtn.disabled = !profiles.selected() || !openReady;
+/** Why the game will not be saved, or an empty text. */
+function unsaved() {
+  if (!profiles.inBrowser()) return '';
+  return profiles.state() === SERVER_STATES.OFFLINE ? 'Partie non sauvegardée : le serveur ne répond pas.' : 'Partie non sauvegardée : le serveur est désactivé.';
+}
+
+/** The start button, and beside it what it waits for or what the player must know before starting. */
+function updateStart() {
+  const mapMissing = isOpenMission(getSelectedMission()) && !selectedMapLayoutId;
+  const missing = profiles.missing() || (mapMissing ? 'Choisissez une carte pour commencer.' : '');
+  startBtn.disabled = missing !== '';
+  const note = missing || unsaved();
+  // Written again, the same words would be read aloud again.
+  if (startNoteEl.textContent !== note) startNoteEl.textContent = note;
 }
 
 function selectMapLayout(mapId) {
   selectedMapLayoutId = mapId;
   renderDetail(getSelectedMission());
+  // The card was drawn again: the keyboard stays on the map just chosen.
+  detailEl.querySelector(`[data-map-id="${CSS.escape(mapId)}"] button`)?.focus();
 }
 
 function bindMyMapPanel() {
@@ -136,96 +155,64 @@ function bindDifficulty() {
   show();
 }
 
+/** What the land is, in a few words: the map's own size for a mission played on a map of the player's. */
+function factsOf(mission) {
+  if (!isOpenMission(mission)) return [mission.land, `${mission.citySize} × ${mission.citySize} cases`];
+  const map = mapSummaries.find((summary) => summary.id === selectedMapLayoutId);
+  return map ? [map.name, `${map.citySize} × ${map.citySize} cases`] : [];
+}
+
 function renderDetail(mission) {
-  if (!detailEl) return;
-
-  const myMapHtml = isOpenMission(mission)
-    ? renderMyMapSection(selectedMapLayoutId)
-    : '';
-
+  const facts = factsOf(mission);
   detailEl.innerHTML = html`
     <div class="missions-detail-header">
-      <div class="missions-preview" aria-hidden="true">${mission.previewEmoji}</div>
+      <span class="missions-preview" aria-hidden="true">${mission.previewEmoji}</span>
       <div class="missions-detail-titles">
-        <h2>${mission.name}</h2>
+        <h2 id="mission-name">${mission.name}</h2>
         <p class="missions-detail-subtitle">${mission.title}</p>
       </div>
     </div>
-    <ul class="missions-meta">
-      <li>Taille de la cité : <strong>${mission.citySize} × ${mission.citySize}</strong></li>
-    </ul>
+    ${facts.length > 0 ? html`<ul class="missions-facts" aria-label="Caractéristiques">${facts.map((fact) => html`<li>${fact}</li>`)}</ul>` : ''}
+    ${isOpenMission(mission) ? renderMyMapSection() : ''}
     <fieldset class="mission-difficulty">
-      <legend>Difficulté</legend>
+      <legend>Niveau</legend>
       <div class="mission-difficulty__levels">
         ${DIFFICULTY_LEVELS.map((level) => html`
           <label class="mission-difficulty__level">
-            <input type="radio" name="difficulty" value="${level.id}">
+            <input type="radio" name="difficulty" value="${level.id}" aria-describedby="mission-difficulty-summary">
             <span>${level.label}</span>
           </label>
         `)}
       </div>
       <p class="mission-difficulty__summary" id="mission-difficulty-summary"></p>
     </fieldset>
-    <div class="mission-profile" id="mission-profile"></div>
-    ${myMapHtml}
   `;
 
   bindDifficulty();
-  profiles.mount(document.getElementById('mission-profile'));
-
-  if (isOpenMission(mission)) {
-    bindMyMapPanel();
-  }
-
-  updateStartButtonState();
+  if (isOpenMission(mission)) bindMyMapPanel();
+  updateStart();
 }
 
-function renderMissionList() {
-  if (!listEl) return;
-
-  const storyItems = STORY_MISSIONS.map((mission) => html`
-    <li
-      class="missions-list-item${mission.id === selectedMissionId ? ' is-selected' : ''}"
-      data-id="${mission.id}"
-      role="button"
-      tabindex="0"
-    >${mission.name}</li>
-  `);
-
-  const openItems = OPEN_MISSIONS.map((mission) => html`
-    <li
-      class="missions-list-item${mission.id === selectedMissionId ? ' is-selected' : ''}"
-      data-id="${mission.id}"
-      role="button"
-      tabindex="0"
-    >${mission.name}</li>
-  `);
-
-  listEl.innerHTML = html`
-    <li class="missions-list-section" aria-hidden="true">Missions scénarisées</li>
-    ${storyItems}
-    <li class="missions-list-section" aria-hidden="true">Open mission</li>
-    ${openItems}
-  `;
-
-  listEl.querySelectorAll('.missions-list-item').forEach((item) => {
-    item.addEventListener('click', () => selectMission(item.dataset.id));
-    item.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        selectMission(item.dataset.id);
-      }
-    });
-  });
+/** Draws the two choices of a mission once: after that, only what is ticked changes. */
+function renderMissionChoice() {
+  listEl.innerHTML = html`${ALL_MISSIONS.map((mission) => html`
+    <label class="missions-list-item">
+      <input type="radio" name="mission" value="${mission.id}">
+      <span>${mission.name}</span>
+    </label>
+  `)}`;
+  selectEl.innerHTML = html`${ALL_MISSIONS.map((mission) => html`<option value="${mission.id}">${mission.name}</option>`)}`;
+  listEl.addEventListener('change', (event) => selectMission(event.target.value));
+  selectEl.addEventListener('change', () => selectMission(selectEl.value));
 }
 
 function selectMission(id) {
-  if (!id) return;
   selectedMissionId = id;
   if (!isOpenMission(getMissionById(id))) {
     selectedMapLayoutId = null;
   }
-  renderMissionList();
+  selectEl.value = id;
+  for (const input of listEl.querySelectorAll('input')) input.checked = input.value === id;
   renderDetail(getSelectedMission());
 }
 
@@ -236,7 +223,7 @@ async function refreshMaps() {
   }
 }
 
-function startMission() {
+async function startMission() {
   const profileName = profiles.selected();
   if (!profileName) return;
 
@@ -245,6 +232,8 @@ function startMission() {
     return;
   }
 
+  // A profile of this browser is unknown to the server: the game is computed here, as the panel says.
+  if (profiles.inBrowser()) await switchServer(false);
   setBootMode('mission');
   setMissionId(mission.id);
   setProfileName(profileName);
@@ -257,16 +246,11 @@ function startMission() {
   window.location.href = '/game';
 }
 
-if (startBtn) {
-  startBtn.addEventListener('click', (e) => {
-    e.preventDefault();
-    startMission();
-  });
-}
+startBtn.addEventListener('click', () => void startMission());
 
 (async () => {
   await refreshMaps();
-  renderMissionList();
+  renderMissionChoice();
   selectMission(selectedMissionId);
   await profiles.load();
 })();

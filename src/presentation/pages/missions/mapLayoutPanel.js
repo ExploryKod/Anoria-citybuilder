@@ -33,28 +33,20 @@ export async function deleteEditorMapById(mapId) {
   await deleteEditorMap(getEditorMapRepository(), mapId);
 }
 
-/**
- * @param {string | null} selectedMapLayoutId
- * @returns {string}
- */
-export function renderMyMapSection(selectedMapLayoutId) {
-  // The id of a map comes from a file the player may have uploaded: it is shown as text.
-  const sourceLine = selectedMapLayoutId
-    ? html`Source : <code>maps/${selectedMapLayoutId}.json</code>`
-    : 'Choisissez une carte ci-dessous.';
-
+/** The player's own map, for the open mission. @returns {string} */
+export function renderMyMapSection() {
   return html`
     <div class="mission-my-map">
-      <p class="site-section-title">Ma carte</p>
+      <h3>Ma carte</h3>
       <p class="mission-my-map-hint">
-        Cette mission doit être conçue dans l'éditeur. Vous pouvez utiliser un fichier JSON
-        pour charger le terrain conçu.
+        Choisissez une carte, ou dessinez la vôtre dans l'éditeur.
       </p>
+      <div class="mission-map-grid" id="mission-map-grid" role="group" aria-label="Cartes disponibles"></div>
       <div class="mission-my-map-actions">
         ${getEditorMapRepository().readOnly ? '' : html`
         <label class="site-btn site-btn--inline mission-my-map-upload">
           Téléverser votre terrain
-          <input type="file" id="mission-map-upload" accept="application/json,.json" hidden>
+          <input type="file" id="mission-map-upload" accept="application/json,.json" class="missions-visually-hidden">
         </label>`}
         <button
           type="button"
@@ -64,8 +56,6 @@ export function renderMyMapSection(selectedMapLayoutId) {
           Concevoir votre terrain
         </button>
       </div>
-      <p class="mission-my-map-source" id="mission-map-source">${sourceLine}</p>
-      <div class="mission-map-grid" id="mission-map-grid" aria-label="Cartes disponibles"></div>
       <p class="mission-my-map-upload-status" id="mission-map-upload-status" hidden></p>
     </div>
   `;
@@ -95,7 +85,7 @@ export function renderMapGrid(gridEl, summaries, selectedMapId, onSelect, onDele
       class="mission-map-card${summary.id === selectedMapId ? ' is-selected' : ''}"
       data-map-id="${summary.id}"
     >
-      <button type="button" class="mission-map-card__body" data-action="select">
+      <button type="button" class="mission-map-card__body" data-action="select" aria-pressed="${String(summary.id === selectedMapId)}">
         <span class="mission-map-card__name">${summary.name}</span>
       </button>
       ${getEditorMapRepository().readOnly ? '' : html`<button

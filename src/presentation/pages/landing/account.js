@@ -7,6 +7,7 @@ import { serverSwitch } from '../../dom/shell/serverSwitch.js';
 import { button, element } from '../../dom/saves/dialog.js';
 import { openLogin } from '../../dom/saves/loginDialog.js';
 import { openSaves } from '../../dom/saves/savesDialog.js';
+import { accountCrest } from '../site/components/accountCrest.js';
 import { clearBootMode } from '../site/bootSession.js';
 
 /** The pseudo logged in, or null; throws when the server cannot say. */
@@ -57,9 +58,9 @@ export async function bootAccount() {
 
   const headerButton = (label, onClick) => button(label, onClick, 'site-topbar__action');
 
-  /** The header of an account logged in: its crest (the same for everyone, for now) and name, then the way out. */
+  /** The header of an account logged in: its crest and name, then the way out. */
   function showPlayer(pseudo) {
-    const crest = element('img', { className: 'site-topbar__crest', src: '/icons/flag_trefle.png', alt: '', width: 32, height: 32 });
+    const crest = accountCrest('site-topbar__crest', 32);
     const who = element('div', { className: 'site-topbar__who' }, crest, element('strong', { className: 'site-topbar__pseudo', textContent: pseudo }));
     account.replaceChildren(who, headerButton('Déconnexion', () => {
       // A server that cannot be reached leaves the session open: the server's block then says why, as for any other call.

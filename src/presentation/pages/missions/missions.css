@@ -1,65 +1,151 @@
 @import '../site/site.css';
 
+/*
+ * The missions page answers three questions, each in its own place: who plays (the name at the top right, with its two buttons), which mission (the
+ * list, or a drop-down on a narrow screen) and how hard (the card). The button that starts the game stays in sight at the bottom on every screen.
+ */
+
+.missions-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.missions-page .site-header {
+  border-bottom-width: 1px;
+  border-bottom-color: var(--site-border-light);
+}
+
+.missions-page .site-header h1 {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The list beside the card */
 .missions-layout {
   display: grid;
-  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
-  gap: 16px;
-  flex: 1;
-  min-height: 0;
-}
-
-.missions-list-col {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-}
-
-.missions-preview {
-  flex-shrink: 0;
-  width: 56px;
-  height: 56px;
-  border: 2px solid var(--site-border);
-  border-radius: var(--border-radius-small);
-  background: var(--site-surface-header);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.75rem;
-  line-height: 1;
+  flex: none;
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  align-items: start;
+  gap: 32px;
 }
 
 .missions-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border: 2px solid var(--site-border-light);
-  border-radius: var(--border-radius-medium);
-  background: var(--site-surface);
-  overflow: auto;
-  max-height: 320px;
+  display: grid;
+  gap: 4px;
 }
 
-.missions-list-section {
-  padding: 8px 12px 4px;
-  font-size: 0.75rem;
+.missions-list-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--border-radius-small);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.missions-list-item input {
+  position: absolute;
+  opacity: 0;
+}
+
+.missions-list-item:hover {
+  background: rgba(29, 34, 40, 0.05);
+}
+
+.missions-list-item:has(input:checked) {
+  background: #ffe9d9;
+  color: var(--site-text);
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--site-text-muted);
-  background: var(--site-surface-header);
-  border-bottom: 1px solid var(--site-border-light);
-  cursor: default;
 }
 
-.missions-list-empty {
-  padding: 10px 12px;
+.missions-list-item:has(input:focus-visible),
+.missions-select:focus-visible,
+.mission-map-card button:focus-visible {
+  outline: 2px solid var(--cta);
+  outline-offset: 2px;
+}
+
+.missions-select {
+  display: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--site-border-light);
+  border-radius: var(--border-radius-small);
+  background: var(--site-input-bg);
+  color: var(--site-text);
+  font: inherit;
+  /* 16px at least: under that, iOS zooms on the field */
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* The mission's card: one surface, no frame; what it holds is told apart by space */
+.missions-detail {
+  min-width: 0;
+  min-height: 300px;
+  padding: 24px;
+  border-radius: var(--border-radius);
+  background: var(--site-input-bg);
+  box-shadow: 0 1px 4px rgba(29, 34, 40, 0.1);
+  color: var(--site-text);
+}
+
+.missions-detail-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.missions-preview {
+  flex: none;
+  font-size: 2.25rem;
+  line-height: 1;
+}
+
+.missions-detail-titles {
+  min-width: 0;
+}
+
+.missions-detail h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.missions-detail-subtitle {
+  margin: 2px 0 0;
   color: var(--site-text-muted);
-  font-size: 0.9rem;
+  font-size: 0.95rem;
+}
+
+/* The features of the mission on one line, a dot between them; they wrap on a narrow screen */
+.missions-facts {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.95rem;
+}
+
+.missions-facts li + li::before {
+  content: '·';
+  margin: 0 8px;
+  color: var(--site-text-muted);
 }
 
 .mission-my-map {
-  margin-top: 16px;
+  margin-bottom: 24px;
 }
 
 .mission-my-map-hint {
@@ -73,7 +159,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-top: 12px;
 }
 
 .mission-my-map-upload {
@@ -87,14 +173,10 @@
   justify-content: center;
 }
 
-.mission-my-map-source {
-  margin: 0 0 12px;
-  font-size: 0.85rem;
-  color: var(--site-text-muted);
-}
-
-.mission-my-map-source code {
-  font-size: 0.82rem;
+/* The file field is unseen: its label shows the keyboard's focus */
+.mission-my-map-upload:focus-within {
+  outline: 2px solid var(--cta);
+  outline-offset: 2px;
 }
 
 /* The maps as chips, each as wide as its name and its bin, side by side as far as the room goes */
@@ -114,14 +196,13 @@
   display: flex;
   align-items: center;
   max-width: 100%;
-  border: 2px solid var(--site-border-light);
+  border: 1px solid var(--site-border-light);
   border-radius: var(--border-radius-small);
-  background: var(--site-surface-header);
 }
 
 .mission-map-card.is-selected {
   border-color: var(--cta);
-  box-shadow: 0 0 0 1px var(--cta);
+  background: var(--cta-tint);
 }
 
 .mission-map-card__body {
@@ -173,78 +254,6 @@
   color: #c0392b;
 }
 
-.missions-list-item {
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--site-border-light);
-  color: var(--site-text);
-  cursor: pointer;
-  transition: background 0.12s ease, border-color 0.12s ease;
-}
-
-.missions-list-item:last-child {
-  border-bottom: none;
-}
-
-.missions-list-item:hover {
-  background: var(--cta-tint);
-}
-
-.missions-list-item.is-selected {
-  background: var(--cta-tint);
-  color: var(--site-text);
-  font-weight: 600;
-}
-
-.missions-detail {
-  border: 3px solid var(--site-border);
-  border-radius: var(--border-radius);
-  background: var(--site-surface);
-  padding: 20px 20px 16px;
-  min-height: 280px;
-  color: var(--site-text);
-}
-
-.missions-detail-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  margin-bottom: 16px;
-}
-
-.missions-detail-titles {
-  flex: 1;
-  min-width: 0;
-}
-
-.missions-detail h2 {
-  margin: 0 0 4px;
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: var(--site-text);
-}
-
-.missions-detail-subtitle {
-  margin: 0;
-  color: var(--site-text-muted);
-  font-style: italic;
-}
-
-.missions-meta {
-  margin: 0 0 16px;
-  padding: 0;
-  list-style: none;
-}
-
-.missions-meta li {
-  padding: 2px 0;
-  color: var(--site-text-muted);
-}
-
-.missions-meta strong {
-  color: var(--site-text);
-}
-
-/* The sections of the card (difficulty, profile): a thin rule, the same small title, the same spacing. */
 .mission-difficulty {
   min-width: 0;
   margin: 0;
@@ -253,7 +262,7 @@
 }
 
 .mission-difficulty legend,
-.mission-profile h3 {
+.mission-my-map h3 {
   margin: 0;
   padding: 0;
   font-size: 0.95rem;
@@ -268,7 +277,7 @@
 .mission-difficulty__levels {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 6px;
+  gap: 4px 8px;
 }
 
 .mission-difficulty__level {
@@ -279,11 +288,11 @@
 }
 
 .mission-difficulty__level span {
-  padding: 3px 12px;
+  padding: 6px 14px;
   border: 1px solid var(--site-border-light);
   border-radius: 999px;
   color: var(--site-text-muted);
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   line-height: 1.5;
 }
 
@@ -312,182 +321,116 @@
   line-height: 1.45;
 }
 
-.mission-profile {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--site-border-light);
-}
-
-/* The title and the server's light on one line, apart from the list under them. */
-.mission-profile-title {
+/*
+ * The start, right under the card and on its left edge; when the page is taller than the screen, it stays at the bottom of it. Its bar has the page's
+ * colour, so what scrolls goes under it. The room on its right is the floating cookie button's, in the corner of the window.
+ */
+.missions-actions {
+  position: sticky;
+  bottom: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px 12px;
-  margin-bottom: 14px;
+  gap: 8px 16px;
+  margin-top: 8px;
+  padding: 12px 48px max(12px, env(safe-area-inset-bottom, 0px)) 272px;
+  background: var(--site-bg);
+  /* Wide enough to hide the card's own shadow on both sides */
+  box-shadow: 0 0 0 4px var(--site-bg);
 }
 
-.mission-profile-title .server-indicator {
-  color: var(--site-text-muted);
-  font-size: 0.8rem;
-}
-
-.mission-profile-title .server-light {
-  width: 8px;
-  height: 8px;
-}
-
-.mission-profile-note {
-  margin: 8px 0 0;
-  color: var(--site-text-muted);
-  font-size: 0.8rem;
-  line-height: 1.45;
-}
-
-.mission-profile-list {
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--site-border-light);
-}
-
-.mission-profile-list li {
-  display: flex;
-  gap: 8px;
-  border-bottom: 1px solid var(--site-border-light);
-}
-
-.mission-profile-pick,
-.mission-profile-delete {
-  min-height: 44px;
-  border: 0;
-  background: none;
-  color: var(--site-text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.mission-profile-pick {
+.missions-actions__note {
   flex: 1;
   min-width: 0;
-  padding: 8px 12px;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-.mission-profile-pick[aria-pressed='true'] {
-  background: var(--cta-tint);
-  font-weight: 600;
-}
-
-.mission-profile-delete {
-  min-width: 44px;
+  margin: 0;
   color: var(--site-text-muted);
-  font-size: 0.85rem;
-}
-
-.mission-profile-delete:hover {
-  color: #c0392b;
-}
-
-.mission-profile-delete:not([data-armed])::before {
-  width: 18px;
-  height: 18px;
-}
-
-.mission-profile-new {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.mission-profile-input {
-  flex: 1 1 160px;
-  min-width: 0;
-  max-width: 280px;
-  min-height: 40px;
-  box-sizing: border-box;
-  padding: 8px 12px;
-  border: 1px solid var(--site-border-light);
-  border-radius: var(--border-radius-small);
-  background: var(--site-input-bg);
-  color: var(--site-text);
-  font-size: 1rem;
-}
-
-.mission-profile-input:focus {
-  outline: none;
-  border-color: var(--cta);
-}
-
-/* Why the name typed is refused: under the field, wrapping on a narrow screen. */
-.mission-profile-error {
-  margin: 6px 0 0;
-  color: #b91c1c;
   font-size: 0.9rem;
   line-height: 1.4;
 }
 
-.mission-profile-error:empty {
-  margin: 0;
-}
-
-.mission-profile .site-btn--inline {
-  min-width: 0;
-  min-height: 40px;
-  padding: 6px 14px;
-  font-size: 0.85rem;
-}
-
-.missions-actions {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 12px;
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 2px solid var(--site-border-light);
-}
-
 .missions-actions .site-btn--inline {
+  flex: none;
+  /* Before its note, which the screen reader hears first */
+  order: -1;
   min-width: 200px;
+  min-height: 48px;
 }
 
-.mission-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(29, 34, 40, 0.45);
+@media (max-width: 768px) {
+  .missions-layout {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 16px;
+  }
+
+  .missions-list {
+    display: none;
+  }
+
+  .missions-select {
+    display: block;
+  }
+
+  .missions-detail {
+    min-height: 0;
+    padding: 20px 16px;
+  }
+
+  /* The bar goes to the bottom of the screen, under the thumb */
+  .missions-actions {
+    margin-top: auto;
+    padding-left: 0;
+  }
 }
 
-.mission-modal[hidden] {
-  display: none;
+/* A phone held upright: the note over the button, which takes the width */
+@media (max-width: 600px) {
+  .missions-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .missions-actions .site-btn--inline {
+    order: 0;
+  }
+
+  .missions-actions__note:empty {
+    display: none;
+  }
 }
 
-.mission-modal-panel {
-  width: min(100%, 360px);
-  max-height: min(70vh, 480px);
-  border: 3px solid var(--site-border);
-  border-radius: var(--border-radius);
-  background: var(--site-surface);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  color: var(--site-text);
+/* A phone held sideways: a short screen, so the header and the start bar are slim */
+@media (orientation: landscape) and (max-height: 500px) {
+  .missions-page {
+    padding-top: 8px;
+    padding-bottom: 0;
+  }
+
+  .missions-page .site-header {
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+  }
+
+  .missions-detail {
+    padding: 16px;
+  }
+
+  .missions-actions {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 8px;
+    padding-top: 6px;
+    padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .missions-actions .site-btn--inline {
+    order: -1;
+    min-height: 44px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
 }
 
-.mission-modal-panel h2 {
-  margin: 0;
-  font-size: 1.1rem;
-  color: var(--site-text);
-}
-
+/* The editor's list of maps (editor.html) */
 .mission-modal-list {
   list-style: none;
   margin: 0;
@@ -519,166 +462,6 @@
 
 .mission-modal-list-item.is-selected {
   font-weight: 600;
-}
-
-.mission-modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.mission-modal-actions .site-btn--inline {
-  min-width: 100px;
-}
-
-@media (max-width: 768px) {
-  .missions-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .missions-list {
-    max-height: 160px;
-  }
-
-  .missions-detail {
-    min-height: auto;
-  }
-
-  .missions-actions {
-    justify-content: stretch;
-  }
-
-  .missions-actions .site-btn--inline {
-    width: 100%;
-  }
-}
-
-/*
- * A phone in landscape (a short screen): the page is one screen — the list of missions and the detail side by side, each scrolling by itself, and the
- * button that starts the mission always in sight under them — instead of a long page to scroll through. (Placed last: it wins over the narrow-width rules.)
- */
-@media (orientation: landscape) and (max-height: 500px) {
-  .missions-page {
-    height: 100dvh;
-    min-height: 0;
-    padding-top: 8px;
-    padding-bottom: 8px;
-  }
-
-  .site-header {
-    margin-bottom: 8px;
-    padding-bottom: 6px;
-  }
-
-  .site-header h1 {
-    font-size: 1.1rem;
-  }
-
-  .missions-layout {
-    grid-template-columns: minmax(0, 210px) minmax(0, 1fr);
-    gap: 10px;
-    overflow: hidden;
-  }
-
-  .missions-list-col {
-    min-height: 0;
-  }
-
-  .missions-list {
-    max-height: none;
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-
-  .missions-list-item {
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-  }
-
-  /* The detail in two columns: the mission (its name, its size) on the left, the profile on the right; the map panel (open mission) spans both below */
-  .missions-detail {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    /* the name, the size right under it, and a filler row that takes the profile's extra height */
-    grid-template-rows: auto auto 1fr;
-    column-gap: 16px;
-    align-content: start;
-    min-height: 0;
-    padding: 12px 14px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  .missions-detail-header {
-    grid-column: 1;
-    grid-row: 1;
-    margin-bottom: 4px;
-  }
-
-  .missions-meta {
-    grid-column: 1;
-    grid-row: 2;
-    margin: 0;
-  }
-
-  .mission-my-map {
-    grid-column: 1 / -1;
-  }
-
-  /* The two buttons (upload, design) side by side, smaller text and narrower, their words wrapping if they must */
-  .mission-my-map-actions {
-    flex-wrap: nowrap;
-    gap: 8px;
-  }
-
-  .mission-my-map-actions .site-btn {
-    flex: 1 1 0;
-    min-width: 0;
-    min-height: 44px;
-    padding: 6px 10px;
-    font-size: 0.85rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .missions-preview {
-    width: 44px;
-    height: 44px;
-    font-size: 1.4rem;
-  }
-
-  .missions-detail h2 {
-    font-size: 1.2rem;
-  }
-
-  .mission-profile {
-    grid-column: 2;
-    grid-row: 1 / -1;
-    align-self: start;
-    margin-top: 0;
-    padding: 0 0 0 16px;
-    border-top: none;
-    border-left: 1px solid var(--site-border-light);
-  }
-
-  .missions-actions {
-    justify-content: flex-end;
-    margin-top: 8px;
-    padding-top: 8px;
-  }
-
-  .missions-actions .site-btn--inline {
-    width: auto;
-    min-width: 200px;
-    min-height: 44px;
-  }
-
-  .mission-modal-panel {
-    max-height: calc(100dvh - 32px);
-    padding: 12px;
-  }
 }
 
 /* Editor menu (editor.html): a column of choices, one thumb wide on a phone */
