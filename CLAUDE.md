@@ -36,6 +36,18 @@ is the one exception to "no silent fallbacks": it is visible and warned about, n
 Still hand-written on purpose: the tutorial and news narrative, generic role nouns ("Fermes"), the placeholder
 report, accounting labels.
 
+## Ask before creating or changing an icon
+
+Never create an icon, nor change one (its drawing, its colours, its file), without asking the user first, every time: say which icon is missing and where it would go, and
+propose the name of an existing one (Lucide first). The user usually supplies the file, in `public/icons/`. Look there before asking. Using an icon that is already there needs no question.
+
+## An icon made by an AI is credited as such
+
+Every icon an AI creates (drawn, or written from memory after an existing set) is listed in `credits.html`, section "Icônes créées par IA", in the same change as the file:
+"Créé par IA — <name of the AI> (<company>), modèle <model>, <tool>, <month and year>", then the name of each icon and what it is used for. Name the model that really made it,
+never a guess. When the drawing follows an existing icon (Lucide, for example), say so and keep its author and licence: the AI's name never replaces theirs. An icon the user
+supplied, or copied as it is from its source, is credited to that source and not to an AI.
+
 ## Calendar: days per month has one source and is frozen in a game
 
 A turn is a day. A year lasts `daysPerMonth × MONTHS_PER_YEAR` turns (12 months, fixed), and `daysPerMonth`
@@ -301,7 +313,7 @@ A profile name, a pseudo, a room or map name, a value read back from storage or 
 into `innerHTML`. Toasts go through `ToastNotifier.js`, which escapes (the library puts the message in innerHTML). A name follows `PlayerNamePolicy.js` on the form, on what
 is read back, and on the multiplayer server (`isValidName`, which never trusts the client). The native platform is enough: no sanitizing library, because we never need
 to render markup a player wrote. The barrier is `pnpm lint:security` (ESLint with `eslint-plugin-no-unsanitized`, `eslint.config.js`): it refuses an `innerHTML` given a value that
-did not go through `html` / `escapeHtml`, and `deploy/deploy.sh` runs it before it builds and publishes. Regression tests: `tests/presentation/dom/shell/xssGuards.test.js`, `richText.test.js`.
+did not go through `html` / `escapeHtml`, and `deploy/front.sh` runs it before it builds and publishes. Regression tests: `tests/presentation/dom/shell/xssGuards.test.js`, `richText.test.js`.
 
 ## Keep the flow: no commands that make the user wait
 

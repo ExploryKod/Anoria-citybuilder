@@ -42,9 +42,6 @@ Auteurs :
 
 Licence : [ISC](https://lucide.dev/license)
 
-### Icônes originales Urbanicompta (HUD)
-- Bateau à voile — onglet ressources commerce
-
 ### Moulin (HUD + construction)
 > Moulin à vent (onglet ressources ville + outil `Windmill-001` dans le carrousel) : <a href="https://www.magnific.com/icon/windmill_2102546">Icon by Magnific</a>
 
