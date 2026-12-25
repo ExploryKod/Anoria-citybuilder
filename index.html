@@ -56,7 +56,8 @@
         </p>
     </main>
 
-    <dialog class="site-welcome" id="site-welcome" aria-labelledby="site-welcome-title">
+    <!-- autofocus on the window itself: otherwise the first link of the text takes the focus, and the text opens scrolled down to it -->
+    <dialog class="site-welcome" id="site-welcome" aria-labelledby="site-welcome-title" autofocus>
         <header class="site-welcome__header">
             <span class="site-welcome__eyebrow">Urbanicompta</span>
             <h2 class="site-welcome__title" id="site-welcome-title">Un mot avant de commencer</h2>
@@ -101,6 +102,19 @@
             <p>
                 J'espère que ce jeu sera plus profond qu'un simple <em>side project</em>, sans pour autant être un véritable jeu vidéo
                 au sens classique du terme.
+            </p>
+
+            <h3 class="site-welcome__subtitle">Special thanks à Kenney</h3>
+            <p>
+                Un immense merci à <strong>Kenney</strong>&nbsp;: les bâtiments, les routes, les arbres et les personnages de ce jeu viennent de ses
+                <strong>modèles 3D</strong>, qu'il offre à tous, <strong>librement utilisables</strong>. Sans eux, cette ville n'aurait pas ce visage.
+            </p>
+            <p>
+                Allez y jeter un coup d'œil, et si son travail vous plaît, faites-lui un don&nbsp;!
+            </p>
+            <p class="site-welcome__links">
+                <a href="https://kenney.nl" rel="noopener noreferrer" target="_blank">Découvrir ses créations</a>
+                <a href="https://kenney.nl/donate" rel="noopener noreferrer" target="_blank">Soutenir Kenney</a>
             </p>
         </div>
         <div class="site-welcome__actions">

@@ -124,6 +124,25 @@
   color: var(--cta);
 }
 
+/* Les liens d'une section : côte à côte, assez hauts pour le doigt */
+.site-welcome__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+
+.site-welcome__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--site-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--cta);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
 /* Le contour que le navigateur dessine autour de la fenêtre à son ouverture : la carte n'en a pas besoin */
 .site-welcome:focus,
 .site-welcome:focus-visible,
