@@ -80,7 +80,7 @@ export const TUTORIAL_STEPS = Object.freeze([
     id: 'artisans',
     delay: 0,
     unlocks: ['House-Red'],
-    counter: { after: null, label: 'Maisons « {building:House-Red} »', items: [{ type: 'House-Red', atLeast: 3 }], highlight: ['constructionMode', 'construction', 'houses', 'tool:House-Red'] },
+    counter: { after: null, label: 'Maisons « {building:House-Red} »', items: [{ type: 'House-Red', atLeast: 3 }], highlight: ['constructionMode', 'construction', 'artisans', 'tool:House-Red'] },
     done: [{ built: { type: 'House-Red', atLeast: 3 } }],
     reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Il vous reste à bâtir des maisons « {building:House-Red} » : trois en tout.` },
     news: {
@@ -281,7 +281,7 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
   },
   {
     // The moment the scholars' house stands: what their skill is for, and the building it runs. The picture is a screenshot of the build bar
-    // (public/tuto/construction-citerne.png): the scholars' pill selected, the water tank first under it.
+    // (public/tuto/construction-citerne.png): the scholars' pill selected, their house then the water tank under it.
     id: 'scholars-water',
     when: [{ built: 'House-Purple' }],
     delay: 0,
@@ -293,7 +293,7 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
         + `Cliquez sur la pastille « {building:House-Purple} » de la barre de construction (en orange ci-dessous), puis sur la « {building:WaterTank} ».`,
       teaser: 'Les savants parlent d’eau…',
       blocking: false,
-      image: { src: '/tuto/construction-citerne.png', alt: 'La barre de construction : la pastille des savants sélectionnée, et sous elle la citerne en premier' },
+      image: { src: '/tuto/construction-citerne.png', alt: 'La barre de construction : la pastille des savants sélectionnée, et sous elle la citerne' },
       action: { kind: 'buildTool', toolId: 'WaterTank' },
     },
   },
@@ -412,7 +412,7 @@ const TOAST_LONG_MS = 10000;
  *   congratulation, an arrival); always said. The screen shows only a few toasts at once: the higher priority shows first, the others wait their turn
  *   and are dropped if they wait as long as they would have stayed on screen (see `showTutorialToast`, game.js). A step's reminder is an instruction.
  * - `highlight`: 'construction' (the house-shaped button that opens the build bar), 'road' (the road button beside it) or 'history' (the button that
- *   opens the tutorial's dépêches again), 'pause' (the button that stops the clock), 'houses', 'artisans' or 'merchants' (a pill of the build bar)
+ *   opens the tutorial's dépêches again), 'pause' (the button that stops the clock), 'artisans' or 'merchants' (a pill of the build bar)
  *   turns yellow and
  *   pulses until the player clicks it. A list points at several buttons one after the other (`['construction', 'merchants']`: the one that opens the build
  *   bar, then the pill).

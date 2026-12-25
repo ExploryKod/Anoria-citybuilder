@@ -174,7 +174,6 @@ export const roadButton = document.getElementById('roads-btn');
 export const bullDozeButton = document.getElementById('bulldoze-btn');
 export const selectButton = document.getElementById('select-btn');
 export const playerButton = document.getElementById('player-btn');
-export const housesButton = document.getElementById('residential-btn');
 export const infrastructureButton = document.getElementById('infrastructure-btn');
 export const bookshopButton = document.getElementById('bookshop-btn');
 

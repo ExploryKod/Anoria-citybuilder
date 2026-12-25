@@ -69,16 +69,17 @@ function catalogButton(toolId) {
  * add/remove/regroup an entry (or give it a `theme`) in the three asset catalogs and the panel
  * updates on the next dev-server reload, no other file to touch.
  *
- * The carousel renders one cluster per slide — a tight inner gap within it, a larger outer gap
- * between slides (see CompactToolbar.js's renderCarousel) — so a category with no themed entries
- * at all (houses) still comes out as one cluster per button, same as before this existed.
+ * The bar draws the clusters side by side — a tight inner gap within one, a larger outer gap
+ * between clusters (see CompactToolbar.js's renderTools). A house has no theme: it is a cluster of its own, always the first.
  * @param {string} group
  * @returns {string[][]}
  */
 function catalogClustersByGroup(group) {
+  const isHouse = (id) => Boolean(getBuildingDefinition(id)?.residentialGroup);
   const ids = Object.entries(ASSET_CATALOG)
     .filter(([id, entry]) => entry.button && (BUILDING_ASSETS[id] ? toolbarGroupOf(id) : entry.button.group) === group)
-    .map(([id]) => id);
+    .map(([id]) => id)
+    .sort((a, b) => Number(isHouse(b)) - Number(isHouse(a)));
   const order = [];
   const buckets = new Map();
   ids.forEach((id, index) => {
@@ -121,9 +122,7 @@ export function bindToolPanelDeps(panelDeps) {
 }
 
 const GROUP_CREATORS = {
-  houses: () => fillPanelFromToolIds('houses'),
-  residential: () => fillPanelFromToolIds('houses'),
-  // The three social classes: each lists what its houses staff (farms, industries and energy for the artisans, markets and
+  // The three social classes: each lists its house, then what its houses staff (farms, industries and energy for the artisans, markets and
   // warehouses for the merchants, water, health and safety for the savants).
   artisans: () => fillPanelFromToolIds('artisans'),
   merchants: () => fillPanelFromToolIds('merchants'),
@@ -363,7 +362,7 @@ export function getToolButtonInfosForCategory(categoryKey) {
 /**
  * Same button infos as getToolButtonInfosForCategory, but clustered exactly like
  * catalogClustersByGroup — each inner array is one thematic sub-group to render together inside a
- * single carousel slide. See CompactToolbar.js's renderCarousel for the double-flex layout this
+ * single group. See CompactToolbar.js's renderTools for the double-flex layout this
  * feeds (a small gap within a cluster, a larger one between clusters).
  * @param {string} categoryKey
  * @returns {Array<Array<{ text: string, tool: string, group: string, title?: string }>>}

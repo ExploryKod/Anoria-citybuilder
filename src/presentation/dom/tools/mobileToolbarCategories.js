@@ -3,7 +3,7 @@ import { getResidentialGroupLabel } from '../shell/ResidentialGroupLabels.js';
 /** @typedef {{ id: string, label: string, sourceBtnId: string | null, iconHtml?: string, gateKey?: string }} MobileToolbarCategory */
 
 /**
- * A pill of one social class: it is named after the class's house (the catalog's name for it), and lists the buildings
+ * A pill of one social class: it is named after the class's house (the catalog's name for it), and lists that house, then the buildings
  * its houses staff (see `toolbarGroupOf` in buildingCategories.js).
  */
 const socialClassCategory = (id, sourceBtnId) => ({
@@ -16,7 +16,6 @@ const socialClassCategory = (id, sourceBtnId) => ({
 
 /** @type {MobileToolbarCategory[]} */
 export const MOBILE_TOOLBAR_CATEGORIES = [
-  { id: 'houses', label: 'Habitations', sourceBtnId: 'residential-btn' },
   socialClassCategory('artisans', 'artisans-btn'),
   socialClassCategory('merchants', 'merchants-btn'),
   socialClassCategory('scholars', 'scholars-btn'),

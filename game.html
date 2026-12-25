@@ -290,19 +290,6 @@
                     </div>
                 </div>
 
-                <div class="toolbar__container">
-                    <div class="toolbar__sub-container">
-                        <div class="toolbar__label">Habitations</div>
-                <div class="toolbar__buttons">
-                    <button type="button" id="residential-btn" class="toolbar-btn" data-group="houses" title="Habitations">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-house-plus-icon lucide-house-plus"><path d="M12.35 21H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v2.35"/><path d="M14.8 12.4A1 1 0 0 0 14 12h-4a1 1 0 0 0-1 1v8"/><path d="M15 18h6"/><path d="M18 15v6"/>
-                        </svg>
-                    </button>
-                  
-                </div>
-            </div>
-        </div>
-
         <div class="toolbar__container">
             <div class="toolbar__sub-container">
                 <div class="toolbar__label">Infrastructure</div>
@@ -1463,6 +1450,11 @@
             >
                 <header class="mobile-build-bar__header">
                     <span class="mobile-build-bar__title">Construction</span>
+                    <!-- The order of the buildings under a pill (CompactToolbar.js) -->
+                    <div class="mobile-build-bar__sort" id="mobile-build-bar-sort" role="group" aria-label="Ranger les bâtiments par">
+                        <button type="button" class="mobile-build-bar__sort-btn" data-sort="theme">Thème</button>
+                        <button type="button" class="mobile-build-bar__sort-btn" data-sort="level">Niveau</button>
+                    </div>
                     <button type="button" id="mobile-build-bar-close" class="mobile-build-bar__close" title="Fermer" aria-label="Fermer la barre de construction">
                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="m18 6-12 12"/>
@@ -1483,24 +1475,22 @@
                         </svg>
                     </button>
                 </div>
-                <div class="mobile-build-bar__carousel splide" id="mobile-build-bar-tools" role="tabpanel" aria-label="Outils">
-                    <div class="splide__arrows mobile-build-bar__arrows">
-                        <button type="button" class="splide__arrow splide__arrow--prev mobile-build-bar__arrow" aria-label="Outils précédents">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="m15 18-6-6 6-6"/>
-                            </svg>
-                        </button>
-                        <button type="button" class="splide__arrow splide__arrow--next mobile-build-bar__arrow" aria-label="Outils suivants">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="m9 18 6-6-6-6"/>
-                            </svg>
-                        </button>
-                    </div>
-                    <div class="splide__track">
-                        <ul class="splide__list"></ul>
-                    </div>
-                    <p class="mobile-build-bar__direct-hint" aria-live="polite">Ajoutez la construction directement — <kbd>S</kbd> pour choisir</p>
+                <div class="mobile-build-bar__tools-row" id="mobile-build-bar-tools" role="tabpanel" aria-label="Outils">
+                    <button type="button" id="mobile-build-bar-tools-prev" class="mobile-build-bar__arrow mobile-build-bar__pills-arrow" aria-label="Outils précédents">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m15 18-6-6 6-6"/>
+                        </svg>
+                    </button>
+                    <ul class="mobile-build-bar__tools" data-page-arrow="mobile-build-bar-tools-next" data-page-prev-arrow="mobile-build-bar-tools-prev"></ul>
+                    <button type="button" id="mobile-build-bar-tools-next" class="mobile-build-bar__arrow mobile-build-bar__pills-arrow" aria-label="Outils suivants">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m9 18 6-6-6-6"/>
+                        </svg>
+                    </button>
                 </div>
+                <!-- What the dot on each card means: one colour per level (CompactToolbar.js) -->
+                <ul class="mobile-build-bar__legend" id="mobile-build-bar-legend" aria-label="Niveau de maison qui fournit les travailleurs"></ul>
+                <p class="mobile-build-bar__direct-hint" aria-live="polite">Ajoutez la construction directement — <kbd>S</kbd> pour choisir</p>
             </section>
 
             <section

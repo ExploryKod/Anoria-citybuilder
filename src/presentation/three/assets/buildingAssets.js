@@ -113,8 +113,28 @@ export const BUILDING_THEME_COLORS = Object.freeze({
   leisure: '#6a3fa0',
 });
 
+/** What the construction bar writes over a theme's group. A theme with no entry here throws where the group is drawn (CompactToolbar.js). @type {Readonly<Record<string, string>>} */
+export const BUILDING_THEME_LABELS = Object.freeze({
+  pottery: 'Poterie',
+  wood: 'Bois',
+  mining: 'Mines',
+  lighting: 'Éclairage',
+  network: 'Télécoms',
+  'food-hub': 'Vivres',
+  'goods-hub': 'Stockage',
+  commerce: 'Commerce',
+  crops: 'Cultures',
+  water: 'Eau',
+  safety: 'Sécurité',
+  state: 'État',
+  energy: 'Énergie',
+  education: 'Éducation',
+  health: 'Santé',
+  leisure: 'Loisirs',
+});
+
 /**
- * The color of the level pill under a building's card in the construction bar: one color per house tier (level) from which the building can be given
+ * The color of a level in the construction bar (the dot on a building's card, the legend, the heading of a level): one color per house tier (level) from which the building can be given
  * workers (see workforceQueries.js `lowestHouseTierForWorkers`). A tier with no entry here throws where the pill is drawn (CompactToolbar.js).
  * @type {Readonly<Record<number, string>>}
  */

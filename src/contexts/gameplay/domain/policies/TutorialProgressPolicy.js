@@ -33,7 +33,7 @@ import { MONTHS, MONTHS_PER_YEAR, SEASONS } from '../../../../shared/time/TimeCa
  * (is on it or past it). At least one of `when` / `step` is required. `delay`: turns the moment must last before the toast shows (required, 0 = at once).
  * `duration`: milliseconds it stays on screen, unless taken off earlier: when its moment goes off, or as soon as its `until` conditions hold (the player did
  * what it points at). `highlight`: a part of the interface it points at while it shows ('construction': the house-shaped button that opens the build bar).
- * @typedef {{ id: string, kind: 'info' | 'success' | 'warning', duration: number, when?: TutorialCondition[], unless?: TutorialCondition[], step?: string, delay: number, priority: number, until?: TutorialCondition[], highlight?: 'construction' | 'road' | 'history' | 'pause' | 'houses' | 'artisans' | 'merchants' | Array<'construction' | 'road' | 'history' | 'pause' | 'houses' | 'artisans' | 'merchants'>, text: string }} TutorialToast
+ * @typedef {{ id: string, kind: 'info' | 'success' | 'warning', duration: number, when?: TutorialCondition[], unless?: TutorialCondition[], step?: string, delay: number, priority: number, until?: TutorialCondition[], highlight?: 'construction' | 'road' | 'history' | 'pause' | 'artisans' | 'merchants' | Array<'construction' | 'road' | 'history' | 'pause' | 'artisans' | 'merchants'>, text: string }} TutorialToast
  *
  * A dispatch is a dépêche triggered like a toast (same `when` / `unless` / `step` / `delay`), outside the sequence of steps: it comes when its moment
  * comes, whichever step the player is on. Announced once (Intelligence's once-only rule).
@@ -569,7 +569,7 @@ export function validateTutorialDispatches(dispatches, steps) {
   }
 }
 
-const HIGHLIGHT_TARGETS = Object.freeze(['constructionMode', 'construction', 'road', 'history', 'pause', 'houses', 'artisans', 'merchants']);
+const HIGHLIGHT_TARGETS = Object.freeze(['constructionMode', 'construction', 'road', 'history', 'pause', 'artisans', 'merchants']);
 /** An objective may also point at a building's button in the build bar: `tool:House-Red`. */
 const TOOL_TARGET_PREFIX = 'tool:';
 

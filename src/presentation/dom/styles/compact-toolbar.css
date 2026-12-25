@@ -198,7 +198,7 @@
   text-align: center;
 }
 
-.mobile-build-bar--direct .mobile-build-bar__carousel {
+.mobile-build-bar--direct .mobile-build-bar__tools-row {
   visibility: hidden;
 }
 
@@ -210,35 +210,6 @@
   background: var(--cta);
   border-color: var(--cta);
   color: #fff;
-}
-
-/* Desktop: icon-only pills; label remains available via title tooltip */
-@media screen and (min-width: 1025px) {
-  .mobile-build-bar__pill {
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    justify-content: center;
-    gap: 0;
-  }
-
-  .mobile-build-bar__pill-label {
-    display: none;
-  }
-
-  .mobile-build-bar__pill-icon {
-    width: 18px;
-    height: 18px;
-  }
-
-  .mobile-build-bar__pill-icon svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  .mobile-build-bar__pill-icon .tool-emoji {
-    font-size: 16px;
-  }
 }
 
 .mobile-build-bar__carousel {
@@ -265,34 +236,191 @@
   justify-content: center;
 }
 
-/* Double flex: the outer .splide__list already spaces slides apart with the larger,
-   between-clusters gap (Splide's own `gap` option — see CompactToolbar.js's initSplide). This is
-   the inner row for one cluster's own buttons (e.g. every pottery workshop together), a tighter
-   gap so they read as one group — see ToolPanel.js's catalogClustersByGroup /
-   getToolButtonInfoClustersForCategory for how a slide's contents are decided. */
-.mobile-build-bar__theme-group {
+/* The order of the buildings: two words in one pill, the chosen one filled */
+.mobile-build-bar__sort {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  margin-left: auto;
+  border-radius: 999px;
+  background: rgba(29, 34, 40, 0.06);
 }
 
-/* A card: its button and, under it, the pill of the level its workers need (one --level-color per level, set inline). */
+.mobile-build-bar__sort[hidden] {
+  display: none;
+}
+
+.mobile-build-bar__sort-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mobile-build-bar__sort-btn[aria-pressed="true"] {
+  background: var(--primary);
+  color: #fff;
+}
+
+.mobile-build-bar__sort-btn:focus-visible {
+  outline: 2px solid var(--cta);
+  outline-offset: 2px;
+}
+
+.mobile-build-bar__tools-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* The tools: groups side by side in a row that scrolls sideways (a finger, or the arrows) */
+.mobile-build-bar__tools {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 18px;
+  min-width: 0;
+  margin: 0;
+  padding: 2px 2px 0;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.mobile-build-bar__tools::-webkit-scrollbar {
+  display: none;
+}
+
+.mobile-build-bar__group {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+/* A group of one: its heading over the middle of its card */
+.mobile-build-bar__group:has(.mobile-build-bar__card:only-child) {
+  align-items: center;
+}
+
+.mobile-build-bar__cards {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* A card is as wide as its longest word, never less than 72 px: a name wraps between its words, it is never cut */
 .mobile-build-bar__card {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  width: min-content;
+  min-width: 72px;
 }
 
-.mobile-build-bar__level-pill {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--level-color);
-  color: #fff;
-  font-size: 0.65rem;
+.mobile-build-bar__name {
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+  cursor: pointer;
+}
+
+.mobile-tool-btn:is(:disabled, .disabled) + .mobile-build-bar__name {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* What stands over a group: its theme or its level. It stays in sight while its group scrolls under it. */
+.mobile-build-bar__heading {
+  position: sticky;
+  left: 0;
+  padding: 1px 0;
+  color: var(--primary);
+  font-size: 11px;
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
+}
+
+.mobile-build-bar__heading--level,
+.mobile-build-bar__heading--theme {
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+
+.mobile-build-bar__heading--level {
+  background: var(--level-color);
+  color: #fff;
+}
+
+/* Pale: the name stays readable on every theme's color, and a theme is not taken for a level */
+.mobile-build-bar__heading--theme {
+  background: color-mix(in srgb, var(--theme-color) 20%, #fff);
+}
+
+/* The level of a building: a round dot over the corner of its button, explained by the legend under the row */
+.mobile-build-bar__level-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--level-color);
+}
+
+.mobile-build-bar .mobile-tool-btn .mobile-build-bar__level-dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 12px;
+  height: 12px;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.mobile-build-bar__legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 12px;
+  min-height: 15px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--primary);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.mobile-build-bar__legend li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mobile-build-bar--direct .mobile-build-bar__legend {
+  display: none;
+}
+
+/* A finger needs more room than a mouse */
+@media (pointer: coarse) {
+  .mobile-build-bar__close {
+    width: 40px;
+    height: 40px;
+  }
+
+  .mobile-build-bar__sort-btn,
+  #mobile-build-bar .mobile-build-bar__pill {
+    min-height: 40px;
+  }
 }
 
 .mobile-build-bar__arrows {
@@ -360,6 +488,7 @@
 }
 
 .mobile-build-bar .mobile-tool-btn {
+  position: relative;
   width: 48px;
   height: 48px;
   min-width: 48px;
@@ -661,6 +790,11 @@
   .mobile-build-bar__pills-row {
     padding-right: 44px;
     box-sizing: border-box;
+  }
+
+  /* The header sits over the end of the pills: room for the order's switch and the close button */
+  #mobile-build-bar .mobile-build-bar__pills-row {
+    padding-right: 184px;
   }
 }
 

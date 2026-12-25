@@ -1,5 +1,3 @@
-import Splide from '@splidejs/splide';
-import '@splidejs/splide/css/core';
 import {
   createToolButton,
   getDirectToolForCategory,
@@ -10,14 +8,15 @@ import {
 } from './ToolPanel.js';
 import { attachBuildToolHoverPreview, hideBuildToolHoverPreview } from './BuildToolHoverPreview.js';
 import { MOBILE_TOOLBAR_CATEGORIES } from './mobileToolbarCategories.js';
-import { parsePlotTool } from '../../../shared/land-catalog/plotTools.js';
+import { parsePlotTool, PLOT_ACTIONS } from '../../../shared/land-catalog/plotTools.js';
+import { getLandUse } from '../../../shared/land-catalog/LandUseCatalog.js';
 import { createModalFocusSession } from '../shell/modalFocus.js';
 import { unfoldGroupOf } from '../shell/hudFoldGroup.js';
 import { buildingIconHtml, buildingName } from '../shell/CatalogVocabulary.js';
 import { getSessionGame } from '../../../composition/sessionRuntime.js';
 import { getRequiredSkillForBuilding, getRequiredSkillLevelForBuilding, isAppointedWorkplace } from '../../../composition/employmentCatalog.js';
 import { lowestHouseTierForWorkers } from '../../../shared/population/workforceQueries.js';
-import { STAFF_LEVEL_COLORS } from '../../three/assets/buildingAssets.js';
+import { BUILDING_ASSETS, BUILDING_THEME_COLORS, BUILDING_THEME_LABELS, STAFF_LEVEL_COLORS } from '../../three/assets/buildingAssets.js';
 import { raw } from '../shell/safeHtml.js';
 
 /** Gap between build bar bottom edge and top of the round FAB container. */
@@ -27,8 +26,15 @@ const BUILD_BAR_GAP_PX = 8;
  * aside once a tool is chosen (see `closeForPlacement`); on a wider screen it stays open while the player builds.
  */
 const NO_ROOM_FOR_BAR_QUERY = '(max-width: 1024px), (max-height: 500px)';
-/** Horizontal scroll step for category pills (approx. 2–3 pills). */
-const PILLS_SCROLL_STEP_PX = 160;
+/** What a paging arrow moves its row by: most of what is in view, so that the last card seen stays in sight. */
+const PAGE_SHARE = 0.75;
+/** How the buildings of a pill are ordered: by theme (`button.theme`), or by the level that staffs them. A preference of the device. */
+const SORTS = Object.freeze(['theme', 'level']);
+const SORT_KEY = 'anoria.buildBarSort';
+/** Over the house of the class, in both orders. */
+const HOUSE_HEADING = 'Maison';
+/** The pill the bar opens on. */
+const FIRST_CATEGORY_ID = MOBILE_TOOLBAR_CATEGORIES[0].id;
 
 /** @type {{
  *   invokeSetActiveTool?: (e: Event) => void,
@@ -36,26 +42,20 @@ const PILLS_SCROLL_STEP_PX = 160;
  * } | null} */
 let deps = null;
 
-/** @type {Splide | null} */
-let splideInstance = null;
-
 /** @type {ResizeObserver | null} */
 let fabResizeObserver = null;
-
-/** @type {ResizeObserver | null} */
-let pillsResizeObserver = null;
 
 let buildBarEl = null;
 let fabsEl = null;
 let pillsEl = null;
-let pillsPrevBtn = null;
-let pillsNextBtn = null;
-let carouselEl = null;
 let listEl = null;
+let sortEl = null;
+let legendEl = null;
 let closeBtn = null;
-/** Height of the carousel when it lists tools — kept blank under a direct pill so the bar never resizes. */
-let lastCarouselHeightPx = 0;
-let activeCategoryId = 'houses';
+let activeCategoryId = FIRST_CATEGORY_ID;
+let sort = SORTS[0];
+/** One per row that scrolls sideways (the pills, the tools): sets its arrows to what is left to see on each side. */
+const syncArrows = [];
 let isOpen = false;
 let keyboardHandlerBound = false;
 
@@ -82,22 +82,22 @@ export function initCompactToolbar(toolbarDeps) {
   buildBarEl = document.getElementById('mobile-build-bar');
   fabsEl = document.querySelector('.legend-btns-container--mobile');
   pillsEl = buildBarEl?.querySelector('.mobile-build-bar__pills');
-  pillsPrevBtn = document.getElementById('mobile-build-bar-pills-prev');
-  pillsNextBtn = document.getElementById('mobile-build-bar-pills-next');
-  carouselEl = buildBarEl?.querySelector('.mobile-build-bar__carousel');
-  listEl = buildBarEl?.querySelector('.splide__list');
+  listEl = buildBarEl?.querySelector('.mobile-build-bar__tools');
+  sortEl = document.getElementById('mobile-build-bar-sort');
+  legendEl = document.getElementById('mobile-build-bar-legend');
   closeBtn = document.getElementById('mobile-build-bar-close');
 
   mountRoadButton();
 
-  if (!buildBarEl || !pillsEl || !carouselEl || !listEl) {
+  if (!buildBarEl || !pillsEl || !listEl || !sortEl || !legendEl) {
     return { open, close, toggle, isOpen: () => isOpen };
   }
 
   buildPills();
+  initSort();
   selectCategory(activeCategoryId);
-  initSplide();
-  initPillsArrows();
+  initPagingArrows(pillsEl);
+  initPagingArrows(listEl);
   initBuildBarKeyboard();
   syncBuildBarAnchor();
 
@@ -108,12 +108,12 @@ export function initCompactToolbar(toolbarDeps) {
 
   window.addEventListener('resize', () => {
     syncBuildBarAnchor();
-    syncPillsArrowState();
+    syncAllArrows();
   });
   window.addEventListener('orientationchange', () => {
     requestAnimationFrame(() => {
       syncBuildBarAnchor();
-      syncPillsArrowState();
+      syncAllArrows();
     });
   });
 
@@ -199,8 +199,8 @@ export function open() {
   buildBarEl.setAttribute('aria-hidden', 'false');
   setBuildBarDocumentState(true);
   syncConstructionOpenButton();
-  // Always land on Habitations when opening the bar.
-  selectCategory('houses');
+  // Always land on the first pill when opening the bar.
+  selectCategory(FIRST_CATEGORY_ID);
   pillsEl?.scrollTo({ left: 0, behavior: 'auto' });
   buildBarFocusSession?.release({ restoreFocus: false });
   buildBarFocusSession = createModalFocusSession({
@@ -226,8 +226,7 @@ export function open() {
   });
   requestAnimationFrame(() => {
     syncBuildBarAnchor();
-    syncPillsArrowState();
-    splideInstance?.refresh();
+    syncAllArrows();
   });
 }
 
@@ -273,23 +272,23 @@ export function toggle() {
   return isOpen;
 }
 
-function initSplide() {
-  if (!carouselEl || splideInstance) return;
-  splideInstance = new Splide(carouselEl, {
-    type: 'slide',
-    autoWidth: true,
-    pagination: false,
-    arrows: true,
-    drag: true,
-    // Between-cluster gap: each slide is one thematic cluster (see renderCarousel); the tighter,
-    // within-cluster spacing between a cluster's own buttons lives in .mobile-build-bar__theme-group.
-    gap: '20px',
-    focus: 0,
-    wheel: false,
-    speed: 320,
-    keyboard: false,
-  });
-  splideInstance.mount();
+/** The switch of the header: by level or by theme. */
+function initSort() {
+  const stored = localStorage.getItem(SORT_KEY);
+  if (stored !== null && !SORTS.includes(stored)) throw new Error(`[CompactToolbar] "${stored}" (${SORT_KEY}) is no order of the build bar (${SORTS.join(', ')})`);
+  if (stored !== null) sort = stored;
+  const buttons = [...sortEl.querySelectorAll('[data-sort]')];
+  const show = () => buttons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.sort === sort)));
+  for (const button of buttons) {
+    button.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sort = button.dataset.sort;
+      localStorage.setItem(SORT_KEY, sort);
+      show();
+      renderTools(activeCategoryId);
+    });
+  }
+  show();
 }
 
 /**
@@ -302,14 +301,11 @@ function getCarouselFocusIndex() {
   const activeIndex = tools.indexOf(document.activeElement);
   if (activeIndex >= 0) return activeIndex;
 
-  if (splideInstance) {
-    return splideInstance.index;
-  }
   return 0;
 }
 
 /**
- * Move keyboard focus across tool buttons and scroll the carousel to match.
+ * Move keyboard focus across tool buttons (the browser scrolls the row to the one focused).
  * @param {number} direction -1 = previous tool, 1 = next tool
  */
 function navigateCarouselTools(direction) {
@@ -320,7 +316,6 @@ function navigateCarouselTools(direction) {
   const startIndex = currentIndex >= 0 ? currentIndex : (direction > 0 ? -1 : tools.length);
   const nextIndex = Math.max(0, Math.min(tools.length - 1, startIndex + direction));
 
-  splideInstance?.go(nextIndex);
   syncCarouselToolRovingTabIndex(nextIndex);
   tools[nextIndex]?.focus();
 }
@@ -399,7 +394,6 @@ function focusCarouselTool(preferSelected = true) {
     }
   }
 
-  splideInstance?.go(index);
   syncCarouselToolRovingTabIndex(index);
   tools[index]?.focus();
 }
@@ -415,7 +409,7 @@ function isInPillsRegion(target) {
  * @param {EventTarget | null} target
  */
 function isInCarouselRegion(target) {
-  return target instanceof Element && Boolean(target.closest('.mobile-build-bar__carousel'));
+  return target instanceof Element && Boolean(target.closest('.mobile-build-bar__tools-row'));
 }
 
 /**
@@ -534,47 +528,31 @@ function handleBuildBarKeyDown(event) {
   }
 }
 
-function initPillsArrows() {
-  if (!pillsEl) return;
-
-  pillsPrevBtn?.addEventListener('click', (e) => {
+/** The two arrows of a row that scrolls sideways: the row names them (`data-page-arrow`, `data-page-prev-arrow`), for the tutorial too. @param {HTMLElement} row */
+function initPagingArrows(row) {
+  const prev = document.getElementById(row.dataset.pagePrevArrow);
+  const next = document.getElementById(row.dataset.pageArrow);
+  if (!prev || !next) throw new Error(`[CompactToolbar] a row of the build bar has no arrow #${prev ? row.dataset.pageArrow : row.dataset.pagePrevArrow}`);
+  const page = (direction) => (e) => {
     e.stopPropagation();
-    pillsEl.scrollBy({ left: -PILLS_SCROLL_STEP_PX, behavior: 'smooth' });
-  });
+    row.scrollBy({ left: direction * row.clientWidth * PAGE_SHARE, behavior: 'smooth' });
+  };
+  prev.addEventListener('click', page(-1));
+  next.addEventListener('click', page(1));
 
-  pillsNextBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    pillsEl.scrollBy({ left: PILLS_SCROLL_STEP_PX, behavior: 'smooth' });
-  });
-
-  pillsEl.addEventListener('scroll', syncPillsArrowState, { passive: true });
-
-  if (typeof ResizeObserver !== 'undefined') {
-    pillsResizeObserver = new ResizeObserver(() => {
-      syncPillsArrowState();
-    });
-    pillsResizeObserver.observe(pillsEl);
-  }
-
-  syncPillsArrowState();
+  const sync = () => {
+    const maxScroll = Math.max(0, row.scrollWidth - row.clientWidth);
+    prev.disabled = row.scrollLeft <= 2;
+    next.disabled = row.scrollLeft >= maxScroll - 2;
+  };
+  syncArrows.push(sync);
+  row.addEventListener('scroll', sync, { passive: true });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(sync).observe(row);
+  sync();
 }
 
-function syncPillsArrowState() {
-  if (!pillsEl) return;
-
-  const maxScroll = Math.max(0, pillsEl.scrollWidth - pillsEl.clientWidth);
-  const canScroll = maxScroll > 2;
-  const atStart = pillsEl.scrollLeft <= 2;
-  const atEnd = pillsEl.scrollLeft >= maxScroll - 2;
-
-  if (pillsPrevBtn) {
-    pillsPrevBtn.disabled = !canScroll || atStart;
-    pillsPrevBtn.setAttribute('aria-disabled', pillsPrevBtn.disabled ? 'true' : 'false');
-  }
-  if (pillsNextBtn) {
-    pillsNextBtn.disabled = !canScroll || atEnd;
-    pillsNextBtn.setAttribute('aria-disabled', pillsNextBtn.disabled ? 'true' : 'false');
-  }
+function syncAllArrows() {
+  syncArrows.forEach((sync) => sync());
 }
 
 /**
@@ -668,7 +646,7 @@ function buildPills() {
     }
   });
 
-  requestAnimationFrame(syncPillsArrowState);
+  requestAnimationFrame(syncAllArrows);
 }
 
 function selectCategory(categoryId) {
@@ -684,7 +662,7 @@ function selectCategory(categoryId) {
   // A direct category (its pill is the tool) has nothing to show under the pills
   buildBarEl?.classList.toggle('mobile-build-bar--direct', Boolean(getDirectToolForCategory(categoryId)));
 
-  renderCarousel(categoryId);
+  renderTools(categoryId);
 
   if (isOpen) {
     requestAnimationFrame(() => {
@@ -710,99 +688,161 @@ function activateDirectTool(pill, toolId, event) {
   closeForPlacement();
 }
 
-function renderCarousel(categoryId) {
-  if (!listEl) return;
+/** One group of the row: what stands over it, then its tools. @typedef {{ heading: HTMLElement, tools: Array<object> }} ToolGroup */
 
-  listEl.innerHTML = '';
-  if (getDirectToolForCategory(categoryId)) {
-    // Blank, not gone: hold the size the carousel had with tools in it
-    if (carouselEl) carouselEl.style.minHeight = lastCarouselHeightPx ? `${lastCarouselHeightPx}px` : '';
-    splideInstance?.refresh();
-    return;
-  }
-  if (carouselEl) carouselEl.style.minHeight = '';
-  // Double flex: one slide per thematic cluster (Splide spaces slides apart with the larger,
-  // between-groups gap — see its `gap` option below), and inside a slide, a plain flex row with
-  // the tighter, within-group gap for that cluster's own buttons (compact-toolbar.css). A category
-  // with no themed entries (houses) comes back as one cluster per button, unchanged from before.
+/**
+ * The groups of a category, in order: the class's house first, then one group per theme (the catalog's clusters) or per level.
+ * The land to sell has no level: one group per use, whatever the order chosen.
+ * @param {string} categoryId
+ * @returns {ToolGroup[]}
+ */
+function toolGroupsOf(categoryId) {
   const clusters = getToolButtonInfoClustersForCategory(categoryId);
+  if (categoryId === 'plots') {
+    return clusters.map((cluster) => ({
+      heading: headingOf(getLandUse(parsePlotTool(cluster[0].tool).use).label),
+      tools: cluster.map((info) => ({ ...info, text: PLOT_ACTIONS[parsePlotTool(info.tool).action].label })),
+    }));
+  }
+  if (sort === 'theme') return clusters.map((tools) => ({ heading: themeHeading(tools[0].tool), tools }));
+  const byLevel = new Map();
+  for (const info of clusters.flat()) {
+    const level = staffLevelOf(info.tool);
+    byLevel.set(level, [...(byLevel.get(level) ?? []), info]);
+  }
+  return [...byLevel.keys()].sort((a, b) => a - b).map((level) => ({ heading: level === null ? headingOf(HOUSE_HEADING) : levelHeading(level), tools: byLevel.get(level) }));
+}
 
-  clusters.forEach((cluster) => {
-    const slide = document.createElement('li');
-    slide.className = 'splide__slide mobile-build-bar__slide';
+function renderTools(categoryId) {
+  if (!listEl) return;
+  sortEl.hidden = categoryId === 'plots';
+  // A direct category (its pill is the tool) has nothing to list
+  const groups = getDirectToolForCategory(categoryId) ? [] : toolGroupsOf(categoryId);
 
-    const group = document.createElement('div');
-    group.className = 'mobile-build-bar__theme-group';
-    slide.appendChild(group);
+  listEl.replaceChildren(...groups.map(({ heading, tools }) => {
+    const group = document.createElement('li');
+    group.className = 'mobile-build-bar__group';
+    group.append(heading);
+    const cards = document.createElement('div');
+    cards.className = 'mobile-build-bar__cards';
+    group.append(cards);
+    for (const info of tools) cards.append(toolCard(info, categoryId));
+    return group;
+  }));
 
-    cluster.forEach((buttonInfo) => {
-      let icon = categoryId === 'plots' ? plotToolIcon(buttonInfo.tool) : resolveIcon(buttonInfo.tool);
-      if (categoryId === 'tools') {
-        icon = getDirectToolIcon(buttonInfo.tool) || icon;
-      }
-
-      // A card is its button and, under it, the level the building's workers need (see staffLevelPill)
-      const card = document.createElement('div');
-      card.className = 'mobile-build-bar__card';
-      group.appendChild(card);
-
-      createToolButton(buttonInfo, icon, {
-        container: card,
-        extraClass: 'mobile-tool-btn',
-        onClick: (e) => {
-          getButtonsUnactive();
-          // getButtonsUnactive uses a static NodeList (captured at load time) so dynamically
-          // created carousel buttons are not cleared by it — clear them explicitly here.
-          getCarouselToolButtons().forEach((b) => b.classList.remove('selected'));
-          e.currentTarget?.classList?.add('selected');
-          deps?.invokeSetActiveTool?.(e);
-          const tools = getCarouselToolButtons();
-          const index = tools.indexOf(/** @type {HTMLButtonElement} */ (e.currentTarget));
-          if (index >= 0) {
-            syncCarouselToolRovingTabIndex(index);
-          }
-          closeForPlacement();
-        },
-      });
-      const levelPill = staffLevelPill(buttonInfo.tool);
-      if (levelPill) card.appendChild(levelPill);
-    });
-
-    listEl.appendChild(slide);
-  });
-
+  renderLegend(groups);
   syncCarouselToolRovingTabIndex(0);
+  listEl.scrollTo({ left: 0, behavior: 'auto' });
+  requestAnimationFrame(syncAllArrows);
+}
 
-  if (splideInstance) {
-    splideInstance.refresh();
-    splideInstance.go(0);
+/** A card: its button and, under it, the building's name; at its top right corner, the dot of its level. */
+function toolCard(info, categoryId) {
+  const card = document.createElement('div');
+  card.className = 'mobile-build-bar__card';
+
+  const button = createToolButton(info, categoryId === 'plots' ? plotToolIcon(info.tool) : resolveIcon(info.tool), {
+    container: card,
+    extraClass: 'mobile-tool-btn',
+    onClick: (e) => {
+      getButtonsUnactive();
+      // getButtonsUnactive uses a static NodeList (captured at load time) so dynamically
+      // created buttons are not cleared by it — clear them explicitly here.
+      getCarouselToolButtons().forEach((b) => b.classList.remove('selected'));
+      e.currentTarget?.classList?.add('selected');
+      deps?.invokeSetActiveTool?.(e);
+      const index = getCarouselToolButtons().indexOf(/** @type {HTMLButtonElement} */ (e.currentTarget));
+      if (index >= 0) syncCarouselToolRovingTabIndex(index);
+      closeForPlacement();
+    },
+  });
+  // The name is written under the button: no need for the browser's tooltip to say it again.
+  button.removeAttribute('title');
+  const level = staffLevelOf(info.tool);
+  if (level !== null) {
+    button.append(levelDot(level));
+    button.setAttribute('aria-label', `${info.text}, niveau ${level}`);
   }
 
-  // Remember the populated height once laid out (0 while the bar is hidden)
-  requestAnimationFrame(() => {
-    const height = carouselEl?.offsetHeight ?? 0;
-    if (height > 0) lastCarouselHeightPx = height;
-  });
+  // A label, so that a press on the name is a press on the button
+  const name = document.createElement('label');
+  name.className = 'mobile-build-bar__name';
+  name.htmlFor = button.id;
+  name.textContent = info.text;
+  card.append(name);
+  return card;
+}
+
+/** @param {string} text @returns {HTMLElement} */
+function headingOf(text) {
+  const heading = document.createElement('span');
+  heading.className = 'mobile-build-bar__heading';
+  heading.textContent = text;
+  return heading;
 }
 
 /**
- * The "niv. N" pill under a building's card: the house level from which it can be given workers (the lowest tier that grants the skill at the level it
- * asks), one color per level. A building that takes no workers (a road, a house) has none.
+ * The house level from which a building can be given workers (the lowest tier that grants the skill at the level it asks). Null for one that takes no workers (a house).
  * @param {string} toolId
- * @returns {HTMLElement | null}
+ * @returns {number | null}
  */
-function staffLevelPill(toolId) {
+function staffLevelOf(toolId) {
   const skill = getRequiredSkillForBuilding(toolId);
-  if (!skill) return null;
-  const level = lowestHouseTierForWorkers(skill, getRequiredSkillLevelForBuilding(toolId), isAppointedWorkplace(toolId));
+  return skill ? lowestHouseTierForWorkers(skill, getRequiredSkillLevelForBuilding(toolId), isAppointedWorkplace(toolId)) : null;
+}
+
+/** @param {number} level @returns {string} */
+function levelColor(level) {
   const color = STAFF_LEVEL_COLORS[level];
-  if (!color) throw new Error(`[CompactToolbar] "${toolId}" is staffed from house level ${level}, which STAFF_LEVEL_COLORS (buildingAssets.js) gives no color`);
-  const pill = document.createElement('span');
-  pill.className = 'mobile-build-bar__level-pill';
-  pill.style.setProperty('--level-color', color);
-  pill.textContent = `niv. ${level}`;
-  pill.title = `Il a des travailleurs à partir des maisons de niveau ${level}`;
-  return pill;
+  if (!color) throw new Error(`[CompactToolbar] a building is staffed from house level ${level}, which STAFF_LEVEL_COLORS (buildingAssets.js) gives no color`);
+  return color;
+}
+
+/** "niv. N" on the color of the level. @param {number} level */
+function levelHeading(level) {
+  const heading = headingOf(`niv. ${level}`);
+  heading.classList.add('mobile-build-bar__heading--level');
+  heading.style.setProperty('--level-color', levelColor(level));
+  return heading;
+}
+
+/** The name of a building's theme, on the theme's color. @param {string} toolId */
+function themeHeading(toolId) {
+  if (staffLevelOf(toolId) === null) return headingOf(HOUSE_HEADING);
+  const theme = BUILDING_ASSETS[toolId].button.theme;
+  const label = BUILDING_THEME_LABELS[theme];
+  const color = BUILDING_THEME_COLORS[theme];
+  if (!label || !color) throw new Error(`[CompactToolbar] "${toolId}" has the theme "${theme}", which buildingAssets.js gives no ${label ? 'color' : 'label'}`);
+  const heading = headingOf(label);
+  heading.classList.add('mobile-build-bar__heading--theme');
+  heading.style.setProperty('--theme-color', color);
+  return heading;
+}
+
+/** The round dot that says a level by its color. @param {number} level */
+function levelDot(level) {
+  const dot = document.createElement('span');
+  dot.className = 'mobile-build-bar__level-dot';
+  dot.setAttribute('aria-hidden', 'true');
+  dot.style.setProperty('--level-color', levelColor(level));
+  return dot;
+}
+
+/** The legend of the dots: the levels of the buildings on show. @param {ToolGroup[]} groups */
+function renderLegend(groups) {
+  const levels = new Set(groups.flatMap(({ tools }) => tools.map(({ tool }) => staffLevelOf(tool))));
+  levels.delete(null);
+  legendEl.replaceChildren(...[...levels].sort((a, b) => a - b).map((level) => {
+    const item = document.createElement('li');
+    item.title = levelMeaning(level);
+    item.append(levelDot(level), `niv. ${level}`);
+    return item;
+  }));
+}
+
+/** @param {number} level */
+function levelMeaning(level) {
+  return `Travailleurs à partir des maisons de niveau ${level}`;
 }
 
 /** A plot tool is no catalog building and has no catalog icon: putting up for sale wears the tab's fenced land, taking off sale the same with a cross. */
@@ -811,11 +851,4 @@ function plotToolIcon(toolId) {
   const fenced = MOBILE_TOOLBAR_CATEGORIES.find((category) => category.id === 'plots').iconHtml;
   if (action === 'mark') return fenced;
   return '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M5 20V12"/><path d="M19 20V12"/><path d="m9 5 6 6"/><path d="m15 5-6 6"/></svg>';
-}
-
-function getDirectToolIcon(toolId) {
-  const sourceBtn = document.getElementById(
-    toolId === 'bulldoze' ? 'bulldoze-btn' : toolId === 'select-object' ? 'select-btn' : toolId === 'show-range' ? 'range-btn' : '',
-  );
-  return sourceBtn?.innerHTML || '';
 }

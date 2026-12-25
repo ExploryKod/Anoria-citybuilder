@@ -382,7 +382,6 @@ body[data-tutorial-highlight="construction"] #toolbar-mobile-toggle,
 body[data-tutorial-highlight="road"] #toolbar-road-btn,
 body[data-tutorial-highlight="history"] #tutorial-history-btn,
 body[data-tutorial-highlight="pause"] #pause-btn,
-body[data-tutorial-highlight="houses"] .mobile-build-bar__pill[data-category="houses"],
 body[data-tutorial-highlight="artisans"] .mobile-build-bar__pill[data-category="artisans"],
 body[data-tutorial-highlight="merchants"] .mobile-build-bar__pill[data-category="merchants"],
 /* A button on the way to a toast's target (the toggle of a folded group, a paging arrow) pulses the same, until pressed; and every button of the way to the
@@ -410,7 +409,6 @@ body button:is([data-tutorial-pulse], [data-tutorial-objective-pulse]) svg {
     body[data-tutorial-highlight="road"] #toolbar-road-btn,
     body[data-tutorial-highlight="history"] #tutorial-history-btn,
     body[data-tutorial-highlight="pause"] #pause-btn,
-    body[data-tutorial-highlight="houses"] .mobile-build-bar__pill[data-category="houses"],
     body[data-tutorial-highlight="artisans"] .mobile-build-bar__pill[data-category="artisans"],
     body[data-tutorial-highlight="merchants"] .mobile-build-bar__pill[data-category="merchants"],
     body button:is([data-tutorial-pulse], [data-tutorial-objective-pulse]) {
