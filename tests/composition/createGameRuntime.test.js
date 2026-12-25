@@ -94,7 +94,7 @@ function baseRuntimeDeps(overrides = {}) {
     gameplay: fakeGameplay(),
     intelligence: fakeIntelligence(),
     trade: { checkAndOpenNewRelations: async () => {}, runMonthlyCityTradeCycle: async () => [] },
-    land: { runMonthlyLandPurchases: async () => {}, runMonthlyForestGrowth: async () => {} },
+    land: { runMonthlyLandPurchases: async () => {}, runMonthlyForestGrowth: async () => {}, runMonthlyWildFoodGrowth: async () => {} },
     getTimeInfo: (turn) => TimeManager.getTimeInfo(turn),
     toSupplySeason: () => 'summer',
     toSupplyMonth: () => 'july',

@@ -80,11 +80,21 @@ export const BUILDING_FOOTPRINT = Object.freeze({
   // road sit under the far half of the mesh, and never counted a road beside it as touching the market).
   'Market-Stall-Red': Object.freeze({ width: 1, depth: 2 }),
   'StonePath-001': Object.freeze({ width: 1, depth: 1 }),
+  'StonePath-Bend-001': Object.freeze({ width: 1, depth: 1 }),
   'StonePath-Cross-001': Object.freeze({ width: 1, depth: 1 }),
   'StonePath-Tee-001': Object.freeze({ width: 1, depth: 1 }),
   'StonePath-End-001': Object.freeze({ width: 1, depth: 1 }),
-  'StonePath-Left-001': Object.freeze({ width: 1, depth: 1 }),
-  'StonePath-Right-001': Object.freeze({ width: 1, depth: 1 }),
+  'DirtPath-001': Object.freeze({ width: 1, depth: 1 }),
+  'DirtPath-Bend-001': Object.freeze({ width: 1, depth: 1 }),
+  'DirtPath-Cross-001': Object.freeze({ width: 1, depth: 1 }),
+  'DirtPath-Tee-001': Object.freeze({ width: 1, depth: 1 }),
+  'DirtPath-End-001': Object.freeze({ width: 1, depth: 1 }),
+  'MacadamRoad-001': Object.freeze({ width: 1, depth: 1 }),
+  'MacadamRoad-Cross-001': Object.freeze({ width: 1, depth: 1 }),
+  'MacadamRoad-Tee-001': Object.freeze({ width: 1, depth: 1 }),
+  'MacadamRoad-End-001': Object.freeze({ width: 1, depth: 1 }),
+  'MacadamRoad-Left-001': Object.freeze({ width: 1, depth: 1 }),
+  'MacadamRoad-Right-001': Object.freeze({ width: 1, depth: 1 }),
   // Windmill-001 wears a Kenney industrial mesh whose real bounding box is 1x2: a mismatch here is what makes the
   // mesh straddle its neighbour tile at placement time.
   'Windmill-001': Object.freeze({ width: 1, depth: 2 }),

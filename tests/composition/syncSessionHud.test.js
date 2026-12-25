@@ -42,6 +42,7 @@ jest.unstable_mockModule('../../src/composition/hudPopulationAggregates.js', () 
       return {
         totalPop: 10,
         popByGroup: { artisans: 6, merchants: 4, scholars: 0 },
+        fedPopulation: 8,
         famishedPopulation: 2,
         disettePopulation: 1,
         penuriePopulation: 1,
@@ -65,6 +66,7 @@ jest.unstable_mockModule('../../src/composition/hudPopulationAggregates.js', () 
     return {
       totalPop: 4,
       popByGroup: { artisans: 3, merchants: 1, scholars: 0 },
+      fedPopulation: 3,
       famishedPopulation: 1,
       disettePopulation: 0,
       penuriePopulation: 1,
@@ -99,9 +101,9 @@ jest.unstable_mockModule('../../src/composition/hudResourceAggregates.js', () =>
   }),
   getHudNatureResourceScopeSnapshot: jest.fn(async (scope) => {
     if (scope === 'country') {
-      return { nature: { wood: 3, stone: 1 } };
+      return { nature: { wood: 3, stone: 1 }, natureCapacity: { wood: 9 } };
     }
-    return { nature: { wood: 1, stone: 0 } };
+    return { nature: { wood: 1, stone: 0 }, natureCapacity: { wood: 4 } };
   }),
 }));
 
@@ -128,7 +130,7 @@ describe('syncSessionHud', () => {
       includeEmployment: true,
     });
 
-    expect(updateFamishedPopulation).toHaveBeenCalledWith({ disette: 1, penurie: 1 }, { disette: 0, penurie: 1 });
+    expect(updateFamishedPopulation).toHaveBeenCalledWith({ fed: 8, disette: 1, penurie: 1 }, { fed: 3, disette: 0, penurie: 1 });
     // The workers' head figure is the sum of the per-class worker rows (6 + 4 + 0 for the country, 3 + 1 + 0 for the hamlet).
     expect(updatePopulationTotals).toHaveBeenCalledWith(10, 10, { totalPop: 4, workersCount: 4 });
     expect(updateGroupHud).toHaveBeenCalledWith(
@@ -148,6 +150,9 @@ describe('syncSessionHud', () => {
       cityHamlet: { wheat: 5, carrot: 0, cabbage: 0 },
       natureCountry: { wood: 3, stone: 1 },
       natureHamlet: { wood: 1, stone: 0 },
+      natureCapacityCountry: { wood: 9 },
+      natureCapacityHamlet: { wood: 4 },
+      season: 'winter',
     });
   });
 });

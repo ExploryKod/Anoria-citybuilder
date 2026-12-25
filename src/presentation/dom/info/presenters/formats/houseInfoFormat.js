@@ -23,7 +23,7 @@ import {
   getTotalKeyForCategory,
 } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { getServiceCategories } from '../../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
-import { getSkillDisplay } from '../../../../../shared/population/skillCatalog.js';
+import { getSkillDisplay, skillNameInSentence } from '../../../../../shared/population/skillCatalog.js';
 import { STAFF_LEVEL_COLORS } from '../../../../three/assets/buildingAssets.js';
 import { groupGrantsSkill, houseEnterprises, houseSeeksWork, houseSkillLevel,
   houseSkillTier, houseUnemploymentCauses, upcomingHouseSkills } from '../../../../../shared/population/workforceQueries.js';
@@ -167,7 +167,7 @@ export function formatHouseSkillsModel(vm) {
     if (!color) throw new Error(`[houseInfoFormat] the skill "${skill}" comes at house level ${tier}, which STAFF_LEVEL_COLORS (buildingAssets.js) gives no color`);
     return {
       emoji: meta.emoji,
-      label: meta.label.toLowerCase(),
+      label: skillNameInSentence(skill),
       tier,
       color,
       ariaLabel: `${meta.label} : disponible au niveau ${tier}`,

@@ -92,12 +92,22 @@ export function sumCityStocksFromRows(rows) {
  * @returns {Record<string, number>}
  */
 export function sumNatureStocksFromRows(rows) {
+  return sumNatureField(rows, 'stocks');
+}
+
+/** What the same pieces hold at most, per kind of deposit. @param {ReadonlyArray<object>} rows */
+export function sumNatureCapacityFromRows(rows) {
+  return sumNatureField(rows, 'maxStocks');
+}
+
+/** @param {ReadonlyArray<object>} rows @param {'stocks' | 'maxStocks'} field */
+function sumNatureField(rows, field) {
   /** @type {Record<string, number>} */
   const totals = Object.fromEntries(HUD_NATURE_RESOURCE_PRODUCTS.map((id) => [id, 0]));
 
   for (const row of rows) {
     if (!isHudNatureRow(row)) continue;
-    const stocks = row.stocks || {};
+    const stocks = row[field] || {};
     for (const kind of depositKindsOf(String(row.type || ''))) {
       totals[kind] += stockAmount(stocks[kind]);
     }
@@ -158,6 +168,7 @@ export async function getHudResourceScopeSnapshot(scope = 'active') {
  * @param {{ city?: object | null }} [options]
  * @returns {Promise<{
  *   nature: Record<string, number>,
+ *   natureCapacity: Record<string, number>,
  *   natureTotal: number,
  * }>}
  */
@@ -168,6 +179,7 @@ export async function getHudNatureResourceScopeSnapshot(scope = 'active', option
   for (const { kind } of listTileDeposits()) nature[kind] = countDepositTiles(options.city, kind);
   return {
     nature,
+    natureCapacity: sumNatureCapacityFromRows(rows),
     natureTotal: sumStockValues(nature),
   };
 }

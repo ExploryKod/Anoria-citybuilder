@@ -1,6 +1,6 @@
 # Plan — les chantiers, les fondateurs et la terre
 
-Décidé le 2026-12-20, rien n'est construit. Règle de méthode (`CLAUDE.md`, « Go straight to the target design ») : on construit sur la cible, sans chemin provisoire,
+Décidé le 2026-12-20. Construit : le campement des fondateurs au premier jour (2026-12-25), la nourriture sauvage de la carte (2026-12-25), le chemin de terre gratuit (2026-12-25). Rien d'autre. Règle de méthode (`CLAUDE.md`, « Go straight to the target design ») : on construit sur la cible, sans chemin provisoire,
 et on suit l'ordre des dépendances ci-dessous sans s'arrêter à chaque étape.
 
 ## Le jeu voulu
@@ -54,15 +54,17 @@ et on suit l'ordre des dépendances ci-dessous sans s'arrêter à chaque étape.
 
 1. Le bois et la pierre pris sur la carte sont valorisés à un **prix de référence** dans les comptes (production immobilisée).
 2. La première maison ne coûte que du **travail et des matériaux** ; l'argent apparaît avec le premier loyer.
-3. **5 fondateurs** au départ (valeur de départ du catalogue, réglable).
+3. **6 fondateurs** au départ (valeur du catalogue, `foundingCamp` dans `buildingEconomy.js` ; 5 jusqu'au 2026-12-25). Ils sont là dès le premier jour, dans un **campement de tentes**
+   posé au milieu de la carte, sans rien coûter. Ce campement *est* la maison des administrateurs à son premier niveau ; ses habitants se tiennent debout autour, au repos, jusqu'à ce
+   qu'elle devienne une vraie maison.
 
 4. **Les ouvriers passent par le moteur d'emploi** : un chantier est un poste de travail comme un autre, avec une particularité : **seuls des inoccupés le prennent, et seulement
-   s'ils sont nourris**. Les 5 fondateurs sont les seuls dispensés d'être nourris ; ils restent **identifiables** dans le jeu (statut propre, lisible sur leur fiche).
+   s'ils sont nourris**. Les 6 fondateurs sont les seuls dispensés d'être nourris ; ils restent **identifiables** dans le jeu (statut propre, lisible sur leur fiche).
 5. **Le départ à zéro vaut pour toutes les parties** : une seule règle, toute construction passe par un chantier. La ville de départ actuelle garde ses bâtiments finis
    et reçoit ses fondateurs ; les missions aussi.
 
 6. **L'entreprise de chantier** (maison d'artisans de niveau 2) : elle **recrute automatiquement des chômeurs** quand il y a des chantiers, puis les **libère** (retour au
-   chômage) quand ils sont finis. Avant elle, seuls les 5 fondateurs construisent ; après elle, le travail est celui d'une entreprise, avec ses salaires au journal (PA) payés
+   chômage) quand ils sont finis. Avant elle, seuls les 6 fondateurs construisent ; après elle, le travail est celui d'une entreprise, avec ses salaires au journal (PA) payés
    par le client du chantier (la ville ou une entreprise), qui lui achète le travail. Lancer de grands chantiers fait donc baisser le chômage (effet keynésien) par les flux
    d'argent déjà existants : salaires, cotisations, consommation des ménages, allocations chômage économisées. Il n'y a pas de règle spéciale à écrire pour l'effet.
    Conséquences : le besoin en ouvriers de cette entreprise **n'est pas fixe** (il suit les chantiers ouverts, plafonné par les chômeurs disponibles) ; un chantier peut attendre
@@ -74,10 +76,39 @@ et on suit l'ordre des dépendances ci-dessous sans s'arrêter à chaque étape.
    compétence accordée par la seule maison d'artisans de niveau 2. À vérifier dans le moteur d'emploi : un poste sans compétence n'y existe peut-être pas encore, et les
    écrans de chômage par catégorie devront dire à qui ces postes sont attribués.
 
-8. **Le noyau permanent de l'entreprise de chantier : 2 artisans, avec la compétence `constructeur`.** Compétence nouvelle, à un seul niveau, accordée par la seule maison
+8. **Le noyau permanent de l'entreprise de chantier : 2 artisans, avec la compétence `btp`.** Compétence nouvelle, à un seul niveau, accordée par la seule maison
    d'artisans de niveau 2 (aujourd'hui `artisanat` et `energie` y sont accordées : `socialCategoryCatalog.js`), donc une catégorie, comme la règle l'exige. Ces 2 postes sont fixes
-   et déclarés au catalogue comme ceux de toute entreprise (`workerNeed: 2`, `requiredSkill: 'constructeur'`) : le moteur d'emploi actuel les sait pourvoir. Seule la part des
+   et déclarés au catalogue comme ceux de toute entreprise (`workerNeed: 2`, `requiredSkill: 'btp'`) : le moteur d'emploi actuel les sait pourvoir. Seule la part des
    manœuvres (point 7) est variable. Sans ces 2 artisans l'entreprise ne mène aucun chantier, et ne peut donc pas embaucher de manœuvres.
+
+## La nourriture sauvage (2026-12-25)
+
+Construit : gibier (autour des arbres), baies (buissons), fruits (arbres fruitiers) et poissons (pièces d'eau) sont des dépôts de la carte comme le bois et la pierre, mais ils
+**reviennent** : chaque mois de leur saison, lentement, sur la pièce qui les porte, sans dépasser ce qu'elle peut porter. Baies et fruits non pris sont perdus en hiver. Abattre un arbre
+emporte son gibier. Saisons et vitesses : `WildFoodCatalog.js` ; quantités par pièce : `naturePropCatalog.js`. Le joueur lit ce qui reste dans l'onglet nature et sur la fiche de la pièce.
+C'est le navigateur qui joue la repousse, dans les deux modes, comme les forêts plantées.
+
+À faire avec la cueillette par les fondateurs (rien ne prélève encore cette nourriture) :
+
+- un prélèvement ne doit retirer une pièce que lorsque ses dépôts **qui ne reviennent pas** sont à zéro : aujourd'hui (`ProduceResource`, `harvest.rs`) elle part quand tout est à zéro, ce qui
+  supprimerait un buisson vidé et garderait un arbre sans bois mais giboyeux ;
+- `gatheredIn` (la saison de récolte) est montré au joueur, il n'est pas encore une règle ;
+- une durée de conservation et un cycle de livraison par denrée, dès qu'elle est stockée.
+
+## Le chemin de terre (2026-12-25)
+
+Construit : deuxième outil de route, gratuit à poser et sans entretien, qui relie comme la route de pierre. Chaque pièce dit son outil (`roadTool`) et chaque outil sa qualité
+(`roadGrade`) : une route de pierre tracée sur un chemin le remplace, jamais l'inverse. Un chemin qui croise une route de pierre change seulement la forme de la case de pierre, au prix de la pierre.
+
+Trois routes, chacune remplaçant celle d'en dessous (`builtWithSkill`, `roadGrade`) :
+- `DirtPath-001`, chemin de terre : gratuit, sans compétence ;
+- `StonePath-001`, chemin de pierre (dalles du Nature Kit de Kenney) : `construction-simple`, compétence des artisans dès le niveau 1, 3 € la case et 2 € d'entretien ;
+- `MacadamRoad-001`, route en macadam (l'ancien « Chemin de pierre », renommé) : `btp`, compétence des artisans au niveau 2, 5 € et 4 € d'entretien.
+
+Une case déjà en pierre ou en macadam peut changer de forme sans la compétence. L'entreprise de construction demandera la même compétence `btp` (point 8).
+Les trois routes forment le groupe « Routes » des artisans ; la dernière prise est celle du bouton rapide, gardée avec la partie (`gameSettings`/`quickRoad`).
+
+À décider : ce qu'une meilleure route apporte de plus (rien aujourd'hui).
 
 ## Ce que le code actuel impose (lu le 2026-12-20)
 

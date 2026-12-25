@@ -1,4 +1,4 @@
-import { isRoadType, primaryRoadType } from '../../../shared/building-catalog/roadQueries.js';
+import { isRoadType, roadToolOf } from '../../../shared/building-catalog/roadQueries.js';
 import { resolveVerticalFaceRiverAssetId, isEditorRiverAsset, resolveRiverMountFromRotationStep } from '../../../shared/editor-catalog/editorKenneyAssetBehavior.js';
 
 /** Tools that must never drive a placement ghost (UI / zones / non-mesh). */
@@ -21,14 +21,14 @@ const NON_PLACEABLE_TOOL_IDS = new Set([
 
 /**
  * Visual mesh id for ghost preview. Domain still validates with the real tool id.
- * Roads reuse StonePath mesh; Kenney buildings use their own GLB via placementGhost.
+ * Roads reuse MacadamRoad mesh; Kenney buildings use their own GLB via placementGhost.
  * @param {string} assetId
  * @returns {string}
  */
 export function resolveGhostVisualAssetId(assetId) {
-  // A road, by whichever name (the runtime marker, the legacy alias, a road tool) wears the road tool's mesh.
+  // A road, by whichever name (the runtime marker, the legacy alias, a road tool) wears its road tool's mesh.
   if (isRoadType(assetId)) {
-    return primaryRoadType();
+    return roadToolOf(assetId);
   }
   return assetId;
 }

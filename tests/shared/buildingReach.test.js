@@ -25,8 +25,8 @@ describe('buildingReach — what a building reaches, from the catalog alone', ()
   test('roads are lit by distance from the footprint, not from the origin tile', () => {
     const city = cityWith([
       ['house', 'House-Blue', [[5, 5], [6, 5], [5, 6], [6, 6]]],
-      ['road-a', 'StonePath-001', [[7, 6]]],
-      ['road-b', 'StonePath-001', [[20, 20]]],
+      ['road-a', 'MacadamRoad-001', [[7, 6]]],
+      ['road-b', 'MacadamRoad-001', [[20, 20]]],
     ]);
     const { buildings, roadTiles } = listPlacedBuildings(city);
     const reach = computeBuildingReach(buildings.find((b) => b.instanceId === 'house'), buildings, roadTiles);
@@ -39,7 +39,7 @@ describe('buildingReach — what a building reaches, from the catalog alone', ()
       ['tank', 'WaterTank', [[2, 2], [3, 2], [2, 3], [3, 3]]],
       ['h1', 'House-Blue', [[20, 20]]],
       ['h2', 'House-Red', [[25, 3]]],
-      ['far-road', 'StonePath-001', [[28, 28]]],
+      ['far-road', 'MacadamRoad-001', [[28, 28]]],
     ]);
     const { buildings, roadTiles } = listPlacedBuildings(city);
     const reach = computeBuildingReach(buildings.find((b) => b.instanceId === 'tank'), buildings, roadTiles);

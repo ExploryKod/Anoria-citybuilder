@@ -489,7 +489,7 @@
                 </button>
               </div>
 
-              <!-- The road tool, one click next to the house button (filled from the catalog by CompactToolbar.js: its id, name and icon) -->
+              <!-- The road tool, one click next to the house button (the road the player took last in the build bar: quickRoadTool.js) -->
               <div class="legend-btns toolbar-mobile-toggle-btn construction-tool-fab" hidden>
                 <button type="button" id="toolbar-road-btn" class="toolbar-toggle-btn toolbar-tool-fab">
                   <span class="toolbar-toggle-icon" aria-hidden="true"></span>
@@ -851,6 +851,13 @@
                 </div>
                 <div class="pop-detail-block pop-detail-famine" aria-label="Faim">
                     <span class="pop-detail-block__title" aria-hidden="true">Faim</span>
+                    <div class="pop-detail-metric pop-detail-fed">
+                        <span class="pop-detail-icon pop-detail-icon--fed" aria-hidden="true">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-wheat"><path d="M2 22 16 8"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 14l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 10l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/><path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/></svg>
+                        </span>
+                        <span class="pop-detail-values" aria-label="Citoyens nourris">
+                            <span class="pop-detail-value display-fed-pop pop-detail-value--scoped">0</span>                        </span>
+                    </div>
                     <div class="pop-detail-metric pop-detail-hunger-risk">
                         <span class="pop-detail-icon pop-detail-icon--hunger-risk" aria-hidden="true"></span>
                         <span class="pop-detail-values" aria-label="Citoyens menacés par la faim">
@@ -1490,7 +1497,6 @@
                 </div>
                 <!-- What the dot on each card means: one colour per level (CompactToolbar.js) -->
                 <ul class="mobile-build-bar__legend" id="mobile-build-bar-legend" aria-label="Niveau de maison qui fournit les travailleurs"></ul>
-                <p class="mobile-build-bar__direct-hint" aria-live="polite">Ajoutez la construction directement — <kbd>S</kbd> pour choisir</p>
             </section>
 
             <section

@@ -1,6 +1,6 @@
 import { listTileDeposits } from '../../../shared/building-catalog/depositQueries.js';
 import { getColumnTopLocalY } from '../../../shared/editor-catalog/kenneyPlacementProfile.js';
-import { propRecordSpec, seededRockPropIds, seededTreePropIds } from '../../../shared/editor-catalog/naturePropCatalog.js';
+import { propRecordSpec, seededBushPropIds, seededRockPropIds, seededTreePropIds } from '../../../shared/editor-catalog/naturePropCatalog.js';
 
 /** Ground a tree or a rock can stand on: grass that is flat and clear (no slope, cliff face, or piece of the map already in the way). */
 function isOpenGround(tile) {
@@ -10,7 +10,7 @@ function isOpenGround(tile) {
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 /**
- * The nature of a new hamlet, generated at random: trees (5 % of the tiles) and rocks (3 %), each a piece of the map like any piece a map file sets —
+ * The nature of a new hamlet, generated at random: trees (5 % of the tiles), rocks (3 %) and berry bushes (3 %), each a piece of the map like any piece a map file sets —
  * a prop with its coordinates, and the record of the hamlet that says what it holds. Nothing on the grid is decor.
  *
  * @param {object} city
@@ -54,6 +54,7 @@ export function generateNaturePieces(city) {
   // What a piece holds is what its kind holds (the large rocks hide iron, the tall ones gold, see `propRecordSpec`): the model drawn is what decides
   scatter(Math.floor(city.size * city.size * 0.05), treeIds, (spec) => ({ ...spec.stocks }));
   scatter(Math.floor(city.size * city.size * 0.03), rockIds, (spec) => ({ ...spec.stocks }));
+  scatter(Math.floor(city.size * city.size * 0.03), seededBushPropIds(), (spec) => ({ ...spec.stocks }));
   return items;
 }
 

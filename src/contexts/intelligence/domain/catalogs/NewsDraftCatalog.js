@@ -9,6 +9,7 @@
  *   export const CARAVAN_NEWS_ENTRIES = CARAVAN_NEWS_ENTRIES_MVP;
  */
 
+import { getFoundingCamp } from '../../../../shared/gameplay/foundingCamp.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { SOCIAL_CATEGORY, OWNER_SKILL, TAX_COLLECTION_SKILLS } from '../../../../shared/population/socialCategoryCatalog.js';
 import { getSkillDisplay } from '../../../../shared/population/skillCatalog.js';
@@ -160,42 +161,28 @@ export const CARAVAN_NEWS_ENTRIES_MVP = [
  * @type {Record<string, (params: any) => object>}
  */
 const MILESTONE_DRAFTS = {
-  // Avant le tour où la ville reçoit son argent de départ : le trésor trouvé en chemin. `amountLabel` : « 500 € ».
-  // Elle porte le bouton de la maison du maire : tout commence par elle (voir `requiresPlaced` des autres maisons).
+  // Avant le tour où la ville reçoit son argent de départ : le trésor trouvé en chemin (`amountLabel` : « 500 € »), et le campement des fondateurs, déjà debout.
+  // Les noms, le nombre de fondateurs et leurs compétences viennent des catalogues.
   'starting-fortune': ({ amountLabel }) => {
-    const owner = getSkillDisplay(OWNER_SKILL).label.toLowerCase();
-    return {
-      sourceId: 'city',
-      categoryId: 'announcement',
-      title: 'Vous décidez de rester',
-      body: `Vous décidez de rester sur ce territoire. Vous dotez le budget de votre ville avec le trésor trouvé en chemin, ${amountLabel}, pour bâtir vos premières maisons. `
-        + `Tout commence par la vôtre : cliquez sur la maison ci-dessous, puis placez-la sur la carte. C'est elle qui fait de vous un ${owner} et ouvre la construction de toutes les autres.`,
-      teaser: 'Vous avez fait votre choix…',
-      reliability: 'trusted',
-      revelation: 'free',
-      action: { kind: 'buildTool', toolId: 'House-Mayor' },
-    };
-  },
-  // La première maison du maire : son rôle, et ce que ses deux compétences permettent. Les noms viennent des catalogues.
-  'mayor-house': () => {
-    const house = getBuildingDefinition('House-Mayor').displayName;
-    const owner = getSkillDisplay(OWNER_SKILL).label.toLowerCase();
+    const { buildingType, founders } = getFoundingCamp();
+    const administrators = getBuildingDefinition(buildingType).displayName.toLowerCase();
+    const owner = getSkillDisplay(OWNER_SKILL).label;
     // The collections the first tier grants: every tax.
     const collections = Object.keys(SOCIAL_CATEGORY.administrators.tiers[1].skills)
       .filter((skill) => skill !== OWNER_SKILL)
       .map((skill) => `- **${getSkillDisplay(skill).label}**`)
       .join('\n');
-    const administrators = SOCIAL_CATEGORY.administrators.tiers[1].maxPopulation;
     return {
       sourceId: 'city',
       categoryId: 'announcement',
-      title: 'La maison du maire est bâtie',
+      title: 'Vous décidez de rester',
       body: [
-        `Les **${house.toLowerCase()}** de la ville s'installent (${administrators} au plus). Leur maison leur donne des compétences, d'office.`,
-        `## ${owner.charAt(0).toUpperCase()}${owner.slice(1)}\nIls perçoivent les **loyers**, et leur maison est la condition pour **bâtir toutes les autres maisons**.`,
-        `## Percevoir les impôts\nIls perçoivent les impôts des autres maisons :\n${collections}`,
+        `Vos **${founders} fondateurs** ont dressé leur **campement** : il est déjà sur la carte. Le trésor trouvé en chemin, **${amountLabel}**, dote le budget de la ville.`,
+        `## Les ${administrators}\nCe sont eux qui vivent au campement. Leur présence permet de **bâtir toutes les autres maisons**.`,
+        `## ${owner}\nIls perçoivent les **loyers** des autres maisons.`,
+        `## Leurs autres compétences\n${collections}`,
       ].join('\n\n'),
-      teaser: 'Les administrateurs prennent leurs quartiers…',
+      teaser: 'Vous avez fait votre choix…',
       reliability: 'trusted',
       revelation: 'free',
     };
@@ -210,7 +197,7 @@ const MILESTONE_DRAFTS = {
       title: "L'impôt n'a pas été levé",
       body: [
         `Personne n'a la compétence « **${collector}** » : l'impôt citoyen de l'année **n'a pas été collecté**.`,
-        `## Que faire ?\nElle revient aux **${house.toLowerCase()}**, qui vivent dans la maison du maire : bâtissez-la et logez-y du monde, et l'impôt sera levé dès ce mois.`,
+        `## Que faire ?\nElle revient aux **${house.toLowerCase()}**, qui vivent au campement ou dans la maison qui le remplace : dès qu'il est habité, l'impôt est levé.`,
       ].join('\n\n'),
       teaser: 'Les caisses restent vides…',
       reliability: 'trusted',

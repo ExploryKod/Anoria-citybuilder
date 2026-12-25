@@ -31,9 +31,9 @@ describe('ResourceRolePolicy', () => {
   });
 
   test('a building with no resourceRoles fact has none', () => {
-    expect(getResourceRoles('StonePath-001')).toEqual([]);
-    expect(hasResourceRole('StonePath-001', 'producer')).toBe(false);
-    expect(getRangeForRole('StonePath-001', 'distributor')).toBeUndefined();
+    expect(getResourceRoles('MacadamRoad-001')).toEqual([]);
+    expect(hasResourceRole('MacadamRoad-001', 'producer')).toBe(false);
+    expect(getRangeForRole('MacadamRoad-001', 'distributor')).toBeUndefined();
   });
 
   describe('getResourceStockShape — the shared stock shape for every building row', () => {

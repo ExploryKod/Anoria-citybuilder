@@ -1,4 +1,7 @@
 import { describe, expect, test } from '@jest/globals';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { buildCubePetsSections, buildRoadBlockKitSections } from '../../../../src/presentation/pages/assets/kenneyRoadAndPetsCatalog.js';
 import { buildKenneyNatureKitSections, resolveKenneyNatureFilterGroup } from '../../../../src/presentation/pages/assets/kenneyNatureAssetsCatalog.js';
 import { KENNEY_NATURE_KIT_GLB_COUNT, KENNEY_NATURE_ASSETS } from '../../../../src/shared/editor-catalog/kenneyNatureKitManifest.generated.js';
 import { buildAssetsPageSections, countAssetsInSections } from '../../../../src/presentation/pages/assets/buildAssetsPageCatalog.js';
@@ -52,6 +55,15 @@ describe('kenneyNatureAssetsCatalog', () => {
   });
 });
 
+describe('Road Block Kit and Cube Pets', () => {
+  test('every preview and every model the cards name is in public/, and the animals of the game say what they are', () => {
+    const items = [...buildRoadBlockKitSections(), ...buildCubePetsSections()].flatMap((section) => section.items);
+    const missing = items.flatMap(({ previewUrl, kenneyGlbPath }) => [previewUrl, kenneyGlbPath]).filter((url) => url && !existsSync(join(process.cwd(), 'public', url)));
+    expect(missing).toEqual([]);
+    expect(items.find(({ id }) => id === 'cube-pets:deer').inGame).toBe('Gibier');
+  });
+});
+
 describe('buildAssetsPageCatalog', () => {
   test('merges nature kit with playable assets and filter counts', () => {
     const sections = buildAssetsPageSections();
@@ -82,8 +94,8 @@ describe('buildAssetsPageCatalog', () => {
     expect(byId('Farm-Carrot')?.cropGlbFile).toBe('crop_carrot.glb');
     expect(byId('Farm-Cabbage')?.cropGlbFile).toBe('crops_leafsStageA.glb, crops_leafsStageB.glb');
     // Roads come from the Kenney roads pack
-    expect(byId('StonePath-Tee-001')?.source).toBe('kenney-road');
-    expect(byId('StonePath-Tee-001')?.kenneyGlbFile).toBe('road-intersection.glb');
+    expect(byId('MacadamRoad-Tee-001')?.source).toBe('kenney-road');
+    expect(byId('MacadamRoad-Tee-001')?.kenneyGlbFile).toBe('road-intersection.glb');
     // Still on the village GLB
     // Nature ids come from the Kenney nature kit
     expect(byId('Tree-Pine-001')?.source).toBe('kenney-nature');

@@ -27,9 +27,11 @@
  * Field notes (WALKER_TYPES):
  *  - appearances: ids of WALKER_ASSETS entries this type may spawn.
  *  - pick: 'sequence' (deterministic round-robin through the pool) or 'random'.
+ *  - loadedOnDemand: its models are fetched when the first one appears, not when the game starts (a map may have none).
  */
 
 const MINI_CHARACTERS = '/resources/kenney_mini-characters/Models/GLB format/';
+const CUBE_PETS = '/resources/kenney_cube-pets_3.0/Models/GLB format/';
 
 export const WALKER_ASSETS = Object.freeze({
   'citizen-male-a': {
@@ -50,6 +52,31 @@ export const WALKER_ASSETS = Object.freeze({
     animations: { idle: ['idle'], walk: ['walk'] },
     tags: ['citizen'],
   },
+  // The animals of the map (WildlifeController.js)
+  'pet-deer': {
+    geometry: { glb: `${CUBE_PETS}animal-deer.glb` },
+    transform: { rotationDeg: { y: 0 }, positionOffsetY: 0, scale: 0.2 },
+    animations: { idle: ['idle'], walk: ['walk'] },
+    tags: ['animal'],
+  },
+  'pet-bunny': {
+    geometry: { glb: `${CUBE_PETS}animal-bunny.glb` },
+    transform: { rotationDeg: { y: 0 }, positionOffsetY: 0, scale: 0.12 },
+    animations: { idle: ['idle'], walk: ['walk'] },
+    tags: ['animal'],
+  },
+  'pet-hog': {
+    geometry: { glb: `${CUBE_PETS}animal-hog.glb` },
+    transform: { rotationDeg: { y: 0 }, positionOffsetY: 0, scale: 0.17 },
+    animations: { idle: ['idle'], walk: ['walk'] },
+    tags: ['animal'],
+  },
+  'pet-fish': {
+    geometry: { glb: `${CUBE_PETS}animal-fish.glb` },
+    transform: { rotationDeg: { y: 0 }, positionOffsetY: 0, scale: 0.15 },
+    animations: { idle: ['idle'], walk: ['walk'] },
+    tags: ['animal'],
+  },
 });
 
 export const WALKER_TYPES = Object.freeze({
@@ -57,4 +84,28 @@ export const WALKER_TYPES = Object.freeze({
     appearances: ['citizen-male-a', 'citizen-female-a', 'citizen-male-c'],
     pick: 'sequence',
   },
+  // The founders standing by their camp (CampResidentsController.js)
+  founder: {
+    appearances: ['citizen-male-a', 'citizen-female-a', 'citizen-male-c'],
+    pick: 'sequence',
+  },
+  'wild-game': {
+    appearances: ['pet-deer', 'pet-bunny', 'pet-hog'],
+    pick: 'sequence',
+    loadedOnDemand: true,
+  },
+  'wild-fish': {
+    appearances: ['pet-fish'],
+    pick: 'sequence',
+    loadedOnDemand: true,
+  },
+});
+
+/**
+ * How the wild food of the map (WildFoodCatalog.js) that is made of animals is seen: one animal for each `unitsPerAnimal` left on the map, standing `beside` the piece of
+ * nature that holds it (a tree) or `on` it (the water).
+ */
+export const WILDLIFE = Object.freeze({
+  game: Object.freeze({ walkerType: 'wild-game', unitsPerAnimal: 10, stands: 'beside' }),
+  fish: Object.freeze({ walkerType: 'wild-fish', unitsPerAnimal: 20, stands: 'on' }),
 });

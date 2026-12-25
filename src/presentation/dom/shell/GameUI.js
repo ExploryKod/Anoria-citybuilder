@@ -3,7 +3,7 @@
  * Inspired by simcity-threejs-clone's GameUI pattern
  */
 
-import { HUNGER_CAUSES, HUNGER_RISK } from '../../../shared/population/HungerCauseCatalog.js';
+import { FED, HUNGER_CAUSES, HUNGER_RISK } from '../../../shared/population/HungerCauseCatalog.js';
 import {
     displayTime,
     displaySeason,
@@ -13,6 +13,8 @@ import {
     gameWindow as gameWindowElement,
     displayPopTotal,
     displayPopActiveTotal,
+    displayFedPop,
+    iconFed,
     displayHungerPop,
     displayDisettePop,
     displayHungerRisk,
@@ -71,6 +73,8 @@ import { laborSlotFromStats } from '../../../composition/hudPopulationAggregates
 import { getHudPopRailScope, HUD_POP_RAIL_SCOPE_EVENT } from './hudPopRailScope.js';
 import { raw } from './safeHtml.js';
 import { LABOUR_SIGNS } from './SignCatalog.js';
+import { wildFoodOf } from '../../../shared/resource-catalog/WildFoodCatalog.js';
+import { goodLabel, wildFoodCalendar } from './CatalogVocabulary.js';
 import { installExplainOnClick } from './explainOnClick.js';
 import {
     HUD_CITY_RESOURCE_PRODUCTS,
@@ -246,6 +250,7 @@ function drawRailTotals() {
 function drawRailFamished() {
     const famished = railHud.famished?.[railScope()];
     if (!famished) return;
+    setHudCount(displayFedPop, famished.fed);
     setHudCount(displayDisettePop, famished.disette);
     setHudCount(displayHungerPop, famished.penurie);
 }
@@ -311,6 +316,16 @@ function drawRailGroupHud() {
     }
 }
 
+/** A wild food's row says when it can be taken and when it comes back, and fades out of its season. */
+function drawWildFoodRow(row, kind, left, most, season) {
+    if (!row) return;
+    const inSeason = wildFoodOf(kind).gatheredIn.includes(season);
+    row.classList.toggle('is-out-of-season', !inSeason);
+    row.title = [`${goodLabel(kind)} : ${left} sur ${most}`, inSeason ? 'De saison en ce moment.' : 'Hors saison en ce moment.', ...wildFoodCalendar(kind)].join('\n');
+    // The icon's own title would hide the row's
+    row.querySelector('.pop-detail-emoji')?.removeAttribute('title');
+}
+
 function drawRailResources() {
     const payload = railHud.resources;
     if (!payload && !editorMapNature) return;
@@ -326,6 +341,8 @@ function drawRailResources() {
         const nodes = popResourceNatureNodes[product];
         if (!nodes) continue;
         setHudCount(nodes.value, nature?.[product] ?? 0);
+        // (the map editor has no season and nothing taken yet: the count is all there is to say)
+        if (!editorMapNature && wildFoodOf(product)) drawWildFoodRow(nodes.row, product, nature[product], (country ? payload.natureCapacityCountry : payload.natureCapacityHamlet)[product], payload.season);
     }
 }
 
@@ -558,11 +575,12 @@ class GameUI {
     }
 
     /**
-     * Updates the hunger displays, the two ways to go hungry told apart (see HungerCauseCatalog.js): the words and the disette icon come from the catalog.
-     * @param {{ disette: number, penurie: number }} country - Country-wide famished counts
-     * @param {{ disette: number, penurie: number }} [hamlet] - Active hamlet famished counts
+     * Updates the hunger displays: the inhabitants fed, then the two ways to go hungry told apart (see HungerCauseCatalog.js): the words and the disette icon come from the catalog.
+     * @param {{ fed: number, disette: number, penurie: number }} country - Country-wide counts
+     * @param {{ fed: number, disette: number, penurie: number }} [hamlet] - Active hamlet famished counts
      */
     updateFamishedPopulation(country, hamlet = null) {
+        if (iconFed) iconFed.title = `${FED.label} : ${FED.detail}`;
         if (iconDisette) {
             iconDisette.textContent = HUNGER_CAUSES.disette.icon;
             iconDisette.title = HUNGER_CAUSES.disette.label;
@@ -669,6 +687,9 @@ class GameUI {
      *   cityHamlet?: Record<string, number>,
      *   natureCountry?: Record<string, number>,
      *   natureHamlet?: Record<string, number>,
+     *   natureCapacityCountry?: Record<string, number>,
+     *   natureCapacityHamlet?: Record<string, number>,
+     *   season?: string,
      * }} payload
      */
     updateResourcesHud(payload = {}) {

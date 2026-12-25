@@ -45,8 +45,50 @@ export function isRoadType(type) {
 }
 
 /**
- * The road tool: the first road type the catalog declares (the one the build bar offers and whose
- * facts every placed road shares).
+ * The road tool a piece of road belongs to: the one the catalog says. The runtime marker and the legacy alias do not say which road they are: the main road.
+ * @param {string} type
+ * @returns {string}
+ */
+export function roadToolOf(type) {
+  if (isRoadRuntimeMarker(type)) return primaryRoadType();
+  const tool = buildingCatalog[type]?.roadTool;
+  if (!tool) throw new Error(`[roadQueries] "${type}" is no road piece of the catalog, or does not say its roadTool`);
+  return tool;
+}
+
+/** @returns {string[]} the road tools the player chooses from, in catalog order */
+export function listRoadTools() {
+  return listRoadTypes().filter((type) => roadToolOf(type) === type);
+}
+
+/**
+ * How good the surface of a piece of road is (its tool's `roadGrade`).
+ * @param {string} type
+ * @returns {number}
+ */
+export function roadGradeOf(type) {
+  const tool = roadToolOf(type);
+  const grade = buildingCatalog[tool].roadGrade;
+  if (!Number.isInteger(grade)) throw new Error(`[roadQueries] the road tool "${tool}" declares no roadGrade`);
+  return grade;
+}
+
+/** @returns {string} the road tool a game starts with: the one of the lowest grade */
+export function entryRoadTool() {
+  return listRoadTools().reduce((lowest, tool) => (roadGradeOf(tool) < roadGradeOf(lowest) ? tool : lowest));
+}
+
+/**
+ * The skill a house of the hamlet must hold for this road to be laid (its tool's `builtWithSkill`), null when anybody can lay it.
+ * @param {string} type
+ * @returns {string | null}
+ */
+export function skillToBuildRoad(type) {
+  return buildingCatalog[roadToolOf(type)].builtWithSkill ?? null;
+}
+
+/**
+ * The main road tool: the first road type the catalog declares (the one a road that does not say which it is stands for).
  * @returns {string}
  */
 export function primaryRoadType() {

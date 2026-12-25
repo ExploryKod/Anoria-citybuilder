@@ -47,6 +47,7 @@ import { isEmploymentWorkplaceType } from './employmentOps.js';
 export function createConstructionSessionApi(construction) {
   return Object.freeze({
     placeBuildingAtTile: (params) => construction.placeBuildingAtTile(params),
+    foundCamp: (params) => construction.foundCamp(params),
     bulldozeBuildingAtTile: (params) => construction.bulldozeBuildingAtTile(params),
     placeBuildingRecord: (data) => construction.placeBuildingRecord(data),
     reclaimStaleBuildingRecordsForPlacement: (params) =>

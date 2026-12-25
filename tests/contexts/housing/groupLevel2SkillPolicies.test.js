@@ -10,7 +10,7 @@ import { computeHouseCitizenComposition } from '../../../src/contexts/housing/do
 
 describe('Housing — GroupSkillPolicy', () => {
   test('level 1 (the village) houses hold the trades its first needs call for: farming, food sale and storage, water, medicine and teaching', () => {
-    expect(getCitizenSkillsForHouse({ level: 1, residentialGroup: 'artisans' })).toEqual(['fermier']);
+    expect(getCitizenSkillsForHouse({ level: 1, residentialGroup: 'artisans' })).toEqual(['fermier', 'construction-simple']);
     expect(getCitizenSkillsForHouse({ level: 1, residentialGroup: 'merchants' })).toEqual([
       'vente-alimentaire',
       'stockage-alimentaire',
@@ -28,8 +28,10 @@ describe('Housing — GroupSkillPolicy', () => {
   test('level 2 artisans gain artisanat + energy on top of the village trade', () => {
     expect(getCitizenSkillsForHouse({ level: 2, residentialGroup: 'artisans' })).toEqual([
       'fermier',
+      'construction-simple',
       'artisanat',
       'energie',
+      'btp',
     ]);
   });
 

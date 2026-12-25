@@ -3,7 +3,7 @@
  */
 
 import { depositKindsOf } from '../../../../../shared/building-catalog/depositQueries.js';
-import { buildingName, goodIcon, goodLabel } from '../../../shell/CatalogVocabulary.js';
+import { buildingName, goodIcon, goodLabel, wildFoodCalendar } from '../../../shell/CatalogVocabulary.js';
 import { html } from '../../../shell/safeHtml.js';
 
 /**
@@ -25,7 +25,7 @@ export function formatNatureLayoutOptions() {
  * Ressource tab — for each kind of deposit the resource holds (the catalog says which), what is left of it over what it started with.
  * A kind it holds none of (a boulder with no gold) is not listed.
  * @param {import('../../buildingInfoTypes.js').BuildingInfoViewModel} vm
- * @returns {{ terrain: string, resources: Array<{ kind: string, emoji: string, label: string, remaining: number, consumed: number, total: number }> }}
+ * @returns {{ terrain: string, resources: Array<{ kind: string, emoji: string, label: string, remaining: number, consumed: number, total: number, calendar: string[] }> }} `calendar`: when a food that grows back is taken and comes back
  */
 export function formatNatureResourceModel(vm) {
   const { buildingType, terrainLabel, buildingRow } = vm;
@@ -42,7 +42,7 @@ export function formatNatureResourceModel(vm) {
     .map((kind) => {
       const total = totals[kind];
       const remaining = Math.min(total, Math.max(0, remainingStocks[kind] ?? 0));
-      return { kind, emoji: goodIcon(kind), label: goodLabel(kind), remaining, consumed: total - remaining, total };
+      return { kind, emoji: goodIcon(kind), label: goodLabel(kind), remaining, consumed: total - remaining, total, calendar: wildFoodCalendar(kind) };
     });
 
   return { terrain: terrainLabel, resources };

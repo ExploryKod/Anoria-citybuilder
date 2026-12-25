@@ -1,9 +1,11 @@
 import { canPlaceBuildingAtTile } from '../contexts/construction/domain/policies/FootprintAvailabilityPolicy.js';
 import { canPlaceBuildingAt } from '../contexts/supply/domain/policies/PlacementRequirementPolicy.js';
 import { getBuildingDefinition } from '../shared/building-catalog/buildingCatalog.js';
+import { isRoadType, roadToolOf, skillToBuildRoad } from '../shared/building-catalog/roadQueries.js';
 import {
   getSupplyPlacementHubs,
   getSupplyPlacementNaturalResources,
+  hamletHoldsSkill,
 } from '../contexts/supply/infrastructure/presentation/SupplyPlacementIndex.js';
 
 /** How many buildings of each type the hamlet holds (one per instance, whatever its footprint). */
@@ -41,6 +43,19 @@ function placedCountRefusal(city, buildingType) {
 }
 
 /**
+ * The skill a road asks of the hamlet (the catalog's `builtWithSkill`). A tile that already is that road only changes shape: it asks nothing.
+ * @returns {'builder_skill_missing' | null}
+ */
+function builderSkillRefusal({ city, x, y, buildingType }) {
+  if (!isRoadType(buildingType)) return null;
+  const skill = skillToBuildRoad(buildingType);
+  if (!skill) return null;
+  const standing = city.tiles[x][y].buildingId;
+  if (standing && isRoadType(standing) && roadToolOf(standing) === roadToolOf(buildingType)) return null;
+  return hamletHoldsSkill(skill) ? null : 'builder_skill_missing';
+}
+
+/**
  * Footprint + supply placement-requirement gate (sync, for ghost preview).
  * Generic — driven by the building's own `placementRequires` catalog fact
  * (see buildingCatalog.js / PlacementRequirementPolicy.js), not a hardcoded
@@ -64,6 +79,9 @@ export function canPlaceBuildingAtTileWithSupplyRules(params) {
   if (countRefusal) {
     return { ...base, ok: false, reason: countRefusal };
   }
+
+  const skillRefusal = builderSkillRefusal(params);
+  if (skillRefusal) return { ...base, ok: false, reason: skillRefusal };
 
   const requirementCheck = canPlaceBuildingAt({
     x: params.x,

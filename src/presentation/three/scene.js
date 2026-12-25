@@ -39,6 +39,8 @@ import { syncPopRailHud } from '../../composition/syncSessionHud.js';
 import { CitizenManager } from './managers/CitizenManager.js';
 import { CitizenPathfinding } from './managers/CitizenPathfinding.js';
 import { createWalkerEventController } from './walkers/WalkerEventController.js';
+import { createWildlifeController } from './walkers/WildlifeController.js';
+import { createCampResidentsController } from './walkers/CampResidentsController.js';
 import { getSharedEventBus } from '../../composition/sharedEventBus.js';
 import { TileGridOverlay } from './managers/TileGridOverlay.js';
 import {
@@ -205,6 +207,10 @@ export function createScene(_gameStore, assetManager, deps) {
     let performanceManager = null;
     let citizenPathfinding = null;
     let walkerEventController = null;
+    /** The founders standing by their camp. */
+    let campResidentsController = null;
+    /** The animals of the map, fewer as they are hunted or fished. */
+    let wildlifeController = null;
 
     const camera = createCamera(gameWindow);
     const runningOnMobile = isMobileDevice();
@@ -715,6 +721,18 @@ export function createScene(_gameStore, assetManager, deps) {
         // Supply's 'supply.resourceDeliveryRoute') through the shared event
         // bus. See src/presentation/three/walkers/WalkerEventController.js
         // and shared/gameplay/walkerEventCatalog.js.
+        campResidentsController = createCampResidentsController({
+            citizenManager,
+            addToScene: (character) => scene.add(hamletRegistry.track(character)),
+            getGroundElevation: groundElevationAt,
+            openTilesAround: (params) => construction.openTilesAround(params),
+        });
+        wildlifeController = createWildlifeController({
+            citizenManager,
+            addToScene: (character) => scene.add(hamletRegistry.track(character)),
+            getGroundElevation: groundElevationAt,
+            openTilesAround: (params) => construction.openTilesAround(params),
+        });
         walkerEventController = createWalkerEventController({
             scene,
             citizenManager,
@@ -724,6 +742,32 @@ export function createScene(_gameStore, assetManager, deps) {
             eventPublisher: getSharedEventBus(),
             getGroundElevation: groundElevationAt,
         });
+    }
+
+    /** The animals follow what is left of the wild food on the pieces of nature. */
+    async function syncWildlife(city) {
+        if (!wildlifeController || isEditorMode()) return;
+        const pieces = (await listAllBuildingRows()).filter((row) => row.piece);
+        await wildlifeController.sync(city, pieces.map((row) => ({ id: row.instanceId, x: row.x, y: row.y, stocks: row.stocks })));
+    }
+
+    /** The people standing by their camp follow the houses' residents and the free ground around them. */
+    async function syncCampResidents(city) {
+        if (!campResidentsController || isEditorMode()) return;
+        const byHouse = new Map();
+        for (const [key, house] of await housing.getResidentialHouseTileIndex()) {
+            const [x, y] = key.split(',').map(Number);
+            const known = byHouse.get(house.id);
+            if (known) known.tiles.push({ x, y });
+            else byHouse.set(house.id, { house, tiles: [{ x, y }] });
+        }
+        await campResidentsController.sync(city, [...byHouse.values()].map(({ house, tiles }) => {
+            const xs = tiles.map((tile) => tile.x);
+            const ys = tiles.map((tile) => tile.y);
+            const x = Math.min(...xs);
+            const y = Math.min(...ys);
+            return { id: house.id, type: house.type, level: house.level, pop: house.pop, x, y, width: Math.max(...xs) - x + 1, height: Math.max(...ys) - y + 1 };
+        }));
     }
 
     /** @type {Promise<void>} */
@@ -979,6 +1023,9 @@ export function createScene(_gameStore, assetManager, deps) {
             const meshType = buildings[meshX]?.[meshY]?.userData?.catalogId;
             const drawnType = meshType && meshType !== 'grass' ? meshType : null;
             await placeTileMeshIfNeeded(meshX, meshY, Boolean(tileBuildingId && tileBuildingId !== drawnType), tileBuildingId);
+            // Whoever stood on the tile steps aside
+            await syncCampResidents(city);
+            await syncWildlife(city);
             return;
         }
 
@@ -1159,9 +1206,9 @@ export function createScene(_gameStore, assetManager, deps) {
                     || isRoadType(meshTypeForRoad);
                 const hasNewBuilding = needsMeshPlacement;
                 
-                // city.tiles is SoT for roads: clear terrain material + StonePath mesh when tile empty
+                // city.tiles is SoT for roads: clear terrain material + MacadamRoad mesh when tile empty
                 // (bulldoze / failed payment). Previously only cleared buildings[] when it === terrain,
-                // so StonePath meshes were left behind and looked "uneraseable".
+                // so MacadamRoad meshes were left behind and looked "uneraseable".
                 if (isRoad) {
                     const tileBuilding = city.tiles[x][y]?.buildingId;
                     const tileHasRoad =
@@ -1257,7 +1304,7 @@ export function createScene(_gameStore, assetManager, deps) {
                             });
                         }
                         
-                        // Handle geometry-based roads ('roads') and StonePath meshes
+                        // Handle geometry-based roads ('roads') and MacadamRoad meshes
                         if (isRoadType(currentBuildingId)) {
                             try {
                                 await parcels.syncRemovedBuilding({ instanceId: currentInstanceId });
@@ -1352,6 +1399,8 @@ export function createScene(_gameStore, assetManager, deps) {
         }
 
         lap('houseRoadIcons');
+        await syncCampResidents(city);
+        lap('campResidents');
 
         // Cleanup: Remove orphaned house records from IndexedDB
         try {
@@ -1382,6 +1431,8 @@ export function createScene(_gameStore, assetManager, deps) {
                 await standPieceOfRecord(row).catch((error) => console.error(`[Scene] the planted tree "${row.piece.assetId}" at (${row.x}, ${row.y}) could not be drawn:`, error));
             }
             lap('naturePieces');
+            await syncWildlife(city);
+            lap('wildlife');
         }
         if (tickPerfEnabled()) {
             const sections = Object.entries(sectionMs).map(([section, ms]) => `${section}=${ms.toFixed(1)}`).join(' ');
@@ -2278,6 +2329,9 @@ export function createScene(_gameStore, assetManager, deps) {
         if (walkerEventController && !gameUI.isPaused) {
             walkerEventController.update(deltaTime);
         }
+        // Standing still is no act of the game: they breathe during a pause too
+        campResidentsController?.update(deltaTime);
+        wildlifeController?.update(deltaTime);
         frameLap('walkers');
 
         updateFocusedObject(); // Update focused object every frame
@@ -2933,7 +2987,7 @@ function onTouchEnd(event) {
         get camera() { return camera; },
         suppressInput,
         refreshEmploymentPresentation,
-        /** Semi-transparent placement preview (StonePath trial). */
+        /** Semi-transparent placement preview (MacadamRoad trial). */
         placementGhost,
         reachOverlay,
         roadPaintPreview,

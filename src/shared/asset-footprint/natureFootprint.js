@@ -7,11 +7,14 @@
  */
 export const NATURE_FOOTPRINT = Object.freeze({
   'Boulder-001': Object.freeze({ width: 1, depth: 1 }),
+  'Bush-Berries': Object.freeze({ width: 1, depth: 1 }),
   'Nature-Piece': Object.freeze({ width: 1, depth: 1 }),
   'Tree-Arbuste': Object.freeze({ width: 1, depth: 1 }),
   'Tree-Chene': Object.freeze({ width: 1, depth: 1 }),
+  'Tree-Fruit': Object.freeze({ width: 1, depth: 1 }),
   'Tree-Pine-001': Object.freeze({ width: 1, depth: 1 }),
   'Tree-Sapin': Object.freeze({ width: 1, depth: 1 }),
   'Tree-Square-001': Object.freeze({ width: 1, depth: 1 }),
   'Tree-Tall-001': Object.freeze({ width: 1, depth: 1 }),
+  'Water-Piece': Object.freeze({ width: 1, depth: 1 }),
 });

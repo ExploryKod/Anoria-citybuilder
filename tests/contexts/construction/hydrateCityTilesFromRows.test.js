@@ -31,7 +31,7 @@ describe('hydrateCityTilesFromRows', () => {
         },
         {
           instanceId: 'uuid-path',
-          type: 'StonePath-001',
+          type: 'MacadamRoad-001',
           x: 0,
           y: 0,
         },
@@ -39,7 +39,7 @@ describe('hydrateCityTilesFromRows', () => {
       { 'House-Blue': { gridSize: 1 } }
     );
 
-    expect(city.tiles[0][0].buildingId).toBe('StonePath-001');
+    expect(city.tiles[0][0].buildingId).toBe('MacadamRoad-001');
     expect(city.tiles[0][0].instanceId).toBe('uuid-path');
     expect(city.tiles[1][2].buildingId).toBe('House-Blue');
     expect(city.tiles[1][2].instanceId).toBe('uuid-house');

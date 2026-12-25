@@ -29,6 +29,7 @@ import {
   KENNEY_NATURE_PACK_ID,
   KENNEY_NATURE_PACK_LABEL,
 } from './kenneyNatureAssetsCatalog.js';
+import { buildCubePetsSections, buildRoadBlockKitSections, isRoadBlockModel } from './kenneyRoadAndPetsCatalog.js';
 import { PLAYABLE_CATEGORY_FILTER_GROUP } from './assetsPageFilters.js';
 
 /** @type {Readonly<Record<string, string>>} */
@@ -373,6 +374,8 @@ function buildPlayableAssetSections() {
       : (ASSET_IDS_BY_CATEGORY[category] || []);
     for (const id of categoryIds) {
       if (seen.has(id)) continue;
+      // A road worn on a Road Block Kit piece has no card of its own: the piece's card says so
+      if (isRoadBlockModel(BUILDING_ASSETS[id]?.geometry?.glb)) continue;
       items.push(buildItemFromCatalogEntry(id, category, filterGroup));
       seen.add(id);
     }
@@ -397,7 +400,7 @@ function buildPlayableAssetSections() {
         continue;
       }
       sections.push({
-        filterGroup,
+        filterGroup: packId === KENNEY_ROAD_PACK_ID ? 'roads' : filterGroup,
         packId,
         packLabel: PACK_LABELS[packId],
         sectionId: category,
@@ -429,6 +432,8 @@ export function buildAssetsPageSections() {
   return Object.freeze([
     ...buildKenneyNatureKitSections(),
     ...buildPlayableAssetSections(),
+    ...buildRoadBlockKitSections(),
+    ...buildCubePetsSections(),
   ]);
 }
 

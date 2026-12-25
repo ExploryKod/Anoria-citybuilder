@@ -1,6 +1,5 @@
 import {
   createToolButton,
-  getDirectToolForCategory,
   getToolButtonInfosForCategory,
   getToolButtonInfoClustersForCategory,
   getButtonsUnactive,
@@ -16,6 +15,9 @@ import { buildingIconHtml, buildingName } from '../shell/CatalogVocabulary.js';
 import { getSessionGame } from '../../../composition/sessionRuntime.js';
 import { getRequiredSkillForBuilding, getRequiredSkillLevelForBuilding, isAppointedWorkplace } from '../../../composition/employmentCatalog.js';
 import { lowestHouseTierForWorkers } from '../../../shared/population/workforceQueries.js';
+import { isRoadType, skillToBuildRoad } from '../../../shared/building-catalog/roadQueries.js';
+import { writeGameQuickRoad } from '../../../core/persistence/game-city/gameQuickRoad.js';
+import { mountQuickRoadTool, showQuickRoadTool } from './quickRoadTool.js';
 import { BUILDING_ASSETS, BUILDING_THEME_COLORS, BUILDING_THEME_LABELS, STAFF_LEVEL_COLORS } from '../../three/assets/buildingAssets.js';
 import { raw } from '../shell/safeHtml.js';
 
@@ -125,31 +127,18 @@ export function initCompactToolbar(toolbarDeps) {
   }
 }
 
-/**
- * The road tool has its own button next to the house button (roads are placed all the time): the tool is the one the catalog gives the 'roads'
- * pill (`button.pillCategory`), its name and icon are the catalog's.
- */
+/** The quick road button puts its road in hand, as a card of the bar would. */
 function mountRoadButton() {
-  const button = document.getElementById('toolbar-road-btn');
-  if (!button) throw new Error('[CompactToolbar] #toolbar-road-btn is missing from game.html');
-  const toolId = getDirectToolForCategory('roads');
-  if (!toolId) throw new Error("[CompactToolbar] the catalog gives no tool to the 'roads' button (button.pillCategory)");
-  const name = buildingName(toolId);
-  button.dataset.toolid = toolId;
-  button.title = name;
-  button.setAttribute('aria-label', name);
-  button.querySelector('.toolbar-toggle-icon').innerHTML = raw(buildingIconHtml(toolId));
-  button.querySelector('.sr-only').textContent = name;
-  button.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (deps?.buttonStateManager?.isEnabled && !deps.buttonStateManager.isEnabled(toolId)) return;
-    hideBuildToolHoverPreview();
-    getButtonsUnactive();
-    button.classList.add('selected');
-    deps?.invokeSetActiveTool?.(e);
-    closeForPlacement();
+  mountQuickRoadTool({
+    buttonStateManager: deps.buttonStateManager,
+    onPick: (e, button) => {
+      hideBuildToolHoverPreview();
+      getButtonsUnactive();
+      button.classList.add('selected');
+      deps?.invokeSetActiveTool?.(e);
+      closeForPlacement();
+    },
   });
-  deps?.buttonStateManager?.registerButton?.(toolId, button);
 }
 
 /** @deprecated Kept for callers; build bar is available at all breakpoints. */
@@ -585,28 +574,11 @@ function buildPills() {
     pill.setAttribute('aria-controls', 'mobile-build-bar-tools');
     pill.title = category.label;
 
-    // A category whose pill IS a tool (catalog: button.pillCategory) — the pill is the tool's
-    // own button, so no carousel is shown for it
-    const directTool = getDirectToolForCategory(category.id);
-    if (directTool) {
-      const [toolInfo] = getToolButtonInfosForCategory(category.id);
-      pill.dataset.toolid = directTool;
-      pill.dataset.direct = 'true';
-      pill.title = toolInfo?.title || category.label;
-      // A button, not a tab: it controls no panel and reads as pressed while it is the active category
-      pill.setAttribute('role', 'button');
-      pill.removeAttribute('aria-controls');
-      pill.removeAttribute('aria-selected');
-      pill.setAttribute('aria-pressed', category.id === activeCategoryId ? 'true' : 'false');
-      if (toolInfo?.stonePathTool) pill.dataset.stonePathTool = '1';
-    }
     if (category.id === activeCategoryId) {
       pill.classList.add('mobile-build-bar__pill--active');
     }
 
-    // A pill that IS a tool wears that tool's own icon (the one the dépêches show for it), not a generic one that could be taken for another tool's
-    // (the range button wears the same route glyph).
-    const iconHtml = directTool ? buildingIconHtml(directTool) : (category.iconHtml ?? getCategoryIconHtml(category.sourceBtnId));
+    const iconHtml = category.iconHtml ?? getCategoryIconHtml(category.sourceBtnId);
     if (iconHtml) {
       const iconWrap = document.createElement('span');
       iconWrap.className = 'mobile-build-bar__pill-icon';
@@ -623,7 +595,6 @@ function buildPills() {
     pill.addEventListener('click', (e) => {
       e.stopPropagation();
       selectCategory(category.id);
-      if (directTool) activateDirectTool(pill, directTool, e);
       pill.focus();
     });
 
@@ -631,19 +602,11 @@ function buildPills() {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         selectCategory(category.id);
-        if (directTool) {
-          activateDirectTool(pill, directTool, e);
-        } else {
-          requestAnimationFrame(() => focusCarouselTool(true));
-        }
+        requestAnimationFrame(() => focusCarouselTool(true));
       }
     });
 
     pillsEl.appendChild(pill);
-    if (directTool) {
-      attachBuildToolHoverPreview(pill, directTool);
-      deps?.buttonStateManager?.registerButton?.(directTool, pill);
-    }
   });
 
   requestAnimationFrame(syncAllArrows);
@@ -655,12 +618,9 @@ function selectCategory(categoryId) {
   pillsEl?.querySelectorAll('.mobile-build-bar__pill').forEach((pill) => {
     const isActive = pill.dataset.category === categoryId;
     pill.classList.toggle('mobile-build-bar__pill--active', isActive);
-    pill.setAttribute(pill.dataset.direct ? 'aria-pressed' : 'aria-selected', isActive ? 'true' : 'false');
+    pill.setAttribute('aria-selected', isActive ? 'true' : 'false');
     pill.setAttribute('tabindex', isActive ? '0' : '-1');
   });
-
-  // A direct category (its pill is the tool) has nothing to show under the pills
-  buildBarEl?.classList.toggle('mobile-build-bar--direct', Boolean(getDirectToolForCategory(categoryId)));
 
   renderTools(categoryId);
 
@@ -669,23 +629,6 @@ function selectCategory(categoryId) {
       syncBuildBarAnchor();
     });
   }
-}
-
-/**
- * Activate the tool a pill stands for, exactly as its carousel button would.
- * @param {HTMLElement} pill
- * @param {string} toolId
- * @param {Event} event
- */
-function activateDirectTool(pill, toolId, event) {
-  hideBuildToolHoverPreview();
-  if (deps?.buttonStateManager?.isEnabled && !deps.buttonStateManager.isEnabled(toolId)) {
-    return;
-  }
-  getButtonsUnactive();
-  pill.classList.add('selected');
-  deps?.invokeSetActiveTool?.(event);
-  closeForPlacement();
 }
 
 /** One group of the row: what stands over it, then its tools. @typedef {{ heading: HTMLElement, tools: Array<object> }} ToolGroup */
@@ -716,8 +659,7 @@ function toolGroupsOf(categoryId) {
 function renderTools(categoryId) {
   if (!listEl) return;
   sortEl.hidden = categoryId === 'plots';
-  // A direct category (its pill is the tool) has nothing to list
-  const groups = getDirectToolForCategory(categoryId) ? [] : toolGroupsOf(categoryId);
+  const groups = toolGroupsOf(categoryId);
 
   listEl.replaceChildren(...groups.map(({ heading, tools }) => {
     const group = document.createElement('li');
@@ -750,6 +692,8 @@ function toolCard(info, categoryId) {
       // created buttons are not cleared by it — clear them explicitly here.
       getCarouselToolButtons().forEach((b) => b.classList.remove('selected'));
       e.currentTarget?.classList?.add('selected');
+      // The road taken here becomes the one of the quick button
+      if (isRoadType(info.tool)) chooseQuickRoad(info.tool);
       deps?.invokeSetActiveTool?.(e);
       const index = getCarouselToolButtons().indexOf(/** @type {HTMLButtonElement} */ (e.currentTarget));
       if (index >= 0) syncCarouselToolRovingTabIndex(index);
@@ -773,6 +717,13 @@ function toolCard(info, categoryId) {
   return card;
 }
 
+/** @param {string} toolId */
+function chooseQuickRoad(toolId) {
+  showQuickRoadTool(toolId);
+  document.getElementById('toolbar-road-btn').classList.add('selected');
+  void writeGameQuickRoad(toolId).catch((error) => console.error('[CompactToolbar] the road of the quick button could not be kept with the game:', error));
+}
+
 /** @param {string} text @returns {HTMLElement} */
 function headingOf(text) {
   const heading = document.createElement('span');
@@ -782,11 +733,16 @@ function headingOf(text) {
 }
 
 /**
- * The house level from which a building can be given workers (the lowest tier that grants the skill at the level it asks). Null for one that takes no workers (a house).
+ * The house level from which a building can be given workers (the lowest tier that grants the skill at the level it asks), or a road be laid (the tier that grants the
+ * skill it is built with; the first for a road anybody can lay). Null for a house.
  * @param {string} toolId
  * @returns {number | null}
  */
 function staffLevelOf(toolId) {
+  if (isRoadType(toolId)) {
+    const trade = skillToBuildRoad(toolId);
+    return trade ? lowestHouseTierForWorkers(trade, 1, false) : 1;
+  }
   const skill = getRequiredSkillForBuilding(toolId);
   return skill ? lowestHouseTierForWorkers(skill, getRequiredSkillLevelForBuilding(toolId), isAppointedWorkplace(toolId)) : null;
 }
@@ -842,7 +798,7 @@ function renderLegend(groups) {
 
 /** @param {number} level */
 function levelMeaning(level) {
-  return `Travailleurs à partir des maisons de niveau ${level}`;
+  return `À partir des maisons de niveau ${level}`;
 }
 
 /** A plot tool is no catalog building and has no catalog icon: putting up for sale wears the tab's fenced land, taking off sale the same with a cross. */

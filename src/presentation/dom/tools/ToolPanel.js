@@ -1,4 +1,4 @@
-import { listRoadTypes, primaryRoadType } from '../../../shared/building-catalog/roadQueries.js';
+import { listRoadTools } from '../../../shared/building-catalog/roadQueries.js';
 import { getBuildingDefinition } from '../../../shared/building-catalog/buildingCatalog.js';
 import {
   loaderButton,
@@ -19,12 +19,10 @@ import {
 import { BUILDING_ASSETS, BUILDING_THEME_COLORS } from '../../three/assets/buildingAssets.js';
 import { NATURE_ASSETS } from '../../three/assets/natureAssets.js';
 import { TERRAIN_ASSETS } from '../../three/assets/terrainAssets.js';
-import { getDirectToolForCategory, toolbarGroupOf } from '../../three/assets/buildingCategories.js';
+import { toolbarGroupOf } from '../../three/assets/buildingCategories.js';
 import { EDITOR_TOOLS_BY_CATEGORY } from '../../../shared/editor-catalog/editorKenneyCatalog.js';
 import { plotToolClusters } from '../../../shared/land-catalog/plotTools.js';
 import { raw, html } from '../shell/safeHtml.js';
-
-export { getDirectToolForCategory };
 
 /**
  * Single source of truth for every placeable id's carousel button (icon,
@@ -129,8 +127,7 @@ const GROUP_CREATORS = {
   scholars: () => fillPanelFromToolIds('scholars'),
   // The administrators' pill: the state's buildings, those whose posts the city appoints (the central bank)
   administrators: () => fillPanelFromToolIds('administrators'),
-  // The road tool and its variants have their own pill (Routes): not listed again here.
-  infrastructure: () => fillPanelFromToolIds('infrastructure', { exclude: listRoadTypes() }),
+  infrastructure: () => fillPanelFromToolIds('infrastructure'),
   nature: () => fillPanelFromToolIds('nature'),
   decoration: () => fillPanelFromToolIds('decoration'),
   tombs: () => fillPanelFromToolIds('tombs'),
@@ -277,15 +274,8 @@ function createRoadsButtons() {
   hint.innerHTML = '<kbd>R</kbd> = rotation du chemin';
   panelLayoutInner.appendChild(hint);
 
-  if (ASSET_CATALOG[primaryRoadType()]?.button) {
-    const catalog = catalogButton(primaryRoadType());
-    const btn = makeNewButton(
-      { text: toolLabel(primaryRoadType()), tool: primaryRoadType(), group: catalog.group, title: toolLabel(primaryRoadType()) },
-      resolveIcon(primaryRoadType())
-    );
-    if (btn) {
-      btn.dataset.stonePathTool = '1';
-    }
+  for (const toolId of listRoadTools()) {
+    makeNewButton({ text: toolLabel(toolId), tool: toolId, group: catalogButton(toolId).group, title: toolLabel(toolId) }, resolveIcon(toolId));
   }
 
   panelLayoutInner.classList.remove('loading-objects');
@@ -300,22 +290,17 @@ function resolveIcon(toolId) {
   throw new Error(`[ToolPanel] Unknown icon kind "${icon?.kind}" for "${toolId}"`);
 }
 
-const CATEGORY_EXCLUDES = {
-  infrastructure: listRoadTypes(),
-};
-
 /**
  * @param {string} categoryKey
  * @returns {string[]}
  */
 export function getToolIdsForCategory(categoryKey) {
-  const exclude = new Set(CATEGORY_EXCLUDES[categoryKey] || []);
-  return catalogIdsByGroup(categoryKey).filter((id) => !exclude.has(id));
+  return catalogIdsByGroup(categoryKey);
 }
 
 /**
  * @param {string} categoryKey
- * @returns {{ text: string, tool: string, group: string, title?: string, stonePathTool?: boolean }[]}
+ * @returns {{ text: string, tool: string, group: string, title?: string }[]}
  */
 export function getToolButtonInfosForCategory(categoryKey) {
   if (categoryKey === 'tools') {
@@ -327,21 +312,6 @@ export function getToolButtonInfosForCategory(categoryKey) {
   }
 
   if (categoryKey === 'plots') return plotToolClusters().flat();
-
-  // A category whose pill IS a tool (the catalog's button.pillCategory) lists just that tool
-  const directTool = getDirectToolForCategory(categoryKey);
-  if (directTool) {
-    const catalog = catalogButton(directTool);
-    return [
-      {
-        text: toolLabel(directTool),
-        tool: directTool,
-        group: catalog.group,
-        title: toolLabel(directTool),
-        stonePathTool: Boolean(ASSET_CATALOG[directTool]?.selectableMeshes),
-      },
-    ];
-  }
 
   // A map-editor category (terrain / nature pills): its meshes are the editor catalog's, in carousel order
   const editorToolIds = EDITOR_TOOLS_BY_CATEGORY[categoryKey];
@@ -368,7 +338,7 @@ export function getToolButtonInfosForCategory(categoryKey) {
  * @returns {Array<Array<{ text: string, tool: string, group: string, title?: string }>>}
  */
 export function getToolButtonInfoClustersForCategory(categoryKey) {
-  if (categoryKey === 'tools' || getDirectToolForCategory(categoryKey)) {
+  if (categoryKey === 'tools') {
     return [getToolButtonInfosForCategory(categoryKey)];
   }
   // The "Terrains" tab: one cluster (sub-tab) per use of land the town hall can sell
@@ -376,11 +346,10 @@ export function getToolButtonInfoClustersForCategory(categoryKey) {
     return plotToolClusters();
   }
 
-  const exclude = new Set(CATEGORY_EXCLUDES[categoryKey] || []);
   const seen = new Set();
   return catalogClustersByGroup(categoryKey)
     .map((cluster) => cluster.filter((id) => {
-      if (exclude.has(id) || seen.has(id)) return false;
+      if (seen.has(id)) return false;
       seen.add(id);
       return true;
     }))
@@ -396,7 +365,7 @@ export function getToolButtonInfoClustersForCategory(categoryKey) {
 export { resolveIcon };
 
 /**
- * @param {{ text: string, tool: string, group: string, title?: string, stonePathTool?: boolean }} buttonInfo
+ * @param {{ text: string, tool: string, group: string, title?: string }} buttonInfo
  * @param {string} icon
  * @param {{ container?: HTMLElement, extraClass?: string, onClick?: (e: Event) => void }} [options]
  */
@@ -432,10 +401,6 @@ export function createToolButton(buttonInfo, icon = '', options = {}) {
     button.innerHTML = html`<span class="tool-emoji" aria-hidden="true">${icon}</span>`;
   } else {
     button.innerHTML = raw(icon);
-  }
-
-  if (buttonInfo.stonePathTool) {
-    button.dataset.stonePathTool = '1';
   }
 
   button.addEventListener('click', (e) => {

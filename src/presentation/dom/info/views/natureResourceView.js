@@ -42,14 +42,15 @@ function pieOf(resource) {
   label.setAttribute('x', '100');
   label.setAttribute('y', '106');
   label.setAttribute('text-anchor', 'middle');
-  label.textContent = `${resource.consumed}/${resource.total}`;
+  // What grows back is read by what is left; what does not, by what was used up
+  label.textContent = `${resource.calendar.length > 0 ? resource.remaining : resource.consumed}/${resource.total}`;
   svg.append(consumed, remaining, label);
   return svg;
 }
 
 /**
  * @param {HTMLElement} container
- * @param {{ terrain: string, resources: Array<{ kind: string, emoji: string, label: string, remaining: number, consumed: number, total: number }> } | null} model
+ * @param {{ terrain: string, resources: Array<{ kind: string, emoji: string, label: string, remaining: number, consumed: number, total: number, calendar: string[] }> } | null} model
  */
 export function renderNatureResourceView(container, model) {
   container.replaceChildren();
@@ -66,10 +67,11 @@ export function renderNatureResourceView(container, model) {
     const remaining = el('div', 'hub-pie-legend-item');
     remaining.append(el('span', 'nature-swatch nature-swatch--remaining'), el('span', 'hub-pie-legend-text', `${resource.emoji} Restant — ${resource.remaining}`));
     const consumed = el('div', 'hub-pie-legend-item');
-    consumed.append(el('span', 'nature-swatch nature-swatch--consumed'), el('span', 'hub-pie-legend-text', `Consommé — ${resource.consumed}`));
+    consumed.append(el('span', 'nature-swatch nature-swatch--consumed'), el('span', 'hub-pie-legend-text', `${resource.calendar.length > 0 ? 'À revenir' : 'Consommé'} — ${resource.consumed}`));
     legend.append(remaining, consumed);
     const caption = el('p', 'hub-pie-caption');
-    caption.append(el('span', 'hub-pie-summary-line', `${resource.consumed} consommés sur ${resource.total}`));
+    const lines = resource.calendar.length > 0 ? resource.calendar : [`${resource.consumed} consommés sur ${resource.total}`];
+    caption.append(...lines.map((line) => el('span', 'hub-pie-summary-line', line)));
     const details = el('div', 'hub-pie-details');
     details.append(legend, caption);
     const chart = el('div', 'hub-pie-chart');

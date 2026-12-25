@@ -154,7 +154,7 @@ function createAssetCard(item) {
     body.appendChild(fieldRow('Placement', 'Procedural only (no toolbar)'));
   }
 
-  if (item.source === 'kenney-city' || item.source === 'kenney-nature' || item.source === 'kenney-road' || item.source === 'kenney-farm') {
+  if (item.source === 'kenney-city' || item.source === 'kenney-nature' || item.source === 'kenney-road' || item.source === 'kenney-farm' || item.source === 'kenney-animal') {
     if (item.usesKenneyId) {
       body.appendChild(fieldRow('Rendered as', item.usesKenneyId));
     }
@@ -169,6 +169,9 @@ function createAssetCard(item) {
     }
     if (item.cropGlbFile) {
       body.appendChild(fieldRow('Crop GLBs (par stade)', item.cropGlbFile));
+    }
+    if (item.inGame) {
+      body.appendChild(fieldRow('Dans le jeu', item.inGame));
     }
     if (item.kitId) {
       body.appendChild(fieldRow('Kit', item.kitId));

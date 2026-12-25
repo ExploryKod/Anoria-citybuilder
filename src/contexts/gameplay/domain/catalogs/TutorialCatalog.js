@@ -1,11 +1,11 @@
-import { primaryRoadType } from '../../../../shared/building-catalog/roadQueries.js';
+import { entryRoadTool, listRoadTools } from '../../../../shared/building-catalog/roadQueries.js';
 import { TOAST_PRIORITIES } from '../policies/TutorialProgressPolicy.js';
 
 /** How long a reminder toast stays on screen, in milliseconds. */
 const REMINDER_MS = 8000;
 
 /**
- * The construction buttons that work at the very start of the game: the mayor's house, as in any new game. Every other building waits for a dépêche of the
+ * The construction buttons that work at the very start of the game: the administrators' camp, which already stands in the first hamlet. Every other building waits for a dépêche of the
  * tutorial to unlock it (`unlocks` of a step's or a dispatch's dépêche): until then its button is greyed out.
  */
 export const TUTORIAL_START_TOOLS = Object.freeze(['House-Mayor']);
@@ -21,8 +21,7 @@ export const TUTORIAL_START_TOOLS = Object.freeze(['House-Mayor']);
  *
  * A step is `{ id, done, news, delay }`:
  * - `done`: the conditions that, all together, say the player has done what the step asks (the kinds are in TutorialProgressPolicy.js).
- * - `news`: the dépêche that gives the instruction, or `null` for a step that only waits because the game already guides that moment (the opening's
- *   dépêches lead to the mayor's house). Its `action` is a button on the dépêche that puts a building in hand; its `illustrations` are building ids
+ * - `news`: the dépêche that gives the instruction, or `null` for a step that only waits because the game already guides that moment. Its `action` is a button on the dépêche that puts a building in hand; its `illustrations` are building ids
  *   shown as pictures under the text; its `image` is a file of public/. A dépêche is read a page at a time: `choices: [{ label, page }]` are buttons
  *   with their own sentence that open a page, and `next` is the page "Lire la suite" opens; a page is `{ body, action?, illustrations?, image?, choices?, next? }`.
  * - `counter` (optional): `{ label, after, items: [{ type, atLeast }] }` (`after`, always said: `null` to show the counter at once, or what must have
@@ -45,17 +44,11 @@ export const TUTORIAL_START_TOOLS = Object.freeze(['House-Mayor']);
  */
 export const TUTORIAL_STEPS = Object.freeze([
   {
-    id: 'mayor-house',
-    delay: 0,
-    done: [{ built: 'House-Mayor' }],
-    news: null,
-  },
-  {
     // The road is unlocked by its dépêche, which also teaches the shape key. The toast that points at the road button comes after it (see 'road-button').
     // The five pictures are the shapes the S key cycles through for a single tile (the `selectableMeshes` of the road): drawn from above, in public/tuto/roads/.
     id: 'road',
     delay: 0,
-    unlocks: [primaryRoadType()],
+    unlocks: listRoadTools(),
     counter: { after: null, label: 'Routes', items: [{ roads: true, atLeast: 4 }], highlight: ['constructionMode', 'road'] },
     done: [{ roadBuilt: 4 }],
     reminder: { after: 15, every: 20, duration: REMINDER_MS, text: `Il faut tracer quatre routes : cliquez sur le bouton de route, à côté du bouton en forme de maison, puis faites glisser la souris.` },
@@ -63,10 +56,11 @@ export const TUTORIAL_STEPS = Object.freeze([
       title: 'Des routes pour la cité',
       body: `Vos bâtiments communiquent par les **routes** : **tracez-en quatre**. Cliquez sur le bouton de route, à côté du bouton en forme de maison, `
         + `puis faites glisser la souris : la forme de chaque case se choisit toute seule.\n\n`
+        + `« {building:DirtPath-001} » est **gratuit**. Avec des **fonds** et des « {building:House-Red} », vous pourrez le remplacer par « {building:StonePath-001} », puis par « {building:MacadamRoad-001} » quand ils auront évolué.\n\n`
         + `Pour poser **une seule case**, la touche **S** change sa forme, et la touche **R** la tourne. Voici les formes possibles :`,
       teaser: 'Les bâtisseurs réclament des chemins…',
       blocking: false,
-      action: { kind: 'buildTool', toolId: primaryRoadType() },
+      action: { kind: 'buildTool', toolId: entryRoadTool() },
       illustrations: [
         { src: '/tuto/roads/straight.svg', label: 'Droite' },
         { src: '/tuto/roads/bend.svg', label: 'Virage' },

@@ -183,13 +183,14 @@ function sideToward(from, to) {
  *
  * @param {object} params
  * @param {Array<{ x: number, y: number }>} params.path The L, in order.
- * @param {ReadonlyArray<{ id: string, sides: string[] }>} params.pieces
+ * @param {(x: number, y: number) => ReadonlyArray<{ id: string, sides: string[] }>} params.piecesAt The pieces a tile takes: those of the road being
+ *   drawn, or of the better road already there, which keeps its surface and only changes shape.
  * @param {(x: number, y: number) => string[]} params.existingSides The sides the road already on a tile reaches
  *   (empty when there is none): they are kept, so crossing a road makes a tee or a cross.
  * @returns {Array<{ x: number, y: number, buildingId: string, rotationStep: number } | { x: number, y: number, single: true }>}
  *   A single-tile path has no direction of its own: it is returned as `{ single: true }` for the player's own choice.
  */
-export function planRoadPaint({ path, pieces, existingSides }) {
+export function planRoadPaint({ path, piecesAt, existingSides }) {
   if (path.length === 1) return [{ x: path[0].x, y: path[0].y, single: true }];
 
   return path.map((cell, index) => {
@@ -201,7 +202,7 @@ export function planRoadPaint({ path, pieces, existingSides }) {
     // An end of the path runs on straight, in the direction of the drag, instead of stopping short with a cap.
     if (sides.size === 1) sides.add(OPPOSITE[[...sides][0]]);
 
-    const piece = pieceForSides([...sides], pieces);
+    const piece = pieceForSides([...sides], piecesAt(cell.x, cell.y));
     if (!piece) throw new Error(`[roadPaintPlanner] no road piece reaches ${[...sides].join('+')}`);
     return { x: cell.x, y: cell.y, ...piece };
   });

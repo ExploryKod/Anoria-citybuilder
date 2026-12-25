@@ -1,4 +1,4 @@
-import { isRoadType } from '../../../../shared/building-catalog/roadQueries.js';
+import { isRoadType, roadGradeOf } from '../../../../shared/building-catalog/roadQueries.js';
 /**
  * Footprint checks / tile mutations on the in-memory city grid.
  * Pure — no Dexie / Three / DOM.
@@ -202,6 +202,10 @@ export function canPlaceBuildingAtTile({
 
   if (isRoadBuildingType(buildingType)) {
     const free = !tile.buildingId || isRoadBuildingType(tile.buildingId);
+    // A paved road was paid: a lesser one never takes its place by a stray click, it is demolished first
+    if (free && tile.buildingId && roadGradeOf(tile.buildingId) > roadGradeOf(buildingType)) {
+      return { ok: false, reason: 'better_road_there', gridSize, footprintWidth: width, footprintHeight: height };
+    }
     const groundReason = free ? groundRefusal(city, x, y, 1, 1, { allowSlope: true }) : null;
     return {
       ok: free && !groundReason,

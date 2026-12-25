@@ -94,9 +94,9 @@ const WAREHOUSE_ACCESS = Object.freeze({ kind: 'activityAccess' });
  * once it is at it, one level AHEAD of the buildings they staff (a tier's list can only be met if its buildings can be
  * run already), exactly as the old ladder did:
  *   1 (cabane)  — starts free. Needs food (a market), water (a tank), a dispensary (Doctor).
- *                 Skills: farmer (artisans), food sale and storage (merchants), water and medicine (savants).
+ *                 Skills: farmer and simple building work, the stone paths (artisans), food sale and storage (merchants), water and medicine (savants).
  *   2           — + one retail good, fire cover (fire station), a warehouse within reach of its business, energy (a plant).
- *                 Skills: the pottery, wood and oil chains and energy (artisans), handling and finance (merchants), fire (savants).
+ *                 Skills: the pottery, wood and oil chains, energy and public works, the macadam (artisans), handling and finance (merchants), fire (savants).
  *   3           — + two retail goods, a hospital, a police station, a café-restaurant (the Taverne).
  *                 Skills: the other industry chains and telecoms (artisans), hospitality (merchants), the hospital and police (savants).
  *   4, 5, 6     — placeholders made of the services the old ladder kept (public bath, school, theatre, cinema, library) and
@@ -114,12 +114,12 @@ export const SOCIAL_CATEGORY = Object.freeze({
       1: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[1],
         requirements: Object.freeze([]),
-        skills: Object.freeze({ fermier: 1 }),
+        skills: Object.freeze({ fermier: 1, 'construction-simple': 1 }),
       }),
       2: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[2],
         requirements: Object.freeze([ROAD, population(1), FOOD, WATER, covered('doctor'), covered('primarySchool')]),
-        skills: Object.freeze({ artisanat: 1, energie: 1 }),
+        skills: Object.freeze({ artisanat: 1, energie: 1, btp: 1 }),
       }),
       3: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[3],

@@ -14,7 +14,7 @@ class ButtonStateManager {
     constructor() {
         this.stateMap = new Map(); // Map<buttonId, isEnabled>
         this.listeners = new Map(); // Map<buttonId, Set<callbacks>>
-        this.buttonElements = new Map(); // Map<buttonId, HTMLElement>
+        this.buttonElements = new Map(); // Map<buttonId, Set<HTMLElement>>: a tool may have several buttons (its card in the build bar, the quick road button)
         /** @type {{ allowed: Set<string>, appliesTo: (buttonId: string) => boolean } | null} */
         this.restriction = null;
     }
@@ -30,7 +30,9 @@ class ButtonStateManager {
             return;
         }
 
-        this.buttonElements.set(buttonId, element);
+        // The build bar draws its cards again at each opening: those that left the page are forgotten
+        const standing = [...(this.buttonElements.get(buttonId) ?? [])].filter((button) => button.isConnected);
+        this.buttonElements.set(buttonId, new Set([...standing, element]));
         
         // Initialize state as enabled by default, or use pre-set state
         if (!this.stateMap.has(buttonId)) {
@@ -43,6 +45,11 @@ class ButtonStateManager {
         // Log if the button was pre-disabled
         if (this.stateMap.get(buttonId) === false) {
         }
+    }
+
+    /** The element no longer stands for this tool (the quick road button took another one). @param {string} buttonId @param {HTMLElement} element */
+    detachButton(buttonId, element) {
+        this.buttonElements.get(buttonId)?.delete(element);
     }
 
     /**
@@ -252,14 +259,13 @@ class ButtonStateManager {
      * @param {string} buttonId - The ID of the button
      */
     #applyState(buttonId) {
-        const element = this.buttonElements.get(buttonId);
         const isEnabled = this.#effectiveState(buttonId);
+        // None registered yet: the state waits for the registration
+        for (const element of this.buttonElements.get(buttonId) ?? []) this.#paint(element, isEnabled);
+    }
 
-        if (!element) {
-            // Element not registered yet, wait for registration
-            return;
-        }
-
+    /** @param {HTMLElement} element @param {boolean} isEnabled */
+    #paint(element, isEnabled) {
         if (isEnabled) {
             element.classList.remove('button-disabled');
             element.style.pointerEvents = '';

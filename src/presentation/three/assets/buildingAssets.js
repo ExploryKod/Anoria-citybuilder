@@ -31,13 +31,9 @@
  * is one of 'svg' (inline markup), 'png' (Kenney-style full-color preview
  * tile), 'icon' (a 24px monochrome silhouette PNG, styled like the SVGs —
  * used only where a raster icon predates this catalog, e.g. Windmill-001),
- * or 'emoji'. `button.pillCategory` (optional) names the build-bar category pill
- * this tool IS: the pill itself activates the tool and no carousel is shown
- * under it (a road has nothing to choose from — see
- * buildingCategories.js's getDirectToolForCategory). Omitted, the pill of
- * `group` opens a carousel of the tools of that group as usual.
- * `button` is `null` for StonePath-Right/Left/Cross-001
- * (rotation variants of StonePath-001, never a distinct carousel button) and
+ * or 'emoji'.
+ * `button` is `null` for MacadamRoad-Right/Left/Cross-001
+ * (rotation variants of MacadamRoad-001, never a distinct carousel button) and
  * Church-002 (legacy save-compat id, not a placeable tool).
  *
  * Field notes:
@@ -46,7 +42,11 @@
  *    derives orientation from the prefab).
  *  - selectableMeshes (optional): ordered array of catalog ids the S key cycles
  *    through while the entry's tool is active — see resolveSelectedMeshId in
- *    resolveBuildingMesh.js. Only StonePath-001 declares it today.
+ *    resolveBuildingMesh.js. The road tools declare it.
+ *  - geometry.atlasBand (optional, kenneyGlb): `[min, max]` across the model's colour atlas (0 to 1): only the triangles painted from that band are drawn
+ *    (the path of a piece without the block of grass it is carved in).
+ *  - presentation.matte (optional, kenneyGlb): the Nature Kit declares its materials as metal, which shows black without reflections: drawn matte, in their own colours
+ *    (an entry tagged `nature` always is)
  *  - presentation.brightness (optional, kenneyGlb): multiplies the model's colors
  *    (1 = as authored, >1 lighter) — a pure look tweak, tunable without code.
  *  - presentation.ghostStyle (optional): 'tint' (default, flat coloured ghost) or
@@ -104,6 +104,7 @@ export const BUILDING_THEME_COLORS = Object.freeze({
   'goods-hub': '#5c5f66',
   commerce: '#b23a6b',
   crops: '#3f8f3f',
+  roads: '#7a6652',
   water: '#2f7fb8',
   safety: '#8a2f2f',
   state: '#5e4b8b',
@@ -124,6 +125,7 @@ export const BUILDING_THEME_LABELS = Object.freeze({
   'goods-hub': 'Stockage',
   commerce: 'Commerce',
   crops: 'Cultures',
+  roads: 'Routes',
   water: 'Eau',
   safety: 'Sécurité',
   state: 'État',
@@ -154,6 +156,9 @@ const CROP_CYCLE_GRAPHICS = Object.freeze([
   { id: 'summer', when: { unit: 'season', values: ['summer'] }, status: 'harvest' },
   { id: 'autumn', when: { unit: 'season', values: ['autumn'] }, status: 'sell-food' },
 ]);
+
+/** The tent of the founders' camp. */
+const TENT_GLB = '/resources/kenney_nature-kit/Models/GLTF format/tent_detailedClosed.glb';
 
 /** The lumberjack's mesh, shared by both lumberjacks (they differ only in the economy catalog). */
 const LUMBERJACK_MESH = {
@@ -187,6 +192,13 @@ const LUMBERJACK_MESH = {
   },
   tags: ['industry', 'building'],
 };
+
+/** The band of the Road Block Kit's colour atlas the dirt of its paths is painted from (the grass is in the third). */
+const DIRT_ATLAS_BAND = Object.freeze([0, 0.0625]);
+/** Brings the floor of a dirt path (0.152 above the foot of its piece) just above the ground, as the asphalt of the paved roads. */
+const DIRT_PATH_OFFSET_Y = -0.1;
+/** The slabs of the stone path stand 0.05 thick on the ground. */
+const STONE_PATH_OFFSET_Y = 0.05;
 
 export const BUILDING_ASSETS = Object.freeze({
   // Champ de blé
@@ -454,8 +466,319 @@ export const BUILDING_ASSETS = Object.freeze({
     },
     tags: ['markets', 'building'],
   },
+  // Chemin de terre
+  'DirtPath-001': {
+    source: 'kenneyGlb',
+    geometry: {
+      glb: '/resources/kenney_road-block-kit_2.0/Models/GLB format/dirt-path-straight.glb',
+      // The piece is a block of grass with the path on it: only the path is drawn, on the game's own ground.
+      atlasBand: DIRT_ATLAS_BAND,
+      sourceKey: null,
+      aliases: [],
+      kit: null,
+      buildingId: null,
+    },
+    transform: {
+      rotationDeg: { x: 0, y: 0, z: 0 },
+      positionOffsetY: DIRT_PATH_OFFSET_Y,
+      scale: 1,
+    },
+    presentation: {
+      mode: 'lit',
+      ghostStyle: 'preview',
+      castShadow: null,
+      receiveShadow: null,
+      renderOrder: null,
+      frustumCulled: true,
+      displayColor: null,
+    },
+    button: {
+      group: 'artisans',
+      theme: 'roads',
+      editorGroup: null,
+      label: 'Chemin de terre',
+      tooltip: 'Chemin de terre — forme automatique en glissant ; S/R ne servent que pour une case isolée',
+      icon: { kind: 'png', value: '/resources/kenney_road-block-kit_2.0/Previews/dirt-path-straight.png' },
+    },
+    tags: ['infrastructure', 'building', 'road'],
+    roadSides: ['north', 'south'],
+    selectableMeshes: ['DirtPath-001', 'DirtPath-Bend-001', 'DirtPath-Tee-001', 'DirtPath-Cross-001', 'DirtPath-End-001'],
+  },
+  // Chemin de terre (virage)
+  'DirtPath-Bend-001': {
+    source: 'kenneyGlb',
+    geometry: {
+      glb: '/resources/kenney_road-block-kit_2.0/Models/GLB format/dirt-path-corner.glb',
+      // The piece is a block of grass with the path on it: only the path is drawn, on the game's own ground.
+      atlasBand: DIRT_ATLAS_BAND,
+      sourceKey: null,
+      aliases: [],
+      kit: null,
+      buildingId: null,
+    },
+    transform: {
+      rotationDeg: { x: 0, y: 0, z: 0 },
+      positionOffsetY: DIRT_PATH_OFFSET_Y,
+      scale: 1,
+    },
+    presentation: {
+      mode: 'lit',
+      ghostStyle: 'preview',
+      castShadow: null,
+      receiveShadow: null,
+      renderOrder: null,
+      frustumCulled: true,
+      displayColor: null,
+    },
+    button: null, // not a distinct entry — selected via the S key on DirtPath-001
+    tags: ['infrastructure', 'building', 'road'],
+    roadSides: ['east', 'south'],
+  },
+  // Chemin de terre (croisement)
+  'DirtPath-Cross-001': {
+    source: 'kenneyGlb',
+    geometry: {
+      glb: '/resources/kenney_road-block-kit_2.0/Models/GLB format/dirt-path-crossing.glb',
+      // The piece is a block of grass with the path on it: only the path is drawn, on the game's own ground.
+      atlasBand: DIRT_ATLAS_BAND,
+      sourceKey: null,
+      aliases: [],
+      kit: null,
+      buildingId: null,
+    },
+    transform: {
+      rotationDeg: { x: 0, y: 0, z: 0 },
+      positionOffsetY: DIRT_PATH_OFFSET_Y,
+      scale: 1,
+    },
+    presentation: {
+      mode: 'lit',
+      ghostStyle: 'preview',
+      castShadow: null,
+      receiveShadow: null,
+      renderOrder: null,
+      frustumCulled: true,
+      displayColor: null,
+    },
+    button: null, // not a distinct entry — selected via the S key on DirtPath-001
+    tags: ['infrastructure', 'building', 'road'],
+    roadSides: ['north', 'east', 'south', 'west'],
+  },
+  // Chemin de terre (T)
+  'DirtPath-Tee-001': {
+    source: 'kenneyGlb',
+    geometry: {
+      glb: '/resources/kenney_road-block-kit_2.0/Models/GLB format/dirt-path-junction.glb',
+      // The piece is a block of grass with the path on it: only the path is drawn, on the game's own ground.
+      atlasBand: DIRT_ATLAS_BAND,
+      sourceKey: null,
+      aliases: [],
+      kit: null,
+      buildingId: null,
+    },
+    transform: {
+      rotationDeg: { x: 0, y: 0, z: 0 },
+      positionOffsetY: DIRT_PATH_OFFSET_Y,
+      scale: 1,
+    },
+    presentation: {
+      mode: 'lit',
+      ghostStyle: 'preview',
+      castShadow: null,
+      receiveShadow: null,
+      renderOrder: null,
+      frustumCulled: true,
+      displayColor: null,
+    },
+    button: null, // not a distinct entry — selected via the S key on DirtPath-001
+    tags: ['infrastructure', 'building', 'road'],
+    roadSides: ['north', 'east', 'west'],
+  },
+  // Chemin de terre (bout)
+  'DirtPath-End-001': {
+    source: 'kenneyGlb',
+    geometry: {
+      glb: '/resources/kenney_road-block-kit_2.0/Models/GLB format/dirt-path-end.glb',
+      // The piece is a block of grass with the path on it: only the path is drawn, on the game's own ground.
+      atlasBand: DIRT_ATLAS_BAND,
+      sourceKey: null,
+      aliases: [],
+      kit: null,
+      buildingId: null,
+    },
+    transform: {
+      rotationDeg: { x: 0, y: 0, z: 0 },
+      positionOffsetY: DIRT_PATH_OFFSET_Y,
+      scale: 1,
+    },
+    presentation: {
+      mode: 'lit',
+      ghostStyle: 'preview',
+      castShadow: null,
+      receiveShadow: null,
+      renderOrder: null,
+      frustumCulled: true,
+      displayColor: null,
+    },
+    button: null, // not a distinct entry — selected via the S key on DirtPath-001
+    tags: ['infrastructure', 'building', 'road'],
+    roadSides: ['north'],
+  },
   // Chemin de pierre
   'StonePath-001': {
+    source: 'kenneyGlb',
+    geometry: {
+      glb: '/resources/kenney_nature-kit/Models/GLTF format/path_stone.glb',
+      sourceKey: null,
+      aliases: [],
+      kit: null,
+      buildingId: null,
+    },
+    transform: {
+      rotationDeg: { x: 0, y: 0, z: 0 },
+      positionOffsetY: STONE_PATH_OFFSET_Y,
+      scale: 1,
+    },
+    presentation: {
+      mode: 'lit',
+      matte: true,
+      ghostStyle: 'preview',
+      castShadow: null,
+      receiveShadow: null,
+      renderOrder: null,
+      frustumCulled: true,
+      displayColor: null,
+    },
+    button: {
+      group: 'artisans',
+      theme: 'roads',
+      editorGroup: null,
+      label: 'Chemin de pierre',
+      tooltip: 'Chemin de pierre — forme automatique en glissant ; S/R ne servent que pour une case isolée',
+      icon: { kind: 'png', value: '/icons/path-stone.png' },
+    },
+    tags: ['infrastructure', 'building', 'road'],
+    roadSides: ['west', 'east'],
+    selectableMeshes: ['StonePath-001', 'StonePath-Bend-001', 'StonePath-Tee-001', 'StonePath-Cross-001', 'StonePath-End-001'],
+  },
+  // Chemin de pierre (virage)
+  'StonePath-Bend-001': {
+    source: 'kenneyGlb',
+    geometry: {
+      glb: '/resources/kenney_nature-kit/Models/GLTF format/path_stoneCorner.glb',
+      sourceKey: null,
+      aliases: [],
+      kit: null,
+      buildingId: null,
+    },
+    transform: {
+      rotationDeg: { x: 0, y: 0, z: 0 },
+      positionOffsetY: STONE_PATH_OFFSET_Y,
+      scale: 1,
+    },
+    presentation: {
+      mode: 'lit',
+      matte: true,
+      ghostStyle: 'preview',
+      castShadow: null,
+      receiveShadow: null,
+      renderOrder: null,
+      frustumCulled: true,
+      displayColor: null,
+    },
+    button: null, // not a distinct entry — selected via the S key on StonePath-001
+    tags: ['infrastructure', 'building', 'road'],
+    roadSides: ['west', 'south'],
+  },
+  // Chemin de pierre (croisement)
+  'StonePath-Cross-001': {
+    source: 'kenneyGlb',
+    geometry: {
+      glb: '/resources/kenney_nature-kit/Models/GLTF format/path_stoneCircle.glb',
+      sourceKey: null,
+      aliases: [],
+      kit: null,
+      buildingId: null,
+    },
+    transform: {
+      rotationDeg: { x: 0, y: 0, z: 0 },
+      positionOffsetY: STONE_PATH_OFFSET_Y,
+      scale: 1,
+    },
+    presentation: {
+      mode: 'lit',
+      matte: true,
+      ghostStyle: 'preview',
+      castShadow: null,
+      receiveShadow: null,
+      renderOrder: null,
+      frustumCulled: true,
+      displayColor: null,
+    },
+    button: null, // not a distinct entry — selected via the S key on StonePath-001
+    tags: ['infrastructure', 'building', 'road'],
+    roadSides: ['north', 'east', 'south', 'west'],
+  },
+  // Chemin de pierre (T) : le kit n'a pas de T en dalles, le rond de dalles relie les côtés comme au croisement
+  'StonePath-Tee-001': {
+    source: 'kenneyGlb',
+    geometry: {
+      glb: '/resources/kenney_nature-kit/Models/GLTF format/path_stoneCircle.glb',
+      sourceKey: null,
+      aliases: [],
+      kit: null,
+      buildingId: null,
+    },
+    transform: {
+      rotationDeg: { x: 0, y: 0, z: 0 },
+      positionOffsetY: STONE_PATH_OFFSET_Y,
+      scale: 1,
+    },
+    presentation: {
+      mode: 'lit',
+      matte: true,
+      ghostStyle: 'preview',
+      castShadow: null,
+      receiveShadow: null,
+      renderOrder: null,
+      frustumCulled: true,
+      displayColor: null,
+    },
+    button: null, // not a distinct entry — selected via the S key on StonePath-001
+    tags: ['infrastructure', 'building', 'road'],
+    roadSides: ['north', 'east', 'west'],
+  },
+  // Chemin de pierre (bout)
+  'StonePath-End-001': {
+    source: 'kenneyGlb',
+    geometry: {
+      glb: '/resources/kenney_nature-kit/Models/GLTF format/path_stoneEnd.glb',
+      sourceKey: null,
+      aliases: [],
+      kit: null,
+      buildingId: null,
+    },
+    transform: {
+      rotationDeg: { x: 0, y: 0, z: 0 },
+      positionOffsetY: STONE_PATH_OFFSET_Y,
+      scale: 1,
+    },
+    presentation: {
+      mode: 'lit',
+      matte: true,
+      ghostStyle: 'preview',
+      castShadow: null,
+      receiveShadow: null,
+      renderOrder: null,
+      frustumCulled: true,
+      displayColor: null,
+    },
+    button: null, // not a distinct entry — selected via the S key on StonePath-001
+    tags: ['infrastructure', 'building', 'road'],
+    roadSides: ['east'],
+  },
+  // Route en macadam
+  'MacadamRoad-001': {
     source: 'kenneyGlb',
     geometry: {
       glb: '/resources/kenney_city-kit-roads/Models/GLB format/road-straight.glb',
@@ -482,12 +805,11 @@ export const BUILDING_ASSETS = Object.freeze({
       displayColor: null,
     },
     button: {
-      group: 'infrastructure',
-      // The 'roads' pill is this tool: one click on it activates the road tool, no carousel.
-      pillCategory: 'roads',
+      group: 'artisans',
+      theme: 'roads',
       editorGroup: null,
-      label: 'Chemin de pierre',
-      tooltip: 'Chemin de pierre — forme automatique en glissant ; S/R ne servent que pour une case isolée',
+      label: 'Route en macadam',
+      tooltip: 'Route en macadam — forme automatique en glissant ; S/R ne servent que pour une case isolée',
       icon: { kind: 'svg', value: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="2" x2="12" y2="22"/><line x1="8" y1="8" x2="8" y2="10"/><line x1="16" y1="8" x2="16" y2="10"/><line x1="8" y1="14" x2="8" y2="16"/><line x1="16" y1="14" x2="16" y2="16"/></svg>' },
     },
     tags: ['infrastructure', 'building', 'road'],
@@ -499,10 +821,10 @@ export const BUILDING_ASSETS = Object.freeze({
     // (the first one is the default). Each id is a full catalog entry of its
     // own, so the placed tile keeps that id; R still rotates whichever mesh is
     // selected. See resolveBuildingMesh.js's resolveSelectedMeshId.
-    selectableMeshes: ['StonePath-001', 'StonePath-Right-001', 'StonePath-Tee-001', 'StonePath-Cross-001', 'StonePath-End-001'],
+    selectableMeshes: ['MacadamRoad-001', 'MacadamRoad-Right-001', 'MacadamRoad-Tee-001', 'MacadamRoad-Cross-001', 'MacadamRoad-End-001'],
   },
-  // Chemin de pierre (virage droite, réutilise le mesh StonePath-001)
-  'StonePath-Right-001': {
+  // Route en macadam (virage droite, réutilise le mesh MacadamRoad-001)
+  'MacadamRoad-Right-001': {
     source: 'kenneyGlb',
     geometry: {
       glb: '/resources/kenney_city-kit-roads/Models/GLB format/road-bend.glb',
@@ -528,15 +850,15 @@ export const BUILDING_ASSETS = Object.freeze({
       frustumCulled: true,
       displayColor: null,
     },
-    button: null, // not a distinct carousel entry — right-turn variant of StonePath-001, selected via R-key rotation cycling, never placed directly by clicking a button
+    button: null, // not a distinct carousel entry — right-turn variant of MacadamRoad-001, selected via R-key rotation cycling, never placed directly by clicking a button
     tags: ['infrastructure', 'building', 'road'],
     // Which sides of its tile the asphalt reaches when the mesh is unturned (north = -y, east = +x, south = +y,
     // west = -x), read off the GLB. Each R step turns them a quarter counter-clockwise (east → north → west → south);
     // `transform.rotationDeg.y` turns them further. What the adaptive road drag picks pieces from.
     roadSides: ['west', 'south'],
   },
-  // Chemin de pierre (virage gauche, réutilise le mesh StonePath-001)
-  'StonePath-Left-001': {
+  // Route en macadam (virage gauche, réutilise le mesh MacadamRoad-001)
+  'MacadamRoad-Left-001': {
     source: 'kenneyGlb',
     geometry: {
       glb: '/resources/kenney_city-kit-roads/Models/GLB format/road-bend.glb',
@@ -562,15 +884,15 @@ export const BUILDING_ASSETS = Object.freeze({
       frustumCulled: true,
       displayColor: null,
     },
-    button: null, // not a distinct carousel entry — left-turn variant of StonePath-001, selected via R-key rotation cycling, never placed directly by clicking a button
+    button: null, // not a distinct carousel entry — left-turn variant of MacadamRoad-001, selected via R-key rotation cycling, never placed directly by clicking a button
     tags: ['infrastructure', 'building', 'road'],
     // Which sides of its tile the asphalt reaches when the mesh is unturned (north = -y, east = +x, south = +y,
     // west = -x), read off the GLB. Each R step turns them a quarter counter-clockwise (east → north → west → south);
     // `transform.rotationDeg.y` turns them further. What the adaptive road drag picks pieces from.
     roadSides: ['west', 'south'],
   },
-  // Croisement (réutilise le mesh StonePath-001)
-  'StonePath-Cross-001': {
+  // Croisement (réutilise le mesh MacadamRoad-001)
+  'MacadamRoad-Cross-001': {
     source: 'kenneyGlb',
     geometry: {
       glb: '/resources/kenney_city-kit-roads/Models/GLB format/road-crossroad.glb',
@@ -596,15 +918,15 @@ export const BUILDING_ASSETS = Object.freeze({
       frustumCulled: true,
       displayColor: null,
     },
-    button: null, // not a distinct carousel entry — crossroad variant of StonePath-001, selected via R-key rotation cycling, never placed directly by clicking a button
+    button: null, // not a distinct carousel entry — crossroad variant of MacadamRoad-001, selected via R-key rotation cycling, never placed directly by clicking a button
     tags: ['infrastructure', 'building', 'road'],
     // Which sides of its tile the asphalt reaches when the mesh is unturned (north = -y, east = +x, south = +y,
     // west = -x), read off the GLB. Each R step turns them a quarter counter-clockwise (east → north → west → south);
     // `transform.rotationDeg.y` turns them further. What the adaptive road drag picks pieces from.
     roadSides: ['north', 'east', 'south', 'west'],
   },
-  // Chemin de pierre en T (variante sélectionnable par S, jamais un bouton à part)
-  'StonePath-Tee-001': {
+  // Route en macadam (T, variante sélectionnable par S, jamais un bouton à part)
+  'MacadamRoad-Tee-001': {
     source: 'kenneyGlb',
     geometry: {
       glb: '/resources/kenney_city-kit-roads/Models/GLB format/road-intersection.glb',
@@ -629,7 +951,7 @@ export const BUILDING_ASSETS = Object.freeze({
       frustumCulled: true,
       displayColor: null,
     },
-    button: null, // not a distinct carousel entry — selected via the S key on StonePath-001
+    button: null, // not a distinct carousel entry — selected via the S key on MacadamRoad-001
     tags: ['infrastructure', 'building', 'road'],
     // Which sides of its tile the asphalt reaches when the mesh is unturned (north = -y, east = +x, south = +y,
     // west = -x), read off the GLB. Each R step turns them a quarter counter-clockwise (east → north → west → south);
@@ -637,7 +959,7 @@ export const BUILDING_ASSETS = Object.freeze({
     roadSides: ['west', 'east', 'south'],
   },
   // Bout de chemin (variante sélectionnable par S, jamais un bouton à part)
-  'StonePath-End-001': {
+  'MacadamRoad-End-001': {
     source: 'kenneyGlb',
     geometry: {
       glb: '/resources/kenney_city-kit-roads/Models/GLB format/road-end.glb',
@@ -662,7 +984,7 @@ export const BUILDING_ASSETS = Object.freeze({
       frustumCulled: true,
       displayColor: null,
     },
-    button: null, // not a distinct carousel entry — selected via the S key on StonePath-001
+    button: null, // not a distinct carousel entry — selected via the S key on MacadamRoad-001
     tags: ['infrastructure', 'building', 'road'],
     // Which sides of its tile the asphalt reaches when the mesh is unturned (north = -y, east = +x, south = +y,
     // west = -x), read off the GLB. Each R step turns them a quarter counter-clockwise (east → north → west → south);
@@ -3846,17 +4168,21 @@ export const BUILDING_ASSETS = Object.freeze({
   // Maison du maire — les administrateurs de la ville. Elle porte les trois modèles de banlieue que les autres maisons n'utilisent pas (g, c, u);
   // économie et empreinte sont celles de 'House-Mayor'.
   'House-Mayor': {
-    source: 'kenneyCityKit',
+    source: 'kenneyGlbGroup',
     geometry: {
       glb: null,
       sourceKey: null,
       aliases: [],
-      kit: 'suburban',
-      buildingId: 'Kenney-Suburban-building-type-g',
+      // The founders' camp: three tents on the 2×2 plot (the first level; the next ones are houses, see `levelVariants`).
+      parts: [
+        { glb: TENT_GLB, x: -0.45, z: -0.45, yawDeg: 45, scale: 1 },
+        { glb: TENT_GLB, x: 0.5, z: -0.35, yawDeg: -45, scale: 1 },
+        { glb: TENT_GLB, x: 0, z: 0.55, yawDeg: 0, scale: 1 },
+      ],
     },
     transform: {
       rotationDeg: null,
-      positionOffsetY: 0.2,
+      positionOffsetY: 0.1,
       scale: null,
     },
     presentation: {
@@ -3866,16 +4192,17 @@ export const BUILDING_ASSETS = Object.freeze({
       renderOrder: null,
       frustumCulled: true,
       displayColor: null,
-      instanceable: true,
     },
+    // Its residents are seen standing around it, as long as it is tents.
+    idleResidents: { walkerType: 'founder' },
     button: {
       group: 'houses',
       editorGroup: null,
-      label: 'type-g',
-      tooltip: 'Maison du maire (2×2, 10€)',
-      icon: { kind: 'png', value: '/resources/kenney_city-kit-suburban_20/Previews/building-type-g.png' },
+      label: 'Campement',
+      tooltip: 'Campement des fondateurs (2×2)',
+      icon: { kind: 'png', value: '/resources/kenney_nature-kit/Isometric/tent_detailedClosed_NE.png' },
     },
-    tags: ['suburban', 'building'],
+    tags: ['building'],
     // Visible tier evolution for the administrators (three tiers, see socialCategoryCatalog.js).
     levelVariants: {
       2: 'Kenney-Suburban-building-type-c',

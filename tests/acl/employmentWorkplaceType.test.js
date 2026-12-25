@@ -17,7 +17,7 @@ describe('ACL Employment — isEmploymentWorkplaceType', () => {
   test('houses and roads are excluded', () => {
     expect(isEmploymentWorkplaceType('House-Blue')).toBe(false);
     expect(isEmploymentWorkplaceType('roads')).toBe(false);
-    expect(isEmploymentWorkplaceType('StonePath-001')).toBe(false);
+    expect(isEmploymentWorkplaceType('MacadamRoad-001')).toBe(false);
   });
 
   test('null/empty', () => {

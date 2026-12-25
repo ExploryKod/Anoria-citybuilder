@@ -89,6 +89,12 @@ Long checks slow everything down: run each at its moment, not after every step.
 
 Say which checks were not run, and why.
 
+## Ask before running the game or a long simulation
+
+Always ask the user first, every time, before running the game yourself (a browser that plays it, a script that starts a game, a dev server opened to look at a game) and before
+launching a long game test (the simulations: the whole months of the starter city `prefabMonth*`, a recorded scenario replayed over many days). Say what it would check and about how
+long it takes. The other tests (the Jest suite without the simulations, ESLint, the build) need no question.
+
 ## A catalog or default change that moves a building's stored fields updates the prefab too
 
 `src/shared/prefabs/anoria-tour-107/` is a real city exported at a turn, bundled as the game's starter prefab.

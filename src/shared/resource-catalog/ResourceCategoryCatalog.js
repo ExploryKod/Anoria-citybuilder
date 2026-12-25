@@ -34,6 +34,11 @@ export const RESOURCE_CATEGORY_PRESENTATION = Object.freeze({
   exoticWood: Object.freeze({ vatCategory: 'luxury', emoji: '🌳', label: 'Bois exotique', unit: unitOf('bille', 'billes'), baseValue: 4.0, transportWeight: 2, colors: Object.freeze({ dark: '#7B1F2E', pale: '#E3A4AE' }) }),
   dattes: Object.freeze({ vatCategory: 'essential', emoji: '🌴', label: 'Dattes',  unit: BASKET, baseValue: 1.2, climateSensitivity: 0.5,  colors: Object.freeze({ dark: '#795548', pale: '#D7CCC8' }) }),
   wood:   Object.freeze({ vatCategory: 'essential', emoji: '🪵', label: 'Bois', unit: unitOf('bûche', 'bûches'), baseValue: 1.0, transportWeight: 3, colors: Object.freeze({ dark: '#6D4C2C', pale: '#D4BC8C' }) }),
+  // Wild food (see WildFoodCatalog.js). It has no price: nobody sells it, whoever gathers it eats it.
+  game: Object.freeze({ emoji: '🦌', label: 'Gibier', unit: BASKET }),
+  berries: Object.freeze({ emoji: '🫐', label: 'Baies', unit: BASKET }),
+  fruit: Object.freeze({ emoji: '🍎', label: 'Fruits', unit: BASKET }),
+  fish: Object.freeze({ emoji: '🐟', label: 'Poissons', unit: BASKET }),
   food: Object.freeze({ emoji: '🍽️', label: 'Nourriture', unit: BASKET }),
   heat: Object.freeze({ emoji: '🔥', label: 'Chauffage', unit: unitOf('unité', 'unités') }),
   // Lighting: olive green for oil, beeswax for candles.

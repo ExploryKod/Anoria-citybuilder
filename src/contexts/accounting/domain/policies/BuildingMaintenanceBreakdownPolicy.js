@@ -1,4 +1,4 @@
-import { isRoadType, primaryRoadType } from '../../../../shared/building-catalog/roadQueries.js';
+import { isRoadType, roadToolOf } from '../../../../shared/building-catalog/roadQueries.js';
 import { buildingCatalog } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { getResourceRoles } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import {
@@ -13,17 +13,25 @@ import {
  * Maintenance costs. A house, a hub or a resourceRole-less workplace (the bank) costs what its own catalog entry
  * declares (`accounting.maintenance` — see `houseMaintenanceCost`/`isIndustrialWorkplace` below); `Farm` and
  * `Market` are category-level defaults (no single building type owns them), so they stay declared locally.
- *
- * `roads` is the road tool's fact: every placed road (whichever variant) is
- * recognised as a road by roadQueries.js, whatever its runtime marker.
  */
 const DEFAULT_MAINTENANCE_COSTS = Object.freeze({
-  roads: buildingCatalog[primaryRoadType()].accounting.maintenance,
   Farm: 2,
   Market: 2,
 });
 
 export { DEFAULT_MAINTENANCE_COSTS };
+
+/**
+ * What a tile of road costs to keep up: the fact of the road tool it is a piece of (a dirt path costs nothing).
+ * @param {string} type
+ * @returns {number}
+ */
+export function roadMaintenanceCost(type) {
+  const tool = roadToolOf(type);
+  const cost = buildingCatalog[tool].accounting?.maintenance;
+  if (!Number.isFinite(cost)) throw new Error(`[BuildingMaintenanceBreakdownPolicy] the road tool "${tool}" declares no accounting.maintenance`);
+  return cost;
+}
 
 /**
  * What a house of this type costs to maintain, as its catalog entry declares.
@@ -60,7 +68,7 @@ function isIndustrialWorkplace(type) {
  */
 function classifyMaintenanceBuilding(type, maintenanceCosts) {
   if (isRoadType(type)) {
-    return { category: 'roads', cost: maintenanceCosts.roads };
+    return { category: 'roads', cost: roadMaintenanceCost(type) };
   }
   const kind = resolveBuildingKind(type);
   if (kind === BUILDING_KIND_HOUSE) {

@@ -198,6 +198,7 @@ function rowMatchesScope(row, scope) {
  * @returns {Promise<{
  *   totalPop: number,
  *   popByGroup: Record<string, number>,
+ *   fedPopulation: number,
  *   famishedPopulation: number,
  *   disettePopulation: number,
  *   penuriePopulation: number,
@@ -213,7 +214,7 @@ export async function getHudPopulationScopeSnapshot(scope = 'active') {
     .map(toHousingSnapshot);
 
   const totalPop = residential.reduce((sum, house) => sum + house.pop, 0);
-  const { famishedPopulation, disettePopulation, penuriePopulation } = computeCityFamishedPopulation(residential);
+  const { fedPopulation, famishedPopulation, disettePopulation, penuriePopulation } = computeCityFamishedPopulation(residential);
   const hungerRisk = computeCityHungerRisk(residential);
 
   // The posts the player opened are a hamlet's own (its staffing plan), as are its workers: both are worked out hamlet by hamlet.
@@ -246,6 +247,7 @@ export async function getHudPopulationScopeSnapshot(scope = 'active') {
   return {
     totalPop,
     popByGroup: popByGroupFromHouses(residential),
+    fedPopulation,
     famishedPopulation,
     disettePopulation,
     penuriePopulation,

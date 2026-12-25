@@ -3,8 +3,37 @@ import { createEmptyStocks } from '../../../../shared/building-catalog/resourceR
 import {
   canPlaceBuildingAtTile,
   isRoadBuildingType,
+  resolveFootprintDimensions,
   stampBuildingFootprint,
 } from '../../domain/policies/FootprintAvailabilityPolicy.js';
+
+/**
+ * The record of a building as it is first written, before the repository gives it what its kind asks (solidity, level).
+ * @param {{ instanceId: string, buildingType: string, x: number, y: number, gameTurn: number, price: number, rotationStep: number, assetCatalog: object, employees: object }} params
+ */
+export function newBuildingRecord({ instanceId, buildingType, x, y, gameTurn, price, rotationStep, assetCatalog, employees }) {
+  const { width, height, gridSize } = resolveFootprintDimensions(assetCatalog, buildingType, rotationStep);
+  return {
+    instanceId,
+    type: buildingType,
+    category: 'construction',
+    stocks: createEmptyStocks(),
+    gameTurn,
+    isBuilding: true,
+    roads: 0,
+    stage: 0,
+    stageName: '',
+    price,
+    maintenance: 0,
+    x,
+    y,
+    gridSize,
+    footprintWidth: width,
+    footprintHeight: height,
+    placementRotationStep: rotationStep,
+    employees,
+  };
+}
 
 /**
  * Player placement: footprint checks → reclaim ghosts → pay → stamp city tiles.
@@ -133,26 +162,17 @@ export class PlaceBuildingAtTile {
       const price = this.getAssetPrice(buildingType, this.assetCatalog) || 0;
       const instanceId = createBuildingInstanceId();
 
-      const dbHouseData = {
+      const dbHouseData = newBuildingRecord({
         instanceId,
-        type: buildingType,
-        category: 'construction',
-        stocks: createEmptyStocks(),
-        gameTurn,
-        isBuilding: true,
-        roads: 0,
-        stage: 0,
-        stageName: '',
-        price,
-        maintenance: 0,
+        buildingType,
         x,
         y,
-        gridSize,
-        footprintWidth,
-        footprintHeight: footprintHeight,
-        placementRotationStep: normalizedRotationStep,
+        gameTurn,
+        price,
+        rotationStep: normalizedRotationStep,
+        assetCatalog: this.assetCatalog,
         employees: this.getDefaultEmployees(buildingType),
-      };
+      });
 
       const paymentResult = await this.placeBuildingWithPayment(dbHouseData);
 

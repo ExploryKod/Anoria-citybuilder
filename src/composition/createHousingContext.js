@@ -119,6 +119,11 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
       return housingBuildingRepositoryImpl.removeDeadCitizens(dead);
     },
 
+    /** People move in all at once (the founders of a new game), instead of one a month. @param {{ houseId: string, count: number }} params */
+    async settleResidents({ houseId, count }) {
+      return housingBuildingRepositoryImpl.savePopulation(houseId, { pop: count });
+    },
+
     async growHousePopulation(houseId, monthIndex, options = {}) {
       return growHousePopulation.execute({
         houseId,

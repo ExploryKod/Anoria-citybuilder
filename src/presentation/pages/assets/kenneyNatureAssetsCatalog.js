@@ -13,7 +13,7 @@ import {
 } from '../../../shared/editor-catalog/classifyKenneyNatureAsset.js';
 import { kenneyNatureGlbUrl, kenneyNaturePreviewUrl } from '../../../shared/editor-catalog/editorKenneyCatalog.js';
 
-/** @typedef {'terrains' | 'nature' | 'buildings' | 'decoration' | 'people'} AssetsPageFilterGroup */
+/** @typedef {'terrains' | 'nature' | 'buildings' | 'decoration' | 'roads' | 'animals' | 'people'} AssetsPageFilterGroup */
 
 export const KENNEY_NATURE_PACK_ID = 'kenney-nature-kit';
 export const KENNEY_NATURE_PACK_LABEL = 'Kenney Nature Kit';

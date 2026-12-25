@@ -1,3 +1,4 @@
+import { wildFoodOf } from '../../../shared/resource-catalog/WildFoodCatalog.js';
 import { buildingCatalog, getBuildingDefinition } from '../../../shared/building-catalog/index.js';
 import { getResourceRoles } from '../../../shared/building-catalog/resourceRoleQueries.js';
 import { companiesOf, companyNameOf } from '../../../shared/building-catalog/buildingCompanies.js';
@@ -176,6 +177,21 @@ export function monthName(supplyMonth) {
 /** @param {string} supplySeason e.g. 'autumn' @returns {string} e.g. "Automne". */
 export function seasonName(supplySeason) {
   return toDisplaySeason(supplySeason) ?? unresolvedTerm('season name', supplySeason);
+}
+
+/**
+ * When a wild food is taken and when it comes back, one sentence each (see WildFoodCatalog.js); empty for a deposit that does not grow back.
+ * @param {string} kind
+ * @returns {string[]}
+ */
+export function wildFoodCalendar(kind) {
+  const food = wildFoodOf(kind);
+  if (!food) return [];
+  const seasons = (values) => scheduleLabel({ unit: 'season', values }).toLowerCase();
+  return [
+    `Se récolte : ${seasons(food.gatheredIn)}.`,
+    `${food.renewalVerb} lentement : ${seasons(food.growsIn)}.${food.perishes ? ' Ce qui n\'est pas pris est perdu en hiver.' : ''}`,
+  ];
 }
 
 /**

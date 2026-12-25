@@ -18,9 +18,16 @@ function makeCity(size = 3) {
 }
 
 describe('FootprintAvailabilityPolicy', () => {
-  test('isRoadBuildingType recognizes roads and StonePath', () => {
+  test('a stone road takes the place of a dirt path, never the other way round', () => {
+    const place = (standing, buildingType) => canPlaceBuildingAtTile({ city: { size: 1, tiles: [[{ buildingId: standing }]] }, x: 0, y: 0, buildingType, assetCatalog: {} });
+    expect(place('DirtPath-Tee-001', 'MacadamRoad-001').ok).toBe(true);
+    expect(place('DirtPath-001', 'DirtPath-Bend-001').ok).toBe(true);
+    expect(place('MacadamRoad-Tee-001', 'DirtPath-001')).toMatchObject({ ok: false, reason: 'better_road_there' });
+  });
+
+  test('isRoadBuildingType recognizes roads and MacadamRoad', () => {
     expect(isRoadBuildingType('roads')).toBe(true);
-    expect(isRoadBuildingType('StonePath-001')).toBe(true);
+    expect(isRoadBuildingType('MacadamRoad-001')).toBe(true);
     expect(isRoadBuildingType('House-Blue')).toBe(false);
   });
 

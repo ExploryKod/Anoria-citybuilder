@@ -86,7 +86,7 @@ describe('DexieBuildingRepository — use cases bout-en-bout (UUID)', () => {
     const getRoadAccess = new GetBuildingRoadAccess(repository);
 
     // The road is a building row like any other: the tile just below the house (a house is 2x2).
-    await seedBuilding(makeHouseRecord({ type: 'StonePath-001', x: 8, y: 12 }));
+    await seedBuilding(makeHouseRecord({ type: 'MacadamRoad-001', x: 8, y: 12 }));
 
     const recalc = await recalcRoadAccess.execute(houseInstanceId);
     expect(recalc?.roadAccess.hasAccess).toBe(true);

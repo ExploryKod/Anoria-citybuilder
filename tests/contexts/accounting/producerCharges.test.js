@@ -110,7 +110,7 @@ describe('building lines — a company pays its upkeep; the upkeep of a house is
   });
 
   test('a road, which is neither a house nor a company, stays at the city\'s expense', () => {
-    expect(buildingChargeLines({ id: 'road', type: 'StonePath-Tee-001', maintenanceCost: 3 })).toMatchObject([
+    expect(buildingChargeLines({ id: 'road', type: 'MacadamRoad-Tee-001', maintenanceCost: 3 })).toMatchObject([
       { kind: 'subsidy_housing', amount: 3, holder: null, counterparty: null },
     ]);
   });

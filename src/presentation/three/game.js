@@ -33,7 +33,7 @@ import { isConfirmedBeforeDemolition, previewDemolitionLiquidation } from '../..
 import { resolveGetTimeInfo } from '../../composition/gameTimeBridge.js';
 import { getSharedEventBus } from '../../composition/sharedEventBus.js';
 import { PLOTS_CHANGED_EVENT } from '../../composition/createLandContext.js';
-import { refreshSupplyPlacementIndex } from '../../contexts/supply/infrastructure/presentation/SupplyPlacementIndex.js';
+import { hamletHoldsSkill, refreshSupplyPlacementIndex } from '../../contexts/supply/infrastructure/presentation/SupplyPlacementIndex.js';
 import { ensureGameRuntimeBootstrapped } from '../../composition/ensureGameRuntimeBootstrapped.js';
 import { bootGameContexts } from '../../composition/bootGameContexts.js';
 import { bootTreasuryHud } from '../../composition/bootTreasuryHud.js';
@@ -62,6 +62,9 @@ import { ServerRefusal } from '../../composition/remoteSimulation.js';
 import { onNewsModalClosed, presentIncomingNewsEvents, waitForNewsModalClosed } from '../dom/intelligence/NewsEventModal.js';
 import { createHudTicker } from '../dom/shell/HudTicker.js';
 import { gatherReminderFacts, readRentDebts } from '../../composition/reminderFacts.js';
+import { stocksStandingIn } from '../../shared/resource-catalog/WildFoodPolicy.js';
+import { SEASON_IDS } from '../../shared/time/TimeCalendar.js';
+import { getFoundingCamp } from '../../shared/gameplay/foundingCamp.js';
 import { remindersFor } from '../../shared/gameplay/reminderCatalog.js';
 import { TimeManager } from '../../shared/time/TimeManager.js';
 import { staffFigureOf } from '../../shared/building-catalog/staffingFigures.js';
@@ -74,6 +77,7 @@ import { PENDING_DEATHS_KEY } from '../../core/persistence/saves/gameSnapshot.js
 import { computeBuildingReach, listPlacedBuildings } from '../../shared/building-catalog/buildingReach.js';
 import { buildingCatalog, getBuildingDefinition, isUndemolishable } from '../../shared/building-catalog/buildingCatalog.js';
 import { BUILDING_ASSETS } from './assets/buildingAssets.js';
+import { roadGradeOf, roadToolOf, skillToBuildRoad } from '../../shared/building-catalog/roadQueries.js';
 import { planRoadPaint, plotsAlongPath, roadLevelsMeet, roadPathBetween, roadPiecesFrom, slopeAxisSides, turnedSides } from './placement/roadPaintPlanner.js';
 import { resolveFootprint } from '../../shared/asset-footprint/resolveFootprint.js';
 import {
@@ -366,18 +370,6 @@ export function createGame(gameStore, assetManager, citySize = null) {
     }
   }
 
-  /** The first time a building the catalog says so is built, a dépêche tells the player what it is for. A failure shows, it never stops the game. */
-  async function announceFirstBuiltNews(buildingType) {
-    const milestoneId = getBuildingDefinition(buildingType)?.firstBuiltNews;
-    if (!milestoneId) return;
-    try {
-      const announced = await sessionApi.intelligence.announceMilestone({ milestoneId, turn: time });
-      if (announced) await presentIncomingNewsEvents();
-    } catch (error) {
-      console.error(`[game] The dépêche "${milestoneId}" could not be announced:`, error);
-    }
-  }
-
   /**
    * A tutorial toast: short and non-blocking; it stays as long as the catalog says. A dépêche's modal dims the screen, so a toast waits for it to
    * close (callers present the dépêche first), and its timer only starts then.
@@ -548,7 +540,6 @@ export function createGame(gameStore, assetManager, citySize = null) {
       playPlaceBuildingSound();
     }
     await recordBuildingHistory('placed', { id: result.instanceId, type: buildingType, x: placeX, y: placeY });
-    await announceFirstBuiltNews(buildingType);
 
     // In construction mode the building is already drawn (`meshAt` above) and nothing runs: the sweep of the whole city (icons, sprites) waits for the end of the mode
     // (`settlePendingChanges`). A road does not wait: it changes the road icons of the houses around it.
@@ -735,7 +726,16 @@ export function createGame(gameStore, assetManager, citySize = null) {
   /** Why the first load of the hamlet's scene failed (null while it loads or once it has loaded): no day may be simulated on a scene that does not exist. */
   let sceneLoadError = null;
 
-  async function loadActiveHamletScene() {
+  /** The founders are there on the first day: their camp stands on the map, and they live in it. */
+  async function foundTheCamp() {
+    const camp = getFoundingCamp();
+    const { instanceId, x, y } = await constructionApi.foundCamp({ city, camp, gameTurn: time });
+    await housing.settleResidents({ houseId: instanceId, count: camp.founders });
+    await recordBuildingHistory('placed', { id: instanceId, type: camp.buildingType, x, y });
+  }
+
+  /** @param {{ foundsCamp?: boolean }} [options] `foundsCamp`: the first scene of a new game, which starts with the founders' camp */
+  async function loadActiveHamletScene({ foundsCamp = false } = {}) {
     loaderManager.setStep('Chargement du hameau…');
     if (!getActiveHamletId()) {
       await ensureHamletCatalog({ requestedId: parseGameHamletPath(window.location.pathname) });
@@ -850,7 +850,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
         x: piece.x,
         y: piece.y,
         pop: 0,
-        stocks: { ...stocks },
+        // (in winter a bush has no berries: they come back in their season)
+        stocks: stocksStandingIn(stocks, SEASON_IDS[TimeManager.getTimeInfo(time).seasonIndex]),
         maxStocks: { ...stocks },
         roads: 0,
         price: 0,
@@ -867,6 +868,9 @@ export function createGame(gameStore, assetManager, citySize = null) {
     // (the tag reaches the dev log: `pnpm console:tag seed`)
     const recordsAfter = (await constructionApi.listAllBuildingRows()).filter(isNatureRecord);
     console.info(`[seed] hamlet ${getActiveHamletId()}: seeded=${Boolean(hamlet?.natureSeeded)} generated=${generatesNature} toSeed=${natureToSeed.length} natureRecords=${recordsAfter.length} rows=${rows.length}`);
+
+    // (the starter city already has its administrators)
+    if (foundsCamp && !rows.some((row) => row.type === getFoundingCamp().buildingType)) await foundTheCamp();
 
     loaderManager.setStep('Construction de la scène 3D…');
     await scene.initialize(city, { hydrateEditorLayout });
@@ -1094,6 +1098,12 @@ export function createGame(gameStore, assetManager, citySize = null) {
     return refreshHudReminders();
   }).catch((error) => console.error('[game] The opening did not end, the reminders stay silent:', error));
 
+  /** A road that asks a skill (stone, macadam): the houses may have evolved since the last placement, so they are read again, and what is missing is said at once. */
+  async function checkRoadSkill(toolId) {
+    refreshSupplyPlacementIndex(await constructionApi.listAllBuildingRows());
+    if (activeToolId === toolId && !hamletHoldsSkill(skillToBuildRoad(toolId))) showGenericErrorNotification(toolId, 'builder_skill_missing');
+  }
+
   async function refreshPlacementPresentation() {
     const rows = await constructionApi.listAllBuildingRows();
     refreshSupplyPlacementIndex(rows);
@@ -1160,7 +1170,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
     sessionApi,
   });
 
-  hamletSceneGate = loadActiveHamletScene().then(async () => {
+  hamletSceneGate = loadActiveHamletScene({ foundsCamp: freshGame && !isEditorMode() }).then(async () => {
     await refreshPlacementPresentation();
     await refreshEmploymentPresentationForCity();
     loaderManager.hide(500);
@@ -1331,7 +1341,14 @@ export function createGame(gameStore, assetManager, citySize = null) {
    * road (a road does not jump an obstacle). `valid` is what would be laid, `blocked` the rest of the path.
    */
   function planRoadDrag() {
-    const plan = planRoadPaint({ path: roadPaint.path, pieces: roadPieces, existingSides: existingRoadSides })
+    const drawnTool = roadToolOf(activeToolId);
+    const piecesAt = (x, y) => {
+      const standing = city.tiles?.[x]?.[y]?.buildingId;
+      const keepsItsOwn = standing && isRoadBuildingType(standing) && roadGradeOf(standing) > roadGradeOf(drawnTool);
+      const tool = keepsItsOwn ? roadToolOf(standing) : drawnTool;
+      return roadPieces.filter(({ id }) => roadToolOf(id) === tool);
+    };
+    const plan = planRoadPaint({ path: roadPaint.path, piecesAt, existingSides: existingRoadSides })
       .map((step) => (step.single
         ? { x: step.x, y: step.y, buildingId: resolvePlacementBuildingId(), rotationStep: getPlacementRotationStep() }
         : step));
@@ -1340,19 +1357,22 @@ export function createGame(gameStore, assetManager, citySize = null) {
     const blocked = [];
     for (const step of plan) {
       const inCity = step.x >= 0 && step.y >= 0 && step.x < city.size && step.y < city.size;
-      const fits = blocked.length === 0 && inCity && canPlaceHere({
+      const placement = blocked.length === 0 && inCity ? canPlaceHere({
         city,
         x: step.x,
         y: step.y,
         buildingType: step.buildingId,
         assetCatalog: buildingPlacementCatalog,
         rotationStep: step.rotationStep,
-      }).ok;
+      }) : null;
+      const fits = placement?.ok === true;
       // The tile before it is not built yet: the two must meet at the same height all the same
       const before = valid[valid.length - 1];
       const meets = !fits || !before
         || roadLevelsMeet(before, step, city.tiles[before.x]?.[before.y]?.relief, city.tiles[step.x]?.[step.y]?.relief);
-      (fits && meets ? valid : blocked).push(step);
+      if (fits && meets) valid.push(step);
+      // Why the road stops here, for the player (the first tile outside the city: no room)
+      else blocked.push({ ...step, reason: placement?.reason ?? 'area_not_available' });
     }
     return { valid, blocked };
   }
@@ -1385,7 +1405,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
 
       // Not one tile could take a road (where the drag began, something is in the way): say so.
       if (valid.length === 0 && blocked.length > 0) {
-        showGenericErrorNotification(activeToolId, 'area_not_available');
+        showGenericErrorNotification(activeToolId, blocked[0].reason);
         return;
       }
 
@@ -2735,6 +2755,9 @@ export function createGame(gameStore, assetManager, citySize = null) {
         showPlacementNeedsNotification(placingType);
         // A producer whose goods have clients says where the player sets who it serves first, once placed.
         showClientPriorityNotification(placingType);
+      }
+      if (toolChanged && isRoadBuildingType(toolId) && skillToBuildRoad(toolId)) {
+        void checkRoadSkill(toolId).catch((error) => console.error('[game] the skill a road asks could not be checked:', error));
       }
       if (isEditorTerrainTool(toolId)) {
         void getKenneyNatureTerrainAdapter().ensureTerrainTemplate(toolId);

@@ -5,7 +5,7 @@ const ROTATION_STEP_RAD = Math.PI / 2;
 /**
  * Village GLB meshes are usually Z-up, then tipped with Euler X≈90° so height
  * becomes world Y. For those, spinning on the footprint base means changing Z
- * (same as StonePath). Y-up authored meshes keep yaw on Y.
+ * (same as MacadamRoad). Y-up authored meshes keep yaw on Y.
  *
  * @param {THREE.Object3D} root
  * @returns {boolean}

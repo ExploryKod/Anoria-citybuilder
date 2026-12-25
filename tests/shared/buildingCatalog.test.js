@@ -17,7 +17,7 @@ import {
   BUILDING_SECTOR_MAP,
   BUILDING_EMPLOYEE_NEEDS,
 } from '../../src/contexts/employment/domain/catalogs/EmploymentSectorCatalog.js';
-import { DEFAULT_MAINTENANCE_COSTS, houseMaintenanceCost } from '../../src/contexts/accounting/domain/policies/BuildingMaintenanceBreakdownPolicy.js';
+import { buildingMaintenanceCost, houseMaintenanceCost } from '../../src/contexts/accounting/domain/policies/BuildingMaintenanceBreakdownPolicy.js';
 import {
   buildPopulationDepartureMessage,
   getBuildingDisplayName,
@@ -56,12 +56,12 @@ describe('buildingPlacementCatalog — derived from buildingCatalog', () => {
     expect(buildingPlacementCatalog['House-Blue']).toEqual({
       price: 10, category: 'houses', gridSize: 2, footprintWidth: 2, footprintDepth: 2,
     });
-    expect(buildingPlacementCatalog['StonePath-001']).toEqual({
+    expect(buildingPlacementCatalog['MacadamRoad-001']).toEqual({
       price: 5, category: 'infrastructure', gridSize: 1, footprintWidth: 1, footprintDepth: 1,
     });
   });
 
-  test('the legacy roads id is fully retired — StonePath is the only road tool', () => {
+  test('the legacy roads id is fully retired — the road tools are catalog entries', () => {
     expect(buildingCatalog.roads).toBeUndefined();
     expect(buildingPlacementCatalog.roads).toBeUndefined();
   });
@@ -86,26 +86,25 @@ describe('EmploymentSectorCatalog — derived employment facts', () => {
   test('sector map matches catalog for a sample of types', () => {
     expect(BUILDING_SECTOR_MAP['Farm-Wheat']).toBe(1);
     expect(BUILDING_SECTOR_MAP['Market-Stall-Red']).toBe(2);
-    expect(BUILDING_SECTOR_MAP['StonePath-001']).toBe(5);
+    expect(BUILDING_SECTOR_MAP['MacadamRoad-001']).toBe(5);
   });
 
-  test('roads is aliased to StonePath-001 — every placed road, whichever rotation variant, gets its runtime type marker set to \'roads\' for connectivity', () => {
-    expect(BUILDING_SECTOR_MAP['roads']).toBe(BUILDING_SECTOR_MAP['StonePath-001']);
-    expect(BUILDING_EMPLOYEE_NEEDS['roads']).toEqual(BUILDING_EMPLOYEE_NEEDS['StonePath-001']);
+  test('roads is aliased to MacadamRoad-001 — every placed road, whichever rotation variant, gets its runtime type marker set to \'roads\' for connectivity', () => {
+    expect(BUILDING_SECTOR_MAP['roads']).toBe(BUILDING_SECTOR_MAP['MacadamRoad-001']);
+    expect(BUILDING_EMPLOYEE_NEEDS['roads']).toEqual(BUILDING_EMPLOYEE_NEEDS['MacadamRoad-001']);
   });
 
   test('static employee needs match catalog values', () => {
     expect(BUILDING_EMPLOYEE_NEEDS['Farm-Wheat']).toEqual({ worker_need: 3 });
     expect(BUILDING_EMPLOYEE_NEEDS['Windmill-001']).toEqual({ worker_need: 4 });
-    expect(BUILDING_EMPLOYEE_NEEDS['StonePath-001']).toEqual({ worker_need: 0 });
+    expect(BUILDING_EMPLOYEE_NEEDS['MacadamRoad-001']).toEqual({ worker_need: 0 });
   });
 });
 
 describe('BuildingMaintenanceBreakdownPolicy — derived maintenance facts', () => {
-  test('matches catalog for roads (aliased to StonePath-001) and houses', () => {
-    expect(DEFAULT_MAINTENANCE_COSTS.roads).toBe(
-      buildingCatalog['StonePath-001'].accounting.maintenance
-    );
+  test('matches catalog for roads (aliased to MacadamRoad-001) and houses', () => {
+    expect(buildingMaintenanceCost('MacadamRoad-Tee-001')).toBe(buildingCatalog['MacadamRoad-001'].accounting.maintenance);
+    expect(buildingMaintenanceCost('DirtPath-Tee-001')).toBe(0);
     expect(houseMaintenanceCost('House-Blue')).toBe(
       buildingCatalog['House-Blue'].accounting.maintenance
     );
@@ -113,10 +112,10 @@ describe('BuildingMaintenanceBreakdownPolicy — derived maintenance facts', () 
 });
 
 describe('buildingPlacementCatalog — every buildingCatalog entry with a construction fact is playable', () => {
-  test('includes Kenney, village buildings, and StonePath — no separate playable allowlist', () => {
+  test('includes Kenney, village buildings, and MacadamRoad — no separate playable allowlist', () => {
     expect(buildingPlacementCatalog['Kenney-Suburban-building-type-a']).toBeDefined();
     expect(buildingPlacementCatalog['Farm-Wheat']).toBeDefined();
-    expect(buildingPlacementCatalog['StonePath-001']).toBeDefined();
+    expect(buildingPlacementCatalog['MacadamRoad-001']).toBeDefined();
     expect(buildingPlacementCatalog.roads).toBeUndefined();
     expect(buildingPlacementCatalog['House-Blue']).toBeDefined();
     expect(buildingPlacementCatalog['Market-Stall-Red']).toBeDefined();

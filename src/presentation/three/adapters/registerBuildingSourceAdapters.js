@@ -11,4 +11,5 @@
 import './scene-tile/sceneTileBuildingAdapter.js';
 import './kenney-city-kit/kenneyCityKitBuildingAdapter.js';
 import './kenney-glb/kenneyGlbBuildingAdapter.js';
+import './kenney-glb/kenneyGlbGroupBuildingAdapter.js';
 import './kenney-farm/kenneyFarmFieldAdapter.js';

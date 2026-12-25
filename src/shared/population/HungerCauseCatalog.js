@@ -15,6 +15,12 @@ export const HUNGER_RISK = Object.freeze({
   detail: "n'ont pas encore de quoi tenir le mois",
 });
 
+/** Those who do not go hungry: every inhabitant neither in disette nor in pénurie. */
+export const FED = Object.freeze({
+  label: 'Nourris',
+  detail: 'ni en disette ni en pénurie',
+});
+
 export const HUNGER_CAUSES = Object.freeze({
   disette: Object.freeze({
     icon: '💰',

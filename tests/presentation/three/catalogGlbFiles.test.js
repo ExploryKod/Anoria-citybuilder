@@ -10,7 +10,7 @@ import { NATURE_ASSETS } from '../../../src/presentation/three/assets/natureAsse
 import { WALKER_ASSETS } from '../../../src/presentation/three/assets/walkerAssets.js';
 
 const PUBLIC_DIR = join(process.cwd(), 'public');
-const GLB_SOURCES = new Set(['kenneyGlb', 'kenneyFarmField']);
+const GLB_SOURCES = new Set(['kenneyGlb', 'kenneyFarmField', 'kenneyGlbGroup']);
 
 /** @returns {Array<{ id: string, url: string }>} */
 function declaredGlbUrls() {
@@ -18,6 +18,7 @@ function declaredGlbUrls() {
   for (const [id, entry] of Object.entries({ ...BUILDING_ASSETS, ...NATURE_ASSETS })) {
     if (!GLB_SOURCES.has(entry.source)) continue;
     if (entry.geometry?.glb) urls.push({ id, url: entry.geometry.glb });
+    for (const part of entry.geometry?.parts ?? []) urls.push({ id, url: part.glb });
     if (entry.crop?.glb) urls.push({ id, url: entry.crop.glb });
     for (const stage of Object.values(entry.crop?.stages ?? {})) {
       if (stage?.glb) urls.push({ id, url: stage.glb });

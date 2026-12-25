@@ -1,5 +1,6 @@
 import { RunMonthlyLandPurchases } from '../contexts/supply/application/commands/RunMonthlyLandPurchases.js';
 import { RunMonthlyForestGrowth } from '../contexts/supply/application/commands/RunMonthlyForestGrowth.js';
+import { RunMonthlyWildFoodGrowth } from '../contexts/supply/application/commands/RunMonthlyWildFoodGrowth.js';
 import { propRecordSpec } from '../shared/editor-catalog/naturePropCatalog.js';
 import { getResourceRoles } from '../contexts/supply/domain/policies/ResourceRolePolicy.js';
 import { getBuildingDefinition } from '../shared/building-catalog/index.js';
@@ -85,7 +86,16 @@ export function createLandContext({ supply, accounting, construction }) {
     },
   });
 
+  const runMonthlyWildFoodGrowth = new RunMonthlyWildFoodGrowth({
+    listNature: async () => (await buildings.listNatureItems()).map((row) => {
+      if (!row.stocks || !row.maxStocks) throw new Error(`[wild food] the piece of nature "${row.name}" at (${row.x}, ${row.y}) does not say what it holds (stocks / maxStocks)`);
+      return { id: row.instanceId, stocks: row.stocks, maxStocks: row.maxStocks };
+    }),
+    saveStocks: (id, stocks) => buildings.updateBuildingFields(id, { stocks }),
+  });
+
   return {
+    runMonthlyWildFoodGrowth: (seasons) => runMonthlyWildFoodGrowth.execute(seasons),
     runMonthlyLandPurchases: ({ time, label }) => runMonthlyLandPurchases.execute({ time, label }),
     runMonthlyForestGrowth: (timeInfo) => runMonthlyForestGrowth.execute(timeInfo),
 

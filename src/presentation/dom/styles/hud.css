@@ -1054,6 +1054,10 @@
   display: block;
 }
 
+.hud-pop-rail .pop-detail-icon--fed {
+  color: var(--primary);
+}
+
 .hud-pop-rail .pop-detail-icon--users {
   color: var(--primary);
 }
@@ -1190,6 +1194,11 @@
 
 .hud-pop-rail .pop-cause-cell.is-zero {
   opacity: 0.45;
+}
+
+/* A wild food out of its season */
+.hud-pop-rail .pop-group-row.is-out-of-season .pop-detail-emoji {
+  opacity: 0.4;
 }
 
 .hud-pop-rail .pop-group-row .pop-detail-value {

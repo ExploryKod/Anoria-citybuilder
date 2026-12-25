@@ -1,4 +1,4 @@
-/** @typedef {'all' | 'terrains' | 'nature' | 'buildings' | 'decoration' | 'people'} AssetsPageFilterId */
+/** @typedef {'all' | 'terrains' | 'nature' | 'buildings' | 'decoration' | 'roads' | 'animals' | 'people'} AssetsPageFilterId */
 
 /** @typedef {import('./kenneyNatureAssetsCatalog.js').AssetsPageFilterGroup} AssetsPageFilterGroup */
 
@@ -9,6 +9,8 @@ export const ASSETS_PAGE_FILTERS = Object.freeze([
   { id: 'nature', label: 'Nature' },
   { id: 'buildings', label: 'Bâtiments' },
   { id: 'decoration', label: 'Décoration' },
+  { id: 'roads', label: 'Routes' },
+  { id: 'animals', label: 'Animaux' },
   { id: 'people', label: 'Personnages' },
 ]);
 
@@ -45,6 +47,8 @@ export function countAssetsByFilter(sections) {
     nature: 0,
     buildings: 0,
     decoration: 0,
+    roads: 0,
+    animals: 0,
     people: 0,
   };
 

@@ -28,7 +28,7 @@ describe('the solidity of a building', () => {
     expect(casualtiesAmong({ people, random: () => 0 })).toEqual(people);
     expect(casualtiesAmong({ people, random: () => 0.99 })).toEqual([]);
     expect(() => solidityOf({ kind: 'house', type: 'House-Blue' })).toThrow(/solidity/);
-    expect(solidityOf({ kind: 'road', type: 'StonePath-001' })).toBeNull();
+    expect(solidityOf({ kind: 'road', type: 'MacadamRoad-001' })).toBeNull();
   });
 
   test('every building of the starter city that has a bar carries one', () => {

@@ -7,7 +7,7 @@ import {
   GROUP_CITIZEN_PRESENTATION,
   PROFILE_DISPLAY_ORDER,
 } from './CitizenStatusPresentation.js';
-import { SKILL_CATALOG, getSkillDisplay } from '../../../../shared/population/skillCatalog.js';
+import { SKILL_CATALOG, getSkillDisplay, skillNameInSentence } from '../../../../shared/population/skillCatalog.js';
 
 /**
  * @param {string} statusKey
@@ -44,9 +44,9 @@ function toSkillDisplayItem(skillKey, count) {
 
   return {
     skillKey,
-    label: meta.label.toLowerCase(),
+    label: skillNameInSentence(skillKey),
     emoji: meta.emoji,
-    ariaLabel: `Compétence : ${meta.label.toLowerCase()}`,
+    ariaLabel: `Compétence : ${skillNameInSentence(skillKey)}`,
   };
 }
 

@@ -5,6 +5,7 @@
  * words a service goes by are the catalog's.
  */
 
+import { FED } from '../../../shared/population/HungerCauseCatalog.js';
 import { createModalFocusSession } from '../shell/modalFocus.js';
 import { goodLabel } from '../shell/CatalogVocabulary.js';
 import { showActiveHamletLabel } from '../admin/supply-traceability/SupplyTraceabilityPanel.js';
@@ -147,7 +148,7 @@ function developmentHtml(economy) {
     caption: 'Vie quotidienne',
     heads: ['Indicateur', 'Habitants'],
     rows: [
-      { cells: ['Nourris', shareOf(development.fedShare)], hint: 'ni en disette ni en pénurie' },
+      { cells: [FED.label, shareOf(development.fedShare)], hint: FED.detail },
       ...coverageRows,
       { cells: ['Au chômage', percent(development.unemploymentPercentage)] },
     ],

@@ -30,18 +30,18 @@ export const REMINDERS = Object.freeze([
     id: 'place-mayor-house',
     // Only when the player has let the guidance go: the opening is over, the house is not placed, and it is not in hand to be placed.
     when: (facts) => facts.openingOver && !facts.ownerHousePlaced && !facts.placingOwnerHouse,
-    text: () => `Placez la maison du maire (${mayorHouse()}) : sans elle, aucune autre maison ne peut être construite.`,
+    text: () => `Placez le campement (${mayorHouse()}) : sans lui, aucune autre maison ne peut être construite.`,
   },
   {
     id: 'house-the-mayor',
     // Right after it is placed the house is empty, which is normal: it is a problem once other houses stand and it still has no residents.
     when: (facts) => facts.ownerHousePlaced && facts.otherHousesPlaced && !facts.ownerHouseHasResidents,
-    text: () => `La maison du maire attend ses habitants : sans ${getSkillDisplay(OWNER_SKILL).label.toLowerCase()} ni ${getSkillDisplay(TAX_COLLECTION_SKILLS.citizen).label.toLowerCase()}, ni loyers ni impôts.`,
+    text: () => `Le campement (${mayorHouse()}) attend ses habitants : sans ${getSkillDisplay(OWNER_SKILL).label.toLowerCase()} ni ${getSkillDisplay(TAX_COLLECTION_SKILLS.citizen).label.toLowerCase()}, ni loyers ni impôts.`,
   },
   {
     id: 'rent-debt',
     when: (facts) => facts.rentDebtors > 0,
-    text: (facts, words) => `${facts.rentDebtors} ${facts.rentDebtors > 1 ? 'maisons doivent' : 'maison doit'} un loyer au maire (${words.euro(facts.rentDebtTotal)} en tout).`,
+    text: (facts, words) => `${facts.rentDebtors} ${facts.rentDebtors > 1 ? 'maisons doivent' : 'maison doit'} un loyer aux ${mayorHouse().toLowerCase()} (${words.euro(facts.rentDebtTotal)} en tout).`,
   },
 ]);
 

@@ -47,11 +47,11 @@ export class CitizenManager {
     }
 
     /**
-     * Warm the cache with every visual the walker types can use, so the first
+     * Warm the cache with every visual the walker types can use (but those loaded on demand), so the first
      * spawn does not wait for the network. Failures are retried at spawn time.
      */
     async initialize() {
-        const appearanceIds = new Set(Object.values(WALKER_TYPES).flatMap((type) => type.appearances));
+        const appearanceIds = new Set(Object.values(WALKER_TYPES).filter((type) => !type.loadedOnDemand).flatMap((type) => type.appearances));
         await Promise.allSettled([...appearanceIds].map((id) => this.loadCitizenTemplate(id)));
     }
 

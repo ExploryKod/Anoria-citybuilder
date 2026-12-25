@@ -60,7 +60,7 @@ describe('SOCIAL_CATEGORY — single source for the social categories', () => {
     expect(scholars.tiers[1].skills).toEqual({ hydraulique: 1, 'medecine-proximite': 1, instruction: 1 });
     expect(scholars.tiers[2].skills).toEqual({ incendie: 1 });
     expect(scholars.tiers[3].skills).toEqual({ 'medecine-hospitaliere': 1, securite: 1 });
-    expect(artisans.tiers[2].skills).toEqual({ artisanat: 1, energie: 1 });
+    expect(artisans.tiers[2].skills).toEqual({ artisanat: 1, energie: 1, btp: 1 });
     expect(artisans.tiers[3].skills).toEqual({ 'artisanat-specialise': 1, telecoms: 1, 'energie-nucleaire': 1 });
     expect(merchants.tiers[2].skills).toMatchObject({ manutention: 1 });
     expect(merchants.tiers[3].skills).toEqual({ hospitality: 1 });

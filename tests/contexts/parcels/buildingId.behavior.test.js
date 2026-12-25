@@ -33,7 +33,7 @@ describe('Identifiant de bâtiment', () => {
 
     test('accepte les types composés (plusieurs tirets)', () => {
       expect(createBuildingId('Farm-Wheat', 5, 3).value).toBe('Farm-Wheat-5-3');
-      expect(createBuildingId('StonePath-001', 1, 2).value).toBe('StonePath-001-1-2');
+      expect(createBuildingId('MacadamRoad-001', 1, 2).value).toBe('MacadamRoad-001-1-2');
     });
 
     test('accepte les coordonnées 0', () => {

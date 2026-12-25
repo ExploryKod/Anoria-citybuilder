@@ -41,6 +41,8 @@ const popHudRoot = '#hud-pop-rail';
 // Every figure that follows the rail's scope (the hamlet or the country) is one element: GameUI writes the figure of the scope on show.
 export const displayPopTotal = document.querySelector(`${popHudRoot} .pop-total.pop-detail-value--scoped`);
 export const displayPopActiveTotal = document.querySelector(`${popHudRoot} .pop-active-total.pop-detail-value--scoped`);
+export const displayFedPop = document.querySelector(`${popHudRoot} .display-fed-pop.pop-detail-value--scoped`);
+export const iconFed = document.querySelector(`${popHudRoot} .pop-detail-icon--fed`);
 export const displayHungerRisk = document.querySelector(`${popHudRoot} .display-hunger-risk.pop-detail-value--scoped`);
 export const iconHungerRisk = document.querySelector(`${popHudRoot} .pop-detail-icon--hunger-risk`);
 export const displayDisettePop =document.querySelector(`${popHudRoot} .display-disette-pop.pop-detail-value--scoped`);

@@ -53,7 +53,7 @@ describe('Accès routier par distance de Manhattan depuis l\'empreinte', () => {
   });
 
   test('une case de route ne compte pas elle-même', () => {
-    expect(evaluateRoadAccessByRange({ type: 'StonePath-001', x: 1, y: 1 }, [road(1, 1)]).hasAccess).toBe(false);
+    expect(evaluateRoadAccessByRange({ type: 'MacadamRoad-001', x: 1, y: 1 }, [road(1, 1)]).hasAccess).toBe(false);
   });
 });
 

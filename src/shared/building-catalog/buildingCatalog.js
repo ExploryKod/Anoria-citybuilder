@@ -241,6 +241,9 @@
  * @property {Record<string, { share: number }>} [tileDeposits] On a terrain: the deposits its ground carries, and the
  *   share of its tiles that hold each.
  * @property {boolean} [isRoad] This type is a road (every variant of the road tool declares it): see roadQueries.js.
+ * @property {string} [roadTool] On a road: the tool it is a piece of (the tool names itself); its upkeep is the tool's.
+ * @property {number} [roadGrade] On a road tool: how good its surface is; a road is never replaced by one of a lower grade.
+ * @property {string} [builtWithSkill] On a road tool: the skill a house of the hamlet must hold for it to be laid. Omitted: anybody can.
  * @property {number} [roadRange] How far a road may be for this building to count as connected: tiles of
  *   Manhattan distance from ANY tile of its footprint to a road tile. Omitted means 1 (a road touching it).
  *   Only meaningful when the building needs a road (see `requiresRoad`).
@@ -256,8 +259,8 @@
  *   each placement takes the first one no standing building holds (`companyId` on its row), and a type that lists companies limits itself to as many (`maxPerHamlet`).
  * @property {boolean} [undemolishable] The player cannot demolish this building (the mayor's house: its owners hold every other building, so it cannot
  *   leave; a "move" will come later). Omitted means it can be demolished.
- * @property {string} [firstBuiltNews] The milestone dépêche announced the first time the hamlet builds this one
- *   (a key of NewsDraftCatalog.js's milestones).
+ * @property {{ founders: number }} [foundingCamp] A new game starts with this building standing and that many people in it
+ *   (one building of the catalog declares it).
  * @property {string[]} [requiresPlaced] Building types that must already be placed in the hamlet before this one can be
  *   (every house waits for the mayor's house). Omitted/empty means unconstrained.
  * @property {PlacementRequirement[]} [placementRequires] One or more other

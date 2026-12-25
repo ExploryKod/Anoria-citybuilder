@@ -1,5 +1,4 @@
 import { describe, expect, test } from '@jest/globals';
-import { getDirectToolForCategory } from '../../../../src/presentation/three/assets/buildingCategories.js';
 import {
   resolveToolPreviewProfile,
   resolveToolPreviewUrl,
@@ -26,7 +25,7 @@ describe('BuildToolHoverPreview', () => {
 
   test('uses compact profile for high-res isometric previews', () => {
     expect(resolveToolPreviewProfile('nature:ground_grass')).toBe('high-res');
-    expect(resolveToolPreviewProfile('StonePath-001')).toBe('high-res');
+    expect(resolveToolPreviewProfile('MacadamRoad-001')).toBe('high-res');
   });
 
   test('resolves editor nature preview URLs', () => {
@@ -37,14 +36,5 @@ describe('BuildToolHoverPreview', () => {
   test('returns null for tools without a PNG preview', () => {
     expect(resolveToolPreviewUrl('bulldoze')).toBeNull();
     expect(resolveToolPreviewUrl('roads')).toBeNull();
-  });
-});
-
-describe('Build bar category pills — which are buttons, decided by the catalog', () => {
-  test('the road pill is the road tool itself; a category with a choice has no direct tool', () => {
-    expect(getDirectToolForCategory('roads')).toBe('StonePath-001');
-    expect(getDirectToolForCategory('houses')).toBeNull();
-    expect(getDirectToolForCategory('farms')).toBeNull();
-    expect(getDirectToolForCategory('unknown')).toBeNull();
   });
 });

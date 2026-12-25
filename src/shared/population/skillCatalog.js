@@ -22,6 +22,8 @@
  */
 export const SKILL_CATALOG = Object.freeze({
   fermier: Object.freeze({ label: 'Fermier', emoji: '🌾' }),
+  'construction-simple': Object.freeze({ label: 'Construction simple', emoji: '🔨' }),
+  btp: Object.freeze({ label: 'BTP', emoji: '👷' }),
   artisanat: Object.freeze({ label: 'Artisanat', emoji: '🏺' }),
   'artisanat-specialise': Object.freeze({ label: 'Artisanat spécialisé', emoji: '🕯️' }),
   energie: Object.freeze({ label: 'Énergie thermique', emoji: '⚡' }),
@@ -71,4 +73,14 @@ export const MONEY_SKILLS = Object.freeze(['finance', 'assurance']);
  */
 export function getSkillDisplay(skillId) {
   return SKILL_CATALOG[skillId] ?? { label: '…', emoji: '…' };
+}
+
+/**
+ * A skill's name inside a sentence or a list: without its capital, but an acronym (BTP, TVA) stays as it is.
+ * @param {string} skillId
+ * @returns {string}
+ */
+export function skillNameInSentence(skillId) {
+  const { label } = getSkillDisplay(skillId);
+  return label === label.toUpperCase() ? label : label.toLowerCase();
 }

@@ -28,16 +28,16 @@ const meshOf = (group) => {
 
 describe('kenneyGlb adapter — presentation.brightness', () => {
   const adapter = getBuildingSourceAdapter('kenneyGlb');
-  const road = ASSET_CATALOG['StonePath-001'];
+  const road = ASSET_CATALOG['MacadamRoad-001'];
 
   test('every road declares a brightness above 1 (lighter than the authored asphalt)', () => {
-    for (const id of ['StonePath-001', 'StonePath-Right-001', 'StonePath-Left-001', 'StonePath-Cross-001', 'StonePath-Tee-001', 'StonePath-End-001']) {
+    for (const id of ['MacadamRoad-001', 'MacadamRoad-Right-001', 'MacadamRoad-Left-001', 'MacadamRoad-Cross-001', 'MacadamRoad-Tee-001', 'MacadamRoad-End-001']) {
       expect(ASSET_CATALOG[id].presentation.brightness).toBeGreaterThan(1);
     }
   });
 
   test('the model colors are multiplied by the catalog brightness', async () => {
-    const group = await adapter.createMesh(0, 0, { catalogEntry: road, buildingId: 'StonePath-001' });
+    const group = await adapter.createMesh(0, 0, { catalogEntry: road, buildingId: 'MacadamRoad-001' });
     expect(meshOf(group).material.color.r).toBeCloseTo(0.4 * road.presentation.brightness);
   });
 

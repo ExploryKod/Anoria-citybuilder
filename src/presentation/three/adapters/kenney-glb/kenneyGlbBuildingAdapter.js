@@ -22,7 +22,7 @@ import { setPlacementRotationStep, getPlacementYawAngle } from '../../placement/
 import { registerBuildingSourceAdapter } from '../buildingSourceAdapterRegistry.js';
 import { applyLitKenneyGltfPresentation } from '../kenney-nature/kenneyGltfPresentation.js';
 
-const KENNEY_GLB_PLATFORM_HEIGHT = 0.2;
+export const KENNEY_GLB_PLATFORM_HEIGHT = 0.2;
 const DEFAULT_OFFSET_Y = 0.05;
 
 const loader = new GLTFLoader();
@@ -49,13 +49,39 @@ function applyBrightness(root, brightness) {
 }
 
 /**
+ * Keeps only the triangles painted from a band of the model's colour atlas (`geometry.atlasBand`).
+ * @param {THREE.Object3D} root
+ * @param {ReadonlyArray<number>} band [min, max] of u, 0 to 1
+ * @param {string} glbUrl named when nothing is left
+ */
+function keepAtlasBand(root, [min, max], glbUrl) {
+  let kept = 0;
+  root.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return;
+    const { index, attributes } = child.geometry;
+    if (!index || !attributes.uv) throw new Error(`[kenneyGlbBuildingAdapter] "${glbUrl}" has no index or no uv: its atlasBand cannot be read`);
+    const triangles = [];
+    for (let i = 0; i < index.count; i += 3) {
+      const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      const u = corners.reduce((sum, corner) => sum + attributes.uv.getX(corner), 0) / 3;
+      if (u >= min && u <= max) triangles.push(...corners);
+    }
+    kept += triangles.length;
+    child.geometry = child.geometry.clone();
+    child.geometry.setIndex(triangles);
+  });
+  if (kept === 0) throw new Error(`[kenneyGlbBuildingAdapter] nothing of "${glbUrl}" is painted from its atlasBand [${min}, ${max}]`);
+}
+
+/**
  * @param {string} glbUrl
  * @param {boolean} lit apply Kenney's lit presentation (nature pieces)
  * @param {number} [brightness] color multiplier from the catalog (1 = untouched)
+ * @param {ReadonlyArray<number> | null} [atlasBand] the part of the model that is drawn (null = all of it)
  * @returns {Promise<THREE.Object3D>}
  */
-function loadTemplate(glbUrl, lit, brightness = 1) {
-  const cacheKey = `${glbUrl}::${lit ? 'lit' : 'raw'}::${brightness}`;
+export function loadKenneyGlbTemplate(glbUrl, lit, brightness = 1, atlasBand = null) {
+  const cacheKey = `${glbUrl}::${lit ? 'lit' : 'raw'}::${brightness}::${atlasBand ?? 'whole'}`;
   if (!templateCache.has(cacheKey)) {
     const promise = loader.loadAsync(encodeURI(glbUrl)).then((gltf) => {
       if (lit) {
@@ -67,6 +93,7 @@ function loadTemplate(glbUrl, lit, brightness = 1) {
           }
         });
       }
+      if (atlasBand) keepAtlasBand(gltf.scene, atlasBand, glbUrl);
       if (brightness !== 1) {
         applyBrightness(gltf.scene, brightness);
       }
@@ -99,7 +126,8 @@ registerBuildingSourceAdapter('kenneyGlb', {
     }
     const tags = catalogEntry.tags ?? [];
     const isRoad = tags.includes('road');
-    const template = await loadTemplate(glb, tags.includes('nature'), catalogEntry.presentation?.brightness ?? 1);
+    const matte = tags.includes('nature') || catalogEntry.presentation?.matte === true;
+    const template = await loadKenneyGlbTemplate(glb, matte, catalogEntry.presentation?.brightness ?? 1, catalogEntry.geometry.atlasBand ?? null);
 
     const group = new THREE.Group();
     group.add(template.clone(true));

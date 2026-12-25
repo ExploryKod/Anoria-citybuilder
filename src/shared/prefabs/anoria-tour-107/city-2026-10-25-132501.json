@@ -18,7 +18,7 @@
   "buildings": [
     {
       "instanceId": "8ebe8e8b-f883-4634-86cf-b63ff961522a",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -186,10 +186,12 @@
       "x": 12,
       "y": 0,
       "stocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "maxStocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "roads": 0,
       "price": 0,
@@ -222,10 +224,12 @@
       "x": 14,
       "y": 0,
       "stocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "maxStocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "roads": 0,
       "price": 0,
@@ -258,10 +262,12 @@
       "x": 1,
       "y": 1,
       "stocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "maxStocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "roads": 0,
       "price": 0,
@@ -290,7 +296,7 @@
     },
     {
       "instanceId": "8a6cb275-28de-4a70-9199-0e4af66c8ffa",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -357,15 +363,17 @@
       ]
     },
     {
-      "type": "Tree-Chene",
+      "type": "Tree-Fruit",
       "category": "nature",
       "x": 12,
       "y": 1,
       "stocks": {
-        "wood": 100
+        "wood": 100,
+        "fruit": 9
       },
       "maxStocks": {
-        "wood": 100
+        "wood": 100,
+        "fruit": 9
       },
       "roads": 0,
       "price": 0,
@@ -436,10 +444,12 @@
       "x": 5,
       "y": 2,
       "stocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "maxStocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "roads": 0,
       "price": 0,
@@ -468,7 +478,7 @@
     },
     {
       "instanceId": "a1864cb3-35a5-43f9-be9d-42099c1378dc",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -645,7 +655,7 @@
     },
     {
       "instanceId": "80e6ffe0-1610-44f6-ba12-323f8c290ab3",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -717,10 +727,12 @@
       "x": 13,
       "y": 3,
       "stocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "maxStocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "roads": 0,
       "price": 0,
@@ -748,15 +760,17 @@
       }
     },
     {
-      "type": "Tree-Chene",
+      "type": "Tree-Fruit",
       "category": "nature",
       "x": 2,
       "y": 4,
       "stocks": {
-        "wood": 100
+        "wood": 100,
+        "fruit": 9
       },
       "maxStocks": {
-        "wood": 100
+        "wood": 100,
+        "fruit": 9
       },
       "roads": 0,
       "price": 0,
@@ -1038,7 +1052,7 @@
     },
     {
       "instanceId": "9f54f5e2-bdb2-42dd-a769-d18f6337a690",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -1106,7 +1120,7 @@
     },
     {
       "instanceId": "14817b1b-8ebe-4d59-98d5-4af18bb22e9f",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -1373,10 +1387,12 @@
       "x": 15,
       "y": 5,
       "stocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "maxStocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "roads": 0,
       "price": 0,
@@ -1615,7 +1631,7 @@
     },
     {
       "instanceId": "f6a0454a-ef58-4a62-9a47-a70bebedec9e",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -1721,7 +1737,7 @@
     },
     {
       "instanceId": "88d9a40c-26b5-4902-83e1-154b2e37d02d",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -1889,10 +1905,12 @@
       "x": 14,
       "y": 7,
       "stocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "maxStocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "roads": 0,
       "price": 0,
@@ -1920,15 +1938,17 @@
       }
     },
     {
-      "type": "Tree-Chene",
+      "type": "Tree-Fruit",
       "category": "nature",
       "x": 3,
       "y": 8,
       "stocks": {
-        "wood": 100
+        "wood": 100,
+        "fruit": 9
       },
       "maxStocks": {
-        "wood": 100
+        "wood": 100,
+        "fruit": 9
       },
       "roads": 0,
       "price": 0,
@@ -2212,7 +2232,7 @@
     },
     {
       "instanceId": "2f4ca1d3-c4f6-450f-99de-0bb1ea8c33ba",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -2284,10 +2304,12 @@
       "x": 2,
       "y": 9,
       "stocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "maxStocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "roads": 1,
       "price": 0,
@@ -2316,7 +2338,7 @@
     },
     {
       "instanceId": "7c238bba-472b-4dd3-afba-1aa2234c6088",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -2384,7 +2406,7 @@
     },
     {
       "instanceId": "e5014d4e-1b8a-4e04-997f-ba54db4ffced",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -2452,7 +2474,7 @@
     },
     {
       "instanceId": "6667bddd-93f9-4a9c-bc06-b70edfe6e224",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -2520,7 +2542,7 @@
     },
     {
       "instanceId": "29f181f0-7886-4c45-8834-f6a83c5e422a",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -2588,7 +2610,7 @@
     },
     {
       "instanceId": "324e0ea2-810e-4a94-9905-3d4e61da4e7b",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -2656,7 +2678,7 @@
     },
     {
       "instanceId": "d73acaaa-3796-4dee-bc51-0c6f721e6b69",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -2724,7 +2746,7 @@
     },
     {
       "instanceId": "40cb6ab5-18e4-4e5b-b156-8c2919b4fae9",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -2792,7 +2814,7 @@
     },
     {
       "instanceId": "6496141f-883d-4657-8322-c176c055487f",
-      "type": "StonePath-Tee-001",
+      "type": "MacadamRoad-Tee-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -3622,7 +3644,7 @@
     },
     {
       "instanceId": "5e582bbe-1669-449e-b862-cae4efd8f9bc",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -4147,7 +4169,7 @@
     },
     {
       "instanceId": "e6d15377-2b9b-4e7e-b57e-382046e752d2",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -4396,15 +4418,17 @@
       "solidity": 100
     },
     {
-      "type": "Tree-Chene",
+      "type": "Tree-Fruit",
       "category": "nature",
       "x": 16,
       "y": 12,
       "stocks": {
-        "wood": 100
+        "wood": 100,
+        "fruit": 9
       },
       "maxStocks": {
-        "wood": 100
+        "wood": 100,
+        "fruit": 9
       },
       "roads": 0,
       "price": 0,
@@ -4781,7 +4805,7 @@
     },
     {
       "instanceId": "33b91efb-4ff5-4aca-8517-91a09f393323",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -5498,7 +5522,7 @@
     },
     {
       "instanceId": "61bf43fc-c173-4395-9071-46ba5671a619",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -5873,7 +5897,7 @@
     },
     {
       "instanceId": "07985189-f396-43af-bb61-16169bcc60d7",
-      "type": "StonePath-Tee-001",
+      "type": "MacadamRoad-Tee-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -5941,7 +5965,7 @@
     },
     {
       "instanceId": "1d0c209a-9d96-4ff3-b7e7-2cf48a9f02a7",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -6009,7 +6033,7 @@
     },
     {
       "instanceId": "bc7f8d0f-3a92-484f-a3ab-877ef3f66462",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -6077,7 +6101,7 @@
     },
     {
       "instanceId": "3e38d5d2-a44f-4873-bdd4-4deea693e87f",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -6145,7 +6169,7 @@
     },
     {
       "instanceId": "bb2c10c1-eeff-4de6-87c2-b34bca69d904",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -6213,7 +6237,7 @@
     },
     {
       "instanceId": "91737cde-7d72-4a9f-b2f3-7c6b5b427afd",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -6281,7 +6305,7 @@
     },
     {
       "instanceId": "dac9e01c-71c7-4390-aab5-13d5f6e35fec",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -6349,7 +6373,7 @@
     },
     {
       "instanceId": "e7d386c4-120f-4773-b9fb-15da27a55770",
-      "type": "StonePath-001",
+      "type": "MacadamRoad-001",
       "category": "construction",
       "stocks": {
         "wheat": 0,
@@ -6539,10 +6563,12 @@
       "x": 4,
       "y": 17,
       "stocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "maxStocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "roads": 0,
       "price": 0,
@@ -6575,10 +6601,12 @@
       "x": 16,
       "y": 17,
       "stocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "maxStocks": {
-        "wood": 100
+        "wood": 100,
+        "game": 6
       },
       "roads": 0,
       "price": 0,

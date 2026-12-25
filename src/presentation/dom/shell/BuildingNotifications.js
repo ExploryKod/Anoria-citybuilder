@@ -2,9 +2,11 @@
  * Construction / WebGL toast notifications (via js-toast-notifier).
  */
 
-import { getBuildingDefinition } from '../../../shared/building-catalog/buildingCatalog.js';
+import { buildingCatalog, getBuildingDefinition } from '../../../shared/building-catalog/buildingCatalog.js';
 import { getSkillDisplay } from '../../../shared/population/skillCatalog.js';
 import { OWNER_SKILL } from '../../../shared/population/socialCategoryCatalog.js';
+import { skillToBuildRoad } from '../../../shared/building-catalog/roadQueries.js';
+import { groupGrantsSkill, lowestHouseTierForWorkers } from '../../../shared/population/workforceQueries.js';
 import { listClientTypes, producedCategories } from '../../../shared/building-catalog/clientQueries.js';
 import {
   showErrorToast,
@@ -58,6 +60,7 @@ const PLACEMENT_REFUSALS = Object.freeze([
   { reason: 'ground_plot', say: () => 'Ce terrain est mis en vente par la mairie : on ne peut pas y construire' },
   { reason: 'ground_slope_direction', say: () => 'Sur une pente, la route ne peut aller que dans le sens de la montée' },
   { reason: 'ground_road_level', say: () => 'Une route ne change de niveau que par une pente' },
+  { reason: 'better_road_there', say: () => "Une meilleure route passe déjà ici : démolissez-la d'abord" },
   { reason: 'ground_not_flat', say: () => "Le sol n'est pas plat ici : on ne peut pas y construire" },
   { reason: 'ground_not_level', say: () => "Le terrain n'est pas de niveau : un bâtiment ne peut pas être à cheval sur deux niveaux" },
   { reason: 'insufficient_funds', say: () => 'Fonds insuffisants' },
@@ -71,6 +74,17 @@ const PLACEMENT_REFUSALS = Object.freeze([
     say: (building) => {
       const houses = (getBuildingDefinition(building)?.requiresPlaced ?? []).map((type) => getBuildingDisplayName(type)).join(', ');
       return `Vous n'avez pas encore la compétence pour construire : bâtissez d'abord votre propre maison (${houses}) pour devenir ${getSkillDisplay(OWNER_SKILL).label.toLowerCase()}.`;
+    },
+  },
+  // The skill a road asks of the hamlet (the catalog's `builtWithSkill`): who holds it, and from which level.
+  {
+    reason: 'builder_skill_missing',
+    say: (building) => {
+      const skill = skillToBuildRoad(building);
+      const houses = Object.keys(buildingCatalog).filter((type) => groupGrantsSkill(type, skill)).map((type) => buildingName(type)).join(', ');
+      const level = lowestHouseTierForWorkers(skill, 1, false);
+      const how = level === 1 ? `il faut une maison « ${houses} » habitée` : `faites évoluer une maison « ${houses} » habitée au niveau ${level}`;
+      return `il manque la compétence « ${getSkillDisplay(skill).label} » : ${how}.`;
     },
   },
   {

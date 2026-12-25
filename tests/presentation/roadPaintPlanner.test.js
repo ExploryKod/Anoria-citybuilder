@@ -1,4 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
+import { listRoadTools, roadToolOf } from '../../src/shared/building-catalog/roadQueries.js';
 import { BUILDING_ASSETS } from '../../src/presentation/three/assets/buildingAssets.js';
 import {
   planRoadPaint,
@@ -11,6 +12,7 @@ import {
 } from '../../src/presentation/three/placement/roadPaintPlanner.js';
 
 const pieces = roadPiecesFrom(BUILDING_ASSETS);
+const piecesAt = () => pieces;
 const none = () => [];
 const sidesOf = (planned) => turnedSides(pieces.find((piece) => piece.id === planned.buildingId).sides, planned.rotationStep).sort();
 
@@ -19,6 +21,15 @@ describe('adaptive road drag', () => {
     expect(pieces.length).toBeGreaterThanOrEqual(5);
     for (const shape of [['east', 'west'], ['north', 'east'], ['north', 'east', 'west'], ['north', 'east', 'south', 'west'], ['east']]) {
       expect(pieceForSides(shape, pieces)).not.toBeNull();
+    }
+  });
+
+  test('every road tool has a piece of its own for every shape a drag can draw', () => {
+    for (const tool of listRoadTools()) {
+      const own = pieces.filter(({ id }) => roadToolOf(id) === tool);
+      for (const shape of [['east', 'west'], ['north', 'east'], ['north', 'east', 'west'], ['north', 'east', 'south', 'west']]) {
+        expect({ tool, shape, found: pieceForSides(shape, own) !== null }).toEqual({ tool, shape, found: true });
+      }
     }
   });
 
@@ -53,7 +64,7 @@ describe('adaptive road drag', () => {
 
   test('a straight run stays straight and a turn becomes a bend on the sides it joins', () => {
     const path = roadPathBetween({ x: 0, y: 0 }, { x: 3, y: 2 }).cells; // east ×3, then south ×2
-    const plan = planRoadPaint({ path, pieces, existingSides: none });
+    const plan = planRoadPaint({ path, piecesAt, existingSides: none });
 
     expect(sidesOf(plan[0])).toEqual(['east', 'west']); // the start runs on
     expect(sidesOf(plan[1])).toEqual(['east', 'west']);
@@ -64,21 +75,21 @@ describe('adaptive road drag', () => {
 
   test('turning the other way gives the bend the other turn', () => {
     const path = roadPathBetween({ x: 3, y: 0 }, { x: 0, y: 2 }).cells; // west ×3, then south ×2
-    const plan = planRoadPaint({ path, pieces, existingSides: none });
+    const plan = planRoadPaint({ path, piecesAt, existingSides: none });
     expect(sidesOf(plan[3])).toEqual(['east', 'south']);
   });
 
   test('crossing a road makes a cross, and joining one from the side a tee', () => {
     const crossing = planRoadPaint({
       path: roadPathBetween({ x: 0, y: 1 }, { x: 2, y: 1 }).cells,
-      pieces,
+      piecesAt,
       existingSides: (x, y) => (x === 1 && y === 1 ? ['north', 'south'] : []),
     });
     expect(sidesOf(crossing[1])).toEqual(['east', 'north', 'south', 'west']);
 
     const joining = planRoadPaint({
       path: roadPathBetween({ x: 1, y: 0 }, { x: 1, y: 1 }).cells, // arrives from the north onto a road that runs east-west
-      pieces,
+      piecesAt,
       existingSides: (x, y) => (x === 1 && y === 1 ? ['east', 'west'] : []),
     });
     expect(sidesOf(joining[1])).toEqual(['east', 'north', 'west']);

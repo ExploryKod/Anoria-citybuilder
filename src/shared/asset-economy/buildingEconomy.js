@@ -515,47 +515,128 @@ const MARKET_PLACEMENT_REQUIRES = [
 export const BUILDING_ECONOMY = {
   ...KENNEY_BUILDING_CATALOG_ENTRIES,
 
-  // StonePath variants reuse one mesh with different rotations — the sole
-  // road tool. The old separate procedural 'roads' tile/mesh (a different,
+  // MacadamRoad variants reuse one mesh with different rotations — the
+  // paved road tool. The old separate procedural 'roads' tile/mesh (a different,
   // now-retired asset) has been removed entirely, not just hidden — its
   // employment/accounting facts moved here, onto the canonical variant,
-  // since "the road" now means StonePath. (Every placed road, whichever
+  // since "the road" now means MacadamRoad. (Every placed road, whichever
   // variant, still gets its runtime type/name marker set to the string
   // 'roads' for connectivity — see BuildingKind.js /
   // SceneAssetManager#createBuilding — so EmploymentSectorCatalog.js
   // and BuildingMaintenanceBreakdownPolicy.js alias that marker to this
   // entry's facts instead of expecting a 'roads' catalog id.)
-  'StonePath-001': {
+  'MacadamRoad-001': {
     isRoad: true,
-    displayName: 'Chemin de pierre',
+    roadTool: 'MacadamRoad-001',
+    roadGrade: 3,
+    // Laying it takes a trade: a house of the class that grants it must stand at the level it comes with (the artisans' second)
+    builtWithSkill: 'btp',
+    displayName: 'Route en macadam',
     construction: { price: 5, category: 'infrastructure' },
     employment: { sector: 5, workerNeed: 0 },
     accounting: { maintenance: 4 },
   },
-  'StonePath-Right-001': {
+  'MacadamRoad-Right-001': {
     isRoad: true,
-    displayName: 'Chemin de pierre',
+    roadTool: 'MacadamRoad-001',
+    displayName: 'Route en macadam',
     construction: { price: 5, category: 'infrastructure' },
   },
-  'StonePath-Left-001': {
+  'MacadamRoad-Left-001': {
     isRoad: true,
-    displayName: 'Chemin de pierre',
+    roadTool: 'MacadamRoad-001',
+    displayName: 'Route en macadam',
     construction: { price: 5, category: 'infrastructure' },
+  },
+  'MacadamRoad-Cross-001': {
+    isRoad: true,
+    roadTool: 'MacadamRoad-001',
+    displayName: 'Route en macadam',
+    construction: { price: 5, category: 'infrastructure' },
+  },
+  'MacadamRoad-Tee-001': {
+    isRoad: true,
+    roadTool: 'MacadamRoad-001',
+    displayName: 'Route en macadam',
+    construction: { price: 5, category: 'infrastructure' },
+  },
+  'MacadamRoad-End-001': {
+    isRoad: true,
+    roadTool: 'MacadamRoad-001',
+    displayName: 'Route en macadam',
+    construction: { price: 5, category: 'infrastructure' },
+  },
+
+  // The stone path, between the dirt path and the macadam: slabs laid by the artisans from their first level, but paid for.
+  'StonePath-001': {
+    isRoad: true,
+    roadTool: 'StonePath-001',
+    roadGrade: 2,
+    builtWithSkill: 'construction-simple',
+    displayName: 'Chemin de pierre',
+    construction: { price: 3, category: 'infrastructure' },
+    employment: { sector: 5, workerNeed: 0 },
+    accounting: { maintenance: 2 },
+  },
+  'StonePath-Bend-001': {
+    isRoad: true,
+    roadTool: 'StonePath-001',
+    displayName: 'Chemin de pierre',
+    construction: { price: 3, category: 'infrastructure' },
   },
   'StonePath-Cross-001': {
     isRoad: true,
+    roadTool: 'StonePath-001',
     displayName: 'Chemin de pierre',
-    construction: { price: 5, category: 'infrastructure' },
+    construction: { price: 3, category: 'infrastructure' },
   },
   'StonePath-Tee-001': {
     isRoad: true,
+    roadTool: 'StonePath-001',
     displayName: 'Chemin de pierre',
-    construction: { price: 5, category: 'infrastructure' },
+    construction: { price: 3, category: 'infrastructure' },
   },
   'StonePath-End-001': {
     isRoad: true,
+    roadTool: 'StonePath-001',
     displayName: 'Chemin de pierre',
-    construction: { price: 5, category: 'infrastructure' },
+    construction: { price: 3, category: 'infrastructure' },
+  },
+
+  // The dirt path: the hamlet's first road. It links as well as the others, costs nothing to lay nor to keep up, and gives way to a better road
+  // laid over it, never the other way round (`roadGrade`).
+  'DirtPath-001': {
+    isRoad: true,
+    roadTool: 'DirtPath-001',
+    roadGrade: 1,
+    displayName: 'Chemin de terre',
+    construction: { price: 0, category: 'infrastructure' },
+    employment: { sector: 5, workerNeed: 0 },
+    accounting: { maintenance: 0 },
+  },
+  'DirtPath-Bend-001': {
+    isRoad: true,
+    roadTool: 'DirtPath-001',
+    displayName: 'Chemin de terre',
+    construction: { price: 0, category: 'infrastructure' },
+  },
+  'DirtPath-Cross-001': {
+    isRoad: true,
+    roadTool: 'DirtPath-001',
+    displayName: 'Chemin de terre',
+    construction: { price: 0, category: 'infrastructure' },
+  },
+  'DirtPath-Tee-001': {
+    isRoad: true,
+    roadTool: 'DirtPath-001',
+    displayName: 'Chemin de terre',
+    construction: { price: 0, category: 'infrastructure' },
+  },
+  'DirtPath-End-001': {
+    isRoad: true,
+    roadTool: 'DirtPath-001',
+    displayName: 'Chemin de terre',
+    construction: { price: 0, category: 'infrastructure' },
   },
 
   // Houses — color = permanent social group (never changes after placement).
@@ -580,8 +661,8 @@ export const BUILDING_ECONOMY = {
     maxPerHamlet: 1,
     // It holds the property company that owns every other building: it cannot be demolished (to be moved one day, as in Anno).
     undemolishable: true,
-    // The first one built says what the house is for (the dépêche `mayor-house` of NewsDraftCatalog.js).
-    firstBuiltNews: 'mayor-house',
+    // A new game starts with this one standing, for free, and its founders in it: a camp of tents until it evolves (see shared/gameplay/foundingCamp.js).
+    foundingCamp: Object.freeze({ founders: 6 }),
     resourceRoles: [...HOUSE_RESOURCE_ROLES],
   },
   'House-Blue': {

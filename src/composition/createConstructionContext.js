@@ -4,6 +4,8 @@ import { GetBuildingAtTile } from '../contexts/construction/application/queries/
 import { ListSceneBuildingTypes } from '../contexts/construction/application/queries/ListSceneBuildingTypes.js';
 import { PlaceBuildingWithPayment } from '../contexts/construction/application/services/PlaceBuildingWithPayment.js';
 import { PlaceBuildingAtTile } from '../contexts/construction/application/services/PlaceBuildingAtTile.js';
+import { openTilesAround } from '../contexts/construction/domain/policies/OpenGroundPolicy.js';
+import { FoundCamp } from '../contexts/construction/application/services/FoundCamp.js';
 import { BulldozeBuildingAtTile } from '../contexts/construction/application/services/BulldozeBuildingAtTile.js';
 import { ReclaimStaleBuildingRecords } from '../contexts/construction/application/services/ReclaimStaleBuildingRecords.js';
 import { SceneBuildingInventoryAdapter } from '../contexts/construction/infrastructure/adapters/three/SceneBuildingInventoryAdapter.js';
@@ -69,6 +71,11 @@ export function createConstructionContext({
     getAssetPrice: (buildingId, prices) => prices?.[buildingId]?.price,
     validatePlacement: canPlaceBuildingAtTileWithSupplyRules,
   });
+  const foundCamp = new FoundCamp({
+    addRecord: (data) => repository.addRecord(data),
+    getDefaultEmployees: getDefaultEmployeesDep ?? getDefaultEmployees,
+    assetCatalog: catalog,
+  });
   const bulldozeBuildingAtTile = new BulldozeBuildingAtTile({
     syncRemovedBuilding:
       syncRemovedBuilding
@@ -105,6 +112,14 @@ export function createConstructionContext({
      */
     async placeBuildingAtTile(params) {
       return placeBuildingAtTile.execute(params);
+    },
+
+    /** The free tiles around a building, the nearest first: where people can stand. @param {{ city: object, x: number, y: number, width: number, height: number }} params */
+    openTilesAround: (params) => openTilesAround(params),
+
+    /** The founders' camp of a new game. @param {{ city: object, camp: { buildingType: string, founders: number }, gameTurn: number }} params */
+    async foundCamp(params) {
+      return foundCamp.execute(params);
     },
 
     /**

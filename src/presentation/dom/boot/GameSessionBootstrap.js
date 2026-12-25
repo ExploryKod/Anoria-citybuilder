@@ -70,6 +70,9 @@ import { initObjectivesPanel } from '../onboarding/ObjectivesPanel.js';
 import loaderManager from '../shell/LoaderManager.js';
 import { initTutorialPanel } from '../onboarding/TutorialPanel.js';
 import { initTutorialHistory } from '../onboarding/TutorialHistory.js';
+import { entryRoadTool, isRoadType } from '../../../shared/building-catalog/roadQueries.js';
+import { readGameQuickRoad } from '../../../core/persistence/game-city/gameQuickRoad.js';
+import { showQuickRoadTool } from '../tools/quickRoadTool.js';
 import { activateBuildToolButton } from '../tools/ToolPanel.js';
 import { readGameCitySize, writeGameCitySize } from '../../../core/persistence/game-city/gameCitySize.js';
 import { writeGameDifficulty } from '../../../core/persistence/game-city/gameDifficulty.js';
@@ -199,6 +202,8 @@ export async function bootstrapGameSession(assetManager) {
   // Before any context is built: the game's calendar is loaded here (frozen from the pre-game choice on a new game).
   loaderManager.setStep('Chargement du calendrier…');
   await initGameCalendar();
+  // The road of the quick button is the game's: the first one until the player takes another
+  showQuickRoadTool((await readGameQuickRoad()) ?? entryRoadTool());
   // The hamlets exist before any reader runs (the treasury and the panels file their rows under the active hamlet).
   // A new game starts at the starting hamlet; a reload keeps the hamlet its URL names.
   const isNewGame = isFreshGameIntent();
@@ -360,6 +365,7 @@ export async function bootstrapGameSession(assetManager) {
       registerAppService,
       // A dépêche's button that offers a building to place: the tool is lit in the toolbar and put in hand.
       activateBuildTool: (toolId) => {
+        if (isRoadType(toolId)) showQuickRoadTool(toolId);
         activateBuildToolButton(toolId);
         game.setActiveToolId(toolId);
       },

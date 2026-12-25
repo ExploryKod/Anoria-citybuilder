@@ -59,17 +59,3 @@ export function toolbarGroupOf(toolId) {
 // By `tags` (semantic — "this is a market"), not `button.group` (which build-bar tab shows it):
 // a market shares its carousel tab with warehouses, but is still a market for whoever asks.
 export const commerce = Object.freeze(idsByTag('markets'));
-
-/**
- * The tool a build-bar category pill IS, when the catalog says so
- * (`button.pillCategory`): the pill activates it directly and no carousel is
- * shown under it. `null` for a category that lists tools to choose from.
- * @param {string} categoryId The pill's category id.
- * @returns {string | null}
- */
-export function getDirectToolForCategory(categoryId) {
-  const entry = Object.entries(BUILDING_ASSETS).find(
-    ([, asset]) => asset.button?.pillCategory === categoryId
-  );
-  return entry ? entry[0] : null;
-}
