@@ -37,7 +37,7 @@ personnel **et** commercial), et ce README. Le dossier `fonts-a-trier/` est igno
 
 Tout ce qui est dans `public/` est publié avec le site, même ce qui n'est pas utilisé (ce README compris).
 
-- Ignorer un dossier dans Git ne l'empêche pas d'être publié : `deploy/deploy.sh` envoie ce que le build prend sur la machine (sauf les `.zip`).
+- Ignorer un dossier dans Git ne l'empêche pas d'être publié : `deploy/front.sh` envoie ce que le build prend sur la machine (sauf les `.zip`).
 - Une police sans droit d'usage commercial n'a donc rien à faire dans `public/` : sa place est dans `fonts-a-trier/`, jamais publié :
   - `accord_necessaire` : Leaves of Nature, Belmein Rippled et Super Mario Bros, à ne pas mettre en ligne sans accord ;
   - `personal_use_free` : six polices à usage personnel, encore en zip.

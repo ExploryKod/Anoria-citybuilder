@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Publishes the Rust server to the VPS: builds it here, sends it with the catalogs and restarts its service (deploy/anoria-server.service).
-# The saves stay on the VPS (anoria-server/saves/anoria.db). The game itself is published by deploy.sh.
-# Once on the VPS: `sudo loginctl enable-linger <deployment user>`, and the nginx lines of deploy/nginx (see anoria.conf).
+# The saves stay on the VPS (anoria-server/saves/anoria.db). The game itself is published by front.sh; deploy.sh does both.
+# Once on the VPS: `sudo loginctl enable-linger <deployment user>`, and the nginx files (nginx.sh).
 # Usage (from the repository root): bash deploy/server.sh
 set -euo pipefail
 
-HOST=anoria-deploy   # the Host alias of ~/.ssh/config, as in deploy.sh
+HOST=anoria-deploy   # the Host alias of ~/.ssh/config, as in front.sh
 DIR=anoria-server    # in the deployment user's home
 
 FILES=(catalogs/anoria-catalogs.json)

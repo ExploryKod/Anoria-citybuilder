@@ -38,8 +38,9 @@ cargo play --origin http://192.168.1.20:5173
 
 | Pour | Commande |
 |---|---|
-| Publier le jeu | `bash deploy/deploy.sh` |
-| Publier le serveur (et les catalogues) | `bash deploy/server.sh` |
+| Tout publier (le serveur, puis le jeu) | `bash deploy/deploy.sh` |
+| Publier le jeu seul | `bash deploy/front.sh` |
+| Publier le serveur seul (et les catalogues) | `bash deploy/server.sh` |
 | Créer un compte, ou changer son mot de passe | `bash deploy/account.sh <pseudo>` |
 | Voir les journaux du serveur | `ssh anoria-deploy journalctl --user -u anoria-server -f` |
 | Voir son état | `ssh anoria-deploy systemctl --user status anoria-server` |
@@ -169,46 +170,37 @@ Avant de commencer, regarder la place libre du VPS (`df -h`) : les sauvegardes p
    sudo loginctl enable-linger <utilisateur de déploiement>
    ```
 
-2. **Ajouter les limites** : copier `deploy/nginx/anoria-limits.conf` dans `/etc/nginx/conf.d/` sur le VPS.
-
-3. **Relayer vers le serveur** : copier `deploy/nginx/anoria-server.conf` dans `/etc/nginx/snippets/`, puis ajouter la ligne `include snippets/anoria-server.conf;` dans le bloc du site (celui qui a `root /var/www/anoria/current;`) de `/etc/nginx/sites-enabled/anoria`. Sans éditeur, après une copie de sauvegarde hors de `sites-enabled` :
+2. **Installer les fichiers nginx**, depuis le PC. Il faut un second alias dans `~/.ssh/config`, `anoria`, vers un utilisateur du VPS qui a droit à `sudo` :
 
    ```bash
-   sudo sed -i '/root \/var\/www\/anoria\/current;/a \    include snippets/anoria-server.conf;' "$(readlink -f /etc/nginx/sites-enabled/anoria)"
+   bash deploy/nginx.sh --first
    ```
 
-   **Ne pas remplacer ce fichier** par celui du dépôt : il contient les lignes HTTPS écrites par Certbot.
+   Le fichier du site (`/etc/nginx/sites-enabled/anoria`) garde son domaine et les lignes HTTPS de Certbot ; ses routes passent dans `snippets/anoria-site.conf`, qui vient du dépôt. Si nginx refuse, tout est remis comme avant. **Ne jamais remplacer ce fichier** par `deploy/nginx/anoria.conf`.
 
-4. **Recharger nginx** :
-
-   ```bash
-   sudo nginx -t && sudo systemctl reload nginx
-   ```
-
-5. **Publier**, depuis le PC :
+3. **Publier**, depuis le PC :
 
    ```bash
-   bash deploy/server.sh
    bash deploy/deploy.sh
    ```
 
-   `deploy.sh` augmente le numéro de version dans `package.json` à chaque publication.
+   Il publie le serveur (`server.sh`), puis le jeu (`front.sh`), et augmente le numéro de version dans `package.json` à chaque publication.
 
-6. **Créer son compte** : `bash deploy/account.sh <pseudo>`. Le compte `demo` se crée tout seul au démarrage du serveur.
+4. **Créer son compte** : `bash deploy/account.sh <pseudo>`. Le compte `demo` se crée tout seul au démarrage du serveur.
 
-7. **Vérifier** : ouvrir le site, se connecter, ouvrir une partie, la sauvegarder puis la charger.
+5. **Vérifier** : ouvrir le site, se connecter, ouvrir une partie, la sauvegarder puis la charger.
 
 ### Mettre à jour un serveur déjà installé
 
 | Ce qui a changé | À faire |
 |---|---|
-| le jeu (`src/`, les pages) | `bash deploy/deploy.sh` |
-| le serveur, les règles, un catalogue, `anoria-server.service` | `bash deploy/server.sh`, puis `bash deploy/deploy.sh` |
-| `deploy/nginx/anoria-limits.conf` | le recopier dans `/etc/nginx/conf.d/`, puis recharger nginx |
-| `deploy/nginx/anoria.conf` | **reporter à la main les lignes changées** dans le fichier du VPS, puis recharger nginx |
-| `deploy/nginx/anoria-server.conf` | le recopier dans `/etc/nginx/snippets/`, puis recharger nginx |
+| le jeu (`src/`, les pages) | `bash deploy/front.sh` |
+| le serveur, les règles, un catalogue, `anoria-server.service` | `bash deploy/deploy.sh` |
+| un fichier de `deploy/nginx/` (une nouvelle page, un en-tête, une limite) | `bash deploy/nginx.sh` |
 
-Aucun script ne touche à nginx. La règle des mots de passe s'applique à la création d'un compte ou au changement de mot de passe : un compte plus ancien garde le sien tant qu'on ne relance pas `deploy/account.sh`.
+`nginx.sh` envoie les fichiers, les contrôle (`nginx -t`) et recharge nginx ; s'ils sont refusés, il remet les anciens. Il est à part parce qu'il demande le mot de passe `sudo`. `front.sh` prévient quand les routes du VPS ne sont plus celles du dépôt. Les versions d'avant restent sur le VPS dans `/var/backups/anoria-nginx/`.
+
+La règle des mots de passe s'applique à la création d'un compte ou au changement de mot de passe : un compte plus ancien garde le sien tant qu'on ne relance pas `deploy/account.sh`.
 
 Pour un autre nom de domaine, changer les `--origin` dans `deploy/anoria-server.service` et le `server_name` de nginx.
 
@@ -216,11 +208,17 @@ Pour un autre nom de domaine, changer les `--origin` dans `deploy/anoria-server.
 
 | Fichier | Rôle |
 |---|---|
+| `deploy/deploy.sh` | met tout en ligne : `server.sh`, puis `front.sh` |
+| `deploy/front.sh` | construit et publie le jeu |
 | `deploy/server.sh` | compile, envoie et redémarre le serveur |
 | `deploy/anoria-server.service` | le service systemd |
 | `deploy/account.sh` | crée un compte sur le VPS |
-| `deploy/nginx/anoria.conf` | les routes du site |
-| `deploy/nginx/anoria-server.conf` | le relais vers le serveur, pris par `include` |
+| `deploy/nginx.sh` | envoie les fichiers nginx et recharge nginx |
+| `deploy/nginx/install.sh` | la partie de `nginx.sh` qui tourne sur le VPS : copie, contrôle, retour en arrière |
+| `deploy/nginx/anoria-site.conf` | les routes du site et le cache |
+| `deploy/nginx/anoria-security.conf` | les en-têtes de sécurité |
+| `deploy/nginx/anoria.conf` | modèle du fichier du site (domaine) pour un nouveau VPS, jamais envoyé |
+| `deploy/nginx/anoria-server.conf` | le relais vers le serveur |
 | `deploy/nginx/anoria-limits.conf` | les limites par visiteur |
 
 Sur le VPS, tout le serveur tient dans `~/anoria-server/` : le binaire, `catalogs/` et `saves/anoria.db`.

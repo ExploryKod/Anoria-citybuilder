@@ -2,7 +2,7 @@ import noUnsanitized from 'eslint-plugin-no-unsanitized';
 
 /**
  * ESLint here is a security barrier, not a style linter: it has one job, refusing an innerHTML (or insertAdjacentHTML, document.write...) that is given a value that was not
- * escaped. `pnpm lint:security` runs it, and `deploy/deploy.sh` runs it before it builds and publishes (see CLAUDE.md, "What a player types ... is text and never markup").
+ * escaped. `pnpm lint:security` runs it, and `deploy/front.sh` runs it before it builds and publishes (see CLAUDE.md, "What a player types ... is text and never markup").
  *
  * What the rule lets through: a constant string, a template that interpolates nothing, and what goes through the escaping of `src/presentation/dom/shell/safeHtml.js`
  * (the `html` tagged template, `escapeHtml(...)`). Anything else is an error. The way out of an error is the DOM (textContent, createElement, replaceChildren), or `html` for a
