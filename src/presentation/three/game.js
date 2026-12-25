@@ -724,6 +724,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
     construction,
     employment,
     resetProcessTurnBudget: () => accounting.resetProcessTurnBudget(),
+    listLiquidationThreats: () => accounting.listLiquidationThreats(),
     gameUI,
     popupManager,
   });

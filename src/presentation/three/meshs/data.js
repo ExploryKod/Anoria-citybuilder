@@ -25,6 +25,32 @@ export function loadTextures(path, flipY = false) {
     return texture;
 }
 
+/** The side of the canvas an icon of `public/icons` is drawn on, in pixels: those files are 24 px wide, too few for a sprite seen close. */
+const ICON_TEXTURE_SIZE = 128;
+
+/** A line icon of `public/icons` as a texture, drawn sharp from its vector file (which is left as it is). It needs a `backgroundColor`: its lines are black on nothing. */
+function loadIconTexture(path) {
+    const texture = new THREE.Texture();
+    texture.flipY = true;
+    pendingTextures.push(new Promise((resolve, reject) => {
+        new THREE.ImageLoader().load(
+            path,
+            (image) => {
+                const canvas = document.createElement('canvas');
+                canvas.width = ICON_TEXTURE_SIZE;
+                canvas.height = ICON_TEXTURE_SIZE;
+                canvas.getContext('2d').drawImage(image, 0, 0, ICON_TEXTURE_SIZE, ICON_TEXTURE_SIZE);
+                texture.image = canvas;
+                texture.needsUpdate = true;
+                resolve();
+            },
+            undefined,
+            (error) => reject(new Error(`[texture] ${path} could not be loaded`, { cause: error }))
+        );
+    }));
+    return texture;
+}
+
 export const textures = Object.freeze({
     'roads': loadTextures(`/resources/textures/grounds/ground_cobblestone5.png`),
     'grass': loadTextures(`/resources/textures/grounds/grass_rough2.png`),
@@ -55,7 +81,9 @@ export const textures = Object.freeze({
     // No natural resource left in range of a raw-material producer (see the catalog's `source` fact)
     'no-resource': loadTextures(`/resources/textures/status/no-resource.svg`, true),
     // A building worn out by missing upkeep, a few months before it may collapse (see src/shared/solidity/)
-    'collapse-risk': loadTextures(`/resources/textures/status/collapse-risk.svg`, true)
+    'collapse-risk': loadTextures(`/resources/textures/status/collapse-risk.svg`, true),
+    // A company whose unpaid debts lead to its liquidation (LiquidateInsolventCompanies.js)
+    'unpaid-debts': loadIconTexture('/icons/lock.svg')
 })
 
 /** Resolves once every texture of the game has loaded: the scene must not show before its sprites exist. */

@@ -95,7 +95,7 @@ import { isActiveHamletRow, requireActiveHamletId } from '../core/persistence/ha
 import { buildingMaintenanceCost, maintenanceCategoryOf } from '../contexts/accounting/domain/policies/BuildingMaintenanceBreakdownPolicy.js';
 import { CloseMonthAccounts } from '../contexts/accounting/application/services/CloseMonthAccounts.js';
 import { FundNewCompanies } from '../contexts/accounting/application/services/FundNewCompanies.js';
-import { difficultyMonthsOf, payablesOf } from '../contexts/accounting/domain/policies/DebtPolicy.js';
+import { difficultyMonthsOf, monthsToLiquidation, payablesOf } from '../contexts/accounting/domain/policies/DebtPolicy.js';
 import { INSOLVENCY_DISPLAY, INSOLVENCY_GRACE_MONTHS, PAYABLE_KINDS } from '../contexts/accounting/domain/catalogs/PayableCatalog.js';
 import { buildingTypeOfConstruction } from '../contexts/accounting/domain/policies/MonthClosingPolicy.js';
 import { SettleProducerCharges } from '../contexts/accounting/application/services/SettleProducerCharges.js';
@@ -2084,6 +2084,22 @@ export function createAccountingContext(deps = {}) {
         display: INSOLVENCY_DISPLAY,
         debts: [...totals].map(([kind, centimes]) => ({ label: PAYABLE_KINDS[kind].label, amount: centimes / 100 })),
       };
+    },
+
+    /**
+     * The companies of the hamlet that the catalog liquidates when they cannot pay (`liquidatedWhenInsolvent`) and that have unpaid debts now, with the months left.
+     * @returns {Promise<Map<string, number>>} by building id (see monthsToLiquidation)
+     */
+    async listLiquidationThreats() {
+      const threats = new Map();
+      for (const row of (await dexieDb.houses.toArray()).filter(isActiveHamletRow)) {
+        if (getBuildingDefinition(row.type)?.liquidatedWhenInsolvent !== true) continue;
+        const insolvency = await accountingApi.getInsolvency(row.id);
+        if (!insolvency) throw new Error(`[insolvency] ${row.type} is liquidated when it cannot pay but is no company: its debts cannot be read`);
+        const left = monthsToLiquidation(insolvency.months, insolvency.graceMonths);
+        if (left !== null) threats.set(row.id, left);
+      }
+      return threats;
     },
 
     /**

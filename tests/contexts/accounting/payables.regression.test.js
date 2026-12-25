@@ -2,7 +2,7 @@ import { describe, test, expect } from '@jest/globals';
 import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { SettleProducerCharges } from '../../../src/contexts/accounting/application/services/SettleProducerCharges.js';
 import { companyYearReaderOf } from '../../helpers/companyYearReader.js';
-import { difficultyMonthsOf, payablesOf, payByRank } from '../../../src/contexts/accounting/domain/policies/DebtPolicy.js';
+import { difficultyMonthsOf, monthsToLiquidation, payablesOf, payByRank } from '../../../src/contexts/accounting/domain/policies/DebtPolicy.js';
 import { unpairedFlowsOf } from '../../../src/contexts/accounting/domain/policies/TransactionLinkPolicy.js';
 
 const FARM = 'Farm-Wheat';
@@ -112,5 +112,9 @@ describe('the debts of a company', () => {
     expect(difficultyMonthsOf(journal, 'farm', null, { year: 1, month: 6 }, 12)).toBe(3);
     await settleMonth(journal, { monthIndex: 5, cash: 100000 });
     expect(difficultyMonthsOf(journal, 'farm', null, { year: 1, month: 7 }, 12)).toBe(0);
+  });
+
+  test('the months the padlock announces run out in the month that liquidates the company', () => {
+    expect([0, 1, 2, 3, 4].map((months) => monthsToLiquidation(months, 3))).toEqual([null, 2, 1, 0, 0]);
   });
 });

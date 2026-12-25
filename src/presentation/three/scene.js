@@ -115,6 +115,7 @@ function isMobileDevice() {
  * @param {object} deps.construction
  * @param {object} deps.employment
  * @param {() => void} [deps.resetProcessTurnBudget]
+ * @param {() => Promise<Map<string, number>>} deps.listLiquidationThreats the companies in debt that will be liquidated, with the months left (see accounting.listLiquidationThreats)
  * @param {object} [deps.gameUI]
  * @param {{ getActivePopups?: () => unknown[] } | null} [deps.popupManager]
  */
@@ -126,6 +127,7 @@ export function createScene(_gameStore, assetManager, deps) {
       construction,
       employment,
       resetProcessTurnBudget = () => {},
+      listLiquidationThreats,
       gameUI = getSessionGameUI() ?? gameUIDefault,
       popupManager = null,
     } = deps;
@@ -1440,6 +1442,7 @@ export function createScene(_gameStore, assetManager, deps) {
             const solidity = solidityOf(row);
             if (solidity !== null && solidityStatusOf(solidity) !== 'sound') wornBuildingIds.add(instanceIdFromHouseRow(row));
         }
+        const liquidationThreats = await listLiquidationThreats();
         const noWorkSpriteColor = 0xFF0000;
         const noWorkBackgroundColor = 0xFFE8E8;
 
@@ -1468,7 +1471,7 @@ export function createScene(_gameStore, assetManager, deps) {
                 const collapseSprite = mesh.getObjectByName('collapse-risk');
                 mesh.userData.collapseRisk = wornBuildingIds.has(instanceId);
                 if (mesh.userData.collapseRisk) {
-                    for (const name of ['no-road', 'no-work', 'no-resource']) assetManager.removeStatusSprite(mesh, name);
+                    for (const name of ['no-road', 'no-work', 'no-resource', 'unpaid-debts']) assetManager.removeStatusSprite(mesh, name);
                     // The road icon is gone from the mesh: it is judged again once the building is out of danger.
                     syncRoadAccess.forget(instanceId);
                     if (collapseSprite) {
@@ -1482,6 +1485,22 @@ export function createScene(_gameStore, assetManager, deps) {
                     continue;
                 }
                 if (collapseSprite) assetManager.removeStatusSprite(mesh, 'collapse-risk');
+
+                // A company in debt, before it is liquidated: the padlock, gone as soon as everything is paid. The months left are what the hover says.
+                mesh.userData.liquidationInMonths = liquidationThreats.get(instanceId) ?? null;
+                const debtsSprite = mesh.getObjectByName('unpaid-debts');
+                if (mesh.userData.liquidationInMonths === null) {
+                    if (debtsSprite) assetManager.removeStatusSprite(mesh, 'unpaid-debts');
+                } else if (debtsSprite) {
+                    debtsSprite.visible = mapFilterOn('alerts');
+                    mesh.getObjectByName('unpaid-debts-bg').visible = debtsSprite.visible;
+                } else {
+                    const debtsMeta = STATUS_ICON_DEFAULTS['unpaid-debts'];
+                    const debtsIcon = resolveIconAppearance(mesh, 'unpaid-debts', debtsMeta.position, debtsMeta.scale);
+                    assetManager.setStatusSprite(
+                        mesh, textures['unpaid-debts'], 'unpaid-debts', debtsIcon.scale, debtsIcon.position, mapFilterOn('alerts'), debtsMeta.spriteColor, debtsMeta.backgroundColor
+                    );
+                }
 
                 // Every workplace (a building the catalog gives staff to hire) follows the same status rules —
                 // no type is named here, only what the catalog says the building is.
@@ -2402,11 +2421,13 @@ export function createScene(_gameStore, assetManager, deps) {
     }
 
 /** The status icons showing on the building of a tile (their sprite names, without the backgrounds), so the interface can say what they mean. */
+function buildingMeshAt(tile) {
+    const { x, y } = tile?.userData ?? {};
+    return typeof x === 'number' && typeof y === 'number' ? buildings?.[x]?.[y] : undefined;
+}
+
 function statusSpriteNamesAt(tile) {
-    const x = tile?.userData?.x;
-    const y = tile?.userData?.y;
-    if (typeof x !== 'number' || typeof y !== 'number') return [];
-    const mesh = buildings?.[x]?.[y];
+    const mesh = buildingMeshAt(tile);
     if (!mesh?.children) return [];
     return mesh.children
         .filter((child) => child?.type === 'Sprite' && child.visible && !child.name.endsWith('-bg'))
@@ -2456,7 +2477,7 @@ function onMouseMove(event) {
         this.onPlacementHover(focusedObject);
     }
     if (typeof this.onStatusHover === 'function') {
-        this.onStatusHover(statusSpriteNamesAt(focusedObject), p.x, p.y);
+        this.onStatusHover(statusSpriteNamesAt(focusedObject), p.x, p.y, { liquidationInMonths: buildingMeshAt(focusedObject)?.userData?.liquidationInMonths ?? null });
     }
 
     // Cesar III style road paint: while LMB held, paint each hovered tile

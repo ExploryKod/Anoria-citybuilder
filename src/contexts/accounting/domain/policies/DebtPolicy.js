@@ -97,6 +97,16 @@ export function payablesOf(entries) {
 }
 
 /**
+ * How many months a company in debt still has before the last day of the month that liquidates it (LiquidateInsolventCompanies.js): 0 is this very month.
+ * @param {number} months the months in a row its debts have been open, this one included (difficultyMonthsOf)
+ * @param {number} graceMonths
+ * @returns {number | null} null for a company that owes nothing
+ */
+export function monthsToLiquidation(months, graceMonths) {
+  return months === 0 ? null : Math.max(0, graceMonths - months);
+}
+
+/**
  * How many months in a row an account has had a debt open, counted up to a month: from the month the debt that is still open began, to that month, a
  * month with no line included. An account that settled everything is at 0.
  * @param {Array<{ type: string, year?: number, month?: number, amount: number, accountBuildingId: string | null, accountKind?: string | null }>} entries the journal lines

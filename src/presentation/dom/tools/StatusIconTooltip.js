@@ -21,6 +21,12 @@ const MEANINGS = Object.freeze({
   'sold-to-hub': 'Récolte vendue à un entrepôt',
 });
 
+/** The one icon whose meaning has a figure: how long the company still has before it is liquidated. @param {number | null} months */
+function unpaidDebtsMeaning(months) {
+  if (!Number.isInteger(months)) throw new Error(`[status icons] the padlock is shown without the months left before the liquidation (${months})`);
+  return `Dettes impayées : liquidation ${months === 0 ? 'à la fin du mois' : `dans ${months} mois`}`;
+}
+
 /** Gap between the cursor and the tooltip, in pixels. */
 const OFFSET = 14;
 
@@ -50,8 +56,9 @@ function tooltip() {
  * @param {string[]} spriteNames the status icons showing on the building under the cursor
  * @param {number} clientX
  * @param {number} clientY
+ * @param {{ liquidationInMonths: number | null }} facts what the building itself adds to a meaning
  */
-export function updateStatusIconTooltip(spriteNames, clientX, clientY) {
+export function updateStatusIconTooltip(spriteNames, clientX, clientY, { liquidationInMonths }) {
   const element = tooltip();
   if (spriteNames.length === 0) {
     element.hidden = true;
@@ -60,7 +67,7 @@ export function updateStatusIconTooltip(spriteNames, clientX, clientY) {
   element.replaceChildren(
     ...spriteNames.map((name) => {
       const line = document.createElement('div');
-      line.textContent = MEANINGS[name] ?? unresolvedTerm('status icon meaning', name);
+      line.textContent = name === 'unpaid-debts' ? unpaidDebtsMeaning(liquidationInMonths) : MEANINGS[name] ?? unresolvedTerm('status icon meaning', name);
       return line;
     })
   );
