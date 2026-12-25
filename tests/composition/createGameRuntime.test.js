@@ -5,6 +5,10 @@
 import { describe, test, expect } from '@jest/globals';
 import { createGameRuntime } from '../../src/composition/createGameRuntime.js';
 import { TimeManager } from '../../src/shared/time/TimeManager.js';
+import { useLoseModeForTests } from '../../src/config/loseMode.js';
+
+// The composition reads whether the game can be lost: the game loads it at boot.
+useLoseModeForTests(true);
 
 function fakeParcels() {
   let calls = 0;
@@ -26,6 +30,7 @@ function fakeSupply() {
     runMonthlyResourceCycle: async () => {
       foodCalls += 1;
     },
+    feedFounders: async () => {},
     // The housing pass runs with the supply read once (the real one keeps its rows for the pass): the double just runs the work.
     readOnce: async (work) => work(),
   };
@@ -110,6 +115,7 @@ describe('createGameRuntime', () => {
     expect(runtime.pipeline.getSystemNames('simulation')).toEqual([
       'parcels.roadAccess',
       'supply.monthlyResourceCycle',
+      'supply.foundersMeal',
       'housing.populationGrowth',
       'housing.evolution',
       'housing.health',

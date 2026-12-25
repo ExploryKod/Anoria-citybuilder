@@ -48,7 +48,7 @@ describe('Accounting — journal flush & export (Phase 6.4)', () => {
   });
 
   test('FlushJournalSession persists pending buffer rows to Dexie', async () => {
-    await journalManager.addJournalEntry(1, 'citizen_tax', 50, 'Tax test');
+    await journalManager.addJournalEntry(1, 'housing_tax', 50, 'Tax test');
 
     const flush = new FlushJournalSession(new DexieJournalSessionPersistenceAdapter(testDb));
     const result = await flush.execute();
@@ -59,7 +59,7 @@ describe('Accounting — journal flush & export (Phase 6.4)', () => {
 
     const rows = await testDb.journal.toArray();
     expect(rows).toHaveLength(1);
-    expect(rows[0].type).toBe('citizen_tax');
+    expect(rows[0].type).toBe('housing_tax');
   });
 
   test('ExportJournalJson returns structured JSON via BC query', async () => {
@@ -105,11 +105,11 @@ describe('Accounting — journal flush & export (Phase 6.4)', () => {
 
   test('buildJournalExportPayload maps entry fields', () => {
     const payload = buildJournalExportPayload({
-      entries: [{ id: 1, turn: 0, date: '2026-01-01', type: 'citizen_tax', amount: 5, description: 'x' }],
+      entries: [{ id: 1, turn: 0, date: '2026-01-01', type: 'housing_tax', amount: 5, description: 'x' }],
       yearlySummary: [{ year: 0, income: { total: 5 }, expenses: { total: 0 }, netFlow: 5, monthCount: 1 }],
     });
 
-    expect(payload.entries[0].type).toBe('citizen_tax');
+    expect(payload.entries[0].type).toBe('housing_tax');
     expect(payload.yearlySummary[0].income).toBe(5);
   });
 

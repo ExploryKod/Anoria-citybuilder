@@ -80,25 +80,27 @@ describe('the Habitants tab', () => {
     expect(container.querySelectorAll('.health-histogram')).toHaveLength(2);
   });
 
-  // The administrators stand outside health: their cards say so in place of the scores, and their sheets carry the reason, with no histogram.
-  test('a house outside health: its cards say "Immortels", with no meter, and its sheets give the reason', async () => {
+  // The founders have no health: their cards say who goes hungry in place of the scores, and their sheets what they have to eat, with no histogram.
+  test('the founders\' house: its cards say who goes hungry, with no meter, and its sheets what there is to eat', async () => {
     const container = document.createElement('div');
-    const administrators = { ...model(RESIDENTS), health: { outsideHealth: true } };
+    const administrators = { ...model(RESIDENTS), health: { outsideHealth: true },
+      foundersFood: { table: { reserve: 1250, onTheWay: 0, marketMeals: 0, brought: 440, hunger: { [RESIDENTS[0].id]: 4, [RESIDENTS[1].id]: 0 } }, inReach: { game: 12 } } };
     administrators.accounting = { getHouseResidents: async () => RESIDENTS.map((resident) => ({ ...resident, status: 'administrator', health: 5, mentalHealth: 5 })) };
     await renderHouseResidentsTab(container, administrators);
 
     const cards = [...container.querySelectorAll('button.house-card')];
     expect(cards).toHaveLength(3);
-    expect(cards.every((card) => card.textContent.includes('Immortels'))).toBe(true);
+    expect(cards.map((card) => card.querySelector('.house-card__score').textContent)).toEqual(['4 jours sans manger', '4 jours sans manger', 'Bien nourri']);
     expect(container.querySelector('.house-card__meter')).toBeNull();
-    expect(cards.some((card) => card.classList.contains('is-sick'))).toBe(false);
+    expect(cards.map((card) => card.classList.contains('is-sick'))).toEqual([true, true, false]);
 
     cards[1].click();
-    expect(container.querySelector('.house-resident-card__note').textContent).toContain('immortels');
+    expect(container.querySelector('.house-resident-card__facts').textContent).toContain('50 %');
     expect(container.querySelector('.health-histogram')).toBeNull();
     container.querySelector('.house-sheet__back').click();
     container.querySelector('button.house-card--house').click();
-    expect(container.querySelector('.house-resident-card__note').textContent).toContain('immortels');
+    expect(container.querySelector('.house-resident-card__facts').textContent).toContain('12 repas');
+    expect(container.querySelector('.house-resident-card__facts').textContent).toContain('🦌 12');
   });
 
   test('a citizen\'s card shows both scores, and his sheet both histograms', async () => {

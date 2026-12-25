@@ -7,7 +7,7 @@ describe('journal period — the last N turns, from the current turn', () => {
     const entries = [1, 6, 7, 8, 9, 10].map((turn, index) => ({
       id: index + 1,
       turn,
-      type: 'citizen_tax',
+      type: 'housing_tax',
       amount: 1,
       description: `Entrée ${turn}`,
       date: new Date().toISOString(),

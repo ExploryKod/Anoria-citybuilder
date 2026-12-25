@@ -19,7 +19,7 @@ describe('LegsFold — the cash is the balance of the cash accounts', () => {
   const lines = [
     line('capital_funds', 1000),
     line('construction', 300, { month: 4 }),
-    line('citizen_tax', 50, { year: 1, month: 2 }),
+    line('housing_tax', 50, { year: 1, month: 2 }),
     line('capital_funds', 200, { hamletId: 'h2' }),
     line('producer_revenue', 70, { accountBuildingId: 'farm' }),
   ];
@@ -47,6 +47,6 @@ describe('LegsFold — the cash is the balance of the cash accounts', () => {
   });
 
   test('an écriture with no legs is a defect, naming it', () => {
-    expect(() => new LegsFold().add({ type: 'citizen_tax', amount: 5, turn: 3, year: 0, month: 1, hamletId: 'h1' })).toThrow(/citizen_tax.*no legs/);
+    expect(() => new LegsFold().add({ type: 'housing_tax', amount: 5, turn: 3, year: 0, month: 1, hamletId: 'h1' })).toThrow(/housing_tax.*no legs/);
   });
 });

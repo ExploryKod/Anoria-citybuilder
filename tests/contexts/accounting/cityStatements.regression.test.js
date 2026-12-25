@@ -18,7 +18,7 @@ describe('the statements of the city (M57)', () => {
   const lines = [
     line('capital_funds', 3000, { year: 0 }),
     line('construction', 100, { year: 0 }),
-    line('citizen_tax', 50),
+    line('housing_tax', 50),
     line('vat', 10),
     line('salary', 20),
   ];

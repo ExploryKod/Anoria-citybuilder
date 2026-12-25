@@ -9,6 +9,7 @@ const MEANINGS = Object.freeze({
   'no-work': 'Sans travailleurs : le bâtiment est à l’arrêt',
   'no-resource': 'Plus de ressource naturelle à portée',
   'collapse-risk': 'Manque d’entretien : risque d’être perdu dans les mois qui viennent',
+  'founders-hungry': 'Les fondateurs ont faim : ils travaillent moins bien',
   'input-shortage': 'Matière manquante : une activité attend ce qu’il lui faut',
   'failed-sell': 'Vente ratée : des produits sont restés invendus',
   'hub-full': 'Stock plein : plus de place pour de nouveaux produits',

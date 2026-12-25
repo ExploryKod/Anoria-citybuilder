@@ -400,3 +400,37 @@
   margin-top: auto;
   background: #dfe5e8;
 }
+
+/* From a building's sheet to the Travail screen: heads the first tab. */
+.building-info-work-btn {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 12px;
+  padding: 8px 16px;
+  border: none;
+  appearance: none;
+  border-radius: 8px;
+  background: #fff3e0;
+  color: #a33600;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.building-info-work-btn:hover {
+  background: #ffe6c4;
+}
+
+.building-info-work-btn:focus-visible {
+  outline: 2px solid var(--cta);
+  outline-offset: 2px;
+}
+
+@media (min-width: 640px) {
+  .building-info-work-btn {
+    width: auto;
+  }
+}

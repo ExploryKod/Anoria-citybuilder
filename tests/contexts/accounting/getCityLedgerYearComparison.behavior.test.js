@@ -95,7 +95,7 @@ describe('Accounting — city ledger', () => {
   describe('GetCityLedgerYearComparison', () => {
     test('assembles the comparison from the fold: the lines of each year, its cash, the result carried from the year before', async () => {
       const { journal, treasury, time } = portsOf(
-        [line('h1', 0, 'capital_funds', 475), line('h1', 1, 'citizen_tax', 10), line('h1', 2, 'citizen_tax', 25)],
+        [line('h1', 0, 'capital_funds', 475), line('h1', 1, 'housing_tax', 10), line('h1', 2, 'housing_tax', 25)],
         2
       );
 
@@ -119,7 +119,7 @@ describe('Accounting — city ledger', () => {
 
     test('each hamlet shows only its own lines and cash; hamlets add up to the whole city', async () => {
       const { journal, treasury, time } = portsOf(
-        [line('h1', 0, 'citizen_tax', 100), line('h1', 0, 'construction', 30), line('h2', 0, 'citizen_tax', 40), line('h2', 0, 'maintenance', 10)],
+        [line('h1', 0, 'housing_tax', 100), line('h1', 0, 'construction', 30), line('h2', 0, 'housing_tax', 40), line('h2', 0, 'maintenance', 10)],
         0
       );
       const query = new GetCityLedgerYearComparison(journal, treasury, time);

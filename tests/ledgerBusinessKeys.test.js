@@ -26,9 +26,9 @@ describe('ledgerBusinessKeys', () => {
     );
   });
 
-  test('buildLedgerBusinessKey for citizen_tax is yearly', () => {
-    expect(buildLedgerBusinessKey('citizen_tax', { year: 2, monthIndex: 10 }, 'h1')).toBe(
-      'citizen_tax:h1:2'
+  test('buildLedgerBusinessKey for housing_tax is yearly', () => {
+    expect(buildLedgerBusinessKey('housing_tax', { year: 2, monthIndex: 10 }, 'h1')).toBe(
+      'housing_tax:h1:2'
     );
   });
 

@@ -7,6 +7,15 @@ import { createModalFocusSession, getFocusableElements } from '../shell/modalFoc
 import { initScrollStripArrows } from '../shell/scrollStripArrows.js';
 import { keepTableSemantics } from '../info/views/stackableTable.js';
 
+/** @type {((sectionId: string) => void) | null} set once the panel is there */
+let openOnSection = null;
+
+/** Opens the panel on one of its sections. @param {string} sectionId */
+export function openAdministratorSection(sectionId) {
+  if (!openOnSection) throw new Error('[admin] the administrator panel is not ready: no section can be opened');
+  openOnSection(sectionId);
+}
+
 /** A main-thread block shorter than this is not reported (measurement only). */
 const LONG_TASK_REPORT_MS = 150;
 
@@ -162,16 +171,17 @@ export function initAdministratorPanel(deps = {}) {
     showSection(sectionId, { focusTab: true });
   }
 
-  function openPanel() {
+  /** @param {string} [sectionId] the section it opens on */
+  function openPanel(sectionId = 'finances') {
     administratorPanel.classList.add('active');
     popupManager?.forceOpenPopup('administrator-panel');
-    showSection('finances');
+    showSection(sectionId);
     focusSession?.release({ restoreFocus: false });
     focusSession = createModalFocusSession({
       panel: administratorPanel,
       onEscape: closePanel,
       // Land on the category tablist so arrows switch sections; Tab enters the panel (e.g. Carte).
-      initialFocus: '#admin-nav-finances',
+      initialFocus: `#admin-nav-${sectionId}`,
     });
   }
 
@@ -253,8 +263,9 @@ export function initAdministratorPanel(deps = {}) {
     }
   });
   showSection('finances');
+  openOnSection = openPanel;
 
-  registerAppFunction?.('openAdministratorPanel', openPanel);
+  registerAppFunction?.('openAdministratorPanel', () => openPanel());
   registerAppFunction?.('closeAdministratorPanel', closePanel);
   registerAppFunction?.('showAdministratorSection', (sectionId) => {
     showSection(sectionId, { focusTab: true });

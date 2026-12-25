@@ -39,7 +39,7 @@ Quand le nombre de jours d’un mois est atteint (souvent **1 tour = 1 mois**), 
 7. Événements aléatoires (si activés)
 8. **Budget du mois** : maintenance, salaires, indemnités chômage, impôt sur les salaires
 
-Une fois par **an** (mois de **novembre**, index 10) : **impôt citoyen** (25 € par habitant des maisons bleues, rouges et violettes de **niveau 2** — le niveau 1 autarcique est exonéré).
+Une fois par **an** (mois de **novembre**, index 10) : **taxe d'habitation** (un taux de la valeur locative de chaque maison habitée à partir du **niveau 2** — le niveau 1 autarcique est exonéré ; voir `RENTAL_VALUE_AND_HOUSING_TAX.md`).
 
 ---
 
@@ -88,8 +88,8 @@ Chaque maison Bleue/Rouge/Violette progresse **indépendamment de sa couleur** e
 
 | Niveau | Nom | Route requise ? | Capacité max | Salaire / impôt |
 |--------|-----|------------------|---------------|------------------|
-| 1 | Chasseurs-cueilleurs (autarcie) | Non | 6 habitants | Aucun salaire, aucun impôt citoyen |
-| 2 | Métier du groupe (spécialisé) | Oui | 12 habitants | Salaire + impôt citoyen normaux |
+| 1 | Chasseurs-cueilleurs (autarcie) | Non | 6 habitants | Aucun salaire, aucune taxe d'habitation |
+| 2 | Métier du groupe (spécialisé) | Oui | 12 habitants | Salaire + taxe d'habitation |
 
 - **Niveau 1 → 2** : dès que la maison a une **route** et **au moins 1 habitant**.
 - **Niveau 2 → 1** : si la route est **perdue**, la maison redescend en autarcie (population plafonnée à 6, jamais remise à zéro).
@@ -226,7 +226,7 @@ Secteurs et groupe éligible :
 
 | Poste | Quand |
 |-------|--------|
-| **Impôt citoyen** | **Novembre** : 25 € × habitants des maisons **niveau 2 uniquement** (bleue / rouge / violette ; le niveau 1 autarcique est exonéré, et le palais reste exclu du calcul affiché) |
+| **Taxe d’habitation** | **Novembre** : valeur locative × taux, maisons habitées à partir du **niveau 2** (bleue / rouge / violette ; le niveau 1 autarcique est exonéré, et le palais reste exclu du calcul affiché) |
 | **Commerce** | Import / export via partenaires |
 | **Prêts** | Emprunt possible (taux 5–14 % selon santé financière) |
 
@@ -348,7 +348,7 @@ La partie peut continuer **en déficit** ; il n’y a pas de fin automatique auj
 2. Ordre typique : **routes utiles → fermes + marché → 1–2 maisons** quand les postes existent.
 3. Ne pas spammer les maisons : **emplois d’abord, habitants ensuite**.
 4. Lire le **journal** après les 3 premiers mois de paie.
-5. L’**impôt citoyen** (novembre) aide une fois par an — ce n’est pas une économie durable à lui seul.
+5. La **taxe d'habitation** (novembre) aide une fois par an — ce n’est pas une économie durable à lui seul.
 
 ---
 

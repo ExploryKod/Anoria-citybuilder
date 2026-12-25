@@ -818,7 +818,7 @@ pub fn settle_producer_charges(
             ),
             (
                 "salary", "public_wage", "stipend", pay.stipend,
-                format!("{} : {} administrateur(s) pour {name} - {}", label("salary"), household.salaried, month.label),
+                format!("{} : {} fondateur(s) pour {name} - {}", label("salary"), household.salaried, month.label),
             ),
         ];
         for (state_kind, house_kind, word, amount, description) in flows {

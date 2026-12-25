@@ -18,7 +18,7 @@ export class SettleHouseRents {
    * @param {(turn: number) => { year: number, monthIndex: number, month?: string }} deps.getTimeInfo
    * @param {() => Promise<{ ownerId: string, ownerType: string, ownerName: string, tenants: Array<{ id: string, name: string }> } | null>} deps.getRentalHouses the house of the owner and the houses
    *   that pay it (named as the catalog names them, for the journal lines), or null when no house is an owner
-   * @param {(rentals: object) => Promise<{ rent: number }>} deps.getRentQuote the monthly rent the owner asks each house: it deduces it from the upkeep it bears,
+   * @param {(rentals: object) => Promise<{ rents: Record<string, number> }>} deps.getRentQuote the monthly rent the owner asks each house, by its id: it shares the upkeep it bears by their rental value,
    *   within the hamlet's rent control (see rentQuoteOf)
    * @param {(rentals: object, houseType: string) => Promise<number>} deps.getPremisesRent the monthly rent of the premises a house's business works in (see premisesRentOf)
    * @param {(houseId: string, businessAccount: string) => Promise<number>} deps.businessFundsOf what a business account of a house holds now
@@ -39,7 +39,7 @@ export class SettleHouseRents {
     const rentals = await this.deps.getRentalHouses();
     if (!rentals) return;
     const timeInfo = this.deps.getTimeInfo(deliveredTime);
-    const { rent } = await this.deps.getRentQuote(rentals);
+    const { rents } = await this.deps.getRentQuote(rentals);
     const entries = await this.deps.getJournalEntries();
     const debts = rentDebtsOf(entries);
     const payables = payablesOf(entries);
@@ -50,7 +50,7 @@ export class SettleHouseRents {
 
     for (const { id: tenantId, type, name } of rentals.tenants) {
       const month = rentOfMonth({
-        rent,
+        rent: rents[tenantId],
         debt: debts.get(tenantId) ?? 0,
         funds: await this.deps.fundsOf(tenantId),
       });

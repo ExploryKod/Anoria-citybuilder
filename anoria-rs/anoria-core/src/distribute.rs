@@ -379,6 +379,10 @@ pub fn consume(
         return Ok(Some("building_not_found"));
     };
     let need = consumer_role(catalog, &building.kind, category, "quantity")?;
+    // The founders eat theirs a meal a day (`founders.rs`).
+    if need.is_some_and(|need| need["mealByMeal"] == true) {
+        return Ok(Some("eaten_meal_by_meal"));
+    }
     let schedule = need.map_or(&Value::Null, |need| &need["schedule"]);
     if !matches(schedule, calendar)? {
         return Ok(Some("not_consumption_period"));

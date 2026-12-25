@@ -100,12 +100,12 @@ export function workerPopFromHouse(type, pop, level = 2) {
 import { resolveCitizenStatusFromLevel, getCitizenStatusProfile } 
   from '../../../../shared/population/CitizenStatusCatalog.js';
 
-export function computeCitizenTaxBreakdown(houses, taxPerCapita) {
+export function housingTaxByHouse(houses, rate) {
   for (const house of houses) {
     const statusKey = resolveCitizenStatusFromLevel(house.level ?? 1);
     const profile = getCitizenStatusProfile(statusKey);
     
-    if (!profile.accounting.paysCitizenTax) continue;
+    if (!profile.accounting.paysHousingTax) continue;
     
     // ... tax calculation
   }

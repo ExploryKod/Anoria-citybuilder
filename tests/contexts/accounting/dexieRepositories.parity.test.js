@@ -72,9 +72,9 @@ describe('Accounting — Dexie persistence adapters (Phase 2a)', () => {
 
   describe('SessionJournalRepository', () => {
     test('getJournalEntries matches JournalManager sort order', async () => {
-      await journalManager.addJournalEntry(1, 'citizen_tax', 100, 'T1');
+      await journalManager.addJournalEntry(1, 'housing_tax', 100, 'T1');
       await journalManager.addJournalEntry(3, 'maintenance', 50, 'T3');
-      await journalManager.addJournalEntry(2, 'citizen_tax', 200, 'T2');
+      await journalManager.addJournalEntry(2, 'housing_tax', 200, 'T2');
 
       const legacyEntries = await journalManager.getJournalEntries();
       const sessionEntries = await sessionJournalRepository.getJournalEntries();
@@ -86,7 +86,7 @@ describe('Accounting — Dexie persistence adapters (Phase 2a)', () => {
 
     test('getYearlyFinancialSummary matches JournalManager aggregations', async () => {
       await journalManager.addJournalEntry(0, 'capital_funds', 200, 'Capital');
-      await journalManager.addJournalEntry(1, 'citizen_tax', 100, 'Taxes');
+      await journalManager.addJournalEntry(1, 'housing_tax', 100, 'Taxes');
       await journalManager.addJournalEntry(2, 'construction', 40, 'Build');
       await journalManager.addJournalEntry(3, 'export_wheat', 15, 'Export');
       await journalManager.addJournalEntry(4, 'import_wheat', 5, 'Import');

@@ -112,6 +112,7 @@ export function createGameRuntime({
     .group('simulation')
     .register('parcels.roadAccess', createParcelsRoadAccessSystem(parcels))
     .register('supply.monthlyResourceCycle', ownDay(supplyMonthlyResourceCycle))
+    .register('supply.foundersMeal', ownDay((_world, context) => supply.feedFounders(getTimeInfo(context.time))))
     .register('housing.populationGrowth', ownDay(housingPopulationGrowth))
     .register('housing.evolution', ownDay(housingEvolution))
     .register('housing.health', ownDay(createHousingHealthSystem({

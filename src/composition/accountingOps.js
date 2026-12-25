@@ -24,13 +24,13 @@ export function getCommercialRouteFee() {
 }
 
 /** @returns {number} */
-export function getCitizenTaxPerCapita() {
-  return getOrCreateAccountingContext().getCitizenTaxPerCapita();
+export function getHousingTaxRate() {
+  return getOrCreateAccountingContext().getHousingTaxRate();
 }
 
 /** @param {number} amount @returns {number} */
-export function setCitizenTaxPerCapita(amount) {
-  return getOrCreateAccountingContext().setCitizenTaxPerCapita(amount);
+export function setHousingTaxRate(amount) {
+  return getOrCreateAccountingContext().setHousingTaxRate(amount);
 }
 
 /** @returns {{ minimumWage: number, salaryTaxThreshold1: number, salaryTaxRate1: number, salaryTaxThreshold2: number, salaryTaxRate2: number }} */
@@ -119,10 +119,10 @@ export async function recordConstructionExpense(params) {
 }
 
 /**
- * @param {Parameters<ReturnType<typeof createAccountingContext>['recordCitizenTaxIncome']>[0]} params
+ * @param {Parameters<ReturnType<typeof createAccountingContext>['recordHousingTaxIncome']>[0]} params
  */
-export async function recordCitizenTaxIncome(params) {
-  return getOrCreateAccountingContext().recordCitizenTaxIncome(params);
+export async function recordHousingTaxIncome(params) {
+  return getOrCreateAccountingContext().recordHousingTaxIncome(params);
 }
 
 /**
@@ -214,9 +214,9 @@ export async function canAfford(amount) {
 }
 
 /** @param {number} [time] @param {{ db?: import('dexie').Dexie }} [options] */
-export async function collectCitizenTaxes(time = 0, options = {}) {
+export async function collectHousingTax(time = 0, options = {}) {
   const ctx = options.db ? createAccountingContext({ db: options.db }) : getOrCreateAccountingContext();
-  return ctx.collectCitizenTaxes({ time });
+  return ctx.collectHousingTax({ time });
 }
 
 export async function recordExceptionalRepairExpense(amount, description) {

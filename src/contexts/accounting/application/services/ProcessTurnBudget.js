@@ -7,7 +7,7 @@ export const JOURNAL_KEPT_FULL_YEARS = 5;
 export class ProcessTurnBudget {
   /**
    * @param {object} deps
-   * @param {(time: number) => Promise<object>} deps.collectCitizenTaxes
+   * @param {(time: number) => Promise<object>} deps.collectHousingTax
    * @param {(time: number) => object} deps.getTimeInfo
    * @param {<T>(work: () => Promise<T>) => Promise<T>} [deps.inJournalBatch] runs the month's settlement so that all its lines are written to disk at once
    * @param {({ time: number, deliveredTime: number }) => Promise<{ stateUnpaid?: Record<string, number> } | void>} deps.settleProducerCharges the month's charges; it says what the State
@@ -58,10 +58,10 @@ export class ProcessTurnBudget {
     };
 
     try {
-      const taxCollection = await this.deps.collectCitizenTaxes(time);
-      stepDone('citizenTaxes');
+      const taxCollection = await this.deps.collectHousingTax(time);
+      stepDone('housingTax');
       // November without a tax collector: the caller says so to the player (see runGameTurnEconomy.js).
-      if (taxCollection?.citizenTaxUncollectedYear != null) result.citizenTaxUncollectedYear = taxCollection.citizenTaxUncollectedYear;
+      if (taxCollection?.housingTaxUncollectedYear != null) result.housingTaxUncollectedYear = taxCollection.housingTaxUncollectedYear;
 
       const timeInfo = this.deps.getTimeInfo(time);
       if (!timeInfo.month) throw new Error(`[ProcessTurnBudget] the calendar gave no month name for turn ${time}`);
@@ -132,7 +132,7 @@ export class ProcessTurnBudget {
         if (this.deps.inJournalBatch) await this.deps.inJournalBatch(settleMonth);
         else await settleMonth();
         // `settleMonth` times its own steps; what is left of the whole is the batch's own cost (opening it, writing its lines to disk at the end).
-        const stepsMs = Object.entries(stepMs).filter(([step]) => step !== 'citizenTaxes').reduce((sum, [, ms]) => sum + ms, 0);
+        const stepsMs = Object.entries(stepMs).filter(([step]) => step !== 'housingTax').reduce((sum, [, ms]) => sum + ms, 0);
         stepMs.monthBatchOverhead = performance.now() - settleStartedAt - stepsMs;
         stepStartedAt = performance.now();
       }

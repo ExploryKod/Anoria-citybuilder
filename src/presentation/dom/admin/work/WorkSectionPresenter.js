@@ -2,11 +2,15 @@ import { getResidentialGroupLabel } from '../../shell/ResidentialGroupLabels.js'
 import { listHamlets, requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 import { showErrorToast } from '../../shell/ToastNotifier.js';
 import { glossaryButton } from '../../shell/glossary.js';
+import { openAdministratorSection } from '../AdministratorPanel.js';
 import { LABOUR_SIGNS, signElement } from '../../shell/SignCatalog.js';
 import { makeBlocksDraggable, renderStaffingBoard } from './staffingBoardView.js';
 
 /** The tab of the skills several groups hold: no social category, so no name in the catalog. */
 const SHARED_TAB_LABEL = 'Commun';
+
+const WORKPLACE_HINT = 'Glissez un bâtiment par ⠿ vers une priorité. Fermez des postes avec − : le bâtiment produit moins, mais libère des bras pour les autres.';
+const FOUNDERS_HINT = 'Glissez un poste par ⠿ vers une priorité : la priorité 1 est servie d’abord, et les postes d’une même priorité se partagent les fondateurs. Limitez un poste avec − pour garder des fondateurs pour les autres.';
 
 /**
  * Quick changes (posts opened one by one) are applied once, this long after the last (milliseconds): the workers are shared out again each time, and a server
@@ -47,6 +51,14 @@ export class WorkSectionPresenter {
     });
   }
 
+  /** Opens the section on a tab of the board (a building's sheet leads here). @param {string} tabId */
+  open(tabId) {
+    this.#tabId = tabId;
+    openAdministratorSection('work');
+    // The section may be the one already on show, which tells nobody.
+    void this.load();
+  }
+
   /** Reads the board and draws it. Nothing is drawn under a pressed pointer: the change it ends on, or the next day, loads again. */
   async load() {
     const [board, summary, hamlets] = await Promise.all([this.employment.getStaffingBoard(), this.employment.getCityEmploymentSummary(), listHamlets()]);
@@ -59,7 +71,7 @@ export class WorkSectionPresenter {
     required('work-unemployed').textContent = `${summary.unemployed} (${summary.unemploymentPercentage} %)`;
 
     this.#board = board;
-    if (!board.tabs.some((tab) => tab.id === this.#tabId)) this.#tabId = board.tabs[0].id;
+    if (!board.tabs.some((tab) => tab.id === this.#tabId)) this.#tabId = (board.tabs.find((tab) => tab.blocks.length > 0) ?? board.tabs[0]).id;
     this.#render();
   }
 
@@ -78,12 +90,14 @@ export class WorkSectionPresenter {
       });
       return node;
     }));
-    const { blocks, figures } = this.#board.tabs.find((tab) => tab.id === this.#tabId);
+    const { blocks, figures, founders } = this.#board.tabs.find((tab) => tab.id === this.#tabId);
     required('work-group-employed').textContent = String(figures.workers);
-    required('work-group-lack').textContent = String(figures.vacancies);
+    // The founders' posts lack nobody: any number of them may stay empty.
+    required('work-group-lack').textContent = figures.vacancies === null ? '—' : String(figures.vacancies);
+    required('staffing-hint').textContent = founders ? FOUNDERS_HINT : WORKPLACE_HINT;
     // The shared tab is no one group's: it has no unemployed of its own.
     required('work-group-unemployed').textContent = figures.unemployed ? `${figures.unemployed.count} (${figures.unemployed.percentage} %)` : '—';
-    renderStaffingBoard(required('staffing-board'), { boxes: this.#board.boxes, blocks }, {
+    renderStaffingBoard(required('staffing-board'), { boxes: this.#board.boxes, blocks, founders }, {
       onMove: (type, priority) => this.#change(type, { priority }),
       onLimit: (type, limit) => this.#change(type, { limit }),
     });

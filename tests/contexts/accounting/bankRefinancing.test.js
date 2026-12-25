@@ -177,7 +177,7 @@ describe('the central bank refinances the bank', () => {
     const { refinancing, write, cashOf, sheetOf, journal } = world({ bankCash: 0 });
     // The State is founded with 2000, collects 300 of tax and pays 100 of wages in its first month.
     write({ turn: 0, type: 'capital_funds', amount: 2000 });
-    write({ turn: 0, type: 'citizen_tax', amount: 300 });
+    write({ turn: 0, type: 'housing_tax', amount: 300 });
     write({ turn: 0, type: 'salary', amount: 100 });
     expect(cashOf(null)).toBe(2200);
 

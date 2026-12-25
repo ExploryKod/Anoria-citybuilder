@@ -22,6 +22,8 @@ pub struct Premises {
 pub struct Tenant {
     pub id: String,
     pub name: String,
+    /// What the owner asks for the home this month.
+    pub rent: i64,
     pub premises: Option<Premises>,
 }
 
@@ -32,8 +34,6 @@ pub struct Rentals {
     /// The business account of the owner's property company.
     pub owner_account: String,
     pub tenants: Vec<Tenant>,
-    /// What each house is asked for the month.
-    pub rent: i64,
 }
 
 /// The month settled, which is not the date the lines are written.
@@ -131,16 +131,16 @@ pub fn settle_house_rents(
 
     for tenant in &rentals.tenants {
         let id = &tenant.id;
-        let owed = debts.get(id).copied().unwrap_or(0) + rentals.rent;
+        let owed = debts.get(id).copied().unwrap_or(0) + tenant.rent;
         let paid = owed.min(cash_of(books.journal, hamlet_id, &format!("{id}/{PERSONAL_ACCOUNT}")).max(0));
         let names = format!("{} → {}", tenant.name, rentals.owner_name);
 
-        if rentals.rent > 0 {
+        if tenant.rent > 0 {
             books.record(Request {
                 account_building_id: Some(owner.clone()),
                 account_kind: Some(rentals.owner_account.clone()),
                 counterparty: Some(id.clone()),
-                ..line("info_rent_due", rentals.rent, format!("[Informatif] Loyer dû {names} - {}", settled.label), id, owner, settled)
+                ..line("info_rent_due", tenant.rent, format!("[Informatif] Loyer dû {names} - {}", settled.label), id, owner, settled)
             })?;
         }
         if paid > 0 {

@@ -17,7 +17,7 @@ describe('SessionLedgerBuffer', () => {
 
   test('append stores entry with session metadata stripped from public view', () => {
     const record = buffer.append(
-      { turn: 1, date: '2026-01-01', type: 'citizen_tax', amount: 100, description: 'Tax' },
+      { turn: 1, date: '2026-01-01', type: 'housing_tax', amount: 100, description: 'Tax' },
       { persist: true }
     );
 
@@ -29,7 +29,7 @@ describe('SessionLedgerBuffer', () => {
       hamletId: '5f0c8a1e-2b3d-4c5e-8f6a-7b8c9d0e1f2a',
       turn: 1,
       date: '2026-01-01',
-      type: 'citizen_tax',
+      type: 'housing_tax',
       amount: 100,
       description: 'Tax',
     });
@@ -60,12 +60,12 @@ describe('SessionLedgerBuffer', () => {
       { persist: false }
     );
     buffer.append(
-      { turn: 1, date: '2026-01-01', type: 'citizen_tax', amount: 50, description: 'Tax' },
+      { turn: 1, date: '2026-01-01', type: 'housing_tax', amount: 50, description: 'Tax' },
       { persist: true }
     );
 
     expect(buffer.getPendingPersist()).toHaveLength(1);
-    expect(buffer.getPendingPersist()[0].type).toBe('citizen_tax');
+    expect(buffer.getPendingPersist()[0].type).toBe('housing_tax');
   });
 
   test('markPersisted assigns dexie id and clears pending state', () => {
@@ -83,7 +83,7 @@ describe('SessionLedgerBuffer', () => {
 
   test('toDexieRow strips session metadata', () => {
     const record = buffer.append(
-      { turn: 1, date: '2026-01-01', type: 'citizen_tax', amount: 10, description: 'T' },
+      { turn: 1, date: '2026-01-01', type: 'housing_tax', amount: 10, description: 'T' },
       { persist: true }
     );
 
@@ -91,7 +91,7 @@ describe('SessionLedgerBuffer', () => {
       hamletId: '5f0c8a1e-2b3d-4c5e-8f6a-7b8c9d0e1f2a',
       turn: 1,
       date: '2026-01-01',
-      type: 'citizen_tax',
+      type: 'housing_tax',
       amount: 10,
       description: 'T',
     });

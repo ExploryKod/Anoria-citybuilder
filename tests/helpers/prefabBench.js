@@ -7,6 +7,7 @@ import { writeGameClock } from '../../src/core/persistence/game-clock/gameClock.
 import { writeGameDifficulty } from '../../src/core/persistence/game-city/gameDifficulty.js';
 import { GUIDED_DIFFICULTY } from '../../src/shared/gameplay/difficulty.js';
 import { initGameCalendar } from '../../src/config/events.js';
+import { useLoseModeForTests } from '../../src/config/loseMode.js';
 import { getSharedEventBus } from '../../src/composition/sharedEventBus.js';
 import { bootGameContexts } from '../../src/composition/bootGameContexts.js';
 import { processGameTurnBudget } from '../../src/composition/runGameTurnEconomy.js';
@@ -48,6 +49,7 @@ export async function startPrefabBench(prefabId, { replay = null, disasters = fa
   await db.open();
   await importPrefab(prefab);
   await initGameCalendar();
+  useLoseModeForTests(true);
   await ensureHamletCatalog({ requestedId: prefab.hamletId });
   const { runtime, accounting, employment, housing } = bootGameContexts();
   await employment.loadStaffingPlan(prefab.hamletId);

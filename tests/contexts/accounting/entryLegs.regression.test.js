@@ -14,12 +14,12 @@ describe('entryLegsOf — the legs of an écriture', () => {
   });
 
   test('the city books the same kind of flow in M57: a tax is a product of class 7, not a debt to the taxpayer, on its account at its central bank', () => {
-    const { legs } = entryLegsOf({ type: 'citizen_tax', amount: 3, accountBuildingId: null });
+    const { legs } = entryLegsOf({ type: 'housing_tax', amount: 3, accountBuildingId: null });
     expect(legs).toEqual([{ account: '515', debit: 300, credit: 0 }, { account: '73111', debit: 0, credit: 300 }]);
   });
 
   test('a company that writes a type only the city books throws, naming it', () => {
-    expect(() => entryLegsOf({ type: 'citizen_tax', amount: 3, accountBuildingId: 'farm-1' })).toThrow(/citizen_tax.*pcg/);
+    expect(() => entryLegsOf({ type: 'housing_tax', amount: 3, accountBuildingId: 'farm-1' })).toThrow(/housing_tax.*pcg/);
   });
 
   test('an opération diverse with no charge or product (a contribution in kind) is booked in the OD journal, not refused', () => {

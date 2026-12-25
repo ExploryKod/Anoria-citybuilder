@@ -333,7 +333,7 @@ export class SettleProducerCharges {
           {
             time,
             key: buildProducerLineBusinessKey('salary', household.id, timeInfo, hamletId),
-            description: `${LINE_LABELS.salary} : ${household.salaried} administrateur(s) pour ${nameOf(household.id)} - ${monthLabel}`,
+            description: `${LINE_LABELS.salary} : ${household.salaried} fondateur(s) pour ${nameOf(household.id)} - ${monthLabel}`,
             buildingInstanceId: household.id,
             timeInfo,
           },

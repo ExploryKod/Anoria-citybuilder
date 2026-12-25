@@ -84,7 +84,7 @@ function seeded(seed) {
     const steps = [];
     for (turn = 1; turn <= 400; turn++) {
       const funding = below(5) === 0 ? 1 + below(400) : 0;
-      if (funding > 0) await record.execute({ turn, type: 'citizen_tax', amount: funding, description: 'Fonds', businessKey: `funding:${turn}` });
+      if (funding > 0) await record.execute({ turn, type: 'housing_tax', amount: funding, description: 'Fonds', businessKey: `funding:${turn}` });
       loans = Array.from({ length: below(4) }, (_, index) => {
         const total = (100 + below(2000)) + below(100) / 100;
         const interest = below(3) === 0 ? 0 : below(Math.floor(total / 3) * 100) / 100;

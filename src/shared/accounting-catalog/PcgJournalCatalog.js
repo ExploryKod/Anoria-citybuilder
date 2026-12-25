@@ -176,7 +176,7 @@ const BY_TYPE = Object.freeze({
   loan_capital_lent: entry(outflow('274'), 'Prêts', 'loan'),
   loan_repayment_received: entry(inflow('274'), 'Prêts', 'loan-repayment'),
   // Classe 4 — l'État. What the city receives is a product of class 7 in the M57 chart (73), not a debt to the taxpayer.
-  citizen_tax: publicEntry(inflow('73111'), 'Impôts directs locaux', 'tax-received'),
+  housing_tax: publicEntry(inflow('73111'), 'Impôts directs locaux', 'tax-received'),
   payroll_tax: publicEntry(inflow('738'), 'Autres impôts et taxes', 'tax-received', 'Prélèvement à la source sur les salaires'),
   vat: publicEntry(inflow('735'), 'Fraction de TVA', 'tax-received'),
   corporate_tax_revenue: publicEntry(inflow('73118'), 'Autres contributions directes', 'tax-received', 'Impôt sur les bénéfices des entreprises'),
@@ -184,7 +184,7 @@ const BY_TYPE = Object.freeze({
   // An advance that turned out too high is given back at the year's close: the household receives it, the city pays it (7398, a restitution of tax).
   income_tax_refund: entry(inflow('4421'), 'Prélèvements à la source (impôt sur le revenu) — remboursement', 'tax-received'),
   payroll_tax_refund: publicEntry(outflow('7398'), 'Reversements, restitutions et prélèvements divers', 'tax-paid', 'Remboursement d’impôt sur le revenu'),
-  citizen_tax_paid: entry(outflow('447'), 'Autres impôts, taxes et versements assimilés', 'tax-paid'),
+  housing_tax_paid: entry(outflow('447'), 'Autres impôts, taxes et versements assimilés', 'tax-paid'),
   corporate_tax: entry(outflow('695'), 'Impôts sur les bénéfices', 'tax-paid'),
   // The contributions the city collects are owed to the social body: class 4 in its books (431), not a product. The benefit is paid out of the same account.
   social_contribution: publicEntry(inflow('431'), 'Sécurité sociale', 'tax-received', 'Cotisations perçues pour la sécurité sociale'),

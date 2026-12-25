@@ -2,6 +2,7 @@
  * Behavior tests — Accounting Phase 3½: RecordLedgerEntry (maintenance slice)
  */
 
+import { rentalValueOf } from '../../../src/shared/population/rentalValue.js';
 import { seedTestHamlet } from '../../helpers/testHamlet.js';
 import Dexie from 'dexie';
 import { TEST_HAMLET_ID } from '../../helpers/testHamlet.js';
@@ -268,7 +269,7 @@ describe('Accounting — RecordLedgerEntry (construction slice)', () => {
   });
 });
 
-describe('Accounting — RecordLedgerEntry (citizen_tax slice)', () => {
+describe('Accounting — RecordLedgerEntry (housing_tax slice)', () => {
   let testDb;
   let journalManager;
   let budgetManager;
@@ -315,7 +316,7 @@ describe('Accounting — RecordLedgerEntry (citizen_tax slice)', () => {
     }
   });
 
-  test('records citizen tax journal line and credits treasury once per year', async () => {
+  test('records housing tax journal line and credits treasury once per year', async () => {
     const taxBreakdown = {
       'House-Blue': 300,
       'House-Red': 400,
@@ -323,10 +324,10 @@ describe('Accounting — RecordLedgerEntry (citizen_tax slice)', () => {
       population: 7,
     };
 
-    const result = await accounting.recordCitizenTaxIncome({
+    const result = await accounting.recordHousingTaxIncome({
       turn: 10,
       amount: 700,
-      description: 'Impôt Citoyen (7 hab.) - Novembre',
+      description: 'Taxe d’habitation (7 hab.) - Novembre',
       taxYear: 0,
       taxBreakdown,
     });
@@ -337,8 +338,8 @@ describe('Accounting — RecordLedgerEntry (citizen_tax slice)', () => {
     });
 
     const entries = await journalManager.getJournalEntries();
-    expect(entries.filter((entry) => entry.type === 'citizen_tax')).toHaveLength(1);
-    expect(entries[0].businessKey).toMatch(/^citizen_tax:.+:0$/);
+    expect(entries.filter((entry) => entry.type === 'housing_tax')).toHaveLength(1);
+    expect(entries[0].businessKey).toMatch(/^housing_tax:.+:0$/);
 
     const budget = (await getTreasurySnapshot());
     expect(budget.funds).toBe(900);
@@ -348,18 +349,18 @@ describe('Accounting — RecordLedgerEntry (citizen_tax slice)', () => {
     expect(budget.taxBreakdown).toEqual(taxBreakdown);
   });
 
-  test('skips duplicate citizen tax for same civil year', async () => {
-    await accounting.recordCitizenTaxIncome({
+  test('skips duplicate housing tax for same civil year', async () => {
+    await accounting.recordHousingTaxIncome({
       turn: 10,
       amount: 700,
-      description: 'Impôt Citoyen (7 hab.) - Novembre',
+      description: 'Taxe d’habitation (7 hab.) - Novembre',
       taxYear: 0,
     });
 
-    const second = await accounting.recordCitizenTaxIncome({
+    const second = await accounting.recordHousingTaxIncome({
       turn: 11,
       amount: 999,
-      description: 'Impôt Citoyen duplicate',
+      description: 'Taxe d’habitation duplicate',
       taxYear: 0,
     });
 
@@ -383,15 +384,13 @@ describe('Accounting — RecordLedgerEntry (citizen_tax slice)', () => {
       gameTimePort: new FixedGameTimePort(),
     });
 
-    // Force a fixed 100€/capita rate so this test's hardcoded expectation
-    // (7 habitants × 100€ = 700€) stays meaningful, independent of the real
-    // default (25€, see FiscalRateCatalog). `addTaxes`
+    // Force a rate that taxes each of the two houses 350€ (700€ in all), independent of the real default. `addTaxes`
     // builds a fresh accounting context per call (see accountingOps.js
-    // collectCitizenTaxes), so the rate must be set on the hamlet's row
+    // collectHousingTax), so the rate must be set on the hamlet's row
     // source of truth rather than injected via context deps.
-    await testDb.hamlets.update(TEST_HAMLET_ID, { citizenTaxPerCapita: 100 });
+    await testDb.hamlets.update(TEST_HAMLET_ID, { housingTaxRate: 350 / rentalValueOf('House-Blue', 2), employmentStaffing: { 'founder-forager': { priority: 3, limit: null }, 'founder-collector': { priority: 1, limit: null } } });
 
-    // level: 2 — level 1 (autarkic) houses are tax-exempt, see CitizenTaxCollectionPolicy.
+    // level: 2 — level 1 (autarkic) houses are tax-exempt, see HousingTaxPolicy.
     // The mayor's house holds the tax collector skill (tier 1, so tax-exempt itself): without it nobody collects.
     await testDb.houses.bulkPut([
       { id: 'house-mayor', name: 'House-Mayor', type: 'House-Mayor', hamletId: TEST_HAMLET_ID, pop: 1, level: 1 },
@@ -407,9 +406,9 @@ describe('Accounting — RecordLedgerEntry (citizen_tax slice)', () => {
       expect(budget.lastTaxYear).toBe(0);
 
       const entries = await journalManager.getJournalEntries();
-      expect(entries.filter((entry) => entry.type === 'citizen_tax')).toHaveLength(1);
+      expect(entries.filter((entry) => entry.type === 'housing_tax')).toHaveLength(1);
     } finally {
-      await testDb.hamlets.update(TEST_HAMLET_ID, { citizenTaxPerCapita: 25 });
+      await testDb.hamlets.update(TEST_HAMLET_ID, { housingTaxRate: 0.2 });
     }
   });
 });

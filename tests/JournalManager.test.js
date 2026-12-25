@@ -68,8 +68,8 @@ describe('JournalManager', () => {
             let readDuring;
             let idsDuring;
             await journalManager.batch(async () => {
-                await journalManager.addJournalEntry(1, 'citizen_tax', 10, 'A', null, { businessKey: 'a' });
-                await journalManager.addJournalEntry(2, 'citizen_tax', 20, 'B', null, { businessKey: 'b' });
+                await journalManager.addJournalEntry(1, 'housing_tax', 10, 'A', null, { businessKey: 'a' });
+                await journalManager.addJournalEntry(2, 'housing_tax', 20, 'B', null, { businessKey: 'b' });
                 const held = await journalManager.getJournalEntries();
                 readDuring = held.length;
                 // Regression: a line held in a batch has an id already, so the treasury (which orders and checks the lines by id) can be read in the middle of a settlement.
@@ -86,10 +86,10 @@ describe('JournalManager', () => {
         });
 
         test('a batch that fails keeps none of its lines, in memory or on disk', async () => {
-            await journalManager.addJournalEntry(1, 'citizen_tax', 5, 'before', null, { businessKey: 'before' });
+            await journalManager.addJournalEntry(1, 'housing_tax', 5, 'before', null, { businessKey: 'before' });
 
             await expect(journalManager.batch(async () => {
-                await journalManager.addJournalEntry(2, 'citizen_tax', 20, 'inside', null, { businessKey: 'inside' });
+                await journalManager.addJournalEntry(2, 'housing_tax', 20, 'inside', null, { businessKey: 'inside' });
                 throw new Error('the settlement failed');
             })).rejects.toThrow('the settlement failed');
 
@@ -100,14 +100,14 @@ describe('JournalManager', () => {
 
     describe('addJournalEntry', () => {
         test('should add a journal entry with correct fields', async () => {
-            await journalManager.addJournalEntry(1, 'citizen_tax', 1000, 'Taxes from citizens');
+            await journalManager.addJournalEntry(1, 'housing_tax', 1000, 'Taxes from citizens');
             await journalManager.flushSessionToDexie();
             
             const entries = await testDb.journal.toArray();
             expect(entries).toHaveLength(1);
             expect(entries[0]).toMatchObject({
                 turn: 1,
-                type: 'citizen_tax',
+                type: 'housing_tax',
                 amount: 1000,
                 description: 'Taxes from citizens'
             });
@@ -155,7 +155,7 @@ describe('JournalManager', () => {
         });
 
         test('should add multiple journal entries', async () => {
-            await journalManager.addJournalEntry(1, 'citizen_tax', 1000, 'Taxes');
+            await journalManager.addJournalEntry(1, 'housing_tax', 1000, 'Taxes');
             await journalManager.addJournalEntry(1, 'maintenance', 500, 'Maintenance mensuelle');
             await journalManager.addJournalEntry(2, 'import_wheat', 5, 'Import blé');
             await journalManager.flushSessionToDexie();
@@ -168,11 +168,11 @@ describe('JournalManager', () => {
     describe('getJournalEntries', () => {
         beforeEach(async () => {
             // Add some test entries
-            await journalManager.addJournalEntry(1, 'citizen_tax', 1000, 'Taxes Turn 1');
+            await journalManager.addJournalEntry(1, 'housing_tax', 1000, 'Taxes Turn 1');
             await new Promise(resolve => setTimeout(resolve, 10));
             await journalManager.addJournalEntry(2, 'maintenance', 500, 'Maintenance Turn 2');
             await new Promise(resolve => setTimeout(resolve, 10));
-            await journalManager.addJournalEntry(13, 'citizen_tax', 1500, 'Taxes Turn 13');
+            await journalManager.addJournalEntry(13, 'housing_tax', 1500, 'Taxes Turn 13');
         });
 
         test('should get all journal entries sorted by turn descending', async () => {
@@ -189,9 +189,9 @@ describe('JournalManager', () => {
 
     describe('getJournalEntriesForTurn', () => {
         beforeEach(async () => {
-            await journalManager.addJournalEntry(1, 'citizen_tax', 1000, 'Entry 1');
+            await journalManager.addJournalEntry(1, 'housing_tax', 1000, 'Entry 1');
             await journalManager.addJournalEntry(1, 'construction', 500, 'Entry 2');
-            await journalManager.addJournalEntry(2, 'citizen_tax', 1500, 'Entry 3');
+            await journalManager.addJournalEntry(2, 'housing_tax', 1500, 'Entry 3');
         });
 
         test('should get entries for a specific turn', async () => {
@@ -210,7 +210,7 @@ describe('JournalManager', () => {
 
     describe('clearAllEntries', () => {
         test('should clear all journal entries', async () => {
-            await journalManager.addJournalEntry(1, 'citizen_tax', 1000, 'Test');
+            await journalManager.addJournalEntry(1, 'housing_tax', 1000, 'Test');
             await journalManager.addJournalEntry(2, 'construction', 500, 'Test');
             
             const count = await journalManager.clearAllEntries();
@@ -238,9 +238,9 @@ describe('JournalManager', () => {
         });
 
         test('should calculate statistics correctly', async () => {
-            await journalManager.addJournalEntry(1, 'citizen_tax', 1000, 'Taxes 1');
+            await journalManager.addJournalEntry(1, 'housing_tax', 1000, 'Taxes 1');
             await new Promise(resolve => setTimeout(resolve, 10));
-            await journalManager.addJournalEntry(13, 'citizen_tax', 500, 'Taxes 2');
+            await journalManager.addJournalEntry(13, 'housing_tax', 500, 'Taxes 2');
             await new Promise(resolve => setTimeout(resolve, 10));
             await journalManager.addJournalEntry(3, 'construction', 300, 'Construction 1');
             await new Promise(resolve => setTimeout(resolve, 10));
@@ -265,9 +265,9 @@ describe('JournalManager', () => {
             const stats = await journalManager.getStatistics();
             
             expect(stats.totalEntries).toBe(12);
-            expect(stats.totalIncome).toBe(1578); // citizen_tax (1500) + exports (15+18+20+25=78)
+            expect(stats.totalIncome).toBe(1578); // housing_tax (1500) + exports (15+18+20+25=78)
             expect(stats.totalExpenses).toBe(557); // construction (300) + maintenance (200) + imports (5+15+17+20=57)
-            expect(stats.byType.citizen_tax).toBe(2);
+            expect(stats.byType.housing_tax).toBe(2);
             expect(stats.byType.construction).toBe(1);
             expect(stats.byType.maintenance).toBe(1);
             expect(stats.byType.import_wheat).toBe(1);
@@ -285,10 +285,10 @@ describe('JournalManager', () => {
 
     describe('flushSessionToDexie', () => {
         test('a money line is on disk as soon as it is recorded', async () => {
-            await journalManager.addJournalEntry(1, 'citizen_tax', 100, 'Tax');
+            await journalManager.addJournalEntry(1, 'housing_tax', 100, 'Tax');
 
             const idbEntries = await testDb.journal.toArray();
-            expect(idbEntries.map((entry) => entry.type)).toEqual(['citizen_tax']);
+            expect(idbEntries.map((entry) => entry.type)).toEqual(['housing_tax']);
 
             const result = await journalManager.flushSessionToDexie();
             expect(result.flushed).toBe(0);
@@ -344,7 +344,7 @@ describe('JournalManager', () => {
         const row = (turn, description, year) => ({
             turn,
             date: new Date().toISOString(),
-            type: 'citizen_tax',
+            type: 'housing_tax',
             amount: 100,
             description,
             year,

@@ -1,4 +1,4 @@
-//! What the player has chosen for the hamlet, and what a month makes of it: a tax is levied only while a house holds its collection, the
+//! What the player has chosen for the hamlet, and what a month makes of it: a tax is levied only while a founder collects it, the
 //! policy rate is the one set only while the central bank works (`policyRateStatusOf`), a bank thin on capital lends no more
 //! (`capitalStatusOf`), and the world's prices move on (`WorldMarket.js`).
 
@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
+use crate::employment::{StaffingRule, staffing_plan};
+use crate::founders::taxes_levied;
 use crate::journal::{Journal, Line};
 use crate::people::skill_level;
 use crate::price::{PriceCatalog, PriceError};
@@ -25,6 +27,8 @@ pub struct Choices {
     reserve_ratio: f64,
     default_policy_rate: f64,
     default_reserve_ratio: f64,
+    /// How the player shares the founders out over their posts.
+    pub founder_plan: Vec<StaffingRule>,
     /// The month the world market stands at, counted from the first, and each traded good's price index then.
     world_month: i64,
     world_indices: BTreeMap<String, f64>,
@@ -43,6 +47,8 @@ pub struct Choices {
 /// The values in force in a month.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InForce {
+    /// The share of each tax that is levied, in percent.
+    pub tax_collection: BTreeMap<String, f64>,
     pub vat_rates: BTreeMap<String, f64>,
     pub import_duty: BTreeMap<String, f64>,
     pub export_duty: BTreeMap<String, f64>,
@@ -80,6 +86,7 @@ impl Choices {
             reserve_ratio: one("reserveRatio")?,
             default_policy_rate: one("defaultPolicyRate")?,
             default_reserve_ratio: one("defaultReserveRatio")?,
+            founder_plan: staffing_plan(&recorded["founderPlan"]).map_err(|error| format!("the founders' plan: {error}"))?,
             world_month: market["monthKey"].as_i64().ok_or_else(|| missing("worldMarket.monthKey"))?,
             world_indices: table(&market["indices"], "worldMarket.indices")?,
             world_harvest: one("worldHarvest")?,
@@ -138,20 +145,23 @@ impl Choices {
 
     /// The values in force on the city as it stands, its books as written so far.
     pub fn in_force(&self, catalog: &PriceCatalog, world: &World, journal: &Journal) -> Result<InForce, PriceError> {
-        let collected = |tax: &str| -> Result<bool, PriceError> {
-            let skill = catalog.figure("socialCategories", "TAX_COLLECTION_SKILLS")?[tax]
-                .as_str()
-                .ok_or_else(|| PriceError::new(format!("no skill collects the {tax} tax")))?;
+        let skills = catalog.figure("socialCategories", "TAX_COLLECTION_SKILLS")?;
+        let skills = skills.as_object().ok_or_else(|| PriceError::new("the tax collection skills are no table".to_owned()))?;
+        let levied_percent = taxes_levied(catalog, world, &self.founder_plan)? as f64;
+        let mut tax_collection = BTreeMap::new();
+        for (tax, skill) in skills {
+            let skill = skill.as_str().ok_or_else(|| PriceError::new(format!("no skill collects the {tax} tax")))?;
+            let mut held = false;
             for building in world.buildings.values() {
-                let house = catalog.category_of(&building.kind)?.is_some();
-                if house && building.inhabitants >= 1 && skill_level(catalog, building, skill)? >= 1 {
-                    return Ok(true);
-                }
+                held |= building.inhabitants >= 1 && skill_level(catalog, building, skill)? >= 1;
             }
-            Ok(false)
+            tax_collection.insert(tax.clone(), if held { levied_percent } else { 0.0 });
+        }
+        let collected = |tax: &str| {
+            tax_collection.get(tax).copied().ok_or_else(|| PriceError::new(format!("no skill collects the {tax} tax")))
         };
-        let levied = |rates: &BTreeMap<String, f64>, collected: bool| {
-            rates.iter().map(|(good, &rate)| (good.clone(), if collected { rate } else { 0.0 })).collect()
+        let levied = |rates: &BTreeMap<String, f64>, percent: f64| {
+            rates.iter().map(|(good, &rate)| (good.clone(), rate * percent / 100.0)).collect()
         };
         let refinancing_available = central_bank_works(catalog, world)?;
         let policy_rate = if refinancing_available { self.policy_rate } else { self.default_policy_rate };
@@ -163,11 +173,12 @@ impl Choices {
             vat_rates: levied(&self.vat_rates, collected("vat")?),
             import_duty: levied(&self.import_duty, collected("customs")?),
             export_duty: levied(&self.export_duty, collected("customs")?),
-            corporate_tax_rate: if collected("corporate")? { self.corporate_tax_rate } else { 0.0 },
+            corporate_tax_rate: self.corporate_tax_rate * collected("corporate")? / 100.0,
             policy_rate,
             reserve_ratio: if refinancing_available { self.reserve_ratio } else { self.default_reserve_ratio },
             refinancing_available,
             lending_frozen: lending_frozen(catalog, world, journal)?,
+            tax_collection,
             deposit_rate: (policy_rate - spread).max(0.0),
         })
     }

@@ -20,6 +20,7 @@ import { ResetSourcesCollectedFlag } from '../contexts/supply/application/comman
 import { SetHubCollectingFlag } from '../contexts/supply/application/commands/surplus/SetHubCollectingFlag.js';
 import { MarkSourceCollectedByHub } from '../contexts/supply/application/commands/surplus/MarkSourceCollectedByHub.js';
 import { ProduceResource } from '../contexts/supply/application/commands/harvest/ProduceResource.js';
+import { FeedFounders } from '../contexts/supply/application/commands/FeedFounders.js';
 import { ConsumeResource } from '../contexts/supply/application/commands/consumption/ConsumeResource.js';
 import { RunResourceCommandForRole } from '../contexts/supply/application/commands/RunResourceCommandForRole.js';
 import { ProcessHubCollection } from '../contexts/supply/application/commands/surplus/ProcessHubCollection.js';
@@ -52,7 +53,12 @@ import { DescribeFoodForecast } from '../contexts/supply/application/queries/Des
 import { DescribeSupplyBalance } from '../contexts/supply/application/queries/DescribeSupplyBalance.js';
 import { purchasesOfDeliveries } from '../contexts/supply/domain/policies/DeliveryPurchasePolicy.js';
 import { getSessionGameTime } from './sessionRuntime.js';
-import { MONTHS_PER_YEAR } from '../shared/time/TimeCalendar.js';
+import { MONTHS_PER_YEAR, SEASON_IDS } from '../shared/time/TimeCalendar.js';
+import { FORAGER_POST } from '../shared/population/FounderPostCatalog.js';
+import { isLoseMode } from '../config/loseMode.js';
+import { TimeManager } from '../shared/time/TimeManager.js';
+import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
+import { getOrCreateEmploymentContext } from './createEmploymentContext.js';
 import { DescribeShelfLife } from '../contexts/supply/application/queries/DescribeShelfLife.js';
 import { ListSupplyMapBuildings } from '../contexts/supply/application/queries/ListSupplyMapBuildings.js';
 import { ListHubSupplyViews } from '../contexts/supply/application/queries/ListHubSupplyViews.js';
@@ -399,6 +405,13 @@ export function createSupplyContext({
   });
   const describeActivitySupplyAccessQuery = new DescribeActivitySupplyAccess(supplyBuildingRepositoryImpl);
   const describeFoodForecastQuery = new DescribeFoodForecast(supplyBuildingRepositoryImpl);
+  // The founders' daily meal: who they are and who gathers is the population's and the employment's to say.
+  const feedFounders = new FeedFounders({
+    buildings: supplyBuildingRepositoryImpl,
+    foundersOf: async ({ id, hamletId }) => (await getOrCreateCitizenRegistry().forHouse({ houseId: id, hamletId })).map((citizen) => citizen.id),
+    countForagers: async () => (await getOrCreateEmploymentContext().getFoundersByPost())[FORAGER_POST],
+    canDie: isLoseMode,
+  });
   const describeSupplyBalanceQuery = new DescribeSupplyBalance(supplyBuildingRepositoryImpl, {
     readChainFlows: (range) => supplyTraceabilityRepositoryImpl.sumChainFlows(range),
     currentMonthKey: () => {
@@ -640,6 +653,16 @@ export function createSupplyContext({
     /** What the basic needs of each house cost it in a month at the markets' prices — see DescribeResidentBasket.js. */
     async describeResidentBasket() {
       return describeResidentBasketQuery.execute();
+    },
+
+    /** A day of the founders: they gather and eat a meal — see FeedFounders.js. @param {{ seasonIndex: number, monthIndex: number }} timeInfo */
+    async feedFounders({ seasonIndex, monthIndex }) {
+      return feedFounders.execute({ season: SEASON_IDS[seasonIndex], monthIndex, daysPerMonth: TimeManager.DAYS_PER_MONTH });
+    },
+
+    /** What the founders keep to eat, their hunger and the wild food around them; null in a hamlet without their house. */
+    async describeFoundersTable() {
+      return feedFounders.describe({ season: SEASON_IDS[TimeManager.getTimeInfo(getSessionGameTime()).seasonIndex] });
     },
 
     /** What the farms can expect in a year against the citizens' meals and the granaries' room — see DescribeFoodForecast.js. */

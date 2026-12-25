@@ -1914,7 +1914,7 @@ export const BUILDING_ASSETS = Object.freeze({
       theme: 'state',
       editorGroup: null,
       label: 'Banque centrale',
-      tooltip: "Fixe le taux directeur ; deux administrateurs y sont nommés, payés par la ville",
+      tooltip: "Fixe le taux directeur ; deux fondateurs y sont nommés, payés par la ville",
       icon: { kind: 'png', value: '/resources/kenney_city-kit-commercial_2.1/Previews/building-skyscraper-b.png' },
     },
     tags: ['public', 'building'],
@@ -4187,7 +4187,7 @@ export const BUILDING_ASSETS = Object.freeze({
       6: 'Kenney-Suburban-building-type-f',
     },
   },
-  // Maison du maire — les administrateurs de la ville. Elle porte les trois modèles de banlieue que les autres maisons n'utilisent pas (g, c, u);
+  // Maison du maire — les fondateurs de la ville. Elle porte les trois modèles de banlieue que les autres maisons n'utilisent pas (g, c, u);
   // économie et empreinte sont celles de 'House-Mayor'.
   'House-Mayor': {
     source: 'kenneyGlbGroup',

@@ -21,22 +21,32 @@ describe('the rent of premises', () => {
   });
 });
 
-// The owner deduces a rent that covers the upkeep it bears; the hamlet's rent control caps it, and what the cap leaves uncovered is the owner's loss.
-describe('the rent the owner asks', () => {
-  test('without control, the rent covers the upkeep left after the subsidy, shared among the paying houses and rounded up to the centime', () => {
-    expect(rentQuoteOf({ upkeepToCover: 12, tenants: 3, margin: 0, cap: null })).toEqual({ breakEven: 4, rent: 4, capped: false, monthlyLoss: 0 });
-    expect(rentQuoteOf({ upkeepToCover: 10, tenants: 3, margin: 0, cap: null }).rent).toBe(3.34);
-    expect(rentQuoteOf({ upkeepToCover: 12, tenants: 3, margin: 0.5, cap: null }).rent).toBe(6);
+// The owner shares the upkeep it bears among its tenants by their rental value; the hamlet's rent control caps it, and what the cap leaves uncovered is the owner's loss.
+describe('the rents the owner asks', () => {
+  const tenants = [{ id: 'a', rentalValue: 600 }, { id: 'b', rentalValue: 600 }, { id: 'c', rentalValue: 1200 }];
+
+  test('a house worth twice as much pays twice as much, and the total covers the upkeep', () => {
+    expect(rentQuoteOf({ upkeepToCover: 40, tenants, margin: 0, capRate: null })).toEqual({ rents: { a: 10, b: 10, c: 20 }, total: 40, breakEvenTotal: 40, capped: false, monthlyLoss: 0 });
+    expect(rentQuoteOf({ upkeepToCover: 40, tenants, margin: 0.5, capRate: null }).total).toBe(60);
+    // Rounded up to the centime, so that it covers.
+    expect(rentQuoteOf({ upkeepToCover: 10, tenants: tenants.slice(0, 2).concat({ id: 'd', rentalValue: 600 }), margin: 0, capRate: null }).rents.a).toBe(3.34);
   });
 
-  test('a vacant house raises the rent of the others, a full subsidy lowers it to nothing', () => {
-    expect(rentQuoteOf({ upkeepToCover: 12, tenants: 2, margin: 0, cap: null }).rent).toBe(6);
-    expect(rentQuoteOf({ upkeepToCover: 0, tenants: 3, margin: 0, cap: null }).rent).toBe(0);
+  // The same city as in anoria-rs/anoria-core/tests/rents.rs.
+  test('the rents and their cap are those of the server', () => {
+    const city = { upkeepToCover: 18.6 * 0.5, tenants, margin: 0 };
+    expect(rentQuoteOf({ ...city, capRate: null }).rents).toEqual({ a: 2.33, b: 2.33, c: 4.65 });
+    expect(rentQuoteOf({ ...city, capRate: 0.04 }).rents).toEqual({ a: 2, b: 2, c: 4 });
   });
 
-  test('a cap under the break-even rent is the rent asked, and the gap is the owner\'s monthly loss', () => {
-    expect(rentQuoteOf({ upkeepToCover: 12, tenants: 3, margin: 0, cap: 3 })).toEqual({ breakEven: 4, rent: 3, capped: true, monthlyLoss: 3 });
-    expect(rentQuoteOf({ upkeepToCover: 12, tenants: 3, margin: 0, cap: 5 })).toMatchObject({ rent: 4, capped: false, monthlyLoss: 0 });
+  test('a full subsidy leaves nothing to ask, and no tenant no rent', () => {
+    expect(rentQuoteOf({ upkeepToCover: 0, tenants, margin: 0, capRate: null }).total).toBe(0);
+    expect(rentQuoteOf({ upkeepToCover: 12, tenants: [], margin: 0, capRate: null })).toMatchObject({ rents: {}, total: 0 });
+  });
+
+  test('a year of rent stays under the cap, a share of the rental value, and the gap is the owner\'s monthly loss', () => {
+    expect(rentQuoteOf({ upkeepToCover: 40, tenants, margin: 0, capRate: 0.1 })).toEqual({ rents: { a: 5, b: 5, c: 10 }, total: 20, breakEvenTotal: 40, capped: true, monthlyLoss: 20 });
+    expect(rentQuoteOf({ upkeepToCover: 40, tenants, margin: 0, capRate: 0.2 })).toMatchObject({ total: 40, capped: false, monthlyLoss: 0 });
   });
 });
 
@@ -53,8 +63,8 @@ function settleMonths(months) {
   const journal = [];
   const service = new SettleHouseRents({
     getTimeInfo: () => ({ year: 1, monthIndex: 0, month: 'Janvier' }),
-    getRentalHouses: async () => ({ ownerId: 'mayor', ownerType: 'House-Mayor', ownerName: 'Administrateurs', tenants: [{ id: 'tenant', type: 'House-Red', name: 'Artisans' }] }),
-    getRentQuote: async () => ({ rent: 2 }),
+    getRentalHouses: async () => ({ ownerId: 'mayor', ownerType: 'House-Mayor', ownerName: 'Fondateurs', tenants: [{ id: 'tenant', type: 'House-Red', name: 'Artisans' }] }),
+    getRentQuote: async () => ({ rents: { tenant: 2 } }),
     // The business of the house rents its premises apart; it holds nothing here, so what it owes is only reported.
     getPremisesRent: async () => 0,
     businessFundsOf: async () => 0,
@@ -89,7 +99,7 @@ describe('the settlement of the rents', () => {
     const service = new SettleHouseRents({
       getTimeInfo: () => ({ year: 1, monthIndex: 0, month: 'Janvier' }),
       getRentalHouses: async () => null,
-      getRentQuote: async () => ({ rent: 2 }),
+      getRentQuote: async () => ({ rents: { tenant: 2 } }),
       getJournalEntries: async () => journal,
       fundsOf: async () => 10,
       recordLedgerEntry: async (line) => journal.push(line),

@@ -11,8 +11,8 @@
 
 import { getFoundingCamp } from '../../../../shared/gameplay/foundingCamp.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
-import { SOCIAL_CATEGORY, OWNER_SKILL, TAX_COLLECTION_SKILLS } from '../../../../shared/population/socialCategoryCatalog.js';
-import { getSkillDisplay } from '../../../../shared/population/skillCatalog.js';
+import { STARVATION_DAYS } from '../../../../shared/population/FounderHungerCatalog.js';
+import { FOUNDER_POSTS, FORAGER_POST, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
 import { DIPLOMATIC_GESTURES, TRADE_FLOW_WORDING } from '../../../../shared/trade-catalog/TradeCatalog.js';
 import { ratingReasonsOf, RATING_UNMOVED } from '../../../../shared/accounting-catalog/ratingWording.js';
 
@@ -162,42 +162,67 @@ export const CARAVAN_NEWS_ENTRIES_MVP = [
  */
 const MILESTONE_DRAFTS = {
   // Avant le tour où la ville reçoit son argent de départ : le trésor trouvé en chemin (`amountLabel` : « 500 € »), et le campement des fondateurs, déjà debout.
-  // Les noms, le nombre de fondateurs et leurs compétences viennent des catalogues.
+  // Le nombre de fondateurs et leurs postes viennent des catalogues. Invite le joueur à les répartir (écran Travail).
   'starting-fortune': ({ amountLabel }) => {
-    const { buildingType, founders } = getFoundingCamp();
-    const administrators = getBuildingDefinition(buildingType).displayName.toLowerCase();
-    const owner = getSkillDisplay(OWNER_SKILL).label;
-    // The collections the first tier grants: every tax.
-    const collections = Object.keys(SOCIAL_CATEGORY.administrators.tiers[1].skills)
-      .filter((skill) => skill !== OWNER_SKILL)
-      .map((skill) => `- **${getSkillDisplay(skill).label}**`)
-      .join('\n');
+    const { founders } = getFoundingCamp();
+    const posts = Object.entries(FOUNDER_POSTS);
+    // A new game has them all at the post served first.
+    const [[, first], ...others] = [...posts].sort(([, a], [, b]) => a.priority - b.priority);
+    const collector = FOUNDER_POSTS[TAX_COLLECTOR_POST].label.toLowerCase();
     return {
       sourceId: 'city',
       categoryId: 'announcement',
       title: 'Vous décidez de rester',
       body: [
         `Vos **${founders} fondateurs** ont dressé leur **campement** : il est déjà sur la carte. Le trésor trouvé en chemin, **${amountLabel}**, dote le budget de la ville.`,
-        `## Les ${administrators}\nCe sont eux qui vivent au campement. Leur présence permet de **bâtir toutes les autres maisons**.`,
-        `## ${owner}\nIls perçoivent les **loyers** des autres maisons.`,
-        `## Leurs autres compétences\n${collections}`,
+        `## Que font-ils ?\nPour l’instant, les ${founders} sont **${first.plural.toLowerCase()}**. À vous de décider qui fait quoi. Ils peuvent aussi être :`,
+        others.map(([, post]) => `- **${post.label}**`).join('\n'),
+        `## Répartissez-les\n**Cliquez sur le campement**, puis sur **Travail** : glissez les postes d’une priorité à l’autre, et limitez leur nombre avec −.`,
+        `Tant qu’aucun fondateur n’est **${collector}**, la ville ne lève **aucun impôt**.`,
       ].join('\n\n'),
       teaser: 'Vous avez fait votre choix…',
       reliability: 'trusted',
       revelation: 'free',
     };
   },
-  // November came and nobody holds the tax collector skill: the citizen tax of the year was not collected. Says who collects it.
+  // A founder has gone without a meal long enough to work less well (FounderHungerCatalog.js): told once in the game.
+  'founders-hungry': ({ workPercent, canDie }) => ({
+    sourceId: 'city',
+    categoryId: 'announcement',
+    title: 'Vos fondateurs ont faim',
+    body: [
+      `Il n’y a plus assez à manger au campement. Affamés, vos fondateurs travaillent moins bien : ils sont à **${workPercent} %** de leur forme.`,
+      foragersAdvice(),
+      canDie ? `Sans rien manger, un fondateur meurt au bout de **${STARVATION_DAYS} jours**, et les autres abandonnent la ville.` : 'Bien nourris, ils retrouveront leur forme en quelques jours.',
+    ].join('\n\n'),
+    teaser: 'Les ventres crient au campement…',
+    reliability: 'trusted',
+    revelation: 'free',
+  }),
+  // A founder is about to starve to death, which ends the game: told as the day comes closer.
+  'founders-starving': ({ daysLeft, workPercent }) => ({
+    sourceId: 'city',
+    categoryId: 'announcement',
+    title: `Un fondateur va mourir de faim : ${daysLeft} jour${daysLeft > 1 ? 's' : ''}`,
+    body: [
+      `Sans repas, il mourra dans **${daysLeft} jour${daysLeft > 1 ? 's' : ''}**. Les autres perdront la foi et **abandonneront la ville** : ce sera la fin de la partie.`,
+      `Ils ne sont plus qu’à **${workPercent} %** de leur forme.`,
+      foragersAdvice(),
+    ].join('\n\n'),
+    teaser: 'Un fondateur ne se lève plus…',
+    reliability: 'trusted',
+    revelation: 'free',
+  }),
+  // November came and no founder is at the collector's post: the housing tax of the year was not collected. Says who collects it.
   'tax-uncollected': () => {
-    const house = getBuildingDefinition('House-Mayor').displayName;
-    const collector = getSkillDisplay(TAX_COLLECTION_SKILLS.citizen).label.toLowerCase();
+    const collector = FOUNDER_POSTS[TAX_COLLECTOR_POST].label.toLowerCase();
     return {
       sourceId: 'city',
       categoryId: 'announcement',
       title: "L'impôt n'a pas été levé",
       body: [
-        `Personne n'a la compétence « **${collector}** » : l'impôt citoyen de l'année **n'a pas été collecté**.`,
-        `## Que faire ?\nElle revient aux **${house.toLowerCase()}**, qui vivent au campement ou dans la maison qui le remplace : dès qu'il est habité, l'impôt est levé.`,
+        `Aucun fondateur n'est **${collector}** : la taxe d’habitation de l'année **n'a pas été collecté**.`,
+        `## Que faire ?\n**Cliquez sur le campement**, puis sur **Travail** : mettez au moins un fondateur au poste de **${collector}**.`,
       ].join('\n\n'),
       teaser: 'Les caisses restent vides…',
       reliability: 'trusted',
@@ -360,6 +385,11 @@ const MILESTONE_DRAFTS = {
     };
   },
 };
+
+/** What feeds the founders again, said the same way in every dépêche about their hunger. */
+function foragersAdvice() {
+  return `## Que faire ?\n**Cliquez sur le campement**, puis sur **Travail** : mettez plus de **${FOUNDER_POSTS[FORAGER_POST].plural.toLowerCase()}**. Ils ne trouvent que la nourriture **sauvage, proche et de saison** ; un marché nourrit aussi les fondateurs.`;
+}
 
 /**
  * @param {string} milestoneId

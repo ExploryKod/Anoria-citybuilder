@@ -21,7 +21,7 @@ const MONTHLY: [&str; 8] = [
     "maintenance",
 ];
 /// Types with at most one line per hamlet and civil year.
-const YEARLY: [&str; 1] = ["citizen_tax"];
+const YEARLY: [&str; 1] = ["housing_tax"];
 /// Old names of informative types.
 const OLD_INFORMATIVE: [&str; 2] = ["loan_default_interest", "loan_default_repayment"];
 

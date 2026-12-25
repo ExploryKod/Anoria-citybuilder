@@ -30,7 +30,7 @@
  * @property {boolean} [canBeAssigned] - Can be assigned to workplaces
  *
  * @typedef {object} CitizenDuties
- * @property {boolean} taxpayer - Must pay per-capita citizen tax
+ * @property {boolean} taxpayer - Must pay the housing tax
  * @property {boolean} payrollTax - Income taxed at payroll rate
  *
  * @typedef {object} CitizenRights
@@ -65,7 +65,7 @@
  * @property {boolean} countsInLaborPool - Included in workerPool aggregate?
  *
  * @typedef {object} AccountingProjection
- * @property {boolean} paysCitizenTax - Subject to per-capita citizen tax?
+ * @property {boolean} paysHousingTax - Owes the housing tax (HousingTaxPolicy.js)?
  * @property {boolean} paysPayrollTax - Salary taxed at payroll rate?
  * @property {boolean} receivesIncome - Gets money (salary or benefit)?
  * @property {'none' | 'self-sufficient' | 'employer-paid' | 'city-paid'} incomeSource
@@ -88,7 +88,7 @@ export const CITIZEN_STATUS_PROFILES = Object.freeze({
     
     // Duties: now pays taxes
     duties: Object.freeze({
-      taxpayer: true, // Per-capita citizen tax
+      taxpayer: true, // The housing tax
       payrollTax: true, // Income tax
     }),
     
@@ -119,7 +119,7 @@ export const CITIZEN_STATUS_PROFILES = Object.freeze({
       countsInLaborPool: true,
     }),
     accounting: Object.freeze({
-      paysCitizenTax: true,
+      paysHousingTax: true,
       paysPayrollTax: true,
       receivesIncome: true,
       incomeSource: 'employer-paid',
@@ -175,7 +175,7 @@ export const CITIZEN_STATUS_PROFILES = Object.freeze({
       countsInLaborPool: true,
     }),
     accounting: Object.freeze({
-      paysCitizenTax: true,
+      paysHousingTax: true,
       paysPayrollTax: true,
       receivesIncome: true,
       incomeSource: 'city-paid',
@@ -232,7 +232,7 @@ export const CITIZEN_STATUS_PROFILES = Object.freeze({
       countsInLaborPool: false,
     }),
     accounting: Object.freeze({
-      paysCitizenTax: true,
+      paysHousingTax: true,
       paysPayrollTax: true,
       receivesIncome: true,
       incomeSource: 'city-paid',
@@ -291,7 +291,7 @@ export const CITIZEN_STATUS_PROFILES = Object.freeze({
       countsInLaborPool: false,
     }),
     accounting: Object.freeze({
-      paysCitizenTax: false,
+      paysHousingTax: false,
       paysPayrollTax: false,
       receivesIncome: false,
       incomeSource: 'none',
@@ -349,7 +349,7 @@ export const CITIZEN_STATUS_PROFILES = Object.freeze({
       countsInLaborPool: false,
     }),
     accounting: Object.freeze({
-      paysCitizenTax: false,
+      paysHousingTax: false,
       paysPayrollTax: false,
       receivesIncome: false, // Will be true when pension implemented
       incomeSource: 'none',

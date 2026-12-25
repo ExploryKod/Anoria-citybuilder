@@ -1,4 +1,4 @@
-import { deriveTreasuryFigures, deriveLoanPortfolio, deriveCitizenTaxState, moneyDirectionOf } from '../../../domain/policies/TreasuryFromJournalPolicy.js';
+import { deriveTreasuryFigures, deriveLoanPortfolio, deriveHousingTaxState, moneyDirectionOf } from '../../../domain/policies/TreasuryFromJournalPolicy.js';
 import { accountKeyOf } from '../../../domain/policies/AccountKeyPolicy.js';
 import { CASH_ACCOUNTS } from '../../../domain/policies/EntryLegsPolicy.js';
 
@@ -48,12 +48,12 @@ export class GetTreasurySnapshot {
     const currentTurn = this.gameTimePort.currentTurn();
     const figures = deriveTreasuryFigures(lines, { currentTurn });
     const portfolio = deriveLoanPortfolio(lines);
-    const citizenTax = deriveCitizenTaxState(lines);
+    const housingTax = deriveHousingTaxState(lines);
 
     return {
       turn: currentTurn,
-      taxBreakdown: citizenTax.taxBreakdown,
-      lastTaxYear: citizenTax.lastTaxYear,
+      taxBreakdown: housingTax.taxBreakdown,
+      lastTaxYear: housingTax.lastTaxYear,
       funds,
       ...figures,
       loans: portfolio.loans,

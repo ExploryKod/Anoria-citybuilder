@@ -68,7 +68,9 @@ export async function readSettings() {
   const accounting = getOrCreateAccountingContext();
   const policy = await accounting.getPolicyRate();
   return {
-    citizenTaxPerCapita: await accounting.getCitizenTaxPerCapita(),
+    housingTaxRate: await accounting.getHousingTaxRate(),
+    // The share of each tax that is levied, in percent.
+    taxCollection: await accounting.getTaxPercents(),
     depositRate: policy.savingsRate,
     salary: await accounting.getSalarySettings(),
     sicknessCover: await accounting.getSicknessCover(),
@@ -114,6 +116,7 @@ export async function readChoices(turn) {
     reserveRatio: policy.setReserveRatio,
     defaultPolicyRate: policy.defaultRate,
     defaultReserveRatio: policy.defaultReserveRatio,
+    founderPlan: getOrCreateEmploymentContext().getFounderPlan(),
     worldMarket: await new WorldMarketRepository().get(),
     worldHarvest: (await getOrCreateSupplyContext().getWorldClimateOfYear(TimeManager.getTimeInfo(turn).year)).harvestFactor,
     // The climates a new year is drawn after.

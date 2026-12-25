@@ -28,7 +28,7 @@ export function isInformativeJournalType(type) {
  */
 export function isJournalEntryIncomeForMonthlySummary(entry, allEntries, getTimeInfo) {
   let isIncome =
-    entry.type === 'citizen_tax' ||
+    entry.type === 'housing_tax' ||
     entry.type === 'payroll_tax' ||
     entry.type === 'vat' ||
     entry.type === 'producer_revenue' ||

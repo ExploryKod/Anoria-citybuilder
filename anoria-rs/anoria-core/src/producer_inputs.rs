@@ -20,6 +20,8 @@ use crate::world::{Building, World};
 pub struct Settings {
     /// The minimum wage, when the hamlet has one.
     pub floor: Option<f64>,
+    /// The share of the income tax that is levied, in percent: its bands are nil with nobody to collect it.
+    pub income_tax_percent: f64,
     /// The latest rate of each `skill:level` the market has moved.
     pub wage_rates: BTreeMap<String, f64>,
     pub unemployment_rate: f64,
@@ -190,15 +192,6 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
     let start_base = figure("labourMarket", "START_WAGE_BASE")?.as_f64().ok_or("the base starting wage is no number")?;
     let start_by_skill = figure("labourMarket", "START_WAGE_BY_SKILL")?;
     let floored = |rate: f64| settings.floor.map_or(rate, |floor| rate.max(floor));
-    let collection_skill = |tax: &str| -> Result<bool, String> {
-        let skill = figure("socialCategories", "TAX_COLLECTION_SKILLS")?[tax].as_str().ok_or_else(|| format!("no skill collects the {tax} tax"))?;
-        for building in world.buildings.values() {
-            if building.inhabitants >= 1 && skill_level(catalog, building, skill).map_err(|error| format!("{error:?}"))? >= 1 {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    };
 
     let owner_skill = figure("socialCategories", "OWNER_SKILL")?.as_str().ok_or("the owner skill is no name")?;
     let upkeep = figure("derived", "maintenanceByType")?;
@@ -313,6 +306,11 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
         social_security_covers: settings.social_security_covers,
         insurance_mandatory: settings.insurance_mandatory,
     };
-    let bands = if collection_skill("income")? { settings.bands } else { Bands { threshold1: 0.0, rate1: 0.0, threshold2: 0.0, rate2: 0.0 } };
+    let percent = settings.income_tax_percent;
+    let bands = if percent > 0.0 {
+        Bands { rate1: settings.bands.rate1 * percent / 100.0, rate2: settings.bands.rate2 * percent / 100.0, ..settings.bands }
+    } else {
+        Bands { threshold1: 0.0, rate1: 0.0, threshold2: 0.0, rate2: 0.0 }
+    };
     Ok(PayInputs { households, workplaces, public_pay, bands, owner })
 }

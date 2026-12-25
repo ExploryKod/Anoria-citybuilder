@@ -10,7 +10,7 @@ const DESCRIPTION_PREFIX_BY_TYPE = {
   salary: /^Salaires fonctionnaires\s*-\s*/i,
   unemployment_benefit: /^Salaires chômeurs\s*-\s*/i,
   maintenance: /^Maintenance mensuelle\s*-\s*/i,
-  citizen_tax: /^Impôt Citoyen(?:\s*\([^)]*\))?\s*-\s*/i,
+  housing_tax: /^Taxe d’habitation(?:\s*\([^)]*\))?\s*-\s*/i,
   construction: /^Building:\s*/i,
   capital_funds: /^Capital de départ:\s*/i,
   loan_capital: /^Capital prêt\s*-\s*/i,
@@ -100,9 +100,9 @@ export function formatJournalEntryDetails(entry) {
     return calc ? [{ label: 'Calcul chômeurs', value: calc[1] }] : [];
   }
 
-  if (entry.type === 'citizen_tax') {
-    const population = raw.match(/\((\d+\s*hab\.)\)/i);
-    return population ? [{ label: 'Population', value: population[1] }] : [];
+  if (entry.type === 'housing_tax') {
+    const houses = raw.match(/\((\d+)\s*log\.\)/i);
+    return houses ? [{ label: 'Logements', value: houses[1] }] : [];
   }
 
   if (

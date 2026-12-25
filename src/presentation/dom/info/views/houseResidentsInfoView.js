@@ -1,10 +1,12 @@
-import { buildingName } from '../../shell/CatalogVocabulary.js';
+import { buildingName, goodIcon } from '../../shell/CatalogVocabulary.js';
+import { FOUNDER_HUNGER_LABELS, PORTIONS_PER_MEAL, STARVATION_DAYS } from '../../../../shared/population/FounderHungerCatalog.js';
+import { foundersWorkPercent, hungerStageOf } from '../../../../shared/population/FounderHungerPolicy.js';
 import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
 import { HEALTH_LABELS, HEALTH_SICK_BELOW } from '../../../../shared/population/HealthFactorCatalog.js';
 import { HEALTH_MAX } from '../../../../shared/population/CitizenCatalog.js';
 import { renderHealthHistogram } from './healthHistogramView.js';
 
-const STATUS_LABELS = Object.freeze({ unemployed: 'Chômeur', administrator: 'Administrateur' });
+const STATUS_LABELS = Object.freeze({ unemployed: 'Chômeur', administrator: 'Fondateur' });
 
 /** What the money a citizen received this month is called, by his status (accounting wording, hand-written on purpose). */
 const PAY_LABELS = Object.freeze({ worker: 'Salaire reçu', unemployed: 'Allocation chômage reçue', administrator: 'Indemnité reçue' });
@@ -28,18 +30,48 @@ const mentalStateOf = (resident) => (resident.mentalHealth < HEALTH_SICK_BELOW ?
 /** Whether either score of a citizen is under the sick threshold, or he is invalid. */
 const isUnwell = (resident) => resident.invalid || resident.health < HEALTH_SICK_BELOW || resident.mentalHealth < HEALTH_SICK_BELOW;
 
+const count = (number, one) => `${number.toLocaleString('fr-FR')} ${one}${number >= 2 ? 's' : ''}`;
+
+/** The days a founder has gone without a meal: none before his first day at the camp. */
+const daysHungryOf = (resident, foundersFood) => foundersFood.table?.hunger[resident.id] ?? 0;
+
+/** What a founder's card says of him, in place of a health: whether hunger weakens him. */
+function hungerLine(days) {
+  return hungerStageOf(days).id === 'fed' ? FOUNDER_HUNGER_LABELS.fed : `${count(days, 'jour')} sans manger`;
+}
+
+/** The food of the founders: what their camp keeps, what they last brought back and what nature still holds around. */
+function foodFactsOf({ table, inReach }, founders) {
+  const meals = (portions) => Math.floor(portions / PORTIONS_PER_MEAL);
+  const reserve = table ? meals(table.reserve) : 0;
+  const wild = Object.entries(inReach).map(([kind, baskets]) => `${goodIcon(kind)} ${baskets}`).join(' · ');
+  return [
+    { label: FOUNDER_HUNGER_LABELS.reserve, value: `${reserve.toLocaleString('fr-FR')} repas · ${count(Math.floor(reserve / Math.max(1, founders)), 'jour')}` },
+    { label: FOUNDER_HUNGER_LABELS.lastBrought, value: `${((table?.brought ?? 0) / PORTIONS_PER_MEAL).toLocaleString('fr-FR')} repas` },
+    { label: FOUNDER_HUNGER_LABELS.work, value: `${foundersWorkPercent(table)} %` },
+    { label: FOUNDER_HUNGER_LABELS.inReach, value: wild || FOUNDER_HUNGER_LABELS.nothingInReach },
+  ];
+}
+
 /**
  * The facts a citizen's sheet shows, one row each: a label and a value. A new fact about the citizen is one more entry here
  * (the sheet, its grid and its mobile layout need no change).
  * @param {object} resident
  * @returns {Array<{ label: string, value: string }>}
  */
-function factsOf(resident, outsideHealth) {
+function factsOf(resident, foundersFood) {
   const payLabel = PAY_LABELS[resident.status];
   if (!payLabel) throw new Error(`[HouseResidentsTab] no pay label for the status "${resident.status}"`);
   const pay = { label: payLabel, value: resident.settled ? formatEuro(resident.amount) : 'Pas encore réglé' };
-  // A citizen outside health (the administrators') has no score to show: only what he is paid.
-  if (outsideHealth) return [pay];
+  // A founder has no health to show: what he is paid, and what his hunger leaves of his work.
+  if (foundersFood) {
+    const days = daysHungryOf(resident, foundersFood);
+    return [
+      { label: FOUNDER_HUNGER_LABELS.days, value: `${count(days, 'jour')} sur ${STARVATION_DAYS}` },
+      { label: FOUNDER_HUNGER_LABELS.work, value: `${hungerStageOf(days).workPercent} %` },
+      pay,
+    ];
+  }
   return [
     { label: HEALTH_LABELS.score, value: `${roundedScore(resident.health)}${stateOf(resident)}` },
     { label: HEALTH_LABELS.mentalScore, value: `${roundedScore(resident.mentalHealth)}${mentalStateOf(resident)}` },
@@ -95,13 +127,13 @@ function cardButton({ title, line, score, health, sick, className }) {
 const scoresLine = (body, mind) => `${HEALTH_LABELS.score} ${Math.round(body)} · ${HEALTH_LABELS.mentalShort} ${Math.round(mind)}`;
 
 /** The sheet of one citizen: who he is, where he works, the facts about him (see factsOf) and the breakdown of his health, of the body and of the mind, the environments as he lives them. */
-function residentSheet(resident, environment, mentalEnvironment, outsideHealth) {
+function residentSheet(resident, environment, mentalEnvironment, foundersFood) {
   const sheet = element('div', `house-resident-card house-resident-card--${resident.status}`);
   const facts = element('dl', 'house-resident-card__facts');
-  for (const { label, value } of factsOf(resident, outsideHealth)) facts.append(factRow(label, value));
+  for (const { label, value } of factsOf(resident, foundersFood)) facts.append(factRow(label, value));
   const health = element('div', 'house-resident-card__health');
   // Outside health, there is no environment to draw: the sheet says why instead.
-  if (outsideHealth) health.append(element('p', 'house-resident-card__note', HEALTH_LABELS.outsideNote));
+  if (foundersFood) health.append(element('p', 'house-resident-card__note', HEALTH_LABELS.outsideNote));
   else health.append(renderHealthHistogram(environment, 0, HEALTH_LABELS.environment), renderHealthHistogram(mentalEnvironment, 0, HEALTH_LABELS.mentalEnvironment));
   sheet.append(
     element('h4', 'house-resident-card__name', resident.firstName),
@@ -113,13 +145,15 @@ function residentSheet(resident, environment, mentalEnvironment, outsideHealth) 
 }
 
 /** The sheet of the house: its inhabitants' health on average, of the body and of the mind, how many are sick, and the environments they share (their histograms). */
-function houseSheet(model) {
+function houseSheet(model, residentsCount) {
   const { health } = model;
   const sheet = element('div', 'house-resident-card house-resident-card--house');
   if (health.outsideHealth) {
+    const facts = element('dl', 'house-resident-card__facts');
+    for (const { label, value } of foodFactsOf(model.foundersFood, residentsCount)) facts.append(factRow(label, value));
     const note = element('div', 'house-resident-card__health');
     note.append(element('p', 'house-resident-card__note', HEALTH_LABELS.outsideNote));
-    sheet.append(element('h4', 'house-resident-card__name', buildingName(model.buildingType)), note);
+    sheet.append(element('h4', 'house-resident-card__name', buildingName(model.buildingType)), facts, note);
     return sheet;
   }
   const facts = element('dl', 'house-resident-card__facts');
@@ -143,7 +177,7 @@ function houseSheet(model) {
  * a button: pressing it opens the sheet of the house or of the citizen, with the way back to the cards; the two are never on screen together. Names and workplaces come from
  * the catalogs; the citizens are read from the buildings (see getHouseResidents). Phone first: two cards to a row on a narrow screen, more as it widens, no sideways scroll.
  * @param {HTMLElement} container
- * @param {{ accounting: { getHouseResidents: (houseId: string) => Promise<Array<object>> }, buildingId: string, buildingType: string, health: object | null } | null} model
+ * @param {{ accounting: { getHouseResidents: (houseId: string) => Promise<Array<object>> }, buildingId: string, buildingType: string, health: object | null, foundersFood?: object | null } | null} model `foundersFood`: what the founders keep to eat (their house only, which has no health)
  */
 export async function renderHouseResidentsTab(container, model) {
   container.replaceChildren();
@@ -162,8 +196,11 @@ export async function renderHouseResidentsTab(container, model) {
   }
 
   const { health } = model;
-  // A house outside health (the administrators') has no score, no meter and no environment: its cards say "Immortels" in their place.
+  // The founders' house has no score, no meter and no environment: its cards say who goes hungry in their place.
   const outside = health.outsideHealth === true;
+  if (outside && !model.foundersFood) throw new Error('[HouseResidentsTab] the founders\' house was given without its food');
+  const hungerOf = (resident) => daysHungryOf(resident, model.foundersFood);
+  const isWeak = (resident) => hungerStageOf(hungerOf(resident)).id !== 'fed';
   // The views, in the order of the cards: the house first, then each citizen. A view has its card and, on demand, its sheet.
   const views = [
     {
@@ -171,29 +208,29 @@ export async function renderHouseResidentsTab(container, model) {
       card: () => cardButton({
         title: buildingName(model.buildingType),
         line: `${outside ? residents.length : health.citizens} ${HEALTH_LABELS.citizens.toLowerCase()}`,
-        score: outside ? HEALTH_LABELS.outside : health.average === null ? '—' : scoresLine(health.average, health.mentalAverage),
+        score: outside ? hungerLine(Math.max(0, ...residents.map(hungerOf))) : health.average === null ? '—' : scoresLine(health.average, health.mentalAverage),
         health: outside || health.average === null ? null : Math.min(health.average, health.mentalAverage),
-        sick: !outside && health.sick > 0,
+        sick: outside ? residents.some(isWeak) : health.sick > 0,
         className: `house-card--house${outside ? ' house-card--outside' : ''}`,
       }),
-      sheet: () => houseSheet(model),
+      sheet: () => houseSheet(model, residents.length),
     },
     ...residents.map((resident) => ({
       key: resident.id,
       card: () => cardButton({
         title: resident.firstName,
         line: placeOf(resident),
-        score: outside ? HEALTH_LABELS.outside : `${scoresLine(resident.health, resident.mentalHealth)}${stateOf(resident)}`,
+        score: outside ? hungerLine(hungerOf(resident)) : `${scoresLine(resident.health, resident.mentalHealth)}${stateOf(resident)}`,
         health: outside ? null : Math.min(resident.health, resident.mentalHealth),
-        sick: !outside && isUnwell(resident),
+        sick: outside ? isWeak(resident) : isUnwell(resident),
         className: `house-card--${resident.status}${outside ? ' house-card--outside' : ''}`,
       }),
       sheet: () => {
-        if (outside) return residentSheet(resident, null, null, true);
+        if (outside) return residentSheet(resident, null, null, model.foundersFood);
         const environment = health.citizenEnvironments[resident.id];
         const mentalEnvironment = health.citizenMentalEnvironments[resident.id];
         if (!environment || !mentalEnvironment) throw new Error(`[HouseResidentsTab] no health environment for the citizen ${resident.id}`);
-        return residentSheet(resident, environment, mentalEnvironment, false);
+        return residentSheet(resident, environment, mentalEnvironment, null);
       },
     })),
   ];

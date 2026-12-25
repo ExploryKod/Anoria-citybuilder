@@ -38,13 +38,13 @@ const preset = ({ rates = {}, ...changes }) => Object.freeze({ ...MEDIUM, ...cha
 const PRESETS = Object.freeze({
   easy: preset({
     startingFunds: 6000,
-    rates: { citizenTaxPerCapita: 40, salaryTaxThreshold1: 8, unemploymentBenefitRate: 0.6, houseMaintenanceSubsidyRate: 0.5 },
+    rates: { housingTaxRate: 0.4, salaryTaxThreshold1: 8, unemploymentBenefitRate: 0.6, houseMaintenanceSubsidyRate: 0.5 },
   }),
   medium: preset({}),
   hard: preset({
     startingFunds: 3000,
     rates: {
-      citizenTaxPerCapita: 15, salaryTaxThreshold1: 30, salaryTaxThreshold2: 120, unemploymentBenefitRate: 0.9,
+      housingTaxRate: 0.15, salaryTaxThreshold1: 30, salaryTaxThreshold2: 120, unemploymentBenefitRate: 0.9,
       administratorStipend: 14, corporateTaxRate: 0.1,
     },
     serviceSubsidyPercent: 50,
@@ -55,9 +55,9 @@ const PRESETS = Object.freeze({
   extreme: preset({
     startingFunds: 2000,
     rates: {
-      citizenTaxPerCapita: 5, salaryTaxThreshold1: 80, salaryTaxRate1: 0.05, salaryTaxThreshold2: 300, salaryTaxRate2: 0.1,
+      housingTaxRate: 0.05, salaryTaxThreshold1: 80, salaryTaxRate1: 0.05, salaryTaxThreshold2: 300, salaryTaxRate2: 0.1,
       unemploymentBenefitRate: 1, administratorStipend: 25, corporateTaxRate: 0, employerContributionRate: 0.05,
-      employeeContributionRate: 0.02, minimumWage: 10, minimumWageBasketRatio: 2.5, rentCapPerHouse: 1,
+      employeeContributionRate: 0.02, minimumWage: 10, minimumWageBasketRatio: 2.5, rentCapRate: 0.01,
     },
     minimumWageMode: 'indexed',
     sicknessCover: 'secu',

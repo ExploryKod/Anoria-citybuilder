@@ -61,6 +61,10 @@ export class ConsumeResource {
       return { consumed: false, reason: 'building_not_found' };
     }
 
+    if (getRoleEntry(building.type, 'consumer', { category, consumption: 'quantity' })?.mealByMeal === true) {
+      return { consumed: false, reason: 'eaten_meal_by_meal' };
+    }
+
     const schedule = getScheduleForRole(building.type, 'consumer', category, 'quantity');
     if (!matchesSchedule(schedule, period)) {
       return { consumed: false, reason: 'not_consumption_period' };

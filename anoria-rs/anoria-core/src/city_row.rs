@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 
 use crate::serving::{ClientSetting, Demand};
 use crate::world::{
-    Ban, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, FailedSale, HubLink, InputsTaken, Marks, Missed, Outcome, SaleToHub,
+    Ban, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, FailedSale, FoundersTable, HubLink, InputsTaken, Marks, Missed, Outcome, SaleToHub,
     HubTransfer, ShortfallMonth, Shortfalls, StorageOrder,
 };
 
@@ -229,6 +229,13 @@ pub fn building_of(row: &Value) -> (String, Building) {
             settled_month: whole(&crisis["settledMonth"]),
         }),
         repopulation_bans: map_of(&row["repopulationBans"], |ban| Ban { until: whole(&ban["until"]), remaining: whole(&ban["remaining"]) }),
+        founders_table: row.get("foundersTable").filter(|table| !table.is_null()).map(|table| FoundersTable {
+            reserve: whole(&table["reserve"]),
+            on_the_way: whole(&table["onTheWay"]),
+            market_meals: whole(&table["marketMeals"]),
+            brought: whole(&table["brought"]),
+            hunger: map_of(&table["hunger"], whole),
+        }),
     };
     (text(row, "id").to_owned(), building)
 }

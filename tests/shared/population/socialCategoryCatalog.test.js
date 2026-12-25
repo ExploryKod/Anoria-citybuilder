@@ -22,7 +22,7 @@ describe('SOCIAL_CATEGORY — single source for the social categories', () => {
     for (const tier of Object.values(administrators.tiers)) expect(tier.maxPopulation).toBe(6);
     expect(administrators.tiers[1].requirements).toEqual([]);
     expect(administrators.tiers[1].skills).toEqual({
-      proprietaire: 1, perception_ic: 1, perception_ir: 1, perception_tva: 1, perception_is: 1, perception_douane: 1, 'banque-centrale': 1,
+      'chasse-cueillette': 1, 'construction-amateur': 1, proprietaire: 1, perception_th: 1, perception_ir: 1, perception_tva: 1, perception_is: 1, perception_douane: 1, 'banque-centrale': 1,
     });
     expect(administrators.tiers[2].skills).toEqual({});
   });

@@ -218,7 +218,7 @@ describe('household budget — a house buys with its savings, last month\'s sala
       incomeTaxRefunded: 0,      servicesPaid: 5,
       rentPaid: 0,
       incomeTax: 12,
-      citizenTax: 0,
+      housingTax: 0,
       employeeContributionPaid: 0,
       goodsBought: 20,
       householdResult: 193,

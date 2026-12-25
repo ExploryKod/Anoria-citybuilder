@@ -65,18 +65,18 @@ export function citizenPopFromHouse(type, pop, level = 2) {
 }
 ```
 
-### Accounting (`CitizenTaxCollectionPolicy.js`)
+### Accounting (`HousingTaxPolicy.js`)
 
 ```javascript
 import { resolveCitizenStatusFromLevel, getCitizenStatusProfile } 
   from '../../../../shared/population/CitizenStatusCatalog.js';
 
-export function computeCitizenTaxBreakdown(houses, taxPerCapita) {
+export function computeHousingTaxBreakdown(houses, taxPerCapita) {
   for (const house of houses) {
     const statusKey = resolveCitizenStatusFromLevel(house.level ?? 1);
     const profile = getCitizenStatusProfile(statusKey);
     
-    if (!profile.accounting.paysCitizenTax) continue;
+    if (!profile.accounting.paysHousingTax) continue;
     
     // ... calcul impôt
   }
@@ -93,7 +93,7 @@ npm test
 
 - 13 tests Shared Kernel (`CitizenStatusCatalog.test.js`)
 - 17 tests Employment (dont `LaborPoolPolicy`)
-- 4 tests Accounting (dont `CitizenTaxCollectionPolicy`)
+- 4 tests Accounting (dont `HousingTaxPolicy`)
 - 7 tests architecture boundaries (aucune violation)
 
 ## Documentation mise à jour

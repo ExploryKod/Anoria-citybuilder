@@ -117,7 +117,7 @@ export class TestBudgetFacade {
   }
 
   async addTaxes(time = 0) {
-    return accountingGame.collectCitizenTaxes(time, { db: this.db });
+    return accountingGame.collectHousingTax(time, { db: this.db });
   }
 
   async forceReinitialize(startingFunds = null) {

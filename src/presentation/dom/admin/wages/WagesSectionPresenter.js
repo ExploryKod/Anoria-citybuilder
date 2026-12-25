@@ -112,28 +112,28 @@ export class WagesSectionPresenter {
       }),
       this.#rentControlSelect(rentControl.enabled),
       createSliderRow({
-        label: 'Plafond du loyer',
+        label: 'Plafond du loyer annuel',
         scope: 'Hameau',
-        min: this.bounds.rentCapPerHouse.min,
-        max: this.bounds.rentCapPerHouse.max,
-        value: settings.rentCapPerHouse,
-        unit: '€/mois',
+        min: this.bounds.rentCapPercent.min,
+        max: this.bounds.rentCapPercent.max,
+        value: Math.round(settings.rentCapRate * 100),
+        unit: '% de la valeur locative',
         active: rentControl.enabled,
-        ariaLabel: 'Plafond du loyer mensuel de chaque maison, quand le hameau encadre les loyers : au-delà, le propriétaire ne peut pas le demander et supporte la perte',
+        ariaLabel: 'Plafond du loyer d’une année, en pourcentage de la valeur locative de la maison, quand le hameau encadre les loyers : au-delà, le propriétaire ne peut pas le demander et supporte la perte',
         store: async (value) => {
-          await this.accounting.setSalarySettings({ rentCapPerHouse: value });
+          await this.accounting.setSalarySettings({ rentCapRate: value / 100 });
           await this.refresh();
         },
       }),
       this.#rentQuoteNotice(rentQuote),
       createSliderRow({
-        label: 'Traitement des administrateurs',
+        label: 'Traitement des fondateurs',
         scope: 'Hameau',
         min: this.bounds.administratorStipend.min,
         max: this.bounds.administratorStipend.max,
         value: settings.administratorStipend,
         unit: '€/mois',
-        ariaLabel: "Traitement mensuel de chaque administrateur (la maison du maire), à ne pas confondre avec le salaire minimum : une charge directe pour le hameau ; trop bas, la maison du maire ne paie pas ses besoins et ses compétences restent limitées",
+        ariaLabel: "Traitement mensuel de chaque fondateur (la maison des fondateurs), à ne pas confondre avec le salaire minimum : une charge directe pour le hameau ; trop bas, la maison des fondateurs ne paie pas ses besoins et ses compétences restent limitées",
         store: async (value) => {
           await this.accounting.setSalarySettings({ administratorStipend: value });
           await this.refresh();
@@ -213,13 +213,17 @@ export class WagesSectionPresenter {
 
   /**
    * The rent the owner asks now, and its result when the cap keeps it under what its charges need (a loss, shown as a negative figure for now).
-   * @param {{ rent: number, breakEven: number, capped: boolean, monthlyLoss: number } | null} quote null when no house is an owner
+   * @param {{ rents: Record<string, number>, total: number, breakEvenTotal: number, capped: boolean, monthlyLoss: number } | null} quote null when no house is an owner
    */
   #rentQuoteNotice(quote) {
     if (!quote) return el('p', 'commerce-customs-hint', "Aucun propriétaire : aucun loyer n'est demandé.");
+    const rents = Object.values(quote.rents);
+    const [lowest, highest] = [Math.min(...rents), Math.max(...rents)];
+    const each = lowest === highest ? `${formatEuro(lowest)} par maison` : `de ${formatEuro(lowest)} à ${formatEuro(highest)} par maison, selon sa valeur locative`;
+    const asked = `Loyers demandés : ${formatEuro(quote.total)} par mois (${each})`;
     const text = quote.capped
-      ? `Loyer demandé : ${formatEuro(quote.rent)} par maison, plafonné ; il en faudrait ${formatEuro(quote.breakEven)} pour couvrir les charges. Le propriétaire perd ${formatEuro(quote.monthlyLoss)} par mois (résultat : ${formatEuro(-quote.monthlyLoss)}).`
-      : `Loyer demandé : ${formatEuro(quote.rent)} par maison, ce qui couvre les charges du propriétaire (après la subvention du hameau).`;
+      ? `${asked}, plafonnés ; il en faudrait ${formatEuro(quote.breakEvenTotal)} pour couvrir les charges. Le propriétaire perd ${formatEuro(quote.monthlyLoss)} par mois (résultat : ${formatEuro(-quote.monthlyLoss)}).`
+      : `${asked}, ce qui couvre les charges du propriétaire (après la subvention du hameau).`;
     return el('p', 'commerce-customs-hint', text);
   }
 

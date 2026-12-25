@@ -19,7 +19,16 @@ import {
   getCycleRecipeEntries,
   getSuppliedCategories,
 } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
+import { formatEuro } from '../../../../../contexts/accounting/presentation/formatMoney.js';
+import { nextRentalValueOf, rentalValueOf } from '../../../../../shared/population/rentalValue.js';
 import { goodIcon, goodLabel, namesOfBuildings } from '../../../shell/CatalogVocabulary.js';
+
+/** What the evolution changes for the residents: the rental value, so the rent and the housing tax (docs/gameplay/RENTAL_VALUE_AND_HOUSING_TAX.md). */
+function rentalValueNote({ buildingType, houseLevel }) {
+  const next = nextRentalValueOf(buildingType, houseLevel);
+  const later = next === null ? '' : `, ${formatEuro(next)} au niveau ${houseLevel + 1}`;
+  return `Valeur locative : ${formatEuro(rentalValueOf(buildingType, houseLevel))} par an${later}. Le loyer et la taxe d’habitation la suivent.`;
+}
 
 function isResidentialHouse(buildingType) {
   return typeof buildingType === 'string' && buildingType.includes('House');
@@ -94,6 +103,7 @@ export function formatServicesModel(vm) {
   const items = [];
 
   const evolutionRequirements = [];
+  let note = null;
 
   if (isResidentialHouse(vm.buildingType)) {
     const hasMarket = vm.supplyView?.marketTooFar !== true;
@@ -129,6 +139,7 @@ export function formatServicesModel(vm) {
     // HouseLevelPolicy.relevantServiceCoverageRequirements) — a tier-1 house shows its food, its water and its
     // dispensary; once it reaches tier 2, goods, fire, a warehouse and energy join them, and so on.
     const residentialGroup = residentialGroupForType(vm.buildingType);
+    note = rentalValueNote(vm);
     const coverage = describeRelevantServiceCoverage({
       level: vm.houseLevel,
       residentialGroup,
@@ -144,5 +155,5 @@ export function formatServicesModel(vm) {
     }
   }
 
-  return { items, evolutionRequirements };
+  return { items, evolutionRequirements, note };
 }

@@ -1,5 +1,6 @@
 import EventBlocker from '../shell/EventBlocker.js';
 import { getFocusableElements } from '../shell/modalFocus.js';
+import { isLoseMode } from '../../../config/loseMode.js';
 import * as eventsConfig from '../../../config/events.js';
 import { isTouchModeEnabled, setTouchModeEnabled } from '../../../config/touchMode.js';
 import { isCameraDpadEnabled, setCameraDpadEnabled } from '../../../config/cameraDpad.js';
@@ -67,6 +68,7 @@ class ParametersPanel {
         this.eventsEnabledToggle = this.panel.querySelector('#events-enabled-toggle');
         this.eventProbabilityInput = this.panel.querySelector('#event-probability-input');
         this.daysPerMonthInput = this.panel.querySelector('#days-per-month-input');
+        this.loseModeToggle = this.panel.querySelector('#lose-mode-toggle');
         this.tickSecondsInput = this.panel.querySelector('#tick-seconds-input');
         this.tileGridToggle = this.panel.querySelector('#tile-grid-toggle');
         this.touchModeToggle = this.panel.querySelector('#touch-mode-toggle');
@@ -215,6 +217,7 @@ class ParametersPanel {
                 this.daysPerMonthInput.value = calendar.daysPerMonth;
                 this.daysPerMonthInput.disabled = true;
             }
+            if (this.loseModeToggle && this.gameBooted) this.loseModeToggle.checked = isLoseMode();
 
             if (this.tickSecondsInput) {
                 const rawMs = parseFloat(localStorage.getItem('speed'));

@@ -42,7 +42,7 @@ export async function persistGameplayTurn({ gameStore, housing, time }) {
     foodNeeded: 0,
     salaries: 0,
     salesTax: 0.2,
-    citizenTax: 0.2,
+    housingTax: 0.2,
     markets: 0,
     foodMarkets: 0,
     goodsMarkets: 0,
@@ -152,11 +152,11 @@ export async function processGameTurnBudget({ city, buildings, time, totalPop, h
     });
   }
   // November without a tax collector: a dépêche says so, once for the year (the modal shows it at the end of the tick).
-  if (result?.citizenTaxUncollectedYear != null) {
+  if (result?.housingTaxUncollectedYear != null) {
     await getOrCreateIntelligenceContext().announceMilestone({
       milestoneId: 'tax-uncollected',
       turn: time,
-      occurrence: result.citizenTaxUncollectedYear,
+      occurrence: result.housingTaxUncollectedYear,
     });
   }
   return result;

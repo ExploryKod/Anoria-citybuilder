@@ -37,10 +37,10 @@ describe('PcgJournalCatalog — the journal read in the chart of accounts', () =
   });
 
   test('every tax and every duty is blue, the lighter blue for what the city receives and the deeper for what is paid', () => {
-    for (const type of ['citizen_tax', 'payroll_tax', 'vat', 'corporate_tax_revenue', 'customs_import_coal', 'export_wood']) {
+    for (const type of ['housing_tax', 'payroll_tax', 'vat', 'corporate_tax_revenue', 'customs_import_coal', 'export_wood']) {
       expect({ type, tone: pcgOfJournalType(type).tone }).toEqual({ type, tone: 'tax-received' });
     }
-    for (const type of ['income_tax', 'citizen_tax_paid', 'corporate_tax', 'duty_paid_import_coal', 'duty_paid_export_wood']) {
+    for (const type of ['income_tax', 'housing_tax_paid', 'corporate_tax', 'duty_paid_import_coal', 'duty_paid_export_wood']) {
       expect({ type, tone: pcgOfJournalType(type).tone }).toEqual({ type, tone: 'tax-paid' });
     }
   });

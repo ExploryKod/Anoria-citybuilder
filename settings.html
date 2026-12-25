@@ -26,6 +26,16 @@
 
             <div class="settings-panel" role="tabpanel" id="settings-panel-game" aria-labelledby="settings-tab-game">
             <section>
+                <h2 class="site-section-title">Fin de partie</h2>
+                <div class="site-field">
+                    <label for="settings-lose-mode">On peut perdre la partie</label>
+                    <input type="checkbox" id="settings-lose-mode" class="site-switch">
+                </div>
+                <p class="site-hint"><strong>Activé</strong> : la faim et la maladie peuvent tuer, et la partie peut s’arrêter. <strong>Désactivé</strong> : elles affaiblissent seulement, la partie continue toujours.</p>
+                <p id="settings-lose-mode-note" class="site-hint"></p>
+            </section>
+
+            <section>
                 <h2 class="site-section-title">Évènements</h2>
                 <div class="site-field">
                     <label for="settings-events-enabled">Évènements possibles</label>

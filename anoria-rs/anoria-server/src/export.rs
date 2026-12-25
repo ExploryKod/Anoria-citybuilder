@@ -141,6 +141,11 @@ fn fields(building: &Building) -> Map<String, Value> {
         put("departures", map(&building.departures, |crisis| json!({ "of": crisis.of, "left": crisis.left, "months": crisis.months, "settledMonth": crisis.settled_month })));
         put("repopulationBans", map(&building.repopulation_bans, |ban| json!({ "until": ban.until, "remaining": ban.remaining })));
     }
+    if let Some(table) = &building.founders_table {
+        put("foundersTable", json!({
+            "reserve": table.reserve, "onTheWay": table.on_the_way, "marketMeals": table.market_meals, "brought": table.brought, "hunger": table.hunger,
+        }));
+    }
     if let Some(workers) = building.workers {
         let absent: i64 = building.absent_sources.values().sum();
         put("employees", json!({

@@ -13,6 +13,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { AnimationMixer } from 'three';
 import {applyHoverColor, resetHoveredObject, resetObjectColor} from './meshs/meshUtils.js';
 import { instanceIdFromHouseRow } from '../../shared/building-identity/index.js';
+import { foundersWorkPercent } from '../../shared/population/FounderHungerPolicy.js';
 import { solidityOf, solidityStatusOf } from '../../shared/solidity/SolidityPolicy.js';
 import { resolveIconAppearance, STATUS_ICON_DEFAULTS } from './meshs/statusIconAnchors.js';
 import { textures, whenTexturesLoaded } from './meshs/data.js'
@@ -1489,7 +1490,9 @@ export function createScene(_gameStore, assetManager, deps) {
         }
         // The buildings worn out by missing upkeep (docs/gameplay/PLAN_COLLAPSE.md): their alert shows whether or not they are workplaces.
         const wornBuildingIds = new Set();
+        const hungryFoundersIds = new Set();
         for (const row of await listAllBuildingRows()) {
+            if (foundersWorkPercent(row.foundersTable) < 100) hungryFoundersIds.add(instanceIdFromHouseRow(row));
             const solidity = solidityOf(row);
             if (solidity !== null && solidityStatusOf(solidity) !== 'sound') wornBuildingIds.add(instanceIdFromHouseRow(row));
         }
@@ -1522,7 +1525,7 @@ export function createScene(_gameStore, assetManager, deps) {
                 const collapseSprite = mesh.getObjectByName('collapse-risk');
                 mesh.userData.collapseRisk = wornBuildingIds.has(instanceId);
                 if (mesh.userData.collapseRisk) {
-                    for (const name of ['no-road', 'no-work', 'no-resource', 'unpaid-debts']) assetManager.removeStatusSprite(mesh, name);
+                    for (const name of ['no-road', 'no-work', 'no-resource', 'unpaid-debts', 'founders-hungry']) assetManager.removeStatusSprite(mesh, name);
                     // The road icon is gone from the mesh: it is judged again once the building is out of danger.
                     syncRoadAccess.forget(instanceId);
                     if (collapseSprite) {
@@ -1550,6 +1553,21 @@ export function createScene(_gameStore, assetManager, deps) {
                     const debtsIcon = resolveIconAppearance(mesh, 'unpaid-debts', debtsMeta.position, debtsMeta.scale);
                     assetManager.setStatusSprite(
                         mesh, textures['unpaid-debts'], 'unpaid-debts', debtsIcon.scale, debtsIcon.position, mapFilterOn('alerts'), debtsMeta.spriteColor, debtsMeta.backgroundColor
+                    );
+                }
+
+                // The founders' camp, while hunger weakens them.
+                const hungrySprite = mesh.getObjectByName('founders-hungry');
+                if (!hungryFoundersIds.has(instanceId)) {
+                    if (hungrySprite) assetManager.removeStatusSprite(mesh, 'founders-hungry');
+                } else if (hungrySprite) {
+                    hungrySprite.visible = mapFilterOn('alerts');
+                    mesh.getObjectByName('founders-hungry-bg').visible = hungrySprite.visible;
+                } else {
+                    const hungryMeta = STATUS_ICON_DEFAULTS['founders-hungry'];
+                    const hungryIcon = resolveIconAppearance(mesh, 'founders-hungry', hungryMeta.position, hungryMeta.scale);
+                    assetManager.setStatusSprite(
+                        mesh, textures['founders-hungry'], 'founders-hungry', hungryIcon.scale, hungryIcon.position, mapFilterOn('alerts'), hungryMeta.spriteColor, hungryMeta.backgroundColor
                     );
                 }
 

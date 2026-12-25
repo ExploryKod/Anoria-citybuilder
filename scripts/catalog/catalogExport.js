@@ -37,11 +37,14 @@ import * as citizens from '../../src/shared/population/CitizenCatalog.js';
 import * as citizenStatuses from '../../src/shared/population/CitizenStatusCatalog.js';
 import * as departureCauses from '../../src/shared/population/DepartureCauseCatalog.js';
 import * as development from '../../src/shared/population/DevelopmentCatalog.js';
+import * as founderPosts from '../../src/shared/population/FounderPostCatalog.js';
+import * as founderHunger from '../../src/shared/population/FounderHungerCatalog.js';
 import * as healthFactors from '../../src/shared/population/HealthFactorCatalog.js';
 import * as hungerCauses from '../../src/shared/population/HungerCauseCatalog.js';
 import * as skills from '../../src/shared/population/skillCatalog.js';
 import * as socialCategories from '../../src/shared/population/socialCategoryCatalog.js';
 import * as collectionRefusals from '../../src/shared/resource-catalog/CollectionRefusalCatalog.js';
+import * as wildFoods from '../../src/shared/resource-catalog/WildFoodCatalog.js';
 import * as resourceCategories from '../../src/shared/resource-catalog/ResourceCategoryCatalog.js';
 import * as scarcity from '../../src/shared/resource-catalog/ScarcityCatalog.js';
 import * as valueChain from '../../src/shared/resource-catalog/ValueChainCatalog.js';
@@ -100,7 +103,7 @@ export const CATALOG_MODULES = Object.freeze({
   derived,
   buildings, bank, benefactorGift, companyAid, depreciation, externalLenders, fiscalRates, labourMarket, objectives, payables, producerCharges, treasury,
   employmentSectors, disasters, worldCities, demographics, insurance, legalForms, pcgJournal, sicknessCover, socialFunds, stateArrears, climate, hamlets, landUses, citizens,
-  citizenStatuses, departureCauses, development, healthFactors, hungerCauses, skills, socialCategories, collectionRefusals, resourceCategories, scarcity, valueChain,
+  citizenStatuses, departureCauses, development, founderPosts, founderHunger, wildFoods, healthFactors, hungerCauses, skills, socialCategories, collectionRefusals, resourceCategories, scarcity, valueChain,
   vatCategories, solidity, terrain, trade, yearClosing,
 });
 

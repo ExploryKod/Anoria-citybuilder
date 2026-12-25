@@ -264,6 +264,7 @@ const EXPORT_OMITTED_FIELDS = ['id', 'anchorX', 'anchorY', 'name', 'pop'];
  * @param {object} params
  * @param {Array<object>} params.buildingRows Raw building rows.
  * @param {Array<object>} params.citizens Every citizen of the hamlet (a section that cannot be read makes the export fail, not drop the people).
+ * @param {Record<string, { priority: number, limit: number | null }>} params.staffing What the player changed in the staffing plan, the founders' posts included.
  * @param {object|null} params.employmentSummary
  * @param {object|null} params.populationSummary
  * @param {{ incoming: Array<object>, archived: Array<object> }} params.news
@@ -271,11 +272,12 @@ const EXPORT_OMITTED_FIELDS = ['id', 'anchorX', 'anchorY', 'name', 'pop'];
  * @param {number} params.turn The game turn the export is taken at (the clock, read once: a building row does not carry it).
  * @param {Record<string, string>} params.errors Sections that could not be read, by name.
  */
-export function buildCityExport({ buildingRows, citizens, employmentSummary, populationSummary, news, citySize, turn, errors }) {
+export function buildCityExport({ buildingRows, citizens, staffing, employmentSummary, populationSummary, news, citySize, turn, errors }) {
   if (!Number.isInteger(turn) || turn < 0) {
     throw new Error(`[export] the city export needs the turn it is taken at, got ${turn}`);
   }
   if (!Array.isArray(citizens)) throw new Error('[export] the city export needs the citizens of the hamlet');
+  if (!staffing) throw new Error('[export] the city export needs the staffing plan of the hamlet');
   const buildings = buildingRows
     .map((row) => {
       const kept = { ...row };
@@ -297,6 +299,7 @@ export function buildCityExport({ buildingRows, citizens, employmentSummary, pop
       distributorMaxStock: getMaxStockOfRole('distributor', getSuppliedCategories()) ?? null,
     },
     omittedBuildingFields: EXPORT_OMITTED_FIELDS,
+    staffing,
     buildings,
     // Every inhabitant, whole (uuid, constitution, health, house): a prefab started from this export gets the same people.
     citizens: citizens.map((citizen) => ({ ...citizen })),

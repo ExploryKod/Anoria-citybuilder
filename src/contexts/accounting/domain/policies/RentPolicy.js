@@ -1,3 +1,5 @@
+import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
+
 const toCentimes = (amount) => Math.round(amount * 100);
 const fromCentimes = (centimes) => centimes / 100;
 
@@ -56,23 +58,36 @@ export function rentArrearsMonthsByHouse(entries) {
 }
 
 /**
- * The rent the owner (the property company) asks of each house that pays one. The owner bears the upkeep of every house it owns, vacant ones
- * included, and covers it with the rents of the houses that are lived in: the break-even rent is the upkeep left to it (once the hamlet's subsidy
- * is taken off), plus its margin, shared among the houses that pay. The hamlet may cap the rent (rent control): above the cap the owner asks the
- * cap, and what it cannot cover is its loss (a negative result for now, no worse). The rent is rounded up to the centime, so that it covers.
- * @param {{ upkeepToCover: number, tenants: number, margin: number, cap: number | null }} params `cap`: the rent control's ceiling, null when the hamlet sets none
- * @returns {{ breakEven: number, rent: number, capped: boolean, monthlyLoss: number }} `monthlyLoss`: what the cap leaves the owner to bear each month (0 when none)
+ * The rents the owner (the property company) asks this month. The owner bears the upkeep of every house it owns, vacant ones included, and covers it with the rents
+ * of the houses that are lived in: what is left to it (once the hamlet's subsidy is taken off), plus its margin, is shared among them in proportion to their rental
+ * value (rentalValue.js), so a house that rises in level pays more and the others less, and the total stays what the owner needs. The hamlet may cap the rents (rent
+ * control): a year's rent may not exceed a share of the rental value, and what the owner cannot cover is its loss. A rent is rounded up to the centime, so that it covers; a cap down.
+ * @param {{ upkeepToCover: number, tenants: ReadonlyArray<{ id: string, rentalValue: number }>, margin: number, capRate: number | null }} params `capRate`: the rent control's
+ *   ceiling, a fraction of the rental value a year, null when the hamlet sets none
+ * @returns {{ rents: Record<string, number>, total: number, breakEvenTotal: number, capped: boolean, monthlyLoss: number }} `rents`: by house, euros a month; `breakEvenTotal`: what
+ *   they would add up to without the cap; `monthlyLoss`: what the cap leaves the owner to bear each month (0 when none)
  */
-export function rentQuoteOf({ upkeepToCover, tenants, margin, cap }) {
+export function rentQuoteOf({ upkeepToCover, tenants, margin, capRate }) {
   if (!(upkeepToCover >= 0)) throw new Error(`[rent] the upkeep to cover is an amount of at least 0, got ${upkeepToCover}`);
-  if (!Number.isInteger(tenants) || tenants < 0) throw new Error(`[rent] the houses that pay a rent are a count, got ${tenants}`);
   if (!(margin >= 0)) throw new Error(`[rent] the owner's margin is a fraction of at least 0, got ${margin}`);
-  if (cap !== null && !(cap >= 0)) throw new Error(`[rent] the rent cap is an amount of at least 0 (or none), got ${cap}`);
-  if (tenants === 0) return { breakEven: 0, rent: 0, capped: false, monthlyLoss: 0 };
-  const breakEven = Math.max(0, Math.ceil(((upkeepToCover * (1 + margin)) / tenants) * 100 - 1e-9)) / 100;
-  const capped = cap !== null && cap < breakEven;
-  const rent = capped ? cap : breakEven;
-  return { breakEven, rent, capped, monthlyLoss: capped ? fromCentimes(toCentimes((breakEven - cap) * tenants)) : 0 };
+  if (capRate !== null && !(capRate >= 0)) throw new Error(`[rent] the rent cap is a fraction of at least 0 (or none), got ${capRate}`);
+  let totalValue = 0;
+  for (const { id, rentalValue } of tenants) {
+    if (!(rentalValue > 0)) throw new Error(`[rent] house ${id} has no rental value: its rent cannot be told`);
+    totalValue += rentalValue;
+  }
+  const rents = {};
+  let asked = 0;
+  let needed = 0;
+  for (const { id, rentalValue } of tenants) {
+    const breakEven = Math.max(0, Math.ceil(((upkeepToCover * (1 + margin) * rentalValue) / totalValue) * 100 - 1e-9));
+    const cap = capRate === null ? breakEven : Math.floor(((rentalValue * capRate) / MONTHS_PER_YEAR) * 100 + 1e-9);
+    const rent = Math.min(cap, breakEven);
+    rents[id] = fromCentimes(rent);
+    asked += rent;
+    needed += breakEven;
+  }
+  return { rents, total: fromCentimes(asked), breakEvenTotal: fromCentimes(needed), capped: asked < needed, monthlyLoss: fromCentimes(needed - asked) };
 }
 
 /**

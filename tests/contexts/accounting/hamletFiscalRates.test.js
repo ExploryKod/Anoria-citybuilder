@@ -30,21 +30,21 @@ describe('HamletFiscalRateRepository', () => {
   });
 
   test('a hamlet with no rate throws: nothing stands in for it', async () => {
-    await expect(repo.getCitizenTaxPerCapita()).rejects.toThrow(/has no citizenTaxPerCapita/);
+    await expect(repo.getHousingTaxRate()).rejects.toThrow(/has no housingTaxRate/);
   });
 
   test('ensureRates writes the defaults once, then keeps what was set', async () => {
     await repo.ensureRates(TEST_HAMLET_ID);
-    expect(await repo.getCitizenTaxPerCapita()).toBe(DEFAULT_HAMLET_FISCAL_RATES.citizenTaxPerCapita);
+    expect(await repo.getHousingTaxRate()).toBe(DEFAULT_HAMLET_FISCAL_RATES.housingTaxRate);
 
-    await repo.setCitizenTaxPerCapita(150);
+    await repo.setHousingTaxRate(0.35);
     await repo.ensureRates(TEST_HAMLET_ID);
-    expect(await repo.getCitizenTaxPerCapita()).toBe(150);
+    expect(await repo.getHousingTaxRate()).toBe(0.35);
   });
 
   test('a value out of its bounds is refused, not clamped', async () => {
     await repo.ensureRates(TEST_HAMLET_ID);
-    await expect(repo.setCitizenTaxPerCapita(9999)).rejects.toThrow(/between 0 and 1000/);
+    await expect(repo.setHousingTaxRate(9999)).rejects.toThrow(/between 0 and 1/);
     await expect(repo.setSalarySettings({ salaryTaxRate1: 2 })).rejects.toThrow(/between 0 and 1/);
   });
 

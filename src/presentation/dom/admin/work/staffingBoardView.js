@@ -1,3 +1,4 @@
+import { FOUNDER_POSTS } from '../../../../shared/population/FounderPostCatalog.js';
 import { buildingIconHtml, buildingName } from '../../shell/CatalogVocabulary.js';
 import { html, raw } from '../../shell/safeHtml.js';
 
@@ -5,7 +6,9 @@ import { html, raw } from '../../shell/safeHtml.js';
  * The staffing board, DOM only: the priority boxes one under the other, and in each the blocks of its types of workplace. A block is moved by its grip, with the
  * mouse or a finger (pointer events), or with the up and down arrows once the grip is focused; its two buttons open and close posts.
  *
- * @typedef {{ type: string, priority: number, limit: number | null, buildings: number, workerNeed: number, open: number, workers: number }} StaffingBlock
+ * The founders' tab has their posts in place of the types of workplace: same blocks, named by FounderPostCatalog.js.
+ *
+ * @typedef {{ type: string, priority: number, limit: number | null, buildings: number | null, workerNeed: number, open: number, workers: number }} StaffingBlock
  */
 
 /** How close to the edge of the scrolled panel a dragged block makes it scroll, and by how much at each move. */
@@ -31,12 +34,22 @@ function button(className, text, label, key) {
 
 const plural = (count) => (count > 1 ? 's' : '');
 
+/** What a block says of itself: a founders' post, or the buildings of a type. */
+function wordsOf(block, founders) {
+  if (founders) {
+    const post = FOUNDER_POSTS[block.type];
+    if (!post) throw new Error(`[staffing] ${block.type} is not a founders' post of the catalog`);
+    return { name: post.label, icon: html`${post.emoji}`, need: `${block.workerNeed} au plus`, detail: post.detail };
+  }
+  return { name: buildingName(block.type), icon: html`${raw(buildingIconHtml(block.type))}`, need: `${block.workerNeed} requis`, detail: `${block.buildings} bâtiment${plural(block.buildings)}` };
+}
+
 /**
  * @param {StaffingBlock} block
  * @param {{ onMove: (type: string, box: number) => void, onLimit: (type: string, limit: number | null) => void }} actions
  */
-function blockElement(block, actions, boxes) {
-  const name = buildingName(block.type);
+function blockElement(block, actions, boxes, founders) {
+  const { name, icon: iconMarkup, need, detail } = wordsOf(block, founders);
   const node = element('div', 'staffing-block');
   node.dataset.type = block.type;
 
@@ -51,15 +64,15 @@ function blockElement(block, actions, boxes) {
 
   const icon = element('span', 'staffing-block__icon');
   icon.setAttribute('aria-hidden', 'true');
-  icon.innerHTML = html`${raw(buildingIconHtml(block.type))}`;
+  icon.innerHTML = html`${raw(iconMarkup)}`;
 
   // All the posts of the type, whatever the player opens: beside the open ones, it tells a limited type from a fully open one.
   const title = element('div', 'staffing-block__title');
-  title.append(element('span', 'staffing-block__name', name), element('span', 'staffing-block__need', `${block.workerNeed} requis`));
-  const count = element('span', 'staffing-block__count', `${block.buildings} bâtiment${plural(block.buildings)}`);
+  title.append(element('span', 'staffing-block__name', name), element('span', 'staffing-block__need', need));
+  const count = element('span', 'staffing-block__count', detail);
 
-  const hired = element('span', `staffing-block__hired${block.workers < block.open ? ' is-short' : ''}`, `${block.workers} / ${block.open}`);
-  hired.title = `${block.workers} embauché${plural(block.workers)} pour ${block.open} poste${plural(block.open)} ouvert${plural(block.open)}`;
+  const hired = element('span', `staffing-block__hired${!founders && block.workers < block.open ? ' is-short' : ''}`, `${block.workers} / ${block.open}`);
+  hired.title = `${block.workers} ${founders ? 'fondateur' : 'embauché'}${plural(block.workers)} pour ${block.open} poste${plural(block.open)} ouvert${plural(block.open)}`;
 
   const less = button('staffing-block__step', '−', `${name} : fermer un poste`, `${block.type}:less`);
   less.disabled = block.open === 0;
@@ -83,10 +96,10 @@ function boxLabel(box, boxes) {
 
 /**
  * @param {HTMLElement} container
- * @param {{ boxes: number, blocks: ReadonlyArray<StaffingBlock> }} board the blocks of the tab on screen
+ * @param {{ boxes: number, blocks: ReadonlyArray<StaffingBlock>, founders: boolean }} board the blocks of the tab on screen, and whether they are the founders' posts
  * @param {Parameters<typeof blockElement>[1]} actions
  */
-export function renderStaffingBoard(container, { boxes, blocks }, actions) {
+export function renderStaffingBoard(container, { boxes, blocks, founders }, actions) {
   const focused = container.contains(document.activeElement) ? document.activeElement.dataset.key : null;
 
   if (blocks.length === 0) {
@@ -101,7 +114,7 @@ export function renderStaffingBoard(container, { boxes, blocks }, actions) {
     const head = element('div', 'staffing-box__head');
     head.append(element('span', 'staffing-box__rank', String(box)), element('span', 'staffing-box__label', boxLabel(box, boxes)));
     const content = element('div', 'staffing-box__blocks');
-    content.append(...blocks.filter((block) => block.priority === box).map((block) => blockElement(block, actions, boxes)));
+    content.append(...blocks.filter((block) => block.priority === box).map((block) => blockElement(block, actions, boxes, founders)));
     node.append(head, content);
     return node;
   }));

@@ -117,8 +117,8 @@ describe('sessionApi accounting (Barre 3)', () => {
 
   test('assembleSessionApi exposes accounting queries and loan helpers', async () => {
     const accounting = {
-      getCitizenTaxPerCapita: async () => 42,
-      setCitizenTaxPerCapita: async (n) => n,
+      getHousingTaxRate: async () => 42,
+      setHousingTaxRate: async (n) => n,
       getSalarySettings: async () => ({ minimumWage: 10, salaryTaxRate: 0.1 }),
       setSalarySettings: async (p) => p,
       ensureHamletFiscalRates: async () => {},
@@ -161,7 +161,7 @@ describe('sessionApi accounting (Barre 3)', () => {
 
     expect(Object.isFrozen(sessionApi.accounting)).toBe(true);
     expect(getSessionAccountingApi()).toBe(sessionApi.accounting);
-    await expect(requireSessionAccountingApi().getCitizenTaxPerCapita()).resolves.toBe(42);
+    await expect(requireSessionAccountingApi().getHousingTaxRate()).resolves.toBe(42);
     expect(typeof requireSessionAccountingApi().loanInstallmentOf).toBe('function');
     expect(requireSessionAccountingApi().INFO_JOURNAL_TYPE_LABELS).toBeTruthy();
   });
@@ -169,8 +169,8 @@ describe('sessionApi accounting (Barre 3)', () => {
   test('createAccountingSessionApi maps recordInfoLoanInstallment to FromGame', async () => {
     const calls = [];
     const accounting = {
-      getCitizenTaxPerCapita: async () => 0,
-      setCitizenTaxPerCapita: async (n) => n,
+      getHousingTaxRate: async () => 0,
+      setHousingTaxRate: async (n) => n,
       getSalarySettings: async () => ({ minimumWage: 0, salaryTaxRate: 0 }),
       setSalarySettings: async (p) => p,
       ensureHamletFiscalRates: async () => {},

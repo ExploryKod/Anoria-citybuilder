@@ -12,7 +12,7 @@
 import { getResourceRoles, getResourceStockShape } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { isEditorMode } from '../../../../shared/gameplay/gameMode.js';
 import { propRecordSpec } from '../../../../shared/editor-catalog/naturePropCatalog.js';
-import { houseEnterprises } from '../../../../shared/population/workforceQueries.js';
+import { houseEnterprises, houseIsOutsideHealth } from '../../../../shared/population/workforceQueries.js';
 import { TimeManager } from '../../../../shared/time/TimeManager.js';
 import { staffFigureOf } from '../../../../shared/building-catalog/staffingFigures.js';
 import { supplyTimeContextAhead } from '../../../../composition/supplyTimeLabels.js';
@@ -38,6 +38,7 @@ import {
   setBuildingInfoTitle,
   syncBuildingInfoTabs,
 } from '../layout/buildingInfoLayout.js';
+import { prependWorkButton } from '../views/workButton.js';
 import { playDoorOpenSound } from '../../../audio/SoundEffects.js';
 
 /**
@@ -130,6 +131,8 @@ async function enrichBuildingInfoViewModel(groupId, vm, housing) {
       console.error('[BuildingInfo] describeHouseHealth failed:', error);
       extra.houseHealth = null;
     }
+    // The founders' food and hunger, in place of a health they do not have.
+    if (houseIsOutsideHealth(vm.buildingType)) extra.foundersFood = await vm.supply.describeFoundersTable();
     // Same structural check as the farm group — a house's OWN business is a recipe like any workshop's.
     extra.activitySupplyGaps = await vm.supply.describeActivitySupplyAccess({
       id: vm.uniqueId,
@@ -182,6 +185,9 @@ async function renderGroupTabs(groupDef, vm) {
   });
   syncBuildingInfoTabs(tabs);
 
+  // The first tab opens the Travail screen (nobody works at a road or a tree).
+  const workTab = vm.uniqueId ? vm.employment.getStaffingTab(vm.buildingType) : null;
+
   // The tabs are drawn one after the other: each says what it waits for until its turn has drawn it.
   const panels = tabs.map((tabSpec) => ({ tabSpec, panel: getBuildingInfoTabPanel(tabSpec.id) })).filter(({ panel }) => panel);
   for (const { tabSpec, panel } of panels) setLoading(panel, BUILDING_INFO_TAB_AWAITED[tabSpec.id]);
@@ -195,6 +201,7 @@ async function renderGroupTabs(groupDef, vm) {
 
       if (handler?.render && (model != null || alwaysRender)) await handler.render(panel, model);
       clearLoading(panel);
+      if (tabSpec === tabs[0] && workTab) prependWorkButton(panel, workTab);
     }
   } finally {
     // A tab that failed says nothing more about waiting.

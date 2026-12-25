@@ -1,0 +1,54 @@
+import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
+import { FOUNDER_POSTS } from '../../../../shared/population/FounderPostCatalog.js';
+
+/**
+ * Who does what among the founders of a hamlet: derived from how many they are and from the player's plan, never stored. The server has the same rule
+ * (anoria-rs/anoria-core/src/founders.rs). How well each works depends on what he ate: FounderHungerPolicy.js.
+ */
+
+/** The founders' social category (its house is the founders' camp). */
+export const FOUNDERS_GROUP = 'administrators';
+
+/**
+ * @param {Record<string, { priority: number, limit: number | null }>} choices what the player changed in the hamlet's staffing plan
+ * @returns {ReadonlyArray<import('./StaffingPlanPolicy.js').StaffingRule>} one rule per founders' post, in the catalog's order
+ */
+export function founderPlanOf(choices) {
+  return Object.entries(FOUNDER_POSTS).map(([type, { priority }]) => ({ type, priority, limit: null, ...choices[type] }));
+}
+
+/**
+ * The founders of a hamlet the plan shares out: its founders' residents, less those named to the posts of the central bank.
+ * @param {ReadonlyArray<{ type: string, pop: number, appointedFrom: Record<string, number> }>} buildings the buildings of ONE hamlet
+ */
+export function foundersToShare(buildings) {
+  let founders = 0;
+  for (const { type, pop, appointedFrom } of buildings) {
+    if (getBuildingDefinition(type)?.residentialGroup === FOUNDERS_GROUP) founders += pop;
+    for (const named of Object.values(appointedFrom)) founders -= named;
+  }
+  return Math.max(0, founders);
+}
+
+/**
+ * Box after box (1 first); in a box each post takes one founder in turn, up to its open posts: the same turns as the workplaces' (WorkerAllocationPolicy.js).
+ * @param {number} founders how many there are to share out
+ * @param {ReadonlyArray<import('./StaffingPlanPolicy.js').StaffingRule>} plan
+ * @returns {Record<string, number>} the founders at each post
+ */
+export function foundersByPost(founders, plan) {
+  const at = Object.fromEntries(plan.map(({ type }) => [type, 0]));
+  let left = founders;
+  for (const box of [...new Set(plan.map((rule) => rule.priority))].sort((a, b) => a - b)) {
+    let open = plan.filter((rule) => rule.priority === box);
+    while (left > 0 && open.length > 0) {
+      open = open.filter(({ type, limit }) => limit === null || at[type] < limit);
+      for (const { type } of open) {
+        if (left === 0) break;
+        at[type] += 1;
+        left -= 1;
+      }
+    }
+  }
+  return at;
+}

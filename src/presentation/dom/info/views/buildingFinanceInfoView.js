@@ -152,7 +152,7 @@ const RATIO_ROWS = (() => {
 /** A household's disposable income: what it earned less the levies it owes (taxes and social contributions). */
 const disposableIncomeOf = (f) =>
   f.wagesReceived + f.publicWageReceived + f.benefitReceived + f.participationReceived + f.dividendReceived + f.incomeTaxRefunded
-  - (f.incomeTax + f.citizenTax + f.employeeContributionPaid);
+  - (f.incomeTax + f.housingTax + f.employeeContributionPaid);
 
 /**
  * A household is not a company: no PCG compte de résultat. Its account follows the national accounts' sequence for the household sector
@@ -187,9 +187,9 @@ const personalRowsOf = (enterprises) => {
 
   { label: 'Prélèvements obligatoires', kind: 'section', flow: 'charge' },
   { label: 'Impôt sur le revenu', kind: 'line', flow: 'charge', amount: (f) => f.incomeTax },
-  { label: 'Impôt citoyen', kind: 'line', flow: 'charge', amount: (f) => f.citizenTax },
+  { label: 'Taxe d’habitation', kind: 'line', flow: 'charge', amount: (f) => f.housingTax },
   { label: 'Cotisations salariales', kind: 'line', flow: 'charge', amount: (f) => f.employeeContributionPaid },
-  { label: 'Total prélèvements', kind: 'subtotal', amount: (f) => f.incomeTax + f.citizenTax + f.employeeContributionPaid },
+  { label: 'Total prélèvements', kind: 'subtotal', amount: (f) => f.incomeTax + f.housingTax + f.employeeContributionPaid },
 
   { label: 'Revenu disponible', kind: 'subtotal', hint: 'Revenus − prélèvements obligatoires', amount: (f) => disposableIncomeOf(f) },
 

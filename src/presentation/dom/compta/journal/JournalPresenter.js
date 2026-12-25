@@ -248,7 +248,7 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
   ) {
     isIncome = false;
   } else if (
-    entry.type === 'citizen_tax' ||
+    entry.type === 'housing_tax' ||
     entry.type === 'payroll_tax' ||
     entry.type === 'vat' ||
     entry.type === 'producer_revenue' ||
@@ -286,7 +286,7 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
   const typeClass = isIncome ? 'positive' : 'negative';
 
   const typeLabels = {
-    citizen_tax: 'Impôt Citoyen',
+    housing_tax: 'Taxe d’habitation',
     payroll_tax: 'Impôt sur le revenu (IR)',
     vat: 'TVA ventes',
     producer_revenue: 'Ventes HT',
@@ -310,7 +310,7 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
     income_tax: 'Impôt sur le revenu retenu',
     income_tax_refund: 'Impôt sur le revenu remboursé',
     payroll_tax_refund: 'Impôt sur le revenu remboursé aux foyers',
-    citizen_tax_paid: 'Impôt Citoyen retenu',
+    housing_tax_paid: 'Taxe d’habitation retenu',
     public_wage: 'Salaire de fonctionnaire perçu',
     household_benefit: 'Allocation chômage perçue',
     sickness_benefit: 'Indemnités maladie et invalidité versées',

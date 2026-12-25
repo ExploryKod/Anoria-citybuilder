@@ -86,13 +86,13 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
         recordLedgerEntry, getCompanyAidPolicy: async () => policy, treasuryHeld: async () => cashOf(null),
       }).execute({ time });
 
-      const rent = draw.below(10) === 0 ? 0 : (1 + draw.below(6000)) / 100;
+      const rents = Object.fromEntries(houses.map((house) => [house.id, draw.below(10) === 0 ? 0 : (1 + draw.below(6000)) / 100]));
       const premisesRents = Object.fromEntries(HOUSE_TYPES.map((type) => [type, draw.below(8) === 0 ? 0 : (1 + draw.below(4000)) / 100]));
       const tenants = houses.filter(() => draw.below(8) !== 0);
       await new SettleHouseRents({
         getTimeInfo,
         getRentalHouses: async () => ({ ...owner, tenants }),
-        getRentQuote: async () => ({ rent }),
+        getRentQuote: async () => ({ rents }),
         getPremisesRent: async (rentals, type) => premisesRents[type],
         businessFundsOf: async (houseId, account) => cashOf(`${houseId}/${account}`) / 100,
         getJournalEntries: async () => newestFirst(lines),
@@ -101,10 +101,10 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
       }).execute({ time, deliveredTime: time - 1 });
 
       months.push({
-        time, written: getTimeInfo(time), settled: getTimeInfo(time - 1), events, needs, policy, waiting: founding.waiting, rent,
+        time, written: getTimeInfo(time), settled: getTimeInfo(time - 1), events, needs, policy, waiting: founding.waiting,
         tenants: tenants.map((tenant) => {
           const business = businessOf(tenant.type);
-          return { id: tenant.id, name: tenant.name, premises: business ? { accountKind: `entreprise:${business.id}`, label: business.label, rent: premisesRents[tenant.type] } : null };
+          return { id: tenant.id, name: tenant.name, rent: rents[tenant.id], premises: business ? { accountKind: `entreprise:${business.id}`, label: business.label, rent: premisesRents[tenant.type] } : null };
         }),
         lineCount: lines.length,
       });

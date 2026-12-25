@@ -318,7 +318,7 @@
                             <button type="button" id="scholars-btn" class="toolbar-btn" data-group="scholars" data-social-group="scholars" title="Savants">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-graduation-cap"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
                             </button>
-                            <button type="button" id="administrators-btn" class="toolbar-btn" data-group="administrators" data-social-group="administrators" title="Administrateurs">
+                            <button type="button" id="administrators-btn" class="toolbar-btn" data-group="administrators" data-social-group="administrators" title="Fondateurs">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-landmark"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg>
                             </button>
                         </div>
@@ -818,7 +818,7 @@
                                 <span class="pop-detail-value pop-detail-value--scoped">0</span>                            </span>
                         </div>
                         <div class="pop-detail-metric pop-group-row" data-metric="pop" data-social-group="administrators">
-                            <span class="pop-detail-emoji" title="Administrateurs" aria-hidden="true">🏛️</span>
+                            <span class="pop-detail-emoji" title="Fondateurs" aria-hidden="true">🏛️</span>
                             <span class="pop-detail-values">
                                 <span class="pop-detail-value pop-detail-value--scoped">0</span>                            </span>
                         </div>
@@ -2154,7 +2154,7 @@
                                                 <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
                                             </svg>
                                         </td>
-                                        <td class="label-col finances-row-label">Impôt Citoyen</td>
+                                        <td class="label-col finances-row-label">Taxe d’habitation</td>
                                         <td class="last-year-col finances-value-positive" data-field="incomeTaxLastYear" id="income-tax-last-year">0</td>
                                         <td class="this-year-col finances-value-positive" data-field="incomeTaxThisYear" id="income-tax-this-year">0</td>
                                     </tr>
@@ -2625,7 +2625,8 @@
                                 </div>
                             </div>
 
-                            <p class="staffing-hint">Glissez un bâtiment par <span aria-hidden="true">⠿</span> vers une priorité. Fermez des postes avec − : le bâtiment produit moins, mais libère des bras pour les autres.</p>
+                            <!-- What to do with the blocks of the tab on screen: WorkSectionPresenter.js -->
+                            <p class="staffing-hint" id="staffing-hint"></p>
 
                             <!-- The priority boxes and their blocks: staffingBoardView.js -->
                             <div class="staffing-board" id="staffing-board"></div>
@@ -2866,15 +2867,15 @@
                         <button type="button" role="tab" data-taxes-tab="vat" aria-selected="false" tabindex="-1">TVA</button>
                     </div>
                     <div class="taxes-board" id="taxes-board" role="tabpanel" data-taxes-panel="general">
-                        <p class="commerce-customs-hint" id="tax-citizen-notice" role="alert" hidden></p>
+                        <p class="commerce-customs-hint" id="tax-housing-notice" role="alert" hidden></p>
                         <div class="taxes-row">
                             <div class="taxes-row-head">
-                                <span class="taxes-row-label">Impôt par citoyen</span>
+                                <span class="taxes-row-label">Taxe d’habitation</span>
                                 <span class="taxes-row-scope">Hameau</span>
                             </div>
                             <div class="commerce-customs-controls">
-                                <input type="range" id="tax-citizen-slider" class="commerce-customs-slider" step="5" aria-label="Impôt par citoyen, en euros" />
-                                <span class="commerce-customs-value" id="tax-citizen-value">…</span>
+                                <input type="range" id="tax-housing-slider" class="commerce-customs-slider" step="1" aria-label="Taxe d’habitation, en pourcentage de la valeur locative de chaque maison, une fois par an" />
+                                <span class="commerce-customs-value" id="tax-housing-value">…</span>
                             </div>
                         </div>
                         <p class="commerce-customs-hint" id="tax-corporate-notice" role="alert" hidden></p>
@@ -3183,7 +3184,7 @@
                 <div class="journal-filter-pills">
                     <div class="journal-filter-pills-section">
                         <span class="journal-filter-pills-label">Revenus:</span>
-                        <button class="journal-filter-pill" data-filter="taxes" data-types='["citizen_tax","payroll_tax","vat","corporate_tax_revenue","social_contribution"]'>
+                        <button class="journal-filter-pill" data-filter="taxes" data-types='["housing_tax","payroll_tax","vat","corporate_tax_revenue","social_contribution"]'>
                             <span class="pill-color" style="background: var(--pcg4-bg); color: var(--pcg4-fg);"></span>
                             <span class="pill-label">Impôts et taxes</span>
                         </button>
@@ -3210,7 +3211,7 @@
                     </div>
                     <div class="journal-filter-pills-section">
                         <span class="journal-filter-pills-label">Dépenses:</span>
-                        <button class="journal-filter-pill" data-filter="taxes_paid" data-types='["income_tax","citizen_tax_paid","corporate_tax","employee_contribution"]'>
+                        <button class="journal-filter-pill" data-filter="taxes_paid" data-types='["income_tax","housing_tax_paid","corporate_tax","employee_contribution"]'>
                             <span class="pill-color" style="background: var(--pcg4-paid-bg); color: var(--pcg4-paid-fg);"></span>
                             <span class="pill-label">Impôts payés</span>
                         </button>
@@ -3688,6 +3689,17 @@
         </div>
         <div class="parameters-panel-content">
             <div class="parameters-content">
+                <div class="parameters-section">
+                    <h4 class="parameters-section-title">Fin de partie</h4>
+                    <div class="parameters-control-group">
+                        <label class="parameters-control-label" for="lose-mode-toggle">
+                            <span class="parameters-control-text">On peut perdre la partie</span>
+                            <input type="checkbox" id="lose-mode-toggle" class="parameters-switch" disabled>
+                        </label>
+                        <p class="parameters-control-note">Fixé au début de la partie (paramètres de la page d'accueil) : il ne peut plus changer ensuite.</p>
+                    </div>
+                </div>
+
                 <div class="parameters-section">
                     <h4 class="parameters-section-title">Gestion des évènements</h4>
                     <div class="parameters-control-group">

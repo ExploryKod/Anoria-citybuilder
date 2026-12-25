@@ -1,4 +1,5 @@
 import { computePopulationAfterGrowth } from '../../../domain/policies/PopulationGrowthPolicy.js';
+import { houseIsOutsideHealth } from '../../../../../shared/population/workforceQueries.js';
 import { isResidentialHouseType } from '../../../domain/policies/HouseCapacityPolicy.js';
 import {
   computeMonthlyFamineDeathsAtHouse,
@@ -66,7 +67,8 @@ export class GrowHousePopulation {
     let deaths = 0;
     let workingPop = previousPop;
 
-    if (applyFamineLimits && didHouseGoHungryLastConsumption(house.lastConsumption)) {
+    // Hunger kills the founders one by one, by the days each went without a meal (FounderHungerPolicy.js), never by the month's record of their house.
+    if (applyFamineLimits && !houseIsOutsideHealth(house.type) && didHouseGoHungryLastConsumption(house.lastConsumption)) {
       if (house.lastFamineDeathMonth !== monthIndex) {
         deaths = computeMonthlyFamineDeathsAtHouse({
           pop: workingPop,

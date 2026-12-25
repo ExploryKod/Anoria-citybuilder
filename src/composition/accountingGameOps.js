@@ -12,7 +12,7 @@ export {
   forceReinitializeTreasury,
   flushJournalSessionToDexie,
   canAfford,
-  collectCitizenTaxes,
+  collectHousingTax,
   recordExceptionalRepairExpense,
   recordCommercialRouteFee,
   recordImportExpense,

@@ -6,7 +6,7 @@ import { applyTaxCollection } from '../taxCollectionNotice.js';
 import { helpButton } from '../../shell/HelpButton.js';
 
 /**
- * The Taxes section, in two sub-tabs. "Impôts": the taxes the city collects — the citizen tax and the progressive
+ * The Taxes section, in two sub-tabs. "Impôts": the taxes the city collects — the housing tax and the progressive
  * income tax (three bands: exempt, then two taxed thresholds/rates) are the active hamlet's, customs have their own section (CustomsSectionPresenter).
  * "TVA": the value-added tax, one rate per VAT category, with a uniform switch that puts every category at one general
  * rate.
@@ -20,15 +20,15 @@ export class TaxesSectionPresenter {
 
   /** Reads every rate from its owner (the hamlet's row, the city's storage) and shows it. */
   async refresh() {
-    const [citizenTax, corporateTaxRate, salary, vat, collection] = await Promise.all([
-      this.accounting.getCitizenTaxPerCapita(),
+    const [housingTaxRate, corporateTaxRate, salary, vat, collection] = await Promise.all([
+      this.accounting.getHousingTaxRate(),
       this.accounting.getCorporateTaxRate(),
       this.accounting.getSalarySettings(),
       this.accounting.getVatSettings(),
       this.accounting.getTaxCollection(),
     ]);
     // A tax nobody collects is in force at 0 %, as if the player had set it so, and its controls are locked (see taxCollectionNotice.js).
-    this.#show('tax-citizen', collection.citizen ? citizenTax : 0, '€');
+    this.#show('tax-housing', collection.housing ? Math.round(housingTaxRate * 100) : 0, '%');
     this.#show('tax-corporate', collection.corporate ? Math.round(corporateTaxRate * 100) : 0, '%');
     this.#show('tax-threshold-1', salary.salaryTaxThreshold1, '€');
     this.#show('tax-salary-1', collection.income ? Math.round(salary.salaryTaxRate1 * 100) : 0, '%');
@@ -36,10 +36,10 @@ export class TaxesSectionPresenter {
     this.#show('tax-salary-2', collection.income ? Math.round(salary.salaryTaxRate2 * 100) : 0, '%');
     this.#showVat(vat, collection.vat);
     applyTaxCollection({
-      collected: collection.citizen,
-      skill: TAX_COLLECTION_SKILLS.citizen,
-      notice: this.#element('tax-citizen-notice'),
-      controls: [this.#element('tax-citizen-slider')],
+      collected: collection.housing,
+      skill: TAX_COLLECTION_SKILLS.housing,
+      notice: this.#element('tax-housing-notice'),
+      controls: [this.#element('tax-housing-slider')],
     });
     applyTaxCollection({
       collected: collection.corporate,
@@ -62,7 +62,7 @@ export class TaxesSectionPresenter {
 
     // The "?" of each tax (HelpCatalog.js), told in the state it is in: levied or not, and for the VAT one rate or one per category.
     const state = (collected) => (collected ? 'collected' : 'uncollected');
-    this.#help('tax-citizen-slider', 'tax.citizen', { state: state(collection.citizen), figures: { amount: citizenTax } });
+    this.#help('tax-housing-slider', 'tax.housing', { state: state(collection.housing), figures: { rate: housingTaxRate } });
     this.#help('tax-corporate-slider', 'tax.corporate', { state: state(collection.corporate), figures: { rate: corporateTaxRate } });
     this.#help('tax-threshold-1-slider', 'tax.income', {
       state: state(collection.income),
@@ -97,8 +97,8 @@ export class TaxesSectionPresenter {
   /** Binds the sub-tabs and the sliders once: a move shows the value, the release stores it. */
   bind() {
     this.#bindSubTabs();
-    this.#bindSlider('tax-citizen', '€', async (value) => {
-      await this.accounting.setCitizenTaxPerCapita(value);
+    this.#bindSlider('tax-housing', '%', async (value) => {
+      await this.accounting.setHousingTaxRate(value / 100);
     });
     this.#bindSlider('tax-corporate', '%', async (value) => {
       await this.accounting.setCorporateTaxRate(value / 100);
@@ -116,7 +116,7 @@ export class TaxesSectionPresenter {
       await this.accounting.setSalarySettings({ salaryTaxRate2: value / 100 });
     });
 
-    this.#fit('tax-citizen', this.bounds.citizenTaxPerCapita);
+    this.#fit('tax-housing', this.bounds.housingTaxPercent);
     this.#fit('tax-corporate', this.bounds.corporateTaxPercent);
     this.#fit('tax-threshold-1', this.bounds.salaryTaxThreshold1);
     this.#fit('tax-salary-1', this.bounds.salaryTaxPercent1);

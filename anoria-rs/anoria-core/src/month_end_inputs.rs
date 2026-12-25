@@ -9,7 +9,7 @@ use serde_json::Value;
 use crate::journal::{Journal, newest_first};
 use crate::money::to_centimes;
 use crate::month_closing::{Building as Construction, Holdings, Nature as StockNature, StockAccount};
-use crate::people::skill_level;
+use crate::people::{rental_value, skill_level};
 use crate::price::PriceCatalog;
 use crate::producer::{Nature, Owner};
 use crate::producer_inputs::Workplace;
@@ -33,14 +33,15 @@ fn business_of(category: &Value) -> Result<Option<(&str, &str, f64)>, String> {
     Ok(Some((id, label, share.ok_or_else(|| format!("the business \"{id}\" declares no premisesShare"))?)))
 }
 
-/// The houses the owner asks a rent of: none when no inhabited house holds the owner skill. `cap`: the rent control's, when it is on.
+/// The houses the owner asks a rent of, its costs shared among them by their rental value (`rentQuoteOf`): none when no inhabited house holds
+/// the owner skill. `cap_rate`: the rent control's ceiling of a year's rent, a fraction of the rental value, when it is on.
 pub fn rentals(
     catalog: &PriceCatalog,
     rows: &[Value],
     world: &World,
     owner: Option<&Owner>,
     subsidy_rate: f64,
-    cap: Option<f64>,
+    cap_rate: Option<f64>,
 ) -> Result<Option<Rentals>, String> {
     let figure = |module: &str, name: &str| catalog.figure(module, name).map_err(|error| format!("{error:?}"));
     let owner_skill = figure("socialCategories", "OWNER_SKILL")?.as_str().ok_or("the owner skill is no name")?;
@@ -82,19 +83,28 @@ pub fn rentals(
     }
     let tenants: Vec<_> = houses.iter().filter(|house| house.2.inhabitants >= 1).collect();
     let to_cover = upkeep * (1.0 - subsidy_rate);
-    let break_even = ((to_cover * (1.0 + owner.rent_margin) / tenants.len() as f64) * 100.0 - 1e-9).ceil().max(0.0) / 100.0;
-    let rent = cap.map_or(break_even, |cap| cap.min(break_even));
+    let value_of = |kind: &str, level: i64| rental_value(catalog, kind, level).map_err(|error| format!("{error:?}"));
+    let mut total_value = 0;
+    for (_, kind, building, _) in &tenants {
+        total_value += value_of(kind, building.level)?;
+    }
+    let rent_of = |value: i64| {
+        let value = value as f64;
+        let break_even = (to_cover * (1.0 + owner.rent_margin) * value / total_value as f64 * 100.0 - 1e-9).ceil().max(0.0);
+        let cap = cap_rate.map(|rate| (value * rate / f64::from(MONTHS_PER_YEAR) * 100.0 + 1e-9).floor());
+        cap.map_or(break_even, |cap| cap.min(break_even)) as i64
+    };
 
     let tenants = tenants
         .into_iter()
-        .map(|(id, kind, _, business)| {
+        .map(|(id, kind, building, business)| {
             let premises = business
                 .map(|(business, label, share)| {
                     let due = (upkeep_of(kind)? * share * (1.0 - subsidy_rate) * (1.0 + owner.rent_margin) * 100.0 - 1e-9).ceil();
                     Ok::<_, String>(Premises { account_kind: format!("entreprise:{business}"), label: label.to_owned(), rent: due.max(0.0) as i64 })
                 })
                 .transpose()?;
-            Ok(Tenant { id: (*id).to_owned(), name: name_of(kind)?, premises })
+            Ok(Tenant { id: (*id).to_owned(), name: name_of(kind)?, rent: rent_of(value_of(kind, building.level)?), premises })
         })
         .collect::<Result<Vec<_>, String>>()?;
     Ok(Some(Rentals {
@@ -102,7 +112,6 @@ pub fn rentals(
         owner_name: name_of(owner_kind)?,
         owner_account: owner.business_account.clone(),
         tenants,
-        rent: to_centimes(rent),
     }))
 }
 

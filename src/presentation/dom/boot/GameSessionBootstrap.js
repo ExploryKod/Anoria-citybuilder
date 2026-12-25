@@ -25,6 +25,7 @@ import { createEmptyGameDatabase, deleteGameDatabase, waitForDatabaseReady } fro
 import { importPrefab } from '../../../core/persistence/prefab/importPrefab.js';
 import { ensureHamletCatalog, listHamlets, parseGameHamletPath } from '../../../core/persistence/hamlet/hamletSession.js';
 import { initGameCalendar } from '../../../config/events.js';
+import { initGameLoseMode } from '../../../config/loseMode.js';
 import { createGame } from '../../three/game.js';
 import { DEFAULT_CITY_SIZE } from '../../../shared/gameplay/SimulationDefaults.js';
 import {
@@ -202,6 +203,7 @@ export async function bootstrapGameSession(assetManager) {
   // Before any context is built: the game's calendar is loaded here (frozen from the pre-game choice on a new game).
   loaderManager.setStep('Chargement du calendrier…');
   await initGameCalendar();
+  await initGameLoseMode();
   // The road of the quick button is the game's: the first one until the player takes another
   showQuickRoadTool((await readGameQuickRoad()) ?? entryRoadTool());
   // The hamlets exist before any reader runs (the treasury and the panels file their rows under the active hamlet).

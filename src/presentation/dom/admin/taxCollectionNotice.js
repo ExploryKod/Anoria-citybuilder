@@ -1,3 +1,4 @@
+import { FOUNDER_POSTS, TAX_COLLECTOR_POST } from '../../../shared/population/FounderPostCatalog.js';
 import { skillNameInSentence } from '../../../shared/population/skillCatalog.js';
 
 /**
@@ -9,6 +10,6 @@ export function applyTaxCollection({ collected, skill, notice, controls }) {
   notice.hidden = collected;
   notice.textContent = collected
     ? ''
-    : `Taux ramené à 0 % : personne ne détient la compétence « ${skillNameInSentence(skill)} ». Elle revient aux administrateurs, selon le palier de leur maison : tant qu'elle manque, l'impôt ne peut être réglé ni perçu.`;
+    : `Taux ramené à 0 % : aucun fondateur n'est ${FOUNDER_POSTS[TAX_COLLECTOR_POST].label.toLowerCase()} (${skillNameInSentence(skill)}). Mettez-en un à ce poste, dans la section Travail : tant qu'il manque, l'impôt ne peut être réglé ni perçu.`;
   for (const control of controls) control.disabled = !collected;
 }

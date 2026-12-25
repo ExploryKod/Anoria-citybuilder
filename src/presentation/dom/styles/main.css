@@ -778,6 +778,11 @@ canvas.pointer-events-disabled {
     z-index: 1001;
 }
 
+/* The end of the game covers everything: on a phone the population rail and the build bar would hide its text. */
+.game-window .over-overlay.active {
+    position: fixed;
+    z-index: var(--z-index-modal-over);
+}
 
 .game-window .panel-layout.active {
     width: 100%;
@@ -2007,6 +2012,14 @@ button.building-info-metric-card[aria-pressed="true"] {
 
 .building-info-footnote--location {
     margin-top: 8px;
+}
+
+.building-info-services-note {
+    margin: 16px 0 0;
+    text-align: left;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #546e7a;
 }
 
 .building-info-services {

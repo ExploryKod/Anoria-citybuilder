@@ -32,13 +32,13 @@ describe('formatJournalEntryDescription', () => {
     ).toEqual([]);
   });
 
-  test('citizen_tax shows labeled population without month repetition', () => {
+  test('housing_tax shows how many houses paid, without month repetition', () => {
     expect(
       formatJournalEntryDetails({
-        type: 'citizen_tax',
-        description: 'Impôt Citoyen (24 hab.) - Novembre',
+        type: 'housing_tax',
+        description: 'Taxe d’habitation (24 log.) - Novembre',
       })
-    ).toEqual([{ label: 'Population', value: '24 hab.' }]);
+    ).toEqual([{ label: 'Logements', value: '24' }]);
   });
 
   test('construction shows labeled building name', () => {

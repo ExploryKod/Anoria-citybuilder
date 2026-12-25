@@ -96,8 +96,8 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     sellCityStake: (params) => accounting.sellCityStake(params),
     getCorporateTaxRate: () => accounting.getCorporateTaxRate(),
     setCorporateTaxRate: (rate) => accounting.setCorporateTaxRate(rate),
-    getCitizenTaxPerCapita: () => accounting.getCitizenTaxPerCapita(),
-    setCitizenTaxPerCapita: (amount) => accounting.setCitizenTaxPerCapita(amount),
+    getHousingTaxRate: () => accounting.getHousingTaxRate(),
+    setHousingTaxRate: (amount) => accounting.setHousingTaxRate(amount),
     getSalarySettings: () => accounting.getSalarySettings(),
     getWageBoard: (marketRows) => accounting.getWageBoard(marketRows),
     getSocialSecurityBoard: () => accounting.getSocialSecurityBoard(),
@@ -230,6 +230,7 @@ export function createSupplySessionApi(supply) {
   return Object.freeze({
     getClimateOfYear: (year) => supply.getClimateOfYear(year),
     describeScarcity: () => supply.describeScarcity(),
+    describeFoundersTable: () => supply.describeFoundersTable(),
     listHubSupplyViews: () => supply.listHubSupplyViews(),
     listSupplyMapBuildings: () => supply.listSupplyMapBuildings(),
     listSupplyStockSnapshots: () => supply.listSupplyStockSnapshots(),
@@ -268,6 +269,8 @@ export function createEmploymentSessionApi(employment) {
   return Object.freeze({
     getStaffingBoard: () => employment.getStaffingBoard(),
     getStaffingRule: (buildingType) => employment.getStaffingRule(buildingType),
+    getStaffingTab: (buildingType) => employment.getStaffingTab(buildingType),
+    getStaffingChoices: () => employment.getStaffingChoices(),
     changeStaffingRule: (buildingType, change) => employment.changeStaffingRule(buildingType, change),
     applyStaffingPlan: () => employment.applyStaffingPlan(),
     getSectorName: (sector) => employment.getSectorName(sector),

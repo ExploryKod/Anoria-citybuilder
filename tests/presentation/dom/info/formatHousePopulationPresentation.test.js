@@ -23,8 +23,8 @@ describe('formatHousePopulationPresentation', () => {
     ]);
     expect(skills).toEqual([
       expect.objectContaining({ skillKey: 'fermier', label: 'fermier' }),
-      expect.objectContaining({ skillKey: 'construction-simple', label: 'construction simple' }),
-      expect.objectContaining({ skillKey: 'btp', label: 'BTP' }),
+      expect.objectContaining({ skillKey: 'construction-simple', label: 'bâtisseur-artisan' }),
+      expect.objectContaining({ skillKey: 'btp', label: 'bâtisseur du BTP' }),
       expect.objectContaining({ skillKey: 'artisanat', label: 'artisanat' }),
       expect.objectContaining({ skillKey: 'energie', label: 'énergie thermique' }),
     ]);

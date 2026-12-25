@@ -1,9 +1,9 @@
 import { buildLedgerBusinessKey } from '../../domain/policies/LedgerBusinessKeys.js';
 
 /**
- * Application service — yearly citizen tax income (journal + treasury), charged to the active hamlet.
+ * Application service — yearly housing tax income (journal + treasury), charged to the active hamlet.
  */
-export class RecordCitizenTaxIncome {
+export class RecordHousingTaxIncome {
   /**
    * @param {import('../commands/journal/RecordLedgerEntry.js').RecordLedgerEntry} recordLedgerEntry
    */
@@ -42,10 +42,10 @@ export class RecordCitizenTaxIncome {
 
     const ledgerResult = await this.recordLedgerEntry.execute({
       turn,
-      type: 'citizen_tax',
+      type: 'housing_tax',
       amount: roundedAmount,
       description,
-      businessKey: buildLedgerBusinessKey('citizen_tax', { year: taxYear }, this.requireActiveHamletId()),
+      businessKey: buildLedgerBusinessKey('housing_tax', { year: taxYear }, this.requireActiveHamletId()),
       taxYear,
       taxBreakdown,
     });

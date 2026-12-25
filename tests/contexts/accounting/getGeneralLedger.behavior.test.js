@@ -58,7 +58,7 @@ async function seedJournal(db) {
     {
       turn: 60,
       date: recent,
-      type: 'citizen_tax',
+      type: 'housing_tax',
       amount: 100,
       description: 'Taxes récentes',
     },
@@ -79,7 +79,7 @@ async function seedJournal(db) {
     {
       turn: 10,
       date: oldIso,
-      type: 'citizen_tax',
+      type: 'housing_tax',
       amount: 50,
       description: 'Taxes anciennes',
     },
@@ -159,7 +159,7 @@ describe('Accounting — GetGeneralLedger (Phase 2b)', () => {
 
       const incomeFromEntries = firstMonth.entries
         .filter((e) =>
-          ['citizen_tax', 'payroll_tax', 'capital_funds', 'loan_capital'].includes(
+          ['housing_tax', 'payroll_tax', 'capital_funds', 'loan_capital'].includes(
             e.type
           ) || e.type.startsWith('export_') || (e.type === 'carry_forward' && e.isCarryForwardIncome)
         )

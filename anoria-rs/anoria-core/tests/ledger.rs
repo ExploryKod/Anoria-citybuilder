@@ -88,12 +88,12 @@ fn a_month_books_what_the_js_books() {
             owner_id: text(owner, "ownerId").to_owned(),
             owner_name: text(owner, "ownerName").to_owned(),
             owner_account: text(owner, "ownerAccount").to_owned(),
-            rent: centimes(&month["rent"]),
             tenants: list(&month["tenants"])
                 .iter()
                 .map(|tenant| Tenant {
                     id: text(tenant, "id").to_owned(),
                     name: text(tenant, "name").to_owned(),
+                    rent: centimes(&tenant["rent"]),
                     premises: tenant["premises"].as_object().map(|_| Premises {
                         account_kind: text(&tenant["premises"], "accountKind").to_owned(),
                         label: text(&tenant["premises"], "label").to_owned(),

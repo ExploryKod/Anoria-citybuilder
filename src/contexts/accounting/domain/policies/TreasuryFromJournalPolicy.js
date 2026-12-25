@@ -94,7 +94,7 @@ export function deriveTreasuryFigures(entries, { currentTurn }) {
       }
       figures.income += amount;
       if (type === 'capital_funds') figures.initialFunds += amount;
-      if (type === 'citizen_tax') {
+      if (type === 'housing_tax') {
         figures.totalTaxes += amount;
         if (today) figures.dailyIncome += amount;
       }
@@ -144,19 +144,19 @@ export function deriveTreasuryFigures(entries, { currentTurn }) {
 }
 
 /**
- * The citizen-tax state the treasury used to keep on its row: the last collected year (a year is taxed once) and the
- * breakdown of the last collection. Both are folded from the citizen_tax lines.
+ * The housing-tax state the treasury used to keep on its row: the last collected year (a year is taxed once) and the
+ * breakdown of the last collection. Both are folded from the housing_tax lines.
  *
  * @param {Array<object>} entries journal lines, in journal order
  * @returns {{ lastTaxYear: number|null, taxBreakdown: object|null }}
  */
-export function deriveCitizenTaxState(entries) {
+export function deriveHousingTaxState(entries) {
   let lastTaxYear = null;
   let taxBreakdown = null;
   for (const entry of entries) {
-    if (entry.type !== 'citizen_tax') continue;
+    if (entry.type !== 'housing_tax') continue;
     if (typeof entry.taxYear !== 'number') {
-      throw new Error(`[treasury] citizen_tax line of turn ${entry.turn} has no tax year`);
+      throw new Error(`[treasury] housing_tax line of turn ${entry.turn} has no tax year`);
     }
     lastTaxYear = entry.taxYear;
     taxBreakdown = entry.taxBreakdown ?? null;

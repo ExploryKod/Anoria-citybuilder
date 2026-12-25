@@ -11,6 +11,7 @@ import {
 import { syncSessionHud } from './syncSessionHud.js';
 import { isLoseMode } from '../config/loseMode.js';
 import { isDeathGameOverReached } from './gameplayMortalityState.js';
+import { followFoundersHunger } from './foundersHunger.js';
 import { tickPerfEnabled } from '../core/diagnostics/tickPerf.js';
 import { createCoalescedRefresh } from './coalescedRefresh.js';
 
@@ -125,6 +126,7 @@ export async function runGameTick({
     hosted,
   });
   lap('budget');
+  const foundersEnd = await followFoundersHunger(time);
   if (shouldAbort()) {
     return;
   }
@@ -185,9 +187,9 @@ export async function runGameTick({
   // them back until the modal is closed.
   tutorialToasts.forEach(showTutorialToast);
 
-  if (isLoseMode() && isDeathGameOverReached()) {
-    // Default overlay copy already covers famine; keep HTML structure.
-    gameUI.showGameOver?.();
+  if (foundersEnd || (isLoseMode() && isDeathGameOverReached())) {
+    // With no story of its own, the end is the one written in game.html (the citizens left to die).
+    gameUI.showGameOver?.(foundersEnd);
     onGameOver?.();
   }
 }

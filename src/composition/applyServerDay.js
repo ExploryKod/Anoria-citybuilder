@@ -11,19 +11,19 @@ import { listResidentialTypes } from '../shared/building-identity/index.js';
 import { getOrCreateSupplyContext } from './createSupplyContext.js';
 import { TimeManager } from '../shared/time/TimeManager.js';
 
-/** The yearly citizen tax's line says its year and what each kind of house paid (`RecordCitizenTaxIncome.js`). */
+/** The yearly housing tax's line says its year and what each kind of house paid (`RecordHousingTaxIncome.js`). */
 async function withTaxDetail(lines) {
-  if (!lines.some((line) => line.type === 'citizen_tax')) return lines;
+  if (!lines.some((line) => line.type === 'housing_tax')) return lines;
   const houses = new Map((await db.houses.toArray()).map((row) => [row.instanceId, row]));
-  const breakdown = { ...Object.fromEntries(listResidentialTypes().map((type) => [type, 0])), total: 0, population: 0 };
-  for (const paid of lines.filter((line) => line.type === 'citizen_tax_paid')) {
+  const breakdown = { ...Object.fromEntries(listResidentialTypes().map((type) => [type, 0])), total: 0, houses: 0 };
+  for (const paid of lines.filter((line) => line.type === 'housing_tax_paid')) {
     const house = houses.get(paid.accountBuildingId);
     if (!house) throw new Error(`[server] a house that paid the tax is not in the game: ${paid.accountBuildingId}`);
     breakdown[house.type] += paid.amount;
     breakdown.total += paid.amount;
-    breakdown.population += house.pop;
+    breakdown.houses += 1;
   }
-  return lines.map((line) => (line.type === 'citizen_tax' ? { ...line, taxYear: line.year, taxBreakdown: breakdown } : line));
+  return lines.map((line) => (line.type === 'housing_tax' ? { ...line, taxYear: line.year, taxBreakdown: breakdown } : line));
 }
 
 async function writeBuildings(day) {

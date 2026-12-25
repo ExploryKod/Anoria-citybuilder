@@ -86,9 +86,8 @@ export const HEALTH_LABELS = Object.freeze({
   mentalAverage: 'Santé psychique moyenne',
   /** What the environment of the mind is called, under its histogram. */
   mentalEnvironment: 'Niveau de l\'environnement psychique',
-  /** The administrators stand outside health (see `outsideHealth`, socialCategoryCatalog.js): this is what their cards say, and why. */
-  outside: 'Immortels',
-  outsideNote: 'Les administrateurs sont immortels : hors santé, ils ne tombent pas malades, ne deviennent pas invalides et ne meurent pas de maladie.',
+  /** The founders stand outside health (see `outsideHealth`, socialCategoryCatalog.js): what their sheets say of it. */
+  outsideNote: 'Les fondateurs ne tombent pas malades et ne deviennent pas invalides : seule la faim les affaiblit.',
   /** A citizen who cannot work for good or for as long as he is gravely ill (see HEALTH_SEVERE_BELOW), and how a count of them is called. */
   invalid: 'Invalide',
   invalidCount: 'Invalides',

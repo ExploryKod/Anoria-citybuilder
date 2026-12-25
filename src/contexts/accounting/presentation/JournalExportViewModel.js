@@ -29,7 +29,7 @@ export function tradeLineLabel(type) {
 
 export function journalEntryTypeLabel(entry) {
   const typeLabels = {
-    citizen_tax: 'Impôt Citoyen',
+    housing_tax: 'Taxe d’habitation',
     payroll_tax: 'Impôt sur le revenu (IR)',
     vat: 'TVA ventes',
     producer_revenue: 'Ventes HT',
@@ -52,7 +52,7 @@ export function journalEntryTypeLabel(entry) {
     income_tax: 'Impôt sur le revenu retenu',
     income_tax_refund: 'Impôt sur le revenu remboursé',
     payroll_tax_refund: 'Impôt sur le revenu remboursé aux foyers',
-    citizen_tax_paid: 'Impôt Citoyen retenu',
+    housing_tax_paid: 'Taxe d’habitation retenu',
     public_wage: 'Salaire de fonctionnaire perçu',
     household_benefit: 'Allocation chômage perçue',
     sickness_benefit: 'Indemnités maladie et invalidité versées',

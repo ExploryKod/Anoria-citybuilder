@@ -798,17 +798,18 @@ class GameUI {
 
     /**
      * Shows game over overlay
-     * @param {string} message - Optional message to display
+     * @param {{ title: string, paragraphs: string[] } | null} [story] how this game ended; none: the text of game.html stands
      */
-    showGameOver(message = null) {
+    showGameOver(story = null) {
         if (overOverlay) {
             overOverlay.classList.add('active');
             overOverlay.removeAttribute('inert');
             overOverlay.setAttribute('aria-hidden', 'false');
             const playAgain = overOverlay.querySelector('#play-again-btn');
             playAgain?.removeAttribute('tabindex');
-            if (message && overOverlayMessage) {
-                overOverlayMessage.textContent = message;
+            if (story && overOverlayMessage) {
+                const written = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+                overOverlayMessage.replaceChildren(written('h1', story.title), ...story.paragraphs.map((text) => written('p', text)));
             }
         }
     }

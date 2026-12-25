@@ -29,7 +29,7 @@ import { getOrCreateCityAssetsContext } from './createCityAssetsContext.js';
 import { RecordLedgerEntry } from '../contexts/accounting/application/commands/journal/RecordLedgerEntry.js';
 import { RecordMaintenanceExpense } from '../contexts/accounting/application/services/RecordMaintenanceExpense.js';
 import { RecordConstructionExpense } from '../contexts/accounting/application/services/RecordConstructionExpense.js';
-import { RecordCitizenTaxIncome } from '../contexts/accounting/application/services/RecordCitizenTaxIncome.js';
+import { RecordHousingTaxIncome } from '../contexts/accounting/application/services/RecordHousingTaxIncome.js';
 import { RecordLoanCapitalIncome } from '../contexts/accounting/application/services/RecordLoanCapitalIncome.js';
 import { RecordLoanInterestExpense } from '../contexts/accounting/application/services/RecordLoanInterestExpense.js';
 import { RecordLoanRepaymentExpense } from '../contexts/accounting/application/services/RecordLoanRepaymentExpense.js';
@@ -50,7 +50,7 @@ import { DexieObjectiveHistoryRepository } from '../contexts/accounting/infrastr
 import { LegacyGameTimePort } from '../contexts/accounting/infrastructure/adapters/legacy/LegacyGameTimePort.js';
 import sessionJournalStore from '../contexts/accounting/infrastructure/session/SessionJournalStore.js';
 import { readDifficultyPreset } from '../contexts/accounting/infrastructure/persistence/readDifficultyPreset.js';
-import { CollectCitizenTaxes } from '../contexts/accounting/application/services/game/CollectCitizenTaxes.js';
+import { CollectHousingTax } from '../contexts/accounting/application/services/game/CollectHousingTax.js';
 import { GameTreasuryRecording } from '../contexts/accounting/application/services/game/GameTreasuryRecording.js';
 import { JOURNAL_KEPT_FULL_YEARS, ProcessTurnBudget } from '../contexts/accounting/application/services/ProcessTurnBudget.js';
 import { RecordConsumerPurchases } from '../contexts/accounting/application/services/RecordConsumerPurchases.js';
@@ -80,7 +80,11 @@ import { isLucrativeBuilding, payrollOf } from '../contexts/accounting/domain/po
 import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../shared/building-identity/index.js';
 import { residentsCountOf } from '../shared/population/residentsCount.js';
 import { houseEnterpriseOf, houseEnterprises, houseHoldsSkill, houseInvalidityRule, premisesShareOf, residentsSeekingWork } from '../shared/population/workforceQueries.js';
+import { rentalValueOf } from '../shared/population/rentalValue.js';
 import { OWNER_SKILL, TAX_COLLECTION_SKILLS } from '../shared/population/socialCategoryCatalog.js';
+import { TAX_COLLECTOR_POST } from '../shared/population/FounderPostCatalog.js';
+import { foundersWorkPercent } from '../shared/population/FounderHungerPolicy.js';
+import { founderPlanOf, foundersByPost, foundersToShare } from '../contexts/employment/domain/policies/FounderPostPolicy.js';
 import { premisesRentOf, rentArrearsMonthsByHouse, rentDebtsOf, rentQuoteOf } from '../contexts/accounting/domain/policies/RentPolicy.js';
 import { legalFormOf } from '../shared/accounting-catalog/LegalFormCatalog.js';
 import { SettleHouseRents } from '../contexts/accounting/application/services/SettleHouseRents.js';
@@ -164,7 +168,7 @@ import { houseLevelOf } from '../shared/building-identity/houseLevel.js';
  * @param {import('../contexts/accounting/infrastructure/dexie/DexieObjectiveHistoryRepository.js').DexieObjectiveHistoryRepository} [deps.objectiveHistoryRepository]
  * @param {(turn: number) => object} [deps.getTimeInfo]
  * @param {import('../contexts/accounting/infrastructure/persistence/CustomsDutyRepository.js').CustomsDutyRepository} [deps.fiscalSettingsRepository]
- * @param {() => number} [deps.getCitizenTaxPerCapita]
+ * @param {() => number} [deps.getHousingTaxRate]
  * @param {() => { minimumWage: number, salaryTaxThreshold1: number, salaryTaxRate1: number, salaryTaxThreshold2: number, salaryTaxRate2: number }} [deps.getSalarySettings]
  * @param {(building: { id: string, type: string }, category: string, period: { year: number, monthIndex: number }) => Promise<number>} [deps.getSellingPrice]
  * @param {(buildingId: string, period: { year: number, monthIndex: number }) => Promise<Array<{ category: string, amount: number, unitCost: number, value: number }>>} [deps.valueStock]
@@ -254,7 +258,7 @@ export function createAccountingContext(deps = {}) {
     recordLedgerEntryCommand,
     ownerStands
   );
-  const recordCitizenTaxIncome = new RecordCitizenTaxIncome(
+  const recordHousingTaxIncome = new RecordHousingTaxIncome(
     recordLedgerEntryCommand,
     requireActiveHamletId
   );
@@ -357,37 +361,46 @@ export function createAccountingContext(deps = {}) {
     listHouses: async () => (await dexieDb.houses.toArray()).filter(isActiveHamletRow),
   };
 
-  const getCitizenTaxPerCapita =
-    deps.getCitizenTaxPerCapita ?? (() => hamletFiscalRates.getCitizenTaxPerCapita());
+  const getHousingTaxRate =
+    deps.getHousingTaxRate ?? (() => hamletFiscalRates.getHousingTaxRate());
 
-  // A tax is levied only while a house of the city has residents who hold its collection (the mayor's house, by its tier): one skill per tax.
-  const taxIsCollected = async (taxSkill) =>
-    (await dexieDb.houses.toArray())
-      .filter(isActiveHamletRow)
-      .some((row) => resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE && row.pop >= 1 && houseHoldsSkill(row.type, houseLevelOf(row), taxSkill));
+  // The share of a tax that is levied, in percent: nothing unless the founders hold its collection (one skill per tax) and the player has put at least one of them at the
+  // collector's post, and only what their hunger leaves of their work (FounderHungerPolicy.js).
+  const taxPercentCollected = async (taxSkill) => {
+    const rows = (await dexieDb.houses.toArray()).filter(isActiveHamletRow);
+    if (!rows.some((row) => resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE && row.pop >= 1 && houseHoldsSkill(row.type, houseLevelOf(row), taxSkill))) return 0;
+    const hamlet = await dexieDb.hamlets.get(requireActiveHamletId());
+    if (!hamlet) throw new Error(`[tax] hamlet ${requireActiveHamletId()} has no row: who collects its taxes cannot be read`);
+    const founders = foundersToShare(rows.map((row) => ({ type: row.type, pop: row.pop ?? 0, appointedFrom: row.employees?.appointedFrom ?? {} })));
+    // Nothing on the row: the player has changed nothing in the plan.
+    if (foundersByPost(founders, founderPlanOf(hamlet.employmentStaffing ?? {}))[TAX_COLLECTOR_POST] < 1) return 0;
+    return foundersWorkPercent(rows.find((row) => row.foundersTable)?.foundersTable);
+  };
 
-  // The rates in force are the player's, or nil for a tax nobody holds the collection of: it stays set, but nothing can be collected, so
+  const levied = (rate, percent) => (rate * percent) / 100;
+
+  // The rates in force are the player's, less what hungry collectors do not levy, or nil for a tax nobody holds the collection of: it stays set, but nothing can be collected, so
   // nothing is paid. The admin panels still show and edit the rates the player set.
   const vatRatesInForce = async () => {
     const rates = await hamletFiscalRates.getVatRates();
-    if (await taxIsCollected(TAX_COLLECTION_SKILLS.vat)) return rates;
-    return Object.fromEntries(Object.keys(rates).map((item) => [item, 0]));
+    const percent = await taxPercentCollected(TAX_COLLECTION_SKILLS.vat);
+    return Object.fromEntries(Object.entries(rates).map(([item, rate]) => [item, levied(rate, percent)]));
   };
   const corporateTaxRateInForce = async () =>
-    (await taxIsCollected(TAX_COLLECTION_SKILLS.corporate)) ? hamletFiscalRates.getCorporateTaxRate() : 0;
+    levied(await hamletFiscalRates.getCorporateTaxRate(), await taxPercentCollected(TAX_COLLECTION_SKILLS.corporate));
   const customsDutyInForce = async (authority, flow, good, turn) =>
-    (await taxIsCollected(TAX_COLLECTION_SKILLS.customs)) ? fiscalSettingsRepository.get(authority, flow, good, turn) : 0;
+    levied(await fiscalSettingsRepository.get(authority, flow, good, turn), await taxPercentCollected(TAX_COLLECTION_SKILLS.customs));
 
-  const collectCitizenTaxes = new CollectCitizenTaxes({
+  const collectHousingTax = new CollectHousingTax({
     requireActiveHamletId,
     getTreasurySnapshot: getTreasurySnapshotQuery,
-    recordCitizenTaxIncome,
+    recordHousingTaxIncome,
     recordLedgerEntry: recordLedgerEntryCommand,
     houseReadPort,
-    getCitizenTaxPerCapita,
+    getHousingTaxRate: async () => levied(await getHousingTaxRate(), await taxPercentCollected(TAX_COLLECTION_SKILLS.housing)),
     getTimeInfo: (time) => gameTimePort.getTimeInfo(time),
-    // The citizen tax is collected by the residents of the house that holds its collection (the mayor's house).
-    hasTaxCollector: () => taxIsCollected(TAX_COLLECTION_SKILLS.citizen),
+    // The housing tax is collected by the residents of the house that holds its collection (the mayor's house).
+    hasTaxCollector: async () => (await taxPercentCollected(TAX_COLLECTION_SKILLS.housing)) > 0,
   });
 
   const gameTreasuryRecording = new GameTreasuryRecording({
@@ -516,13 +529,14 @@ export function createAccountingContext(deps = {}) {
     getHouseMaintenanceSubsidyRate: () => hamletFiscalRates.getHouseMaintenanceSubsidyRate(),
     getSalaryTax: async () => {
       // Nobody holds the collection of the income tax: it is not levied, which is a rate of nothing on every band.
-      if (!(await taxIsCollected(TAX_COLLECTION_SKILLS.income))) return { threshold1: 0, rate1: 0, threshold2: 0, rate2: 0 };
+      const percent = await taxPercentCollected(TAX_COLLECTION_SKILLS.income);
+      if (percent === 0) return { threshold1: 0, rate1: 0, threshold2: 0, rate2: 0 };
       const settings = await hamletFiscalRates.getSalarySettings();
       return {
         threshold1: settings.salaryTaxThreshold1,
-        rate1: settings.salaryTaxRate1,
+        rate1: levied(settings.salaryTaxRate1, percent),
         threshold2: settings.salaryTaxThreshold2,
-        rate2: settings.salaryTaxRate2,
+        rate2: levied(settings.salaryTaxRate2, percent),
       };
     },
     sumHouseSales: async (year, monthIndex) => {
@@ -835,22 +849,22 @@ export function createAccountingContext(deps = {}) {
       ownerType: owner.type,
       ownerName: nameOf(owner),
       // The owner lives in its own house and pays its rent like the others (to itself: it is the same company's income and its associates' cost).
-      tenants: houses.map((row) => ({ id: row.id, type: row.type, name: nameOf(row) })),
+      tenants: houses.map((row) => ({ id: row.id, type: row.type, name: nameOf(row), rentalValue: rentalValueOf(row.type, houseLevelOf(row)) })),
       // Every house the owner holds, vacant ones included: it bears their upkeep.
       ownedTypes: owned.map((row) => row.type),
       vacantIds: owned.filter((row) => !(row.pop >= 1)).map((row) => row.id),
     };
   };
-  // The rent the owner asks each house, deduced from the upkeep it bears (less the hamlet's subsidy) and the rent control (see rentQuoteOf).
+  // The rents the owner asks: the upkeep it bears (less the hamlet's subsidy) shared by the houses' rental value, within the rent control (see rentQuoteOf).
   const quoteRent = async (rentals) => {
     const [subsidyRate, control] = await Promise.all([hamletFiscalRates.getHouseMaintenanceSubsidyRate(), hamletFiscalRates.getRentControl()]);
     // The homes' share of the upkeep: the part of a house set aside for its business is rented apart (see premisesRentOf), not by the household.
     const upkeep = rentals.ownedTypes.reduce((total, type) => total + buildingMaintenanceCost(type) * (1 - premisesShareOf(type)), 0);
     const quote = rentQuoteOf({
       upkeepToCover: upkeep * (1 - subsidyRate),
-      tenants: rentals.tenants.length,
+      tenants: rentals.tenants,
       margin: legalFormOf(houseEnterpriseOf(rentals.ownerType, 'rental').id).regime.rentMargin,
-      cap: control.enabled ? control.cap : null,
+      capRate: control.enabled ? control.capRate : null,
     });
     return { ...quote, control };
   };
@@ -1064,7 +1078,7 @@ export function createAccountingContext(deps = {}) {
     });
 
   const processTurnBudget = new ProcessTurnBudget({
-    collectCitizenTaxes: (time) => collectCitizenTaxes.execute({ time }),
+    collectHousingTax: (time) => collectHousingTax.execute({ time }),
     getTimeInfo: (time) => gameTimePort.getTimeInfo(time),
     // The month's settlement is written in one go: hundreds of lines, one transaction (see SessionJournalStore.batch).
     inJournalBatch: (work) => sessionJournalStoreInstance.batch(work),
@@ -1102,7 +1116,7 @@ export function createAccountingContext(deps = {}) {
     recordLedgerEntryCommand,
     recordMaintenanceExpense,
     recordConstructionExpense,
-    recordCitizenTaxIncome,
+    recordHousingTaxIncome,
     recordLoanCapitalIncome,
     recordLoanInterestExpense,
     recordLoanRepaymentExpense,
@@ -1247,9 +1261,9 @@ export function createAccountingContext(deps = {}) {
       return recordConstructionExpense.execute(params);
     },
 
-    /** @param {Parameters<RecordCitizenTaxIncome['execute']>[0]} params */
-    async recordCitizenTaxIncome(params) {
-      return recordCitizenTaxIncome.execute(params);
+    /** @param {Parameters<RecordHousingTaxIncome['execute']>[0]} params */
+    async recordHousingTaxIncome(params) {
+      return recordHousingTaxIncome.execute(params);
     },
 
     /** @param {Parameters<RecordLoanCapitalIncome['execute']>[0]} params */
@@ -1345,8 +1359,8 @@ export function createAccountingContext(deps = {}) {
     },
 
     /** @param {{ time?: number }} [params] */
-    async collectCitizenTaxes(params = {}) {
-      return collectCitizenTaxes.execute(params);
+    async collectHousingTax(params = {}) {
+      return collectHousingTax.execute(params);
     },
 
     /** @param {Parameters<GameTreasuryRecording['recordExceptionalRepairExpense']>} args */
@@ -1436,7 +1450,7 @@ export function createAccountingContext(deps = {}) {
       return { sold: true, amount };
     },
 
-    /** The active hamlet's citizen tax per inhabitant. */
+    /** The active hamlet's housing tax per inhabitant. */
     getHouseMaintenanceSubsidyRate() {
       return hamletFiscalRates.getHouseMaintenanceSubsidyRate();
     },
@@ -1526,13 +1540,13 @@ export function createAccountingContext(deps = {}) {
       return hamletFiscalRates.setCorporateTaxRate(rate);
     },
 
-    getCitizenTaxPerCapita() {
-      return hamletFiscalRates.getCitizenTaxPerCapita();
+    getHousingTaxRate() {
+      return hamletFiscalRates.getHousingTaxRate();
     },
 
     /** @param {number} amount @returns {Promise<number>} */
-    setCitizenTaxPerCapita(amount) {
-      return hamletFiscalRates.setCitizenTaxPerCapita(amount);
+    setHousingTaxRate(amount) {
+      return hamletFiscalRates.setHousingTaxRate(amount);
     },
 
     /** The active hamlet's civil servant salary and the taxes it bears. */
@@ -1909,7 +1923,7 @@ export function createAccountingContext(deps = {}) {
 
     /**
      * What each house earned and had to pay in a month on average, to read its purchasing power: its income (pays, benefits, shares), its imposed spending
-     * (income tax, social contributions, citizen tax, services, rent), what it bought of goods, and its savings now. Read from the journal's lines of its
+     * (income tax, social contributions, housing tax, services, rent), what it bought of goods, and its savings now. Read from the journal's lines of its
      * personal account, nothing stored. The reference is the last full year, or the months already settled in the first year; none yet is `ready: false`.
      * @returns {Promise<{ ready: boolean, year: number, months: number, households: Array<{ id: string, type: string, savings: number, income: number, mandatory: number, goodsBought: number }> }>}
      */
@@ -1930,7 +1944,7 @@ export function createAccountingContext(deps = {}) {
           type: house.type,
           savings: await getTreasurySnapshotQuery.cashOf({ accountBuildingId: house.id, accountKind: 'particulier' }),
           income: perMonth(figures.wagesReceived + figures.publicWageReceived + figures.benefitReceived + figures.participationReceived + figures.dividendReceived + figures.incomeTaxRefunded),
-          mandatory: perMonth(figures.incomeTax + figures.employeeContributionPaid + figures.citizenTax + figures.servicesPaid + figures.rentPaid),
+          mandatory: perMonth(figures.incomeTax + figures.employeeContributionPaid + figures.housingTax + figures.servicesPaid + figures.rentPaid),
           goodsBought: perMonth(figures.goodsBought),
         });
       }
@@ -2229,25 +2243,25 @@ export function createAccountingContext(deps = {}) {
     },
 
     /**
-     * What the owner's property company (the SCI of the mayor's house) lets and collects, from the journal and the houses standing now: the rent every
-     * other house owes a month, the houses that pay it with what each still owes, and the last settlement's rents due and collected. Null when the house
+     * What the owner's property company (the SCI of the mayor's house) lets and collects, from the journal and the houses standing now: the rent each
+     * house owes a month, the houses that pay it with what each still owes, and the last settlement's rents due and collected. Null when the house
      * is not the owner (no house holds the owner skill, or another one does).
      * @param {string} ownerId the house whose Enterprises tab is open
-     * @returns {Promise<{ rent: number, tenants: Array<{ id: string, name: string, debt: number }>, due: number, collected: number, debtTotal: number } | null>}
+     * @returns {Promise<{ rentTotal: number, tenants: Array<{ id: string, name: string, rentalValue: number, rent: number, debt: number }>, due: number, collected: number, debtTotal: number } | null>}
      */
     async getRentalBoard(ownerId) {
       const rentals = await getRentalHouses();
       if (!rentals || rentals.ownerId !== ownerId) return null;
       const entries = await journalRepository.getJournalEntries();
       const debts = rentDebtsOf(entries);
+      const quote = await quoteRent(rentals);
       const now = gameTimePort.getTimeInfo(gameTimePort.currentTurn());
       const month = entries.filter((entry) => entry.year === now.year && entry.month === now.monthIndex + 1 && entry.accountBuildingId === ownerId);
       const sum = (type) => Math.round(month.filter((entry) => entry.type === type).reduce((total, entry) => total + entry.amount * 100, 0)) / 100;
-      const tenants = rentals.tenants.map((tenant) => ({ ...tenant, debt: debts.get(tenant.id) ?? 0 }));
-      const quote = await quoteRent(rentals);
+      const tenants = rentals.tenants.map((tenant) => ({ ...tenant, rent: quote.rents[tenant.id], debt: debts.get(tenant.id) ?? 0 }));
       return {
-        rent: quote.rent,
-        breakEven: quote.breakEven,
+        rentTotal: quote.total,
+        breakEvenTotal: quote.breakEvenTotal,
         capped: quote.capped,
         monthlyLoss: quote.monthlyLoss,
         control: quote.control,
@@ -2538,13 +2552,17 @@ export function createAccountingContext(deps = {}) {
     },
 
     /**
-     * Which taxes have someone to collect them now (a house of the city whose residents hold the tax's collection). A tax with nobody is in force at
+     * Which taxes have someone to collect them now (a founder at the collector's post). A tax with nobody is in force at
      * 0 %, and the admin panels lock its rate and say why.
      * @returns {Promise<Record<keyof typeof TAX_COLLECTION_SKILLS, boolean>>}
      */
     async getTaxCollection() {
-      const entries = await Promise.all(Object.entries(TAX_COLLECTION_SKILLS).map(async ([tax, skill]) => [tax, await taxIsCollected(skill)]));
-      return Object.fromEntries(entries);
+      return Object.fromEntries(Object.entries(await this.getTaxPercents()).map(([tax, percent]) => [tax, percent > 0]));
+    },
+
+    /** The share of each tax that is levied now, in percent: 0 with no collector, less than 100 when the founders are hungry. */
+    async getTaxPercents() {
+      return Object.fromEntries(await Promise.all(Object.entries(TAX_COLLECTION_SKILLS).map(async ([tax, skill]) => [tax, await taxPercentCollected(skill)])));
     },
 
     /** @returns {Promise<number>} the duty in force: the player's, or nil while nobody holds the collection of the customs */
@@ -2558,8 +2576,10 @@ export function createAccountingContext(deps = {}) {
      * @returns {Promise<(authority: string, flow: 'export' | 'import', good: string, turn: number) => number>}
      */
     async readCustomsDutiesInForce() {
-      const collected = await taxIsCollected(TAX_COLLECTION_SKILLS.customs);
-      return collected ? fiscalSettingsRepository.reader() : () => 0;
+      const percent = await taxPercentCollected(TAX_COLLECTION_SKILLS.customs);
+      if (percent === 0) return () => 0;
+      const read = await fiscalSettingsRepository.reader();
+      return (authority, flow, good, turn) => levied(read(authority, flow, good, turn), percent);
     },
 
     /**
@@ -2622,7 +2642,7 @@ export function createAccountingContext(deps = {}) {
         monthSettled,
         neglectedBuildings: day.neglected,
         stateUnpaid: Object.keys(day.stateUnpaid).length > 0 ? day.stateUnpaid : undefined,
-        citizenTaxUncollectedYear: day.taxUncollectedYear,
+        housingTaxUncollectedYear: day.taxUncollectedYear,
       };
     },
 

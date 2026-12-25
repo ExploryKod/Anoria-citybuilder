@@ -23,7 +23,7 @@ const MONTHLY_IDEMPOTENT_TYPES = new Set([
 ]);
 
 /** Types with at most one entry per civil year. */
-const YEARLY_IDEMPOTENT_TYPES = new Set(['citizen_tax']);
+const YEARLY_IDEMPOTENT_TYPES = new Set(['housing_tax']);
 
 const LOAN_INSTALLMENT_TYPES = new Set(['loan_interest', 'loan_repayment', 'loan_arrears_interest_paid', 'od_loan_interest_due']);
 
@@ -92,18 +92,18 @@ export function buildLoanLenderBusinessKey(type, loanId, turn) {
 }
 
 /**
- * Idempotence key for one house's own citizen tax payment (`citizen_tax_paid`, its personal account's debit mirror
- * of the city's lump `citizen_tax` credit), per civil year.
+ * Idempotence key for one house's own housing tax payment (`housing_tax_paid`, its personal account's debit mirror
+ * of the city's lump `housing_tax` credit), per civil year.
  * @param {string} houseId
  * @param {number} year
  * @param {string} hamletId
  * @returns {string | null}
  */
-export function buildCitizenTaxPaymentBusinessKey(houseId, year, hamletId) {
+export function buildHousingTaxPaymentBusinessKey(houseId, year, hamletId) {
   if (!houseId || !hamletId || typeof year !== 'number') {
     return null;
   }
-  return `citizen_tax_paid:${hamletId}:${houseId}:${year}`;
+  return `housing_tax_paid:${hamletId}:${houseId}:${year}`;
 }
 
 /**

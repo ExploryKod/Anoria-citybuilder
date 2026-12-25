@@ -17,7 +17,7 @@ L'ancien catalogue traitait les statuts comme des **flags éparpillés** :
 ```javascript
 'worker': {
   employment: { isEmployable: true },
-  accounting: { paysCitizenTax: true },
+  accounting: { paysHousingTax: true },
 }
 ```
 
@@ -145,12 +145,12 @@ Les **legacy projections** (housing, employment, accounting) sont maintenues pou
 
 ```javascript
 profile.employment.countsInLaborPool; // Still works
-profile.accounting.paysCitizenTax;    // Still works
+profile.accounting.paysHousingTax;    // Still works
 ```
 
 Mais elles sont **dérivées** de skills/duties/rights :
 - `employment.countsInLaborPool` = `hasSkill('employment-eligible')`
-- `accounting.paysCitizenTax` = `duties.taxpayer`
+- `accounting.paysHousingTax` = `duties.taxpayer`
 
 ## Intégration avec les BC
 
@@ -173,9 +173,9 @@ if (!hasSkill(statusKey, 'employment-eligible')) return 0;
 ### Accounting
 
 ```javascript
-// CitizenTaxCollectionPolicy.js (unchanged, uses legacy projection)
+// HousingTaxPolicy.js (unchanged, uses legacy projection)
 const profile = getCitizenStatusProfile(statusKey);
-if (!profile.accounting.paysCitizenTax) continue;
+if (!profile.accounting.paysHousingTax) continue;
 
 // Future: can use duties directly
 if (!getDuties(statusKey).taxpayer) continue;
@@ -221,7 +221,7 @@ npm test -- --testPathPatterns="CitizenStatusCatalog"
 
 #### Phase 3 : Migrer BC vers skills directs
 - Employment : remplacer `profile.employment.countsInLaborPool` par `hasSkill('employment-eligible')`
-- Accounting : remplacer `profile.accounting.paysCitizenTax` par `getDuties().taxpayer`
+- Accounting : remplacer `profile.accounting.paysHousingTax` par `getDuties().taxpayer`
 - Supply : utiliser `getSkills()['subsistence-forager'].produces`
 
 #### Phase 4 : Supprimer legacy projections

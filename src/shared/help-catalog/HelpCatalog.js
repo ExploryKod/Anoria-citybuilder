@@ -282,18 +282,19 @@ export const HELP = Object.freeze({
     ],
   },
   // The taxes of the city (TaxesSectionPresenter.js). Every tax is levied only while someone holds its collection: the state says which.
-  'tax.citizen': {
-    about: 'l’impôt par citoyen',
-    title: 'L’impôt par citoyen',
+  'tax.housing': {
+    about: 'la taxe d’habitation',
+    title: 'La taxe d’habitation',
     message: {
-      collected: 'Chaque **novembre**, la ville prélève {amount} **par habitant** sur les maisons de **niveau 2 et plus**.\n\nLes maisons de niveau 1, qui vivent encore de leur terre, sont **exonérées**.',
-      uncollected: 'Personne ne perçoit l’impôt par citoyen : il **n’est pas levé**.\n\nL’avis au-dessus de la ligne dit qui peut le percevoir.',
+      collected: 'Chaque **novembre**, les habitants d’une maison paient à la ville {rate} de sa **valeur locative**.\n\nLes maisons de **niveau 1**, qui vivent encore de leur terre, et les maisons **vides** ne paient rien.',
+      uncollected: 'Personne ne perçoit la taxe d’habitation : elle **n’est pas levée**.\n\nL’avis au-dessus de la ligne dit qui peut le percevoir.',
     },
-    figures: { amount: 'euro' },
+    figures: { rate: 'percent' },
     states: ['collected', 'uncollected'],
     items: [
-      { when: 'collected', label: 'Une fois par an', text: 'Il est levé en novembre, d’un seul coup : la caisse de la ville se remplit à ce moment, pas au fil des mois.' },
-      { when: 'collected', label: 'L’effet', text: 'Plus il est haut, plus la ville encaisse, et moins il reste aux ménages. Seuls les statuts que le catalogue taxe le paient.' },
+      { when: 'collected', label: 'La valeur locative', text: 'Ce que vaut une maison par an pour qui l’habite. Elle monte avec son niveau, et le loyer monte avec elle. Vous la lisez sur la fiche de la maison, onglet Évolution.' },
+      { when: 'collected', label: 'Une fois par an', text: 'Elle est levée en novembre, d’un seul coup : la caisse de la ville se remplit à ce moment, pas au fil des mois.' },
+      { when: 'collected', label: 'L’effet', text: 'Plus le taux est haut, plus la ville encaisse, et moins il reste aux ménages. Le nombre d’habitants ne change rien : une maison à moitié pleine paie autant.' },
     ],
   },
   'tax.corporate': {

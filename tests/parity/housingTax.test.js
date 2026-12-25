@@ -2,13 +2,13 @@ import { describe, test, expect } from '@jest/globals';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { RecordLedgerEntry } from '../../src/contexts/accounting/application/commands/journal/RecordLedgerEntry.js';
-import { RecordCitizenTaxIncome } from '../../src/contexts/accounting/application/services/RecordCitizenTaxIncome.js';
-import { CollectCitizenTaxes } from '../../src/contexts/accounting/application/services/game/CollectCitizenTaxes.js';
+import { RecordHousingTaxIncome } from '../../src/contexts/accounting/application/services/RecordHousingTaxIncome.js';
+import { CollectHousingTax } from '../../src/contexts/accounting/application/services/game/CollectHousingTax.js';
 import { entryLegsOf } from '../../src/contexts/accounting/domain/policies/EntryLegsPolicy.js';
 import { listResidentialTypes } from '../../src/shared/building-identity/index.js';
 
 /**
- * Drawn years of citizen taxes collected by the JS, for the Rust core to collect again (`anoria-rs/anoria-core/tests/citizen_tax.rs`).
+ * Drawn years of housing tax collected by the JS, for the Rust core to collect again (`anoria-rs/anoria-core/tests/housing_tax.rs`).
  * TAX_OUT=<file> writes them.
  */
 const file = process.env.TAX_OUT;
@@ -21,7 +21,7 @@ function seeded(seed) {
   };
 }
 
-(file ? describe : describe.skip)('the citizen tax', () => {
+(file ? describe : describe.skip)('the housing tax', () => {
   test('writes what drawn months collect', async () => {
     const below = seeded(13);
     const types = listResidentialTypes();
@@ -44,23 +44,23 @@ function seeded(seed) {
     // Twice a month for thirty years: a collector may arrive within November.
     for (let turn = 30; turn < 30 * 360; turn += 15) {
       const houses = Array.from({ length: below(6) }, (_, index) => ({ id: `house-${index}`, type: types[below(types.length)], level: 1 + below(3), pop: below(9) }));
-      const perCapita = [0, 0.4, 7, 12.5, 40][below(5)];
+      const rate = [0, 0.0004, 0.07, 0.125, 0.4][below(5)];
       const hasCollector = below(4) !== 0;
-      const result = await new CollectCitizenTaxes({
+      const result = await new CollectHousingTax({
         getTreasurySnapshot: {
-          execute: async () => ({ turn, lastTaxYear: lines.findLast((line) => line.type === 'citizen_tax')?.taxYear ?? null }),
+          execute: async () => ({ turn, lastTaxYear: lines.findLast((line) => line.type === 'housing_tax')?.taxYear ?? null }),
         },
-        recordCitizenTaxIncome: new RecordCitizenTaxIncome(recordLedgerEntry, () => 'h1'),
+        recordHousingTaxIncome: new RecordHousingTaxIncome(recordLedgerEntry, () => 'h1'),
         recordLedgerEntry,
         houseReadPort: { listHouses: async () => houses },
-        getCitizenTaxPerCapita: () => perCapita,
+        getHousingTaxRate: () => rate,
         getTimeInfo,
         hasTaxCollector: async () => hasCollector,
         requireActiveHamletId: () => 'h1',
       }).execute({ time: turn });
-      steps.push({ turn, ...getTimeInfo(turn), perCapita, hasCollector, houses, uncollected: result.citizenTaxUncollectedYear != null, lineCount: lines.length });
+      steps.push({ turn, ...getTimeInfo(turn), rate, hasCollector, houses, uncollected: result.housingTaxUncollectedYear != null, lineCount: lines.length });
     }
-    expect(lines.filter((line) => line.type === 'citizen_tax').length).toBeGreaterThan(10);
+    expect(lines.filter((line) => line.type === 'housing_tax').length).toBeGreaterThan(10);
     expect(steps.some((step) => step.uncollected)).toBe(true);
 
     mkdirSync(dirname(file), { recursive: true });

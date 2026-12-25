@@ -2,8 +2,8 @@ import { describe, expect, test } from '@jest/globals';
 import { GetGeneralLedger } from '../../../src/contexts/accounting/application/queries/journal/GetGeneralLedger.js';
 
 const ENTRIES = [
-  { id: 1, hamletId: 'hamlet-a', turn: 3, date: '2026-01-03', type: 'citizen_tax', amount: 10, description: 'A' },
-  { id: 2, hamletId: 'hamlet-b', turn: 3, date: '2026-01-03', type: 'citizen_tax', amount: 20, description: 'B' },
+  { id: 1, hamletId: 'hamlet-a', turn: 3, date: '2026-01-03', type: 'housing_tax', amount: 10, description: 'A' },
+  { id: 2, hamletId: 'hamlet-b', turn: 3, date: '2026-01-03', type: 'housing_tax', amount: 20, description: 'B' },
 ];
 
 function ledgerQuery() {

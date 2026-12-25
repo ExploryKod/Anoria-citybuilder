@@ -83,7 +83,9 @@ export const textures = Object.freeze({
     // A building worn out by missing upkeep, a few months before it may collapse (see src/shared/solidity/)
     'collapse-risk': loadTextures(`/resources/textures/status/collapse-risk.svg`, true),
     // A company whose unpaid debts lead to its liquidation (LiquidateInsolventCompanies.js)
-    'unpaid-debts': loadIconTexture('/icons/lock.svg')
+    'unpaid-debts': loadIconTexture('/icons/lock.svg'),
+    // The founders go hungry (FounderHungerPolicy.js)
+    'founders-hungry': loadIconTexture('/icons/triangle-exclamation-point.svg')
 })
 
 /** Resolves once every texture of the game has loaded: the scene must not show before its sprites exist. */

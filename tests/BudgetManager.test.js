@@ -7,6 +7,7 @@
  * Note: fake-indexeddb est initialisé dans tests/setup.js AVANT que db.js ne soit chargé.
  */
 
+import { rentalValueOf } from '../src/shared/population/rentalValue.js';
 import { seedTestHamlet } from './helpers/testHamlet.js';
 import Dexie from 'dexie';
 import { TEST_HAMLET_ID } from './helpers/testHamlet.js';
@@ -406,21 +407,19 @@ describe('BudgetManager', () => {
     describe('addTaxes', () => {
         
         beforeEach(async () => {
-            // Force a fixed 100€/capita rate so this suite's hardcoded
-            // expectations (7 habitants × 100€ = 700€) stay meaningful,
-            // independent of the real default (25€, see
-            // LocalStorageFiscalSettingsRepository). `addTaxes` builds a
+            // Force a rate that taxes each of the two houses 350€ (700€ in all), so this suite's
+            // hardcoded expectations stay meaningful, independent of the real default. `addTaxes` builds a
             // fresh accounting context per call (see accountingOps.js
-            // collectCitizenTaxes), so the rate must be forced at the
+            // collectHousingTax), so the rate must be forced at the
             // hamlet's fiscal rate (its row in the database) rather than injected via context deps.
-            await testDb.hamlets.update(TEST_HAMLET_ID, { citizenTaxPerCapita: 100 });
+            await testDb.hamlets.update(TEST_HAMLET_ID, { housingTaxRate: 350 / rentalValueOf('House-Blue', 2), employmentStaffing: { 'founder-forager': { priority: 3, limit: null }, 'founder-collector': { priority: 1, limit: null } } });
 
             await budgetManager.initialize(200);
             
             // Créer des maisons avec population pour les tests
-            // level: 2 — citizen tax only applies to specialized (non-autarkic)
+            // level: 2 — housing tax only applies to specialized (non-autarkic)
             // houses; level 1 (hunter-gatherer) is tax-exempt (see
-            // CitizenTaxCollectionPolicy).
+            // HousingTaxPolicy).
             // The mayor's house holds the tax collector skill: without it nobody collects. It is tier 1, so tax-exempt itself.
             await testDb.houses.bulkPut([
                 {
@@ -475,7 +474,7 @@ describe('BudgetManager', () => {
             const budgetData = [await getTreasurySnapshot()];
             const budget = budgetData[0];
             
-            // 3 habitants + 4 habitants = 7 habitants × 100€ = 700€
+            // 2 maisons × 350€ = 700€
             expect(budget.totalTaxes).toBe(700);
             expect(budget.funds).toBe(900); // 200 + 700
             expect(budget.income).toBe(900); // 200 capital + 700 taxes
@@ -527,7 +526,7 @@ describe('BudgetManager', () => {
         });
 
         afterEach(async () => {
-            await testDb.hamlets.update(TEST_HAMLET_ID, { citizenTaxPerCapita: 25 });
+            await testDb.hamlets.update(TEST_HAMLET_ID, { housingTaxRate: 25 });
         });
     });
 
@@ -543,26 +542,26 @@ describe('BudgetManager', () => {
         test('ajoute une entrée au journal', async () => {
             // Note: initialize() crée automatiquement une entrée capital_funds au tour 0
             await budgetManager.initialize(200);
-            await budgetManager.addJournalEntry(1, 'citizen_tax', 50, 'Impôt Citoyen');
+            await budgetManager.addJournalEntry(1, 'housing_tax', 50, 'Taxe d’habitation');
             await budgetManager.journalManager.flushSessionToDexie();
             
             const entries = await testDb.journal.toArray();
             
-            // Vérifier qu'il y a au moins 2 entrées (capital_funds + citizen_tax)
+            // Vérifier qu'il y a au moins 2 entrées (capital_funds + housing_tax)
             expect(entries.length).toBeGreaterThanOrEqual(2);
-            // Trouver l'entrée citizen_tax (pas capital_funds)
-            const incomeEntry = entries.find(e => e.type === 'citizen_tax');
+            // Trouver l'entrée housing_tax (pas capital_funds)
+            const incomeEntry = entries.find(e => e.type === 'housing_tax');
             expect(incomeEntry).toBeDefined();
             expect(incomeEntry.turn).toBe(1);
-            expect(incomeEntry.type).toBe('citizen_tax');
+            expect(incomeEntry.type).toBe('housing_tax');
             expect(incomeEntry.amount).toBe(50);
-            expect(incomeEntry.description).toBe('Impôt Citoyen');
+            expect(incomeEntry.description).toBe('Taxe d’habitation');
         });
 
         test('peut ajouter plusieurs entrées', async () => {
             // Note: initialize() crée automatiquement une entrée capital_funds au tour 0
             await budgetManager.initialize(200);
-            await budgetManager.addJournalEntry(1, 'citizen_tax', 50, 'Impôt Citoyen');
+            await budgetManager.addJournalEntry(1, 'housing_tax', 50, 'Taxe d’habitation');
             await budgetManager.addJournalEntry(1, 'maintenance', 30, 'Maintenance mensuelle');
             await budgetManager.journalManager.flushSessionToDexie();
             
@@ -571,9 +570,9 @@ describe('BudgetManager', () => {
             // Vérifier qu'il y a au moins 3 entrées (capital_funds + 2 entrées ajoutées)
             expect(entries.length).toBeGreaterThanOrEqual(3);
             // Vérifier que les deux entrées ajoutées sont présentes
-            const citizenTaxEntry = entries.find(e => e.type === 'citizen_tax' && e.turn === 1);
+            const housingTaxEntry = entries.find(e => e.type === 'housing_tax' && e.turn === 1);
             const maintenanceEntry = entries.find(e => e.type === 'maintenance' && e.turn === 1);
-            expect(citizenTaxEntry).toBeDefined();
+            expect(housingTaxEntry).toBeDefined();
             expect(maintenanceEntry).toBeDefined();
         });
     });
@@ -585,9 +584,9 @@ describe('BudgetManager', () => {
         
         beforeEach(async () => {
             await testDb.journal.bulkAdd([
-                { turn: 1, date: new Date('2024-01-01').toISOString(), type: 'citizen_tax', amount: 50, description: 'Test 1' },
+                { turn: 1, date: new Date('2024-01-01').toISOString(), type: 'housing_tax', amount: 50, description: 'Test 1' },
                 { turn: 2, date: new Date('2024-01-02').toISOString(), type: 'construction', amount: 30, description: 'Test 2' },
-                { turn: 3, date: new Date('2024-01-03').toISOString(), type: 'citizen_tax', amount: 20, description: 'Test 3' }
+                { turn: 3, date: new Date('2024-01-03').toISOString(), type: 'housing_tax', amount: 20, description: 'Test 3' }
             ]);
 
             await budgetManager.initialize(200);

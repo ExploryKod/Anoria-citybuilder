@@ -42,7 +42,7 @@ describe('Shared Kernel: CitizenStatusCatalog', () => {
       );
       expect(typeof profile.employment.countsInLaborPool).toBe('boolean');
 
-      expect(typeof profile.accounting.paysCitizenTax).toBe('boolean');
+      expect(typeof profile.accounting.paysHousingTax).toBe('boolean');
       expect(typeof profile.accounting.paysPayrollTax).toBe('boolean');
       expect(typeof profile.accounting.receivesIncome).toBe('boolean');
       expect(['none', 'self-sufficient', 'employer-paid', 'city-paid']).toContain(
@@ -76,7 +76,7 @@ describe('Shared Kernel: CitizenStatusCatalog', () => {
     test('returns correct profile for known status', () => {
       const profile = getCitizenStatusProfile('worker');
       expect(profile.employment.isEmployable).toBe(true);
-      expect(profile.accounting.paysCitizenTax).toBe(true);
+      expect(profile.accounting.paysHousingTax).toBe(true);
     });
 
     test('throws on an unknown status instead of answering with another', () => {
@@ -118,7 +118,7 @@ describe('Shared Kernel: CitizenStatusCatalog', () => {
     test('workers are in the labor pool and pay taxes', () => {
       const profile = CITIZEN_STATUS_PROFILES.worker;
       expect(profile.employment.countsInLaborPool).toBe(true);
-      expect(profile.accounting.paysCitizenTax).toBe(true);
+      expect(profile.accounting.paysHousingTax).toBe(true);
       expect(profile.accounting.incomeSource).toBe('employer-paid');
     });
 
@@ -142,7 +142,7 @@ describe('Shared Kernel: CitizenStatusCatalog', () => {
 
       for (const profile of [youth, retired]) {
         expect(profile.employment.isEmployable).toBe(false);
-        expect(profile.accounting.paysCitizenTax).toBe(false);
+        expect(profile.accounting.paysHousingTax).toBe(false);
         expect(profile.accounting.receivesIncome).toBe(false);
       }
     });

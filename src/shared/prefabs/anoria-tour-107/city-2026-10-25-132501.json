@@ -15,6 +15,12 @@
     "anchorY",
     "name"
   ],
+  "staffing": {
+    "founder-collector": {
+      "priority": 1,
+      "limit": 1
+    }
+  },
   "buildings": [
     {
       "instanceId": "8ebe8e8b-f883-4634-86cf-b63ff961522a",
@@ -7932,7 +7938,7 @@
         "sourceId": "city",
         "categoryId": "announcement",
         "title": "La maison du maire est bâtie",
-        "body": "Les administrateurs de la ville s'installent (6 au plus). Leur maison leur donne des compétences, d'office : propriétaire — ils perçoivent les loyers et leur maison est la condition pour bâtir toutes les autres maisons ; impôt citoyen, impôt sur le revenu, tva — ils perçoivent les impôts des autres maisons.",
+        "body": "Les administrateurs de la ville s'installent (6 au plus). Leur maison leur donne des compétences, d'office : propriétaire — ils perçoivent les loyers et leur maison est la condition pour bâtir toutes les autres maisons ; taxe d’habitation, impôt sur le revenu, tva — ils perçoivent les impôts des autres maisons.",
         "teaser": "Les administrateurs prennent leurs quartiers…",
         "reliability": "trusted",
         "payload": null,

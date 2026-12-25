@@ -21,6 +21,7 @@ const SERVICE_DENIED_ICON = `
  * @typedef {object} ServicesViewModel
  * @property {ServiceChipRow} items Informative chips — no bearing on tier evolution.
  * @property {ServiceChipRow} [evolutionRequirements] Every tier requirement, uniformly met/unmet.
+ * @property {string} [note] What the evolution changes for the house, under the chips.
  */
 
 /**
@@ -80,4 +81,10 @@ export function renderServicesTab(container, model) {
   wrap.className = 'building-info-services';
   appendServiceRow(wrap, chips);
   container.appendChild(wrap);
+  if (model.note) {
+    const note = document.createElement('p');
+    note.className = 'building-info-services-note';
+    note.textContent = model.note;
+    container.appendChild(note);
+  }
 }

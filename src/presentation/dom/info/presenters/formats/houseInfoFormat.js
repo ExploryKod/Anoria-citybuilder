@@ -406,17 +406,17 @@ export function formatHouseActivityModel(vm) {
 }
 
 /**
- * What the property company shows: the rent it asks of each house, how many houses pay it, what the last settlement owed and collected, and
+ * What the property company shows: the rents it asks, how many houses pay it, what the last settlement owed and collected, and
  * each tenant's situation. `null` when the house is not the owner (nobody holds the owner skill yet): it lets nothing.
- * @param {{ rent: number, breakEven: number, capped: boolean, monthlyLoss: number, tenants: Array<{ id: string, name: string, debt: number }>, due: number, collected: number, debtTotal: number } | null} board
+ * @param {{ rentTotal: number, breakEvenTotal: number, capped: boolean, monthlyLoss: number, tenants: Array<{ id: string, name: string, rentalValue: number, rent: number, debt: number }>, due: number, collected: number, debtTotal: number } | null} board
  */
 function rentalOf(board) {
   if (!board) return { rows: [], tenants: [], note: "Aucune maison à louer : la maison doit être habitée pour percevoir des loyers." };
   if (board.tenants.length === 0) return { rows: [], tenants: [], note: "Aucun locataire pour l'instant : les autres maisons paient un loyer dès qu'elles sont habitées." };
   return {
     rows: [
-      { label: 'Loyer par maison', value: `${formatEuro(board.rent)} / mois${board.capped ? ' (plafonné)' : ''}` },
-      { label: 'Loyer qui couvrirait les charges', value: `${formatEuro(board.breakEven)} / mois` },
+      { label: 'Loyers demandés', value: `${formatEuro(board.rentTotal)} / mois${board.capped ? ' (plafonné)' : ''}` },
+      { label: 'Loyers qui couvriraient les charges', value: `${formatEuro(board.breakEvenTotal)} / mois` },
       ...(board.capped ? [{ label: 'Perte mensuelle (loyers plafonnés)', value: formatEuro(-board.monthlyLoss) }] : []),
       { label: 'Locataires', value: String(board.tenants.length) },
       { label: 'Loyers dus au dernier règlement', value: formatEuro(board.due) },
@@ -425,7 +425,7 @@ function rentalOf(board) {
     ],
     tenants: board.tenants.map((tenant) => ({
       name: tenant.name,
-      status: tenant.debt > 0 ? `doit ${formatEuro(tenant.debt)}` : 'à jour',
+      status: `${formatEuro(tenant.rent)} / mois · ${tenant.debt > 0 ? `doit ${formatEuro(tenant.debt)}` : 'à jour'}`,
       owing: tenant.debt > 0,
     })),
     note: null,

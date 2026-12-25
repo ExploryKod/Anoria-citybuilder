@@ -60,7 +60,8 @@ pub fn grow_population(
             continue;
         }
         let pop = house.inhabitants;
-        if growth.famine_limits && went_hungry(house) {
+        // Hunger kills the founders by the days each went without a meal (`founders.rs`), never by their house's record.
+        if growth.famine_limits && category["outsideHealth"] != true && went_hungry(house) {
             if house.locks.get("lastFamineDeathMonth") != Some(&growth.month_index) {
                 let dead = pop.min(1);
                 deaths += dead;

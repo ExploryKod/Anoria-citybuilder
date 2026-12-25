@@ -1,4 +1,4 @@
-//! A whole month settled on the first turn of the next one, in the order of the game (`ProcessTurnBudget.js`): the citizen tax, the savings'
+//! A whole month settled on the first turn of the next one, in the order of the game (`ProcessTurnBudget.js`): the housing tax, the savings'
 //! interest and the arrears, the producers' charges, the rents, the company aid, the households' savings, the companies' credit, the bank's
 //! month and the closing; then the labour market moves the wages. The hamlet's settings are given, and so is what the price book knows.
 //! January settles December with the year's totals (income tax, company tax, dividends, the central bank's result).
@@ -41,13 +41,15 @@ pub struct MonthSettings {
     corporate_tax_rate: f64,
     house_subsidy_rate: f64,
     payout_rate: f64,
-    rent_cap: Option<f64>,
+    /// The rent control's ceiling of a year's rent, a fraction of the rental value, when it is on.
+    rent_cap_rate: Option<f64>,
     policy_rate: f64,
     reserve_ratio: f64,
     refinancing_available: bool,
     lending_frozen: bool,
     deposit_rate: f64,
-    citizen_tax_per_capita: f64,
+    housing_tax_rate: f64,
+    housing_tax_percent: f64,
 }
 
 impl MonthSettings {
@@ -67,8 +69,10 @@ impl MonthSettings {
             "none" => None,
             _ => Some(number(salary, "minimumWage")?),
         };
+        let collection = &recorded["taxCollection"];
         let pay = Settings {
             floor,
+            income_tax_percent: number(collection, "income")?,
             wage_rates: table("wageRates")?,
             unemployment_rate: number(salary, "unemploymentBenefitRate")?,
             employer_rate: number(salary, "employerContributionRate")?,
@@ -90,13 +94,14 @@ impl MonthSettings {
             corporate_tax_rate: number(recorded, "corporateTaxRate")?,
             house_subsidy_rate: number(recorded, "houseSubsidyRate")?,
             payout_rate: number(recorded, "payoutRate")?,
-            rent_cap: if flag(control, "enabled")? { Some(number(control, "cap")?) } else { None },
+            rent_cap_rate: if flag(control, "enabled")? { Some(number(control, "capRate")?) } else { None },
             policy_rate: number(bank, "rate")?,
             reserve_ratio: number(bank, "reserveRatio")?,
             refinancing_available: flag(bank, "refinancingAvailable")?,
             lending_frozen: flag(bank, "frozen")?,
             deposit_rate: number(recorded, "depositRate")?,
-            citizen_tax_per_capita: number(recorded, "citizenTaxPerCapita")?,
+            housing_tax_rate: number(recorded, "housingTaxRate")?,
+            housing_tax_percent: number(collection, "housing")?,
         })
     }
 }
@@ -116,6 +121,8 @@ impl MonthSettings {
         self.refinancing_available = force.refinancing_available;
         self.lending_frozen = force.lending_frozen;
         self.deposit_rate = force.deposit_rate;
+        self.pay.income_tax_percent = force.tax_collection["income"];
+        self.housing_tax_percent = force.tax_collection["housing"];
     }
 
     /// The wages the month's labour market moves, once the month is paid at the wages in force. A wage the market has moved is kept here.
@@ -173,7 +180,7 @@ pub fn write_off_vacant_rents(
     let chart = Chart::from_json(catalogs).map_err(ledger)?;
     let catalog = PriceCatalog::from_export(catalogs).map_err(|error| format!("{error:?}"))?;
     let pay = pay_inputs(&catalog, rows, world, &settings.pay)?;
-    let Some(owner) = rentals(&catalog, rows, world, pay.owner.as_ref(), settings.house_subsidy_rate, settings.rent_cap)? else {
+    let Some(owner) = rentals(&catalog, rows, world, pay.owner.as_ref(), settings.house_subsidy_rate, settings.rent_cap_rate)? else {
         return Ok(());
     };
     let debts = rent_debts(journal.lines());
@@ -203,7 +210,7 @@ pub struct MonthOutcome {
     /// The wages the labour market moved.
     pub wages: Vec<WageMove>,
     pub settlement: Settlement,
-    /// November came and nobody collects the citizen tax.
+    /// November came and nobody collects the housing tax.
     pub tax_uncollected: bool,
 }
 
@@ -231,7 +238,7 @@ pub fn play_month(
 
     // Everything read from the city, before anything is written.
     let pay = pay_inputs(&catalog, rows, world, &settings.pay)?;
-    let owner_rentals = rentals(&catalog, rows, world, pay.owner.as_ref(), settings.house_subsidy_rate, settings.rent_cap)?;
+    let owner_rentals = rentals(&catalog, rows, world, pay.owner.as_ref(), settings.house_subsidy_rate, settings.rent_cap_rate)?;
     let standing: BTreeSet<&str> = pay.workplaces.iter().map(|workplace| workplace.id.as_str()).collect();
     // What a building that is gone threw away costs nobody.
     let thrown: Vec<Value> = deliveries
@@ -258,7 +265,8 @@ pub fn play_month(
         date,
         delivered,
         month_name: month.month_name,
-        citizen_tax_per_capita: settings.citizen_tax_per_capita,
+        housing_tax_rate: settings.housing_tax_rate,
+        housing_tax_percent: settings.housing_tax_percent,
         deposit_rate: settings.deposit_rate,
     };
     let tax_uncollected = open_month(journal, &chart, &catalog, &arrears, world, &opening)?;

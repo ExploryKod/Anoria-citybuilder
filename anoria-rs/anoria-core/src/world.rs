@@ -91,6 +91,21 @@ pub struct Building {
     /// A house's crises of departure and the penalties that follow them, by cause.
     pub departures: BTreeMap<String, Crisis>,
     pub repopulation_bans: BTreeMap<String, Ban>,
+    /// What the founders' house keeps to eat; none before its first day, nor in another building.
+    pub founders_table: Option<FoundersTable>,
+}
+
+/// The founders' food, in portions, and their hunger (`FounderHungerPolicy.js`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FoundersTable {
+    pub reserve: i64,
+    /// What is left of a basket taken from nature and not brought back yet.
+    pub on_the_way: i64,
+    pub market_meals: i64,
+    /// What the last day brought back.
+    pub brought: i64,
+    /// The days without a meal of each founder.
+    pub hunger: BTreeMap<String, i64>,
 }
 
 /// What a house remembers of a cause of departure that lasts.

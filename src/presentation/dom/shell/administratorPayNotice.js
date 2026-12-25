@@ -12,12 +12,12 @@ export function administratorPayNotice(status) {
   const notice = document.createElement('p');
   notice.className = 'commerce-customs-hint';
   if (!status.known) {
-    notice.textContent = `Traitement des administrateurs : ${UNRESOLVED_TERM} — le coût de la vie n'est pas encore connu, impossible de juger s'il suffit. C'est une charge directe pour les fonds publics.`;
+    notice.textContent = `Traitement des fondateurs : ${UNRESOLVED_TERM} — le coût de la vie n'est pas encore connu, impossible de juger s'il suffit. C'est une charge directe pour les fonds publics.`;
   } else if (status.tooLow) {
     notice.setAttribute('role', 'alert');
-    notice.textContent = `⚠ Traitement trop bas : ${formatEuro(status.stipend)} par mois pour un coût de la vie de ${formatEuro(status.floor)}. La maison du maire ne peut pas payer ses besoins : ses services sont coupés et ses compétences restent limitées, ce qui freine le développement de la ville.`;
+    notice.textContent = `⚠ Traitement trop bas : ${formatEuro(status.stipend)} par mois pour un coût de la vie de ${formatEuro(status.floor)}. La maison des fondateurs ne peut pas payer ses besoins : ses services sont coupés et ses compétences restent limitées, ce qui freine le développement de la ville.`;
   } else {
-    notice.textContent = `Traitement des administrateurs : ${formatEuro(status.stipend)} par mois chacun, au-dessus du coût de la vie (${formatEuro(status.floor)}). C'est une charge directe pour les fonds publics.`;
+    notice.textContent = `Traitement des fondateurs : ${formatEuro(status.stipend)} par mois chacun, au-dessus du coût de la vie (${formatEuro(status.floor)}). C'est une charge directe pour les fonds publics.`;
   }
   return notice;
 }

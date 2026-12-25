@@ -123,6 +123,7 @@
  *   periods of its own demand (pop × `amount`) it wants to hold. A distributor
  *   fills only the gap up to that target; omitted means the consumer takes
  *   whatever it is offered. See ResourceRolePolicy.computeConsumerDeficit.
+ * @property {boolean} [mealByMeal] On a 'consumer' role: its stock is eaten a meal a day by the founders (FeedFounders.js), so the once-a-period consumption leaves it alone.
  * @property {string} [totalKey] Which stock field aggregates this role's
  *   categories (e.g. 'food' for wheat/carrot/cabbage/fruit/game). Required
  *   when `categories` has more than one entry — a role with 0 or 1 category

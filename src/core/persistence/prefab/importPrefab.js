@@ -47,6 +47,7 @@ export async function importPrefab(prefab) {
       throw new Error(`[prefab] journal line ${entry.id} belongs to ${entry.hamletId}, not to ${hamletId}`);
     }
   }
+  if (!city.staffing) throw new Error('[prefab] the city export carries no staffing plan');
   const citizens = citizensOfCityExport(city, hamletId);
   const startingHamlet = HAMLET_CATALOG.find((hamlet) => hamlet.slug === DEFAULT_HAMLET_SLUG);
   const buildingRows = city.buildings.map((building) => canonicalizeHouseRecord(building));
@@ -63,6 +64,8 @@ export async function importPrefab(prefab) {
         name: startingHamlet.name,
         natureSeeded: true,
         unlocked: true,
+        // Who works where as the player had set it, the founders included.
+        employmentStaffing: city.staffing,
       });
       await db.houses.bulkPut(buildingRows);
       await db.citizens.bulkPut(citizens.map((citizen) => ({ ...citizen })));

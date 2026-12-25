@@ -109,7 +109,7 @@ export class SessionJournalStore {
     /**
      * Add journal entry (écriture comptable)
      * @param {number} turn - Turn number
-     * @param {string} type - Type of entry ('citizen_tax', 'expense', 'loan_interest', 'loan_repayment', etc.)
+     * @param {string} type - Type of entry ('housing_tax', 'expense', 'loan_interest', 'loan_repayment', etc.)
      * @param {number} amount - Amount
      * @param {string} description - Description
      */
@@ -442,12 +442,12 @@ export class SessionJournalStore {
             stats.byType[entry.type]++;
 
             // Calculate totals
-            // Revenus: citizen_tax, payroll_tax, vat, capital_funds, loan_capital, export_*
+            // Revenus: housing_tax, payroll_tax, vat, capital_funds, loan_capital, export_*
             // Dépenses: tout le reste (construction, maintenance, salary, import_*, etc.), sauf les lignes informatives, qui ne déplacent aucun argent
             if (isInformativeJournalType(entry.type)) {
                 return;
             }
-            if (entry.type === 'citizen_tax' || entry.type === 'payroll_tax' || entry.type === 'vat' || entry.type === 'producer_revenue' || entry.type === 'corporate_tax_revenue' || entry.type === 'corporate_tax_debt_received' || entry.type === 'contribution_debt_received' || entry.type === 'service_sales' || entry.type === 'service_subsidy_received' || entry.type === 'subsidy_companies_received' || entry.type === 'subsidy_housing_received' || entry.type === 'social_contribution' || entry.type === 'household_participation' || entry.type === 'household_dividend' || entry.type === 'income_tax_refund' || entry.type === 'capital_funds' || entry.type === 'loan_capital' || entry.type.startsWith('export_') || entry.type.startsWith('customs_import_') || entry.type.startsWith('abroad_sale_')) {
+            if (entry.type === 'housing_tax' || entry.type === 'payroll_tax' || entry.type === 'vat' || entry.type === 'producer_revenue' || entry.type === 'corporate_tax_revenue' || entry.type === 'corporate_tax_debt_received' || entry.type === 'contribution_debt_received' || entry.type === 'service_sales' || entry.type === 'service_subsidy_received' || entry.type === 'subsidy_companies_received' || entry.type === 'subsidy_housing_received' || entry.type === 'social_contribution' || entry.type === 'household_participation' || entry.type === 'household_dividend' || entry.type === 'income_tax_refund' || entry.type === 'capital_funds' || entry.type === 'loan_capital' || entry.type.startsWith('export_') || entry.type.startsWith('customs_import_') || entry.type.startsWith('abroad_sale_')) {
                 stats.totalIncome += entry.amount;
             } else {
                 stats.totalExpenses += entry.amount;

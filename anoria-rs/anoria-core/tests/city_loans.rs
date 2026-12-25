@@ -27,7 +27,7 @@ fn loans_and_the_minimum_wage_are_settled_as_in_js() {
         let funding = centimes(&step["funding"]);
         if funding > 0 {
             let request = Request {
-                kind: "citizen_tax".to_owned(),
+                kind: "housing_tax".to_owned(),
                 amount: funding,
                 description: "Fonds".to_owned(),
                 business_key: Some(format!("funding:{turn}")),

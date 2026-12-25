@@ -71,6 +71,12 @@ pub fn skill_level(catalog: &PriceCatalog, building: &Building, skill: &str) -> 
     Ok(best)
 }
 
+/// A house's rental value, whole euros a year (`rentalValue.js`): what shares the rents and what the housing tax is levied on.
+pub fn rental_value(catalog: &PriceCatalog, kind: &str, level: i64) -> Result<i64, PriceError> {
+    let value = catalog.category_of(kind)?.and_then(|category| category["tiers"][level.to_string()]["rentalValue"].as_i64());
+    value.filter(|value| *value > 0).ok_or_else(|| PriceError::new(format!("the catalog gives no rental value to a \"{kind}\" of level {level}")))
+}
+
 /// The residents of a house that look for a job.
 pub(crate) fn seeking_work(category: &Value, pop: i64) -> i64 {
     if category["seeksWork"] == false { 0 } else { pop }

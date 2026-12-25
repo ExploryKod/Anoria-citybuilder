@@ -185,7 +185,7 @@ class CentralBankSectionPresenter {
   #reasonText(reasons, name, inForce) {
     const kept = `le taux directeur reste à ${formatYearlyRate(inForce.rate)} et la réserve obligatoire à ${formatShare(inForce.reserveRatio)} dans toute la fédération.`;
     if (reasons.includes('noCentralBank')) return `${name} : aucun État de la fédération n'en a ; à construire dans un hameau pour fixer les taux ; d'ici là, ${kept}`;
-    if (reasons.includes('notStaffed')) return `${name} : dans aucun État de la fédération tous ses postes ne sont pourvus par nomination (la maison des administrateurs) ; d'ici là, ${kept}`;
+    if (reasons.includes('notStaffed')) return `${name} : dans aucun État de la fédération tous ses postes ne sont pourvus par nomination (la maison des fondateurs) ; d'ici là, ${kept}`;
     throw new Error(`[central-bank] no wording for the reasons ${reasons.join(', ')}`);
   }
 

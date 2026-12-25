@@ -14,6 +14,7 @@ use crate::chance::Chance;
 use crate::choices::Choices;
 use crate::city_trade::{Duties, TradeLine, TradeState, Traded, Trading};
 use crate::city_prices::{Prices, calendar_of, open_prices, stock_value};
+use crate::founders::{FoundersDay, feed_founders};
 use crate::health::{Month as HealthMonth, evolve_health};
 use crate::housing::{Evolution, Growth, evolve_houses, grow_population, run_departures};
 use crate::month_play::write_off_vacant_rents;
@@ -136,7 +137,7 @@ pub struct Game {
     /// The partner city of the day's trade lines, by their place in the journal.
     pub partners: BTreeMap<usize, String>,
     /// What the last day's month left for the game: the buildings whose upkeep was not paid, what the State left unpaid (centimes),
-    /// and the year the citizen tax had no collector.
+    /// and the year the housing tax had no collector.
     pub neglected: Vec<String>,
     pub state_unpaid: BTreeMap<String, i64>,
     pub tax_uncollected: Option<i64>,
@@ -302,6 +303,11 @@ impl Game {
         let chance = &self.chance;
         let failed = |error: PriceError| format!("turn {turn}: {error:?}");
         let month_index = date.month_index;
+        // The founders gather and eat their meal of the day.
+        let founder_plan = choices.as_ref().map(|choices| choices.founder_plan.as_slice());
+        let founder_plan = founder_plan.ok_or_else(|| format!("turn {turn}: the hamlet's choices were not recorded: who gathers for the founders is not known"))?;
+        let meal = FoundersDay { plan: founder_plan, season: &date.season, month_index, days_per_month: self.days_per_month, can_die: month.lose_mode };
+        feed_founders(&prices.catalog, &mut world, &citizens, &meal).map_err(failed)?;
         let growth = Growth { month_index, famine_limits: month.lose_mode, held_at: None };
         let mut arrive = |house: &str| chance.borrow_mut().newcomer(&prices.catalog, house, turn);
         let famine_deaths = grow_population(&prices.catalog, &mut world, &mut citizens, &growth, &mut arrive)

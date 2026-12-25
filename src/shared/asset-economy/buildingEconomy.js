@@ -304,6 +304,9 @@ const HOUSE_DIET_CONSUMER = {
   outcomeField: 'lastConsumption',
 };
 
+/** The founders' diet: the market delivers it like any house's, but they eat it a meal a day, after what they gathered (FeedFounders.js), not once a month. */
+const FOUNDERS_DIET_CONSUMER = { ...HOUSE_DIET_CONSUMER, mealByMeal: true };
+
 /**
  * A second need, wholly parallel to the diet: goods a citizen wears out, drawn from the market like
  * the diet is. Same mechanism, only its goods, rate and fields differ — and all are declared here.
@@ -654,7 +657,7 @@ export const BUILDING_ECONOMY = {
   // and tax collectors by right (see socialCategoryCatalog.js), which is why every other house waits for it (`requiresPlaced`).
   // One per hamlet (`maxPerHamlet`).
   'House-Mayor': {
-    displayName: 'Administrateurs',
+    displayName: 'Fondateurs',
     construction: { price: 10, category: 'houses' },
     accounting: { maintenance: 6 },
     residentialGroup: 'administrators',
@@ -663,7 +666,7 @@ export const BUILDING_ECONOMY = {
     undemolishable: true,
     // A new game starts with this one standing, for free, and its founders in it: a camp of tents until it evolves (see shared/gameplay/foundingCamp.js).
     foundingCamp: Object.freeze({ founders: 6 }),
-    resourceRoles: [...HOUSE_RESOURCE_ROLES],
+    resourceRoles: HOUSE_RESOURCE_ROLES.map((entry) => (entry === HOUSE_DIET_CONSUMER ? FOUNDERS_DIET_CONSUMER : entry)),
   },
   'House-Blue': {
     displayName: 'Commerçants',
