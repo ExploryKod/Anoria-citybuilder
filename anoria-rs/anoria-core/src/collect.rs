@@ -135,7 +135,6 @@ pub fn collect(
     let Some(hub) = world.buildings.get(hub_id).cloned() else {
         return Ok(Collection::nothing("hub_not_found"));
     };
-    let no_role = |role: &str| PriceError::new(format!("\"{}\" has no {role} role", hub.kind));
     let Some(collector) = first_role(catalog, &hub.kind, "collector")? else {
         return Ok(Collection::nothing("not_collection_period"));
     };
