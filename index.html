@@ -10,6 +10,8 @@
     <link rel="apple-touch-icon" href="/public/icons/icon-512x512.png" />
     <meta name="theme-color" content="#fb8122" />
     <title>Urbanicompta — Accueil</title>
+    <!-- The font of the game's name (title-fonts.css), asked for at once so that the name does not change shape once the page shows -->
+    <link rel="preload" href="/fonts/personal_and_commercial_use_free/quango-font/Quango-xlVR.otf" as="font" type="font/otf" crossorigin>
     <link rel="stylesheet" href="/src/presentation/pages/site/site.css">
 </head>
 <body class="site-home" data-app-version="{{APP_VERSION}}">
@@ -18,7 +20,7 @@
     <main class="site-page site-center-page">
         <div class="site-home-panel">
             <header class="site-menu-title">
-                <h1>Urbanicompta</h1>
+                <h1 data-title-font="quango">Urbanicompta</h1>
                 <p class="site-tagline">
                     <img src="/icons/abc-block_10278207.png" alt="" width="48" height="48">
                     <span>Apprendre par le jeu</span>

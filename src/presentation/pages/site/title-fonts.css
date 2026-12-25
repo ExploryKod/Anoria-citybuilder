@@ -1,0 +1,54 @@
+/*
+ * The fonts offered for the game's name on the home page, served by the site itself (public/fonts): no request leaves for a third party (GDPR).
+ * A browser downloads one only when the name uses it. `data-title-font` on the <h1> of index.html picks one; without it the name keeps the page's font.
+ * `--title-size` is the share of the panel's width that makes the name fill about 88% of it: it depends on how wide the font draws.
+ */
+@font-face {
+  font-family: 'Public Pixel';
+  src: url('/fonts/personal_and_commercial_use_free/public-pixel-font/PublicPixel-rv0pA.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Quango';
+  src: url('/fonts/personal_and_commercial_use_free/quango-font/Quango-xlVR.otf') format('opentype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Moonhouse';
+  src: url('/fonts/personal_and_commercial_use_free/moonhouse-font/Moonhouse-yE5M.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Evil Empire';
+  src: url('/fonts/personal_and_commercial_use_free/evil-empire-font/EvilEmpire-lx5R0.ttf') format('truetype');
+  font-display: swap;
+}
+
+[data-title-font='public-pixel'] {
+  --title-font: 'Public Pixel';
+  --title-size: 6.4cqi;
+}
+
+[data-title-font='quango'] {
+  --title-font: 'Quango';
+  --title-size: 10.2cqi;
+}
+
+[data-title-font='moonhouse'] {
+  --title-font: 'Moonhouse';
+  --title-size: 7.7cqi;
+}
+
+[data-title-font='evil-empire'] {
+  --title-font: 'Evil Empire';
+  --title-size: 12.4cqi;
+}
+
+.site-home .site-menu-title h1[data-title-font] {
+  font-family: var(--title-font);
+  font-size: min(var(--title-size), 2.5rem);
+  font-weight: 400;
+}

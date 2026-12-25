@@ -60,6 +60,12 @@ bootSiteChrome({
   infoLines: ['City Builder de démonstration', `Version ${appVersion}`],
 });
 
+// Only while developing: the bar that tries the fonts of the game's name. The build drops it.
+if (import.meta.env.DEV) {
+  const { mountTitleFontPicker } = await import('./titleFontPicker.js');
+  mountTitleFontPicker();
+}
+
 document.querySelectorAll('[data-boot-mode]').forEach((el) => {
   el.addEventListener('click', () => {
     const mode = el.dataset.bootMode;

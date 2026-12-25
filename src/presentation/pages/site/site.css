@@ -3,6 +3,7 @@
 @import './components/site-legal-footer.css';
 @import './components/site-welcome.css';
 @import './cookie-consent-fab.css';
+@import './title-fonts.css';
 
 *,
 *::before,
@@ -361,9 +362,17 @@ a {
   box-shadow: none;
 }
 
+.site-home .site-menu-title {
+  container-type: inline-size;
+}
+
 .site-home .site-menu-title h1 {
-  /* The widest that still holds the word on one line, on a narrow phone as in the right column. */
-  font-size: clamp(1.5rem, 7.5vw, 2.5rem);
+  /* Sized by the room the panel gives the name, not by the window: the centred card stays 400px wide on a tablet. 8.8cqi holds the word on one line
+   * even in the widest font of the stack (Verdana). */
+  font-size: min(8.8cqi, 2.5rem);
+  white-space: nowrap;
+  /* The spacing after the last letter would push the word off centre */
+  margin-right: -0.14em;
   color: #fff;
   font-weight: 300;
   letter-spacing: 0.14em;
@@ -618,11 +627,6 @@ a {
 
   .site-home-panel .site-menu-title {
     margin: 0;
-  }
-
-  /* The name has only the left column here. */
-  .site-home .site-menu-title h1 {
-    font-size: clamp(1.2rem, 3vw, 1.6rem);
   }
 
   .site-menu-title .site-tagline {

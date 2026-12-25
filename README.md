@@ -45,6 +45,8 @@ cargo test --manifest-path anoria-rs/Cargo.toml
 
 **[Sommaire de toute la documentation](docs/README.md)** : manuel du joueur, architecture, domaines du code, plans, bugs et tests.
 
+**[Polices du titre](public/fonts/README.md)** : licences, polices versionnées ou non, et barre pour les tester sur l'accueil.
+
 ### Le serveur
 
 Sauvegardes en ligne, comptes, calcul des jours, commandes de tous les jours et installation sur un VPS : voir [la documentation du serveur](docs/server/server.md).

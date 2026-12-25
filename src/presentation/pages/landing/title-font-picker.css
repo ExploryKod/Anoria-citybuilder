@@ -1,0 +1,30 @@
+/* The development bar that tries the title's fonts (titleFontPicker.js): at the top left, over the header */
+.title-font-picker {
+  position: fixed;
+  top: 10px;
+  left: max(10px, env(safe-area-inset-left, 0px));
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  background: #fffdf9;
+  color: #1d2228;
+  font-size: 13px;
+}
+
+.title-font-picker__name {
+  width: 160px;
+  text-align: center;
+}
+
+.title-font-picker button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 22px;
+  cursor: pointer;
+}

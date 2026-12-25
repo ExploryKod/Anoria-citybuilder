@@ -44,6 +44,17 @@ models
 .zprofile
 .profile
 
+# Fonts (public/fonts/README.md): only those free for personal AND commercial use go to git. Any other is ignored until it is named here.
+/fonts-a-trier/
+/public/fonts/*
+!/public/fonts/README.md
+!/public/fonts/personal_and_commercial_use_free/
+/public/fonts/personal_and_commercial_use_free/*
+!/public/fonts/personal_and_commercial_use_free/quango-font/
+!/public/fonts/personal_and_commercial_use_free/moonhouse-font/
+!/public/fonts/personal_and_commercial_use_free/public-pixel-font/
+!/public/fonts/personal_and_commercial_use_free/evil-empire-font/
+
 /public/ios
 /public/windows11
 
