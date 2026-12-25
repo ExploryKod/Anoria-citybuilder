@@ -73,15 +73,43 @@ function keepAtlasBand(root, [min, max], glbUrl) {
   if (kept === 0) throw new Error(`[kenneyGlbBuildingAdapter] nothing of "${glbUrl}" is painted from its atlasBand [${min}, ${max}]`);
 }
 
+/** How near a point of the model must be to the one the catalog names, in tiles. */
+const SAME_POINT = 0.01;
+
+/**
+ * Moves points of the model, seen from above, at every height (`geometry.movedPoints`).
+ * @param {THREE.Object3D} root
+ * @param {ReadonlyArray<{ from: ReadonlyArray<number>, to: ReadonlyArray<number> }>} moves [x, z] each
+ * @param {string} glbUrl named when the model has no such point
+ */
+function movePoints(root, moves, glbUrl) {
+  const found = new Set();
+  root.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return;
+    child.geometry = child.geometry.clone();
+    const { position } = child.geometry.attributes;
+    for (let i = 0; i < position.count; i += 1) {
+      const move = moves.find(({ from }) => Math.hypot(position.getX(i) - from[0], position.getZ(i) - from[1]) < SAME_POINT);
+      if (!move) continue;
+      found.add(move);
+      position.setX(i, move.to[0]);
+      position.setZ(i, move.to[1]);
+    }
+  });
+  const missing = moves.find((move) => !found.has(move));
+  if (missing) throw new Error(`[kenneyGlbBuildingAdapter] "${glbUrl}" has no point at [${missing.from}] to move (movedPoints)`);
+}
+
 /**
  * @param {string} glbUrl
  * @param {boolean} lit apply Kenney's lit presentation (nature pieces)
  * @param {number} [brightness] color multiplier from the catalog (1 = untouched)
  * @param {ReadonlyArray<number> | null} [atlasBand] the part of the model that is drawn (null = all of it)
+ * @param {ReadonlyArray<{ from: ReadonlyArray<number>, to: ReadonlyArray<number> }> | null} [movedPoints] points drawn elsewhere (null = none)
  * @returns {Promise<THREE.Object3D>}
  */
-export function loadKenneyGlbTemplate(glbUrl, lit, brightness = 1, atlasBand = null) {
-  const cacheKey = `${glbUrl}::${lit ? 'lit' : 'raw'}::${brightness}::${atlasBand ?? 'whole'}`;
+export function loadKenneyGlbTemplate(glbUrl, lit, brightness = 1, atlasBand = null, movedPoints = null) {
+  const cacheKey = `${glbUrl}::${lit ? 'lit' : 'raw'}::${brightness}::${atlasBand ?? 'whole'}::${JSON.stringify(movedPoints)}`;
   if (!templateCache.has(cacheKey)) {
     const promise = loader.loadAsync(encodeURI(glbUrl)).then((gltf) => {
       if (lit) {
@@ -94,6 +122,7 @@ export function loadKenneyGlbTemplate(glbUrl, lit, brightness = 1, atlasBand = n
         });
       }
       if (atlasBand) keepAtlasBand(gltf.scene, atlasBand, glbUrl);
+      if (movedPoints) movePoints(gltf.scene, movedPoints, glbUrl);
       if (brightness !== 1) {
         applyBrightness(gltf.scene, brightness);
       }
@@ -127,7 +156,7 @@ registerBuildingSourceAdapter('kenneyGlb', {
     const tags = catalogEntry.tags ?? [];
     const isRoad = tags.includes('road');
     const matte = tags.includes('nature') || catalogEntry.presentation?.matte === true;
-    const template = await loadKenneyGlbTemplate(glb, matte, catalogEntry.presentation?.brightness ?? 1, catalogEntry.geometry.atlasBand ?? null);
+    const template = await loadKenneyGlbTemplate(glb, matte, catalogEntry.presentation?.brightness ?? 1, catalogEntry.geometry.atlasBand ?? null, catalogEntry.geometry.movedPoints ?? null);
 
     const group = new THREE.Group();
     group.add(template.clone(true));

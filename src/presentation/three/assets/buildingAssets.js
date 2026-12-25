@@ -45,6 +45,7 @@
  *    resolveBuildingMesh.js. The road tools declare it.
  *  - geometry.atlasBand (optional, kenneyGlb): `[min, max]` across the model's colour atlas (0 to 1): only the triangles painted from that band are drawn
  *    (the path of a piece without the block of grass it is carved in).
+ *  - geometry.movedPoints (optional, kenneyGlb): `[{ from: [x, z], to: [x, z] }]`: points of the model seen from above that are drawn elsewhere, at every height
  *  - presentation.matte (optional, kenneyGlb): the Nature Kit declares its materials as metal, which shows black without reflections: drawn matte, in their own colours
  *    (an entry tagged `nature` always is)
  *  - presentation.brightness (optional, kenneyGlb): multiplies the model's colors
@@ -197,6 +198,24 @@ const LUMBERJACK_MESH = {
 const DIRT_ATLAS_BAND = Object.freeze([0, 0.0625]);
 /** Brings the floor of a dirt path (0.152 above the foot of its piece) just above the ground, as the asphalt of the paved roads. */
 const DIRT_PATH_OFFSET_Y = -0.1;
+/**
+ * The edges of a dirt path swing a sixteenth of a tile each way inside its piece: the same zigzag on every tile of a line. The points that swing are put back on the
+ * line of the joints, a quarter of a tile from the middle.
+ */
+const DIRT_STRAIGHT_POINTS = Object.freeze([
+  { from: [-0.3125, -0.25], to: [-0.25, -0.25] },
+  { from: [0.1875, -0.25], to: [0.25, -0.25] },
+  { from: [-0.1875, 0.25], to: [-0.25, 0.25] },
+  { from: [0.3125, 0.25], to: [0.25, 0.25] },
+]);
+const DIRT_END_POINTS = Object.freeze([
+  { from: [-0.3125, -0.25], to: [-0.25, -0.25] },
+  { from: [0.1875, -0.25], to: [0.25, -0.25] },
+]);
+const DIRT_TEE_POINTS = Object.freeze([
+  { from: [-0.25, 0.3125], to: [-0.25, 0.25] },
+  { from: [0.25, 0.1875], to: [0.25, 0.25] },
+]);
 /** The slabs of the stone path stand 0.05 thick on the ground. */
 const STONE_PATH_OFFSET_Y = 0.05;
 
@@ -473,6 +492,7 @@ export const BUILDING_ASSETS = Object.freeze({
       glb: '/resources/kenney_road-block-kit_2.0/Models/GLB format/dirt-path-straight.glb',
       // The piece is a block of grass with the path on it: only the path is drawn, on the game's own ground.
       atlasBand: DIRT_ATLAS_BAND,
+      movedPoints: DIRT_STRAIGHT_POINTS,
       sourceKey: null,
       aliases: [],
       kit: null,
@@ -571,6 +591,7 @@ export const BUILDING_ASSETS = Object.freeze({
       glb: '/resources/kenney_road-block-kit_2.0/Models/GLB format/dirt-path-junction.glb',
       // The piece is a block of grass with the path on it: only the path is drawn, on the game's own ground.
       atlasBand: DIRT_ATLAS_BAND,
+      movedPoints: DIRT_TEE_POINTS,
       sourceKey: null,
       aliases: [],
       kit: null,
@@ -601,6 +622,7 @@ export const BUILDING_ASSETS = Object.freeze({
       glb: '/resources/kenney_road-block-kit_2.0/Models/GLB format/dirt-path-end.glb',
       // The piece is a block of grass with the path on it: only the path is drawn, on the game's own ground.
       atlasBand: DIRT_ATLAS_BAND,
+      movedPoints: DIRT_END_POINTS,
       sourceKey: null,
       aliases: [],
       kit: null,
