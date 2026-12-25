@@ -1,45 +1,66 @@
-/* The server's chip, with the date and the funds (serverMode.js). Its detail hangs to its left so that it pushes nothing. */
+/*
+ * The server's chip, at the top left after the exit door and the hamlet's name (serverMode.js). Its detail unfolds to its right, in the room left before
+ * the top-right block: the row shrinks it (the text wraps) rather than run under that block.
+ */
+.hud-bar__start:has(.server-chip) {
+  flex-shrink: 1;
+}
+
 .server-chip {
-  position: relative;
-  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
 }
 
 .server-chip__button {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
   min-width: var(--hud-chip-height, 40px);
   height: var(--hud-chip-height, 40px);
   padding: 0 12px;
-  border: 1px solid rgba(0, 0, 0, 0.12);
-  border-radius: 10px;
-  background: #fff;
-  color: #1f2329;
+  border: none;
+  border-radius: var(--border-radius-small);
+  background: var(--game-chrome-bg);
+  box-shadow: var(--game-chrome-shadow);
+  color: var(--primary);
   font: inherit;
   font-size: 13px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .server-chip__detail {
-  position: absolute;
-  top: 0;
-  right: calc(100% + 8px);
+  flex: 0 1 auto;
   box-sizing: border-box;
-  width: max-content;
-  max-width: min(260px, calc(100vw - 80px));
+  min-width: 0;
+  max-width: 260px;
   margin: 0;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--border-radius-small);
   background: #fff;
-  border: 1px solid rgba(0, 0, 0, 0.12);
-  color: #1f2329;
+  box-shadow: var(--game-chrome-shadow);
+  color: var(--primary);
   font-size: 13px;
   line-height: 1.4;
+  text-align: left;
+  pointer-events: auto;
 }
 
-/* In the narrow stack the button is the light alone: its word is its label. */
-@media screen and (max-width: 1024px) {
+.server-chip__detail[hidden] {
+  display: none;
+}
+
+/* A long detail comes down to the left panel (the pop rail), which is above the HUD: the HUD goes over it while the detail is open */
+.info-panel-wrapper.hud:has(.server-chip__detail:not([hidden])) {
+  z-index: calc(var(--z-index-hud-pop-rail) + 1);
+}
+
+/* Short of a wide screen the button is the light alone: its word is its label. */
+@media screen and (max-width: 1280px) {
   .server-chip__button {
     width: var(--hud-chip-height, 40px);
     padding: 0;

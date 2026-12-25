@@ -18,17 +18,13 @@ const SIZE_WARNING = 0.8;
 /** Past this many attempts in a row, the player is told the game is waiting for the server, not merely reconnecting. */
 const ABSENT_AFTER = 3;
 
-/** The width under which the HUD stacks its buttons in the top-right corner (hud.css, hudTopRight.js). */
-const TOUCH_HUD_QUERY = '(max-width: 1024px)';
-
 /**
  * The server's place in the HUD: its light (with its word on a wide screen), and what it last did when the player asks, or by itself when something is
- * wrong. It sits with the date and the funds; on a narrow screen it is one more button of the top-right stack.
+ * wrong. It sits at the top left on every screen, in the row of the exit door and the hamlet's name: the right side holds the date, the funds and the tools.
  */
 function createServerChip() {
-  const column = document.querySelector('.hud-bar__end');
-  const stack = document.querySelector('.hud-top-right');
-  if (!column || !stack) throw new Error('[server] .hud-bar__end or .hud-top-right is missing from game.html');
+  const row = document.querySelector('.hud-bar__row--exit');
+  if (!row) throw new Error('[server] .hud-bar__row--exit is missing from game.html');
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -48,10 +44,6 @@ function createServerChip() {
   };
   button.addEventListener('click', () => open(detail.hidden));
 
-  const touch = window.matchMedia(TOUCH_HUD_QUERY);
-  const place = () => (touch.matches ? stack : column).append(chip);
-  touch.addEventListener('change', place);
-
   let wrong = false;
   return {
     /** @param {'online' | 'connecting' | 'offline'} state @param {string} text what the server last did, or why it did not */
@@ -65,7 +57,7 @@ function createServerChip() {
       // Opened by itself when the server stops answering, closed by itself when it is back: in between the player's choice stands.
       if (wrong === reachable) open(!reachable);
       wrong = !reachable;
-      if (!chip.isConnected) place();
+      if (!chip.isConnected) row.append(chip);
     },
   };
 }
