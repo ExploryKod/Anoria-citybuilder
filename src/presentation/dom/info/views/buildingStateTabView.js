@@ -7,14 +7,14 @@ import { renderKvPanelView } from './kvPanelView.js';
 import { hasServicesToShow, renderServicesTab } from './servicesInfoView.js';
 import { shelfLifeBar } from './shelfLifeBars.js';
 import { helpButton } from '../../shell/HelpButton.js';
-import { CASUALTY_SHARE, MAX_MONTHLY_COLLAPSE_CHANCE, MONTHLY_WEAR, RISK_BELOW, SOLIDITY_MAX, WARNING_BELOW } from '../../../../shared/solidity/SolidityCatalog.js';
+import { CASUALTY_SHARE, MAX_MONTHLY_COLLAPSE_CHANCE, RISK_BELOW, SOLIDITY_MAX, WARNING_BELOW } from '../../../../shared/solidity/SolidityCatalog.js';
 
 /**
  * @typedef {object} BuildingStateModel
  * @property {import('../buildingInfoTypes.js').InfoKvPanelModel | null} state What the group says of the building's state (null: nothing to say)
  * @property {import('../buildingInfoTypes.js').InfoKvPanelModel | null} staff The staffing panel (null: the building has no staff)
  * @property {object | null} services The services row's model
- * @property {{ percent: number, status: string, text: string } | null} [solidity] The solidity bar (null: the building has none)
+ * @property {ReturnType<typeof import('../presenters/formats/solidityFormat.js').formatSolidityModel>} [solidity] The solidity bar (null: the building has none)
  */
 
 /**
@@ -96,7 +96,8 @@ export function renderBuildingStateView(container, model) {
         state: section.solidity.status,
         figures: {
           percent: section.solidity.percent / 100,
-          wear: MONTHLY_WEAR / SOLIDITY_MAX,
+          wear: section.solidity.wear,
+          repair: section.solidity.repair,
           warningBelow: WARNING_BELOW / SOLIDITY_MAX,
           riskBelow: RISK_BELOW / SOLIDITY_MAX,
           chance: MAX_MONTHLY_COLLAPSE_CHANCE,

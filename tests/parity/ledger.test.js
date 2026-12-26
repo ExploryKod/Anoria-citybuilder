@@ -74,7 +74,7 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
 
       const needs = Array.from({ length: draw.below(3) }, () => {
         const index = draw.below(40);
-        return { buildingId: `firm-${index}`, accountKind: null, monthlyNeed: draw.below(300000) / 100, stockValue: draw.below(2) * draw.below(500000) / 100, name: `Atelier ${index}` };
+        return { buildingId: `firm-${index}`, accountKind: null, monthlyNeed: draw.below(300000) / 100, months: 1 + draw.below(15), stockValue: draw.below(2) * draw.below(500000) / 100, name: `Atelier ${index}` };
       });
       const loanShare = draw.below(6) / 10;
       const policy = {
@@ -89,10 +89,12 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
       const rents = Object.fromEntries(houses.map((house) => [house.id, draw.below(10) === 0 ? 0 : (1 + draw.below(6000)) / 100]));
       const premisesRents = Object.fromEntries(HOUSE_TYPES.map((type) => [type, draw.below(8) === 0 ? 0 : (1 + draw.below(4000)) / 100]));
       const tenants = houses.filter(() => draw.below(8) !== 0);
+      const housingAidRate = [0, 0.35, 0.5, 1][draw.below(4)];
       await new SettleHouseRents({
         getTimeInfo,
         getRentalHouses: async () => ({ ...owner, tenants }),
         getRentQuote: async () => ({ rents }),
+        getHousingAidRate: async () => housingAidRate,
         getPremisesRent: async (rentals, type) => premisesRents[type],
         businessFundsOf: async (houseId, account) => cashOf(`${houseId}/${account}`) / 100,
         getJournalEntries: async () => newestFirst(lines),
@@ -101,7 +103,7 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
       }).execute({ time, deliveredTime: time - 1 });
 
       months.push({
-        time, written: getTimeInfo(time), settled: getTimeInfo(time - 1), events, needs, policy, waiting: founding.waiting,
+        time, written: getTimeInfo(time), settled: getTimeInfo(time - 1), events, needs, policy, housingAidRate, waiting: founding.waiting,
         tenants: tenants.map((tenant) => {
           const business = businessOf(tenant.type);
           return { id: tenant.id, name: tenant.name, rent: rents[tenant.id], premises: business ? { accountKind: `entreprise:${business.id}`, label: business.label, rent: premisesRents[tenant.type] } : null };
@@ -110,7 +112,7 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
       });
     }
     // The drawn months must reach every branch they are meant to compare.
-    for (const type of ['aid_loan_received', 'shareholder_capital_received', 'rent_paid', 'premises_rent_debt_paid', 'od_receivable_premises_rent']) {
+    for (const type of ['housing_aid_received', 'od_state_arrears_housing_aid', 'aid_loan_received', 'shareholder_capital_received', 'rent_paid', 'premises_rent_debt_paid', 'od_receivable_premises_rent']) {
       expect(lines.some((line) => line.type === type)).toBe(true);
     }
     expect(refused).toBeGreaterThan(0);

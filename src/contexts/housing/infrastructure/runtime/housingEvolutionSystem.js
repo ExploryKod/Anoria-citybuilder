@@ -24,7 +24,7 @@ export function createHousingEvolutionSystem({
   return async function housingEvolution(_world, context = {}) {
     const time = context.time ?? 0;
     const timeInfo = getTimeInfo(time);
-    const evolve = () => housing.evolveAllHouseBuildings({ periodKey: timeInfo.monthIndex });
+    const evolve = () => housing.evolveAllHouseBuildings({ periodKey: timeInfo.monthNumber });
     const result = await (readSupplyOnce ? readSupplyOnce(evolve) : evolve());
 
     if (result?.changes?.length > 0 && typeof onChanges === 'function') {

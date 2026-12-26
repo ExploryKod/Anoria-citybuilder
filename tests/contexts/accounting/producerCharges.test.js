@@ -60,7 +60,7 @@ describe('wages — each worker is paid the same, and the house it comes from re
   });
 
   test('the wages split by workers per house, and the total is exact to the centime', () => {
-    const lines = wageSplitLines({ workplaceId: 'market', wagesHT: 10, sources: { houseA: 1, houseB: 2 } });
+    const lines = wageSplitLines({ workplaceId: 'market', crews: [{ wagesHT: 10, sources: { houseA: 1, houseB: 2 } }] });
     expect(lines.filter((line) => line.kind === 'household_wage')).toMatchObject([
       { kind: 'household_wage', amount: 3.33, holder: 'houseA', counterparty: 'market', accountKind: 'particulier' },
       { kind: 'household_wage', amount: 6.67, holder: 'houseB', counterparty: 'market', accountKind: 'particulier' },

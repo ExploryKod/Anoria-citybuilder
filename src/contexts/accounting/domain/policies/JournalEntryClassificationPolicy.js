@@ -32,6 +32,7 @@ export function isJournalEntryIncomeForMonthlySummary(entry, allEntries, getTime
     entry.type === 'payroll_tax' ||
     entry.type === 'vat' ||
     entry.type === 'producer_revenue' ||
+    entry.type === 'works_revenue' ||
     entry.type === 'corporate_tax_revenue' ||
     entry.type === 'corporate_tax_debt_received' ||
     entry.type === 'contribution_debt_received' ||
@@ -44,6 +45,9 @@ export function isJournalEntryIncomeForMonthlySummary(entry, allEntries, getTime
     entry.type === 'household_dividend' ||
     entry.type === 'income_tax_refund' ||
     entry.type === 'rent_received' ||
+    entry.type === 'housing_aid_received' ||
+    entry.type === 'stake_sold' ||
+    entry.type === 'private_dividend_received' ||
     entry.type === 'premises_rent_received' ||
     entry.type === 'premises_rent_debt_received' ||
     entry.type === 'company_capital_received' ||

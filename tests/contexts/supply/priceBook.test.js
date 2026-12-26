@@ -1,7 +1,7 @@
 import { describe, test, expect } from '@jest/globals';
 import { PriceBook } from '../../../src/contexts/supply/application/services/PriceBook.js';
 import { MARGIN_BY_STAGE, unitPriceAtStage } from '../../../src/shared/resource-catalog/ValueChainCatalog.js';
-import { getGoodCategories, unsoldRiskDiscount } from '../../../src/shared/resource-catalog/ResourceCategoryCatalog.js';
+import { getGoodCategories, marketPriceOf, unsoldRiskDiscount } from '../../../src/shared/resource-catalog/ResourceCategoryCatalog.js';
 import { shelfLifeMonthsAt } from '../../../src/contexts/supply/domain/policies/ResourceRolePolicy.js';
 import { scaleEuros } from '../../../src/shared/money/fixedPoint.js';
 
@@ -55,23 +55,16 @@ describe('PriceBook — prices built on the cost of the stock', () => {
     expect(book.sellingPrice(market, 'coal', period)).toBeCloseTo(afterRisk(market, 'coal', 1.5 * (1 + MARGIN_BY_STAGE.distributor)), 2);
   });
 
-  test('a producer sells at its standard cost plus its margin: its workers, its upkeep, over the units it makes', async () => {
-    const book = await ready([]);
+  test('a crop sells at the market\'s price, whatever the farm costs; another producer sells at its standard cost plus its margin, contributions included', async () => {
+    const pottery = { id: 'pottery-1', type: 'Factory-Pot' };
+    const good = 'pot';
+    const reference = await ready([]);
+    const dearWages = await ready([], { ...costing, wageRateOf: () => 16 });
+    const contributions = await ready([], { ...costing, employerContributionRate: 0.25 });
 
-    // A wheat farm: 3 workers × 8 + 2 of upkeep = 26 a month, over 288 / 12 = 24 units: 1.0833 a unit, plus the producer's margin.
-    expect(book.sellingPrice(farm, 'wheat', period)).toBeCloseTo(afterRisk(farm, 'wheat', (26 / 24) * (1 + MARGIN_BY_STAGE.producer)), 2);
-  });
-
-  test('a dearer wage makes the producer\'s unit dearer', async () => {
-    const book = await ready([], { ...costing, wageRateOf: () => 16 });
-
-    expect(book.sellingPrice(farm, 'wheat', period)).toBeCloseTo(afterRisk(farm, 'wheat', ((3 * 16 + 2) / 24) * (1 + MARGIN_BY_STAGE.producer)), 2);
-  });
-
-  test('the employer\'s social contribution is part of what a worker costs, so it reaches the price', async () => {
-    const book = await ready([], { ...costing, employerContributionRate: 0.25 });
-
-    expect(book.sellingPrice(farm, 'wheat', period)).toBeCloseTo(afterRisk(farm, 'wheat', ((3 * 8 * 1.25 + 2) / 24) * (1 + MARGIN_BY_STAGE.producer)), 2);
+    for (const book of [reference, dearWages, contributions]) expect(book.sellingPrice(farm, 'wheat', period)).toBe(marketPriceOf('wheat'));
+    expect(dearWages.sellingPrice(pottery, good, period)).toBeGreaterThan(reference.sellingPrice(pottery, good, period));
+    expect(contributions.sellingPrice(pottery, good, period)).toBeGreaterThan(reference.sellingPrice(pottery, good, period));
   });
 
   test('a plant\'s energy is priced on its cost, fuel included: a dearer delivery of coal reaches the energy it sells', async () => {

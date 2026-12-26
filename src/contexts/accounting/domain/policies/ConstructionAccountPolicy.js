@@ -8,6 +8,12 @@
 import { BUILDING_INVESTMENT_MARKERS, REFUND_INVESTMENT_MARKERS, isBuildingInvestment } from './TreasuryFromJournalPolicy.js';
 import { TREASURY_ACCOUNT } from '../../../../shared/accounting-catalog/PcgJournalCatalog.js';
 
+/** The works in progress: what a construction site costs until its building stands. */
+export const WORK_IN_PROGRESS_ACCOUNT = '231';
+
+/** What the line of a building says: its type, that the readers find there. @param {string} buildingType */
+export const constructionOf = (buildingType) => `${BUILDING_INVESTMENT_MARKERS[0]} ${buildingType}`;
+
 /**
  * @param {{ description: string, refund?: boolean, ownerStands: boolean }} construction `ownerStands`: whether the property company that owns the buildings exists
  * @returns {'261' | '2131' | '2151'} the account the city's construction (or its refund) is booked against

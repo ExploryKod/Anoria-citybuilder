@@ -1,23 +1,17 @@
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
-import { UNRESOLVED_TERM } from './CatalogVocabulary.js';
+import { FOUNDER_POSTS, TAX_COLLECTOR_POST } from '../../../shared/population/FounderPostCatalog.js';
 
 /**
- * What the administrators' stipend means for the mayor's house, as one paragraph: a warning when it is under the cost of living, "…" when the cost
- * of living is not known yet (a good nobody sells), a plain reminder of the charge otherwise. Shown in the admin panel's Wages section and on the
- * mayor's house itself.
- * @param {{ stipend: number, known: boolean, tooLow: boolean, floor: number | null }} status from the accounting's getAdministratorPayStatus
+ * What the hamlet pays its founders, as one paragraph: only those who hold a public office. Shown in the admin panel's Wages section and on the founders' house itself.
+ * @param {{ stipend: number, paid: number }} status from the accounting's getAdministratorPayStatus
  * @returns {HTMLParagraphElement}
  */
-export function administratorPayNotice(status) {
+export function administratorPayNotice({ stipend, paid }) {
   const notice = document.createElement('p');
   notice.className = 'commerce-customs-hint';
-  if (!status.known) {
-    notice.textContent = `Traitement des fondateurs : ${UNRESOLVED_TERM} — le coût de la vie n'est pas encore connu, impossible de juger s'il suffit. C'est une charge directe pour les fonds publics.`;
-  } else if (status.tooLow) {
-    notice.setAttribute('role', 'alert');
-    notice.textContent = `⚠ Traitement trop bas : ${formatEuro(status.stipend)} par mois pour un coût de la vie de ${formatEuro(status.floor)}. La maison des fondateurs ne peut pas payer ses besoins : ses services sont coupés et ses compétences restent limitées, ce qui freine le développement de la ville.`;
-  } else {
-    notice.textContent = `Traitement des fondateurs : ${formatEuro(status.stipend)} par mois chacun, au-dessus du coût de la vie (${formatEuro(status.floor)}). C'est une charge directe pour les fonds publics.`;
-  }
+  const now = paid > 0
+    ? `${paid} fondateur${paid > 1 ? 's' : ''} payé${paid > 1 ? 's' : ''} par le hameau : ${formatEuro(paid * stipend)} par mois.`
+    : 'Aucun fondateur n’est payé par le hameau.';
+  notice.textContent = `${now} Seules les fonctions publiques le sont (${FOUNDER_POSTS[TAX_COLLECTOR_POST].label.toLowerCase()}, banque centrale) ; les autres fondateurs vivent de la cueillette, puis des loyers.`;
   return notice;
 }

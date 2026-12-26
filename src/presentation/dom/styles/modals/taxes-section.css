@@ -533,3 +533,30 @@
         min-width: 0;
     }
 }
+
+/* "Aides de la ville": one line per aid, the figures on one right edge. */
+.city-aids__title {
+    margin: 0;
+}
+
+.city-aids {
+    margin: 0;
+}
+
+.city-aids__line {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 0;
+    font-size: 14px;
+}
+
+.city-aids__line--total {
+    font-weight: 600;
+}
+
+.city-aids__line dd {
+    margin: 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}

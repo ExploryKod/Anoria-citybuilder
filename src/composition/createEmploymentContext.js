@@ -10,7 +10,16 @@ import { GetCityEmploymentSummary } from '../contexts/employment/application/que
 import { DexieHamletStaffingRepository } from '../contexts/employment/infrastructure/dexie/DexieHamletStaffingRepository.js';
 import { PRIORITY_BOXES, staffedTypes, staffingPlanOf, staffingRuleOf, withStaffingRule } from '../contexts/employment/domain/policies/StaffingPlanPolicy.js';
 import { FOUNDERS_GROUP, founderPlanOf, foundersByPost, foundersToShare } from '../contexts/employment/domain/policies/FounderPostPolicy.js';
-import { FOUNDER_POST_SEATS } from '../shared/population/FounderPostCatalog.js';
+import { amateurBuilders, freeTimePlanOf } from '../contexts/employment/domain/policies/FreeTimePolicy.js';
+import { foundersHouseOf } from '../shared/population/workforceQueries.js';
+import { depotsAtWork } from '../contexts/employment/domain/policies/SiteWorkforcePolicy.js';
+import { resolveGetTimeInfo } from './gameTimeBridge.js';
+import { SITE_WAITS } from '../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { DexieConstructionSiteRepository } from '../contexts/construction/infrastructure/dexie/DexieConstructionSiteRepository.js';
+import { isSiteFinished, needsOfSite } from '../contexts/construction/domain/policies/SiteWorkPolicy.js';
+import { getSessionGameTime } from './sessionRuntime.js';
+import { getDaysPerMonth } from '../config/events.js';
+import { BUILDER_POST, FORAGER_POST, FOUNDER_POST_SEATS } from '../shared/population/FounderPostCatalog.js';
 import { getEmploymentSectorName } from '../contexts/employment/domain/catalogs/EmploymentSectorCatalog.js';
 import {
   allPriorityTabs,
@@ -33,14 +42,17 @@ import {
  * @param {import('../contexts/employment/application/ports/EmploymentBuildingRepository.js').EmploymentBuildingRepository} [deps.employmentBuildingRepository]
  * @param {(house: { type?: string, level?: number }, skillKey: string, requiredLevel: number) => boolean} [deps.citizenProvidesSkillAtLevel]
  * @param {Pick<DexieHamletStaffingRepository, 'preload' | 'choices' | 'change' | 'save'>} [deps.staffingRepository] what the player changed in the staffing plan of each hamlet
+ * @param {() => Promise<ReadonlyArray<import('../contexts/construction/domain/policies/SiteWorkPolicy.js').ConstructionSite>>} [deps.listSites] the construction sites of the active hamlet
  * @param {object} [deps.citizens] the citizens port of the worker distribution (see DistributeCityWorkers.js); the registry's by default
  */
-export function createEmploymentContext({ employmentBuildingRepository, citizenProvidesSkillAtLevel, staffingRepository: injectedStaffingRepository, citizens: injectedCitizens } = {}) {
+export function createEmploymentContext({ employmentBuildingRepository, citizenProvidesSkillAtLevel, staffingRepository: injectedStaffingRepository, citizens: injectedCitizens, listSites } = {}) {
+  const sitesOfHamlet = listSites ?? (() => new DexieConstructionSiteRepository().list());
   const employmentBuildingRepositoryImpl =
     employmentBuildingRepository ?? new DexieEmploymentBuildingRepository();
   const staffing = injectedStaffingRepository ?? new DexieHamletStaffingRepository();
   const staffingPlan = () => staffingPlanOf(staffing.choices());
   const founderPlan = () => founderPlanOf(staffing.choices());
+  const freeTimePlan = () => freeTimePlanOf(staffing.choices());
   /** The founders the plan shares out, and how many are at each post. */
   const foundersAtWork = (buildings) => {
     const founders = foundersToShare(buildings);
@@ -78,6 +90,10 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
     employmentBuildingRepositoryImpl,
     { citizenProvidesSkillAtLevel, citizens },
   );
+  // A site kept from the companies opens no post at theirs
+  const openSites = async () => (await sitesOfHamlet())
+    .filter((site) => site.withCompany && !isSiteFinished(site) && site.waiting !== SITE_WAITS.goods)
+    .map(needsOfSite);
   const getCityEmploymentSummaryQuery = new GetCityEmploymentSummary(
     employmentBuildingRepositoryImpl,
     staffingPlan,
@@ -95,12 +111,21 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
      * shared one when a skill is granted by several, each with its types of workplace that stand in the hamlet: their rule, their posts, who works there.
      * `figures` are the tab's own share of the hamlet's: its workers, its empty posts, and its people out of work (null for the shared tab: no one group's).
      * The founders have a tab of their own (`founders`), last, with their posts instead of buildings.
+     * The free activities of the group come after its workplaces (`activity`): their posts are as many as its people who look for a job.
      * No labels here: they are presentation's job.
      * @returns {Promise<{ boxes: number, tabs: Array<{ id: string, shared: boolean, founders: boolean, figures: { workers: number, vacancies: number | null, unemployed: { count: number, percentage: number } | null }, blocks: Array<{ type: string, priority: number, limit: number | null, buildings: number | null, workerNeed: number, open: number, workers: number }> }> }>}
      */
     async getStaffingBoard() {
       const { byType, byGroup } = await getCityEmploymentSummaryQuery.execute();
       const plan = staffingPlan();
+      const houses = (await employmentBuildingRepositoryImpl.listAllSnapshots()).filter(({ freeTime }) => freeTime);
+      const freeBlocks = (group, seeking) => freeTimePlan().filter((rule) => rule.group === group).map((rule) => ({
+        ...rule,
+        buildings: null,
+        workerNeed: seeking,
+        open: Math.min(rule.limit ?? seeking, seeking),
+        workers: houses.filter(({ type }) => residentialGroupForType(type) === group).reduce((sum, { freeTime }) => sum + freeTime[rule.activity], 0),
+      }));
       const tabs = allPriorityTabs()
         .filter((tabId) => plan.some((rule) => tabForSkill(getRequiredSkillForBuilding(rule.type)) === tabId))
         .map((tabId) => {
@@ -113,7 +138,7 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
             id: tabId,
             shared,
             founders: false,
-            blocks,
+            blocks: seeking > 0 ? [...blocks, ...freeBlocks(tabId, seeking)] : blocks,
             figures: {
               workers: blocks.reduce((sum, block) => sum + block.workers, 0),
               // A post just closed may still have its worker until the plan is applied.
@@ -141,9 +166,46 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
     /** The active hamlet's plan for its founders: one rule per post of theirs (what the Rust server shares them out by). */
     getFounderPlan: founderPlan,
 
+    /** The active hamlet's free activities: one rule per activity and social category (what the distribution, and the Rust server, go by). */
+    getFreeTimePlan: freeTimePlan,
+
     /** @returns {Promise<Record<string, number>>} how many founders of the active hamlet are at each of their posts */
     async getFoundersByPost() {
       return foundersAtWork(await employmentBuildingRepositoryImpl.listAllSnapshots()).at;
+    },
+
+    /**
+     * Who works on the construction sites today: those who build for nothing (the founders at their builders' post, the citizens of their free time) and the companies that have an
+     * organiser at work.
+     * @param {{ rows: ReadonlyArray<object> }} params the hamlet's buildings
+     */
+    async listSiteWorkforce({ rows }) {
+      const { at } = foundersAtWork(await employmentBuildingRepositoryImpl.listAllSnapshots());
+      return { amateurs: amateurBuilders({ founders: at[BUILDER_POST], foundersTable: foundersHouseOf(rows)?.mealTable ?? null, rows }), depots: depotsAtWork(rows) };
+    },
+
+    /** The people of each house who build for nothing, the founders first. @param {ReadonlyArray<object>} rows the hamlet's buildings */
+    async amateursByHouse(rows) {
+      const camp = foundersHouseOf(rows);
+      const founders = camp ? [{ houseId: camp.instanceId, count: (await this.getFoundersByPost())[BUILDER_POST] }] : [];
+      return [...founders, ...rows.filter(({ freeTime }) => freeTime?.build > 0).map(({ instanceId, freeTime }) => ({ houseId: instanceId, count: freeTime.build }))];
+    },
+
+    /**
+     * The people of each house who gather wild food: the founders at that post, the citizens who do it of their free time.
+     * @param {ReadonlyArray<object>} rows the hamlet's buildings
+     * @returns {Promise<Map<string, number>>} by house
+     */
+    async foragersByHouse(rows) {
+      const foragers = new Map(rows.filter(({ freeTime }) => freeTime?.forage > 0).map(({ instanceId, freeTime }) => [instanceId, freeTime.forage]));
+      const camp = foundersHouseOf(rows);
+      if (camp) foragers.set(camp.instanceId, (await this.getFoundersByPost())[FORAGER_POST]);
+      return foragers;
+    },
+
+    /** Every construction company by each tile of its footprint (keyed "x,y"), with the level that says how it looks. */
+    async getSiteCompanyTileIndex() {
+      return employmentBuildingRepositoryImpl.indexSiteCompaniesByTile();
     },
 
     /** What the player changed in the active hamlet's plan, as it is kept (the city's export). */
@@ -203,9 +265,32 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
       return { groups, openToAll: groups.length > 0 && groups.length === allSocialGroups().length };
     },
 
+    /**
+     * Who would work where in another month, under today's staffing plan: the same distribution, which writes nothing.
+     * @param {{ monthIndex: number }} params
+     * @returns {Promise<{ assignments: Array<{ buildingId: string, workers: number }> }>}
+     */
+    async forecastWorkers({ monthIndex }) {
+      const nothing = async () => {};
+      const readOnly = {
+        listLaborSources: () => employmentBuildingRepositoryImpl.listLaborSources(),
+        listWorkplaces: () => employmentBuildingRepositoryImpl.listWorkplaces(),
+        resetWorkplaceWorkers: nothing, saveOpenPosts: nothing, saveCrews: nothing, saveWorkers: nothing, saveAppointed: nothing, saveWorkerSources: nothing, saveFreeTime: nothing,
+      };
+      const forecast = new DistributeCityWorkers(readOnly, { citizenProvidesSkillAtLevel, citizens: { ...citizens, assign: nothing } });
+      const { assignments } = await forecast.execute({ plan: staffingPlan(), freeTime: freeTimePlan(), sites: await openSites(), monthIndex, monthOpens: false });
+      return { assignments };
+    },
+
     /** Shares the workers of the active hamlet out over its workplaces, under its staffing plan. */
     async distributeCityWorkers() {
-      const result = await distributeCityWorkersCommand.execute({ plan: staffingPlan() });
+      const result = await distributeCityWorkersCommand.execute({
+        plan: staffingPlan(),
+        freeTime: freeTimePlan(),
+        sites: await openSites(),
+        monthIndex: resolveGetTimeInfo()(getSessionGameTime()).monthIndex,
+        monthOpens: getSessionGameTime() % getDaysPerMonth() === 0,
+      });
       lastLabourMarket = { rows: result.labourMarket };
       if (tickPerfEnabled()) {
         const { readMs, computeMs, writeMs, laborSources, workplaces, savedWorkplaces } = result.timings;

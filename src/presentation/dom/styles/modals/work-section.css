@@ -31,6 +31,10 @@
     margin-bottom: 16px;
 }
 
+.work-summary[hidden] {
+    display: none;
+}
+
 /* Phone: the sign and the figure on one line. The word stays for screen readers, and the glossary gives it. */
 .work-summary-item {
     display: flex;

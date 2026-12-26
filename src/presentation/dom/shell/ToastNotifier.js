@@ -83,6 +83,46 @@ export async function showOpenableToast(message, onOpen, options = {}) {
   });
 }
 
+/** Long enough to read a sentence and reach its "?" (a finger does not pause a toast as a mouse over it does), in milliseconds. */
+const WITH_HELP_MS = 8000;
+
+/** What the "?" of each toast opens, by the number its button carries. */
+const helps = new Map();
+let helpCount = 0;
+
+function listenToHelps() {
+  document.addEventListener('click', (event) => {
+    const button = event.target instanceof Element ? event.target.closest('.toast-help') : null;
+    if (!button) return;
+    const onHelp = helps.get(button.dataset.toastHelp);
+    if (!onHelp) throw new Error(`[toast] the "?" number ${button.dataset.toastHelp} opens nothing`);
+    helps.delete(button.dataset.toastHelp);
+    getToast().hide(button.closest('.toast'));
+    onHelp();
+  });
+  // The library closes a toast on Enter or Space, wherever the focus is in it: on the "?" they press the button.
+  document.addEventListener('keydown', (event) => {
+    if ((event.key === 'Enter' || event.key === ' ') && event.target instanceof Element && event.target.closest('.toast-help')) event.stopPropagation();
+  }, true);
+}
+
+/**
+ * A toast that ends with a "?" (flashToast.js gives it what it opens). The button goes with the message, as markup of this file, because the library gives no element back
+ * for a toast it puts in its queue (more than five at once): there would be nothing to add it to.
+ * @param {'info' | 'success' | 'warning' | 'error'} type
+ * @param {string} message
+ * @param {() => void} onHelp
+ */
+export function showToastWithHelp(type, message, onHelp) {
+  if (helpCount === 0) listenToHelps();
+  const key = String(++helpCount);
+  helps.set(key, onHelp);
+  return getToast()[type](
+    `${asText(message)} <button type="button" class="toast-help" data-toast-help="${key}" title="En savoir plus" aria-label="En savoir plus">?</button>`,
+    { timeout: WITH_HELP_MS }
+  );
+}
+
 /**
  * @param {'info' | 'success' | 'warning' | 'error'} type
  * @param {string} message

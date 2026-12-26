@@ -77,7 +77,7 @@ const PLAIN_GROUND = Object.freeze({ elevation: 0, flat: true, obstacle: false, 
  * none on plain grass, which is flat and of one level. A building stands on flat ground only, and on a single level: a footprint straddling two levels would
  * float over the lower tile or sink into the higher one.
  * A tree, a rock... standing on a tile of the footprint is in the way (`ground_obstructed`).
- * @returns {'ground_obstructed' | 'ground_not_flat' | 'ground_not_level' | null} why the footprint cannot be built on, or null
+ * @returns {'ground_plot' | 'ground_site' | 'ground_obstructed' | 'ground_not_flat' | 'ground_not_level' | null} why the footprint cannot be built on, or null
  */
 export function groundRefusal(city, x, y, width, height = width, { allowSlope = false } = {}) {
   let level = null;
@@ -86,6 +86,8 @@ export function groundRefusal(city, x, y, width, height = width, { allowSlope = 
       const tile = city.tiles?.[x + dx]?.[y + dy];
       // Land the town hall has put up for sale is fenced: nothing is built on it
       if (tile?.plot) return 'ground_plot';
+      // A building is going up here
+      if (tile?.site) return 'ground_site';
       const relief = tile?.relief ?? PLAIN_GROUND;
       if (relief.obstacle) return 'ground_obstructed';
       // A slope is not flat: a road follows it (`allowSlope`), a building never stands on it

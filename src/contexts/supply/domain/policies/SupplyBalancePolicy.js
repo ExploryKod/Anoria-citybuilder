@@ -96,8 +96,8 @@ export function chainVerdictOf({ judged, buildingsMissing, goods }) {
 }
 
 /**
- * The calendar the catalog declares for a seasonal good: when it is harvested, when it is sold on, how long it keeps in the field and in a store. Null for a good that is not harvested
- * in a season (a good made every month has no calendar to tell).
+ * The calendar the catalog declares for a seasonal good: when it is harvested, when it is sold on, how long it keeps in the field and in a store. Null for a good that is not
+ * harvested once a year (a good made every month has no calendar to tell).
  * @param {string} category
  * @returns {{ harvest: object, sale: object | null, keepsMonths: number | null, keepsInStoreMonths: number | null } | null}
  */
@@ -107,7 +107,7 @@ export function declaredCalendarOf(category) {
   for (const definition of Object.values(buildingCatalog)) {
     for (const entry of definition.resourceRoles ?? []) {
       if (!entry.categories.includes(category)) continue;
-      if (!producer && entry.role === 'producer' && entry.schedule?.unit === 'season') producer = entry;
+      if (!producer && entry.role === 'producer' && entry.gatheredOverMonth === true) producer = entry;
       if (!store && entry.role === 'hub') store = entry;
     }
   }

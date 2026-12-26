@@ -37,13 +37,13 @@ const house = () => ({ houseId, hamletId: TEST_HAMLET_ID });
 
 describe('citizens — one per resident, written with the house', () => {
   test('arrivals are drawn at the turn they arrive; the latest arrivals leave first and the others keep their identity', async () => {
-    await repository.savePopulation(houseId, { pop: 2 });
+    await repository.saveArrivals(houseId, { pop: 2 });
     turn = 5;
-    await repository.savePopulation(houseId, { pop: 4 });
+    await repository.saveArrivals(houseId, { pop: 4 });
     const before = await registry.forHouse({ ...house(), pop: 4 });
     expect(before.map((citizen) => citizen.arrivalTurn)).toEqual([0, 0, 5, 5]);
 
-    await repository.savePopulation(houseId, { pop: 3 });
+    await repository.saveArrivals(houseId, { pop: 3 });
     const after = await registry.forHouse({ ...house(), pop: 3 });
     expect(after.map((citizen) => citizen.id)).toEqual(before.slice(0, 3).map((citizen) => citizen.id));
     expect(after).toEqual(before.slice(0, 3));
@@ -51,7 +51,7 @@ describe('citizens — one per resident, written with the house', () => {
 
   // The residents of a house are its citizens: `pop` is never stored on the row, it is the count the citizens make, whatever a writer puts in the row.
   test('a house\'s pop is the count of its citizens, never a stored number', async () => {
-    await repository.savePopulation(houseId, { pop: 2 });
+    await repository.saveArrivals(houseId, { pop: 2 });
     expect((await db.houses.get(houseId)).pop).toBe(2);
     expect((await repository.findById(houseId)).pop).toBe(2);
 
@@ -69,7 +69,7 @@ describe('citizens — one per resident, written with the house', () => {
 
   // Regression: the residents of a day played by the server were written past the registry, whose memory then sent the old list back to the server.
   test('residents decided by the server are read back at once', async () => {
-    await repository.savePopulation(houseId, { pop: 1 });
+    await repository.saveArrivals(houseId, { pop: 1 });
     const [first] = await registry.forHouse(house());
     const { firstName: _named, houseId: _house, hamletId: _hamlet, ...drawn } = first;
     const newcomer = { ...drawn, id: '00000000-0000-4000-8000-0000000000ff', arrivalTurn: 3 };
@@ -83,7 +83,7 @@ describe('citizens — one per resident, written with the house', () => {
   });
 
   test('a demolished house takes its citizens with it', async () => {
-    await repository.savePopulation(houseId, { pop: 3 });
+    await repository.saveArrivals(houseId, { pop: 3 });
     await db.transaction('rw', db.houses, db.citizens, async () => {
       await registry.removeHouse(houseId);
       await db.houses.delete(houseId);

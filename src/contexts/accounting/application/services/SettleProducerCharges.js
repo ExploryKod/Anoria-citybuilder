@@ -10,7 +10,7 @@ import {
   serviceSubsidyLines,
   tradeLines,
   wageSplitLines,
-  payrollOf,
+  payrollCrewsOf,
   withholdIncomeTax,
 } from '../../domain/policies/ProducerChargePolicy.js';
 import { PERSONAL_ACCOUNT, businessAccountOf } from '../../domain/policies/AccountKeyPolicy.js';
@@ -59,7 +59,7 @@ export class SettleProducerCharges {
   /**
    * @param {object} deps
    * @param {(turn: number) => { year: number, monthIndex: number, month?: string }} deps.getTimeInfo
-   * @param {() => Promise<Array<{ id: string, type: string, workerSources: Record<string, number> }>>} deps.listBuildings the hamlet's buildings, with the houses their workers come from
+   * @param {() => Promise<Array<{ id: string, type: string, workerSources: Record<string, number>, crews?: ReadonlyArray<import('../../../../shared/building-catalog/siteCrewQueries.js').Crew> }>>} deps.listBuildings the hamlet's buildings, with the houses their workers come from (crew by crew for a construction company)
    * @param {(year: number, monthIndex: number) => Promise<Array<{ sellerId: string, buyerId: string | null, amountHT: number }>>} deps.sumGoodsFlowsByPair
    * @param {(year: number, monthIndex: number) => Promise<Array<{ buildingId: string, houseId: string, service: string, units: number }>>} deps.sumServiceFlows the services each company sold to each house in the month
    * @param {() => Promise<Record<string, number>>} deps.getServiceSubsidies percent per service, of the active hamlet
@@ -137,8 +137,13 @@ export class SettleProducerCharges {
       const assignedSources = ofStandingHouses(building.workerSources);
       const absentSources = ofStandingHouses(building.absentSources);
       const workerSources = Object.fromEntries(Object.entries(assignedSources).map(([houseId, workers]) => [houseId, workers - (absentSources[houseId] ?? 0)]));
+      // A construction company's workers are told crew by crew: they are not paid the same.
+      const crews = building.crews?.map(({ skill, sources, absent }) => {
+        const [hired, away] = [ofStandingHouses(sources), ofStandingHouses(absent)];
+        return { skill, absent: away, sources: Object.fromEntries(Object.entries(hired).map(([houseId, workers]) => [houseId, workers - (away[houseId] ?? 0)])) };
+      }) ?? null;
       // Of the absent, the sick and the invalid apart (the social security pays them differently).
-      return { ...building, assignedSources, absentSources, sickAbsentSources: ofStandingHouses(building.sickAbsentSources), workerSources };
+      return { ...building, assignedSources, absentSources, sickAbsentSources: ofStandingHouses(building.sickAbsentSources), workerSources, crews };
     });
     const pairs = (await this.deps.sumGoodsFlowsByPair(timeInfo.year, timeInfo.monthIndex))
       .filter((pair) => standing.has(pair.sellerId) && (pair.buyerId === null || standing.has(pair.buyerId)));
@@ -250,8 +255,12 @@ export class SettleProducerCharges {
       const missed = new Map();
       for (const building of buildings) {
         if (!isLucrativeBuilding(building.type)) continue;
-        const wage = wagePerWorkerOf({ type: building.type, wageRateOf });
-        for (const [houseId, absent] of Object.entries(building[field])) missed.set(houseId, (missed.get(houseId) ?? 0) + absent * wage);
+        const away = building.crews === null
+          ? [{ wage: wagePerWorkerOf({ type: building.type, wageRateOf }), absent: building[field] }]
+          : building.crews.map((crew) => ({ wage: centimes(wageRateOf(crew.skill, 1)), absent: crew.absent }));
+        for (const { wage, absent } of away) {
+          for (const [houseId, count] of Object.entries(absent)) missed.set(houseId, (missed.get(houseId) ?? 0) + count * wage);
+        }
       }
       return missed;
     };
@@ -280,8 +289,7 @@ export class SettleProducerCharges {
     // contribution and of the income tax, which is the household's: progressive over all it receives in the month.
     const slots = [];
     for (const building of buildings) {
-      const { wagesHT } = wagesByBuilding.get(building.id);
-      for (const line of wageSplitLines({ workplaceId: building.id, wagesHT, sources: building.workerSources ?? {} })) {
+      for (const line of wageSplitLines({ workplaceId: building.id, crews: wagesByBuilding.get(building.id).crews })) {
         if (line.kind === 'household_wage') slots.push({ key: `wage|${building.id}|${line.holder}`, houseId: line.holder, kind: 'wage', gross: toCentimes(line.amount) });
       }
     }
@@ -389,16 +397,15 @@ export class SettleProducerCharges {
     const payables = payablesOf(await this.deps.getJournalEntries());
     const cashAfterCharges = new Map();
     for (const building of buildings) {
-      const { wagesHT, workers, wagePerWorker } = wagesByBuilding.get(building.id);
+      const payroll = wagesByBuilding.get(building.id);
       const subsidyHT = subsidiesHT.get(building.id) ?? 0;
-      const sources = building.workerSources ?? {};
       const isCompany = isLucrativeBuilding(building.type);
 
       if (isCompany) {
         // A company pays what it owes as far as its money goes: its old debts first, then the charges of the month by rank (wages, contributions, rent);
         // what it cannot pay becomes a debt (see DebtPolicy). What it holds after is what the year's tax may use.
         cashAfterCharges.set(building.id, await this.#settleCompanyMonth({
-          building, wagesHT, workers, wagePerWorker, sources, subsidyHT, owner, houseSubsidyRate, publicPay, payables,
+          building, payroll, subsidyHT, owner, houseSubsidyRate, publicPay, payables,
           time, timeInfo, hamletId, monthLabel, nameOf, withholding,
         }));
       } else {
@@ -413,24 +420,33 @@ export class SettleProducerCharges {
           });
         }
 
-        const lines = stateFirst(buildingChargeLines({
+        const lines = buildingChargeLines({
           id: building.id,
           type: building.type,
           maintenanceCost: this.deps.buildingMaintenanceCost(building.type),
           houseSubsidyRate,
           owner,
-        }));
+        });
         // A house's upkeep with no owner standing is the hamlet's: the line says why, so the player is not left to guess.
         const ownerless = owner === null && houseIds.has(building.id) ? ' (sans propriétaire : à la charge du hameau)' : '';
-        for (const line of lines) {
-          await this.#record(line, {
-            time,
-            key: buildProducerLineBusinessKey(line.kind, building.id, timeInfo, hamletId),
-            description: `${LINE_LABELS[line.kind]} ${nameOf(building.id)}${ownerless} - ${monthLabel}`,
-            buildingInstanceId: building.id,
-            timeInfo,
-          });
+        const write = (line) => this.#record(line, {
+          time,
+          key: buildProducerLineBusinessKey(line.kind, building.id, timeInfo, hamletId),
+          description: `${LINE_LABELS[line.kind]} ${nameOf(building.id)}${ownerless} - ${monthLabel}`,
+          buildingInstanceId: building.id,
+          timeInfo,
+        });
+        // The owner's upkeep comes last, out of what it was paid: the rent of a building the city runs, or its own money for a house. What is not paid is not done: the building wears.
+        const upkeep = lines.find((line) => line.kind === 'maintenance' && line.holder !== null) ?? null;
+        let statePaid = true;
+        for (const line of stateFirst(lines.filter((candidate) => candidate !== upkeep))) {
+          const paid = await write(line);
+          if (line.holder === null && !paid) statePaid = false;
         }
+        const rented = lines.some((line) => line.kind === 'premises_rent_paid');
+        const affordable = upkeep === null || rented ? statePaid : (await this.deps.businessFundsOf(owner.id, owner.businessAccount)) >= upkeep.amount;
+        if (!affordable) this.#neglected.add(building.id);
+        else if (upkeep) await write(upkeep);
       }
 
       // The corporate tax is a yearly one, settled when the fiscal year closes: this settlement opens a new year, so the lines of the year
@@ -560,14 +576,6 @@ export class SettleProducerCharges {
       }
     }
 
-    // The buildings whose upkeep was not paid this month (docs/gameplay/PLAN_COLLAPSE.md): the State's refused above, and the ones whose upkeep is borne by a company in
-    // difficulty (open debts): a company that cannot pay its wages does not keep its buildings up. A house's upkeep is its owner's (the State's when none stands).
-    const indebted = new Set([...payables.values()].map((debt) => debt.debtorId));
-    for (const building of buildings) {
-      const bearerId = isLucrativeBuilding(building.type) ? building.id : houseIds.has(building.id) ? owner?.id ?? null : null;
-      if (bearerId && indebted.has(bearerId)) this.#neglected.add(building.id);
-    }
-
     // The insurance of the households comes last: its premiums are paid out of the net wages the month's pay has just put on their accounts.
     await this.#settleInsurance({ buildings, households, slots, withholding, missedByHouse, publicPay, time, timeInfo, hamletId, monthLabel, nameOf });
   }
@@ -692,12 +700,11 @@ export class SettleProducerCharges {
         // supply-chain-derived sources above (a loan leaves no traceability row — see sumBankInterestByBuilding).
         const bankInterestHT = sumWhere(bankInterest, (interest) => interest.buildingId === building.id);
         const salesHT = centimes(sumWhere(pairs, (pair) => pair.sellerId === building.id) + goodsToHousesHT + servicesHT + bankInterestHT);
-        const sources = building.workerSources ?? {};
-        const workers = Object.values(sources).reduce((sum, count) => sum + count, 0);
         // The payroll follows the staffing, not the sales: the same whatever the month sold.
-        const wagesHT = payrollOf({ type: building.type, workers, wageRateOf });
-        wagesByBuilding.set(building.id, { salesHT, wagesHT, workers, wagePerWorker: workers > 0 && wagesHT > 0 ? centimes(wagesHT / workers) : null });
-        for (const line of wageSplitLines({ workplaceId: building.id, wagesHT, sources })) {
+        const crews = payrollCrewsOf(building, wageRateOf);
+        const wagesHT = centimes(crews.reduce((sum, crew) => sum + crew.wagesHT, 0));
+        wagesByBuilding.set(building.id, { salesHT, wagesHT, crews });
+        for (const line of wageSplitLines({ workplaceId: building.id, crews })) {
           if (line.kind !== 'household_wage') continue;
           wagesReceivedByHouse.set(line.holder, centimes((wagesReceivedByHouse.get(line.holder) ?? 0) + line.amount));
         }
@@ -722,28 +729,34 @@ export class SettleProducerCharges {
   }
 
   /**
-   * The month of one company's charges, paid as far as its money goes. Its old debts are paid first, then the charges of the month by rank (the wages of
-   * each house, the employer's contributions, the rent of its premises); what it cannot pay of them becomes a new debt (an opération diverse that books
-   * the charge against what is owed). What has no creditor in the game (the upkeep when no owner stands) is written whole, as before.
+   * The month of one company's charges, paid as far as its money goes. The upkeep of its premises comes before everything (its rent to the owner, who keeps them up, or its own
+   * upkeep when no owner stands): a company late with its wages keeps its walls, and a building nobody could keep up is told (`#neglected`). Then its old debts, then the charges of the month by rank (the wages of
+   * each house, the employer's contributions); what it cannot pay of them becomes a new debt (an opération diverse that books
+   * the charge against what is owed).
    * @returns {Promise<number>} what the company holds once all is paid, in centimes
    */
-  async #settleCompanyMonth({ building, wagesHT, workers, wagePerWorker, sources, subsidyHT, owner, houseSubsidyRate, publicPay, payables, time, timeInfo, hamletId, monthLabel, nameOf, withholding }) {
+  async #settleCompanyMonth({ building, payroll: { wagesHT, crews }, subsidyHT, owner, houseSubsidyRate, publicPay, payables, time, timeInfo, hamletId, monthLabel, nameOf, withholding }) {
     const id = building.id;
     const toC = (euros) => Math.round(euros * 100);
     const write = (line, description, key) => this.#record(line, { time, key, description, buildingInstanceId: id, timeInfo });
 
-    // What comes in, and what has no creditor, is written first: the company's money for the month is what is left of them.
+    // What comes in is written first.
     for (const line of stateFirst(serviceSubsidyLines({ sellerId: id, citySubsidy: subsidyHT }))) {
       await write(line, `${LINE_LABELS[line.kind]} ${nameOf(id)} - ${monthLabel}`, buildProducerLineBusinessKey(line.kind, id, timeInfo, hamletId));
     }
     const chargeLines = buildingChargeLines({ id, type: building.type, maintenanceCost: this.deps.buildingMaintenanceCost(building.type), houseSubsidyRate, owner });
     const isRentLine = (line) => line.kind === 'premises_rent_paid' || line.kind === 'premises_rent_received';
-    for (const line of stateFirst(chargeLines.filter((candidate) => !isRentLine(candidate)))) {
+    const upkeep = chargeLines.find((line) => line.kind === 'maintenance') ?? null;
+    const writeUpkeep = () => write(upkeep, `${LINE_LABELS.maintenance} ${nameOf(id)} - ${monthLabel}`, buildProducerLineBusinessKey('maintenance', id, timeInfo, hamletId));
+    for (const line of stateFirst(chargeLines.filter((candidate) => !isRentLine(candidate) && candidate !== upkeep))) {
       await write(line, `${LINE_LABELS[line.kind]} ${nameOf(id)} - ${monthLabel}`, buildProducerLineBusinessKey(line.kind, id, timeInfo, hamletId));
     }
 
     // What it owes, and what it has.
-    const wageLines = wageSplitLines({ workplaceId: id, wagesHT, sources });
+    const wageLines = wageSplitLines({ workplaceId: id, crews });
+    // Trades that are not paid the same: the line says the average.
+    const workers = crews.reduce((sum, crew) => sum + crew.workers, 0);
+    const paidTheSame = new Set(crews.map((crew) => crew.wage)).size <= 1;
     const employerLines = employerContributionLines({ workplaceId: id, wagesHT, rate: publicPay.employerContributionRate });
     const rentLines = chargeLines.filter(isRentLine);
     const charges = [];
@@ -751,15 +764,22 @@ export class SettleProducerCharges {
       charges.push({ id: `wage|${wageLines[index].counterparty}`, rank: PAYABLE_KINDS.wage.rank, amount: toC(wageLines[index].amount) });
     }
     if (employerLines.length > 0) charges.push({ id: 'contribution', rank: PAYABLE_KINDS.contribution.rank, amount: toC(employerLines[0].amount) });
-    if (rentLines.length > 0) charges.push({ id: 'premises_rent', rank: PAYABLE_KINDS.premises_rent.rank, amount: toC(rentLines[0].amount) });
     // A debt of rent is payable only while the owner it is owed to stands.
     const debts = [...payables.values()]
       .filter((debt) => debt.debtorId === id && debt.accountKind === null && (debt.kind !== 'premises_rent' || owner?.id === debt.creditorId))
       .map((debt) => ({ id: `${debt.kind}|${debt.creditorId ?? ''}`, rank: PAYABLE_KINDS[debt.kind].rank, amount: debt.centimes, debt }));
     let cash = toC(await this.deps.companyFundsOf(id));
     // Short of cash for its old debts and the month's charges, the company borrows the shortfall from the bank first; only what the bank does not lend becomes a debt.
-    const due = [...debts, ...charges].reduce((sum, claim) => sum + claim.amount, 0);
+    const rentDue = rentLines.length > 0 ? toC(rentLines[0].amount) : 0;
+    const ownUpkeep = upkeep?.holder === id ? toC(upkeep.amount) : 0;
+    const due = [...debts, ...charges].reduce((sum, claim) => sum + claim.amount, rentDue + ownUpkeep);
     if (due > cash) cash += await this.deps.borrowFromBank({ time, companyId: id, shortfall: due - cash });
+    const rentPaid = Math.min(Math.max(0, cash), rentDue);
+    cash -= rentPaid;
+    // The owner keeps up what it is paid for; with no owner, the company keeps up what it can afford.
+    const keptUp = rentPaid === rentDue && cash >= ownUpkeep;
+    if (!keptUp) this.#neglected.add(id);
+    else cash -= ownUpkeep;
     const plan = planCompanyPayments({ cash, debts, charges });
 
     for (const { id: debtId, debt } of debts) {
@@ -774,7 +794,7 @@ export class SettleProducerCharges {
       const chargeId = `wage|${wage.counterparty}`;
       const paid = plan.chargePaid.get(chargeId) ?? 0;
       if (paid > 0) {
-        await write(scaled(wage, paid), `${LINE_LABELS.producer_wage} ${nameOf(id)} → ${nameOf(wage.counterparty)} (${workers} ouvriers à ${wagePerWorker.toFixed(2)} €) - ${monthLabel}`, buildTradeLineBusinessKey(wage.kind, wage.holder, wage.counterparty, timeInfo, hamletId));
+        await write(scaled(wage, paid), `${LINE_LABELS.producer_wage} ${nameOf(id)} → ${nameOf(wage.counterparty)} (${workers} ouvriers à ${centimes(wagesHT / workers).toFixed(2)} €${paidTheSame ? '' : ' en moyenne'}) - ${monthLabel}`, buildTradeLineBusinessKey(wage.kind, wage.holder, wage.counterparty, timeInfo, hamletId));
         // The employer pays the wage and keeps back the contribution and the tax the plan gave this pay (in proportion, when it can pay only part of it): the
         // household receives its payslip, the city what was withheld.
         const planned = withholding.get(`wage|${id}|${received.holder}`);
@@ -803,17 +823,18 @@ export class SettleProducerCharges {
     }
     if (rentLines.length > 0) {
       const [rent, received] = rentLines;
-      const paid = plan.chargePaid.get('premises_rent') ?? 0;
+      const paid = rentPaid;
       if (paid > 0) {
         await write(scaled(rent, paid), `${LINE_LABELS.premises_rent_paid} ${nameOf(id)} - ${monthLabel}`, buildProducerLineBusinessKey(rent.kind, id, timeInfo, hamletId));
         await write(scaled(received, paid), `${LINE_LABELS.premises_rent_received} ${nameOf(id)} - ${monthLabel}`, buildProducerLineBusinessKey(received.kind, id, timeInfo, hamletId));
       }
-      const unpaid = plan.chargeUnpaid.get('premises_rent') ?? 0;
+      const unpaid = rentDue - rentPaid;
       if (unpaid > 0) {
         await this.#recordPayable({ kind: 'premises_rent', debtorId: id, accountKind: null, creditorId: owner.id, amount: unpaid / 100, time, timeInfo, hamletId, description: `${LINE_LABELS.premises_rent_paid} ${nameOf(id)} non payé - ${monthLabel}` });
         await this.#recordReceivable({ ownerId: owner.id, businessAccount: owner.businessAccount, debtorId: id, amount: unpaid / 100, time, timeInfo, hamletId, description: `${LINE_LABELS.premises_rent_paid} ${nameOf(id)} à encaisser - ${monthLabel}` });
       }
     }
+    if (keptUp && upkeep) await writeUpkeep();
     return plan.left;
   }
 
@@ -943,8 +964,6 @@ export class SettleProducerCharges {
     if (!paid) {
       if (line.flow) this.#refusedFlows.add(line.flow);
       this.#stateUnpaid.push({ kind: line.kind, amount: line.amount });
-      // An upkeep the State could not pay leaves its building to wear (docs/gameplay/PLAN_COLLAPSE.md).
-      if (line.kind === 'maintenance') this.#neglected.add(written.buildingInstanceId);
       // What the State owes to a named creditor is booked all the same, against what it owes (StateArrearsCatalog.js), and paid when its Treasury allows (SettleStateArrears).
       if (STATE_ARREARS_KINDS[line.kind] && line.counterparty) {
         await recordLine(this.deps, { kind: stateArrearsTypesOf(line.kind).payable, amount: line.amount, holder: null, counterparty: line.counterparty, flow: null }, {

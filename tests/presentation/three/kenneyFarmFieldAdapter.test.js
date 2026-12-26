@@ -21,6 +21,11 @@ const { getBuildingSourceAdapter } = await import(
 await import('../../../src/presentation/three/adapters/registerBuildingSourceAdapters.js');
 const { ASSET_CATALOG } = await import('../../../src/presentation/three/meshs/resolveBuildingMesh.js');
 
+// The wheat is harvested in July.
+const JANUARY = 0;
+const APRIL = 3;
+const JULY = 6;
+
 const instancedMeshesOf = (group) => {
   const found = [];
   group.traverse((child) => { if (child.isInstancedMesh) found.push(child); });
@@ -47,7 +52,7 @@ describe('kenneyFarmField adapter (assembled field)', () => {
     expect(field.position.z).toBe(6);
     expect(field.userData.isBuilding).toBe(true);
     expect(field.userData.type).toBe('Farm-Wheat');
-    expect(typeof field.userData.applySeason).toBe('function');
+    expect(typeof field.userData.applyMonth).toBe('function');
 
     // One InstancedMesh set per growth stage, each with capacity for a 1×1 footprint.
     const sets = instancedMeshesOf(field);
@@ -58,23 +63,23 @@ describe('kenneyFarmField adapter (assembled field)', () => {
   test('a freshly placed field is unstaffed: nothing is planted', async () => {
     const field = await adapter.createMesh(0, 0, { catalogEntry, buildingId: 'Farm-Wheat' });
     expect(plantedCount(field)).toBe(0);
-    // Even in the right season, no workers means no crop.
-    field.userData.applySeason('Été');
+    // Even in the right month, no workers means no crop.
+    field.userData.applyMonth(JULY);
     expect(plantedCount(field)).toBe(0);
   });
 
-  test('the crop needs BOTH workers and the right season', async () => {
+  test('the crop needs BOTH workers and the right month', async () => {
     const field = await adapter.createMesh(0, 0, { catalogEntry, buildingId: 'Farm-Wheat' });
     const planted = catalogEntry.crop.perTile ** 2;
 
-    field.userData.applySeason('Été');
+    field.userData.applyMonth(JULY);
     field.userData.applyStaffing(true);
     expect(plantedCount(field)).toBe(planted);
 
-    field.userData.applySeason('Hiver'); // staffed but wrong season
+    field.userData.applyMonth(JANUARY); // staffed but wrong season
     expect(plantedCount(field)).toBe(0);
 
-    field.userData.applySeason('Été');
+    field.userData.applyMonth(JULY);
     field.userData.applyStaffing(false); // right season but workers left
     expect(plantedCount(field)).toBe(0);
   });
@@ -93,26 +98,18 @@ describe('kenneyFarmField adapter (assembled field)', () => {
 
     const activeSet = () => instancedMeshesOf(field).filter((set) => set.count > 0);
 
-    field.userData.applySeason('Hiver');
+    field.userData.applyMonth(JANUARY);
     expect(activeSet()).toHaveLength(0); // fallow
 
-    field.userData.applySeason('Printemps');
+    field.userData.applyMonth(APRIL);
     const growing = activeSet();
     expect(growing).toHaveLength(1);
     expect(growing[0].count).toBe(planted);
 
-    field.userData.applySeason('Été');
+    field.userData.applyMonth(JULY);
     const ripe = activeSet();
     expect(ripe).toHaveLength(1);
     expect(ripe[0]).not.toBe(growing[0]); // a different stage model
-  });
-
-  test('an unknown season falls back to the default stage', async () => {
-    const field = await adapter.createMesh(0, 0, { catalogEntry, buildingId: 'Farm-Wheat' });
-    field.userData.applyStaffing(true);
-    field.userData.applySeason('Hiver');
-    field.userData.applySeason('???');
-    expect(plantedCount(field)).toBe(catalogEntry.crop.perTile ** 2);
   });
 
   test('Farm-Carrot uses the same assembly: one model, half size while growing', async () => {
@@ -128,19 +125,19 @@ describe('kenneyFarmField adapter (assembled field)', () => {
       return matrix.getMaxScaleOnAxis();
     };
 
-    field.userData.applySeason('Printemps');
+    field.userData.applyMonth(carrot.crop.stageByMonth.indexOf('growing'));
     const growing = activeScale();
-    field.userData.applySeason('Été');
+    field.userData.applyMonth(carrot.crop.stageByMonth.indexOf('ripe'));
     const ripe = activeScale();
     expect(growing).toBeLessThan(ripe);
     expect(plantedCount(field)).toBe(carrot.crop.perTile ** 2);
 
-    field.userData.applySeason('Hiver');
+    field.userData.applyMonth(carrot.crop.stageByMonth.indexOf('fallow'));
     expect(plantedCount(field)).toBe(0);
   });
 
-  test('every crop farm is an assembled field with the same season / staffing rules', async () => {
-    for (const id of ['Farm-Wheat', 'Farm-Carrot', 'Farm-Cabbage']) {
+  test('every crop farm is an assembled field with the same month / staffing rules', async () => {
+    for (const id of ['Farm-Wheat', 'Farm-Carrot', 'Farm-Cabbage', 'Farm-Turnip', 'Farm-Melon', 'Farm-Pumpkin']) {
       const entry = ASSET_CATALOG[id];
       expect(entry.source).toBe('kenneyFarmField');
       expect(entry.crop.requiresStaff).toBe(true);
@@ -148,9 +145,9 @@ describe('kenneyFarmField adapter (assembled field)', () => {
       const field = await adapter.createMesh(0, 0, { catalogEntry: entry, buildingId: id });
       expect(plantedCount(field)).toBe(0); // placed unstaffed
       field.userData.applyStaffing(true);
-      field.userData.applySeason('Été');
+      field.userData.applyMonth(entry.crop.stageByMonth.indexOf('ripe'));
       expect(plantedCount(field)).toBe(entry.crop.perTile ** 2);
-      field.userData.applySeason('Hiver');
+      field.userData.applyMonth(entry.crop.stageByMonth.indexOf('fallow'));
       expect(plantedCount(field)).toBe(0);
     }
   });

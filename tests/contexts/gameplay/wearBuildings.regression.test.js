@@ -2,7 +2,7 @@ import { describe, test, expect } from '@jest/globals';
 import { WearBuildings } from '../../../src/contexts/gameplay/application/services/WearBuildings.js';
 
 // A building whose upkeep is not paid wears; a worn-out one collapses, killing part of the people inside (docs/gameplay/PLAN_COLLAPSE.md).
-const row = (id, solidity, kind = 'other') => ({ instanceId: id, type: id, kind, solidity, x: 1, y: 1 });
+const row = (id, solidity, kind = 'other') => ({ instanceId: id, type: 'Pub', kind, solidity, x: 1, y: 1 });
 
 function service({ rows, random = () => 0.99, refuse = null, inside = {} }) {
   const written = [];
@@ -30,7 +30,7 @@ describe('the buildings wear and collapse', () => {
   test('only the buildings whose upkeep was not paid wear; a road has no bar', async () => {
     const { wear, written } = service({ rows: [row('paid', 80), row('neglected', 80), row('road', undefined, 'road')] });
     await wear.execute({ neglected: ['neglected'] });
-    expect(written).toEqual([{ id: 'neglected', solidity: 76 }]);
+    expect(written).toEqual([{ id: 'paid', solidity: 82 }, { id: 'neglected', solidity: 76 }]);
   });
 
   test('a worn-out building collapses: the people hit die, the building is demolished', async () => {

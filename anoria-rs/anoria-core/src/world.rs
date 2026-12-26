@@ -6,7 +6,9 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::ages::Batches;
+use crate::depots::DepotStaff;
 use crate::price::PriceError;
+use crate::rates::MONTHS_PER_YEAR;
 use crate::serving::{ClientSetting, Demand, Lots};
 
 /// Whole units by category and by aggregate.
@@ -43,6 +45,9 @@ pub struct Building {
     pub locks: BTreeMap<String, i64>,
     /// The period each good without a field of its own last ran in.
     pub served_flags: BTreeMap<String, i64>,
+    /// A field: the year of its first harvest (none until the day it is first seen), and the hands' days the year's harvest has had.
+    pub first_harvest_year: Option<i64>,
+    pub harvest_work: Option<(i64, i64)>,
     pub cycle_state: BTreeMap<String, CycleState>,
     pub shortfall: BTreeMap<String, bool>,
     pub inputs_taken: BTreeMap<String, InputsTaken>,
@@ -91,20 +96,38 @@ pub struct Building {
     /// A house's crises of departure and the penalties that follow them, by cause.
     pub departures: BTreeMap<String, Crisis>,
     pub repopulation_bans: BTreeMap<String, Ban>,
-    /// What the founders' house keeps to eat; none before its first day, nor in another building.
-    pub founders_table: Option<FoundersTable>,
+    /// The day the group a house called arrives, the day nobody there had a paid job any more, and who moved last.
+    pub arrival_due: Option<i64>,
+    pub jobless_since: Option<i64>,
+    pub moved_in: Option<Move>,
+    pub moved_out: Option<Move>,
+    /// How many of a house's people do each free activity (`FreeActivityCatalog.js`); none before the first distribution, nor in another building.
+    pub free_time: Option<BTreeMap<String, i64>>,
+    /// What a house keeps to eat; none before its first day, nor in another building.
+    pub meal_table: Option<MealTable>,
+    /// A construction company's staff, crew by crew; none in another building.
+    pub depot: Option<DepotStaff>,
 }
 
-/// The founders' food, in portions, and their hunger (`FounderHungerPolicy.js`).
+/// Food in portions, by its kind.
+pub type Portions = BTreeMap<String, i64>;
+
+/// The food of a house and the hunger of its people (`HouseMealPolicy.js`).
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct FoundersTable {
-    pub reserve: i64,
-    /// What is left of a basket taken from nature and not brought back yet.
-    pub on_the_way: i64,
-    pub market_meals: i64,
+pub struct MealTable {
+    /// The wild food brought back, by the age of what is left of it: today's first.
+    pub fresh: BTreeMap<String, Vec<i64>>,
+    /// What is left of the market baskets that were opened.
+    pub reserve: Portions,
+    /// What is left of the baskets taken from nature and not brought back yet.
+    pub on_the_way: Portions,
     /// What the last day brought back.
-    pub brought: i64,
-    /// The days without a meal of each founder.
+    pub brought: Portions,
+    /// What was eaten that day.
+    pub eaten: Portions,
+    /// The last day each food was eaten.
+    pub last_eaten: BTreeMap<String, i64>,
+    /// The days without a meal of each person.
     pub hunger: BTreeMap<String, i64>,
 }
 
@@ -114,8 +137,17 @@ pub struct Crisis {
     /// The inhabitants when the distress began.
     pub of: i64,
     pub left: i64,
-    pub months: i64,
-    pub settled_month: i64,
+    /// How long it has lasted, in days or in months as its cause is counted, and the day or month judged last.
+    pub count: i64,
+    pub settled_at: i64,
+}
+
+/// A group that came to live in a house, or left it (with the cause).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Move {
+    pub turn: i64,
+    pub count: i64,
+    pub cause: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -257,9 +289,15 @@ pub struct Calendar {
     pub year: i64,
     pub month_index: i64,
     pub turn: i64,
+    pub days_per_month: i64,
 }
 
 impl Calendar {
+    /// The number of the month since the game began, the first one being 1 (`monthNumberOf` in `TimeCalendar.js`): what a record of a month is dated with.
+    pub fn month_number(&self) -> i64 {
+        self.year * MONTHS_PER_YEAR + self.month_index + 1
+    }
+
     pub fn text(&self, unit: &str) -> Result<&str, PriceError> {
         match unit {
             "season" => Ok(&self.season),

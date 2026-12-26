@@ -1,3 +1,4 @@
+import { monthNumberOf } from '../../../../shared/time/TimeCalendar.js';
 import { getQuantityConsumerEntry, getTotalKeyForCategory } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 
 /**
@@ -41,7 +42,7 @@ export function splitUnfedByCause({ unfed, houseType, lastConsumption, supplySho
   if (!entry) throw new Error(`[hunger] "${houseType}" declares no quantity consumer: its hunger has no food need to read`);
   const totalKey = entry.totalKey ?? getTotalKeyForCategory(entry.categories[0]);
   const month = lastConsumption?.month;
-  const record = [supplyShortfall?.current, supplyShortfall?.previous].find((candidate) => candidate && candidate.monthIndex === month);
+  const record = [supplyShortfall?.current, supplyShortfall?.previous].find((candidate) => candidate && monthNumberOf(candidate) === month);
   const figures = record?.byNeed?.[totalKey];
   const unpaid = figures?.unpaid ?? 0;
   const shortage = figures?.shortage ?? 0;

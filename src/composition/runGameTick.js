@@ -12,6 +12,7 @@ import { syncSessionHud } from './syncSessionHud.js';
 import { isLoseMode } from '../config/loseMode.js';
 import { isDeathGameOverReached } from './gameplayMortalityState.js';
 import { followFoundersHunger } from './foundersHunger.js';
+import { followHouseMoves } from './houseMoves.js';
 import { tickPerfEnabled } from '../core/diagnostics/tickPerf.js';
 import { createCoalescedRefresh } from './coalescedRefresh.js';
 
@@ -126,6 +127,7 @@ export async function runGameTick({
     hosted,
   });
   lap('budget');
+  await followHouseMoves(time);
   const foundersEnd = await followFoundersHunger(time);
   if (shouldAbort()) {
     return;

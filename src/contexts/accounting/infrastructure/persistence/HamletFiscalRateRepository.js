@@ -52,6 +52,17 @@ export class HamletFiscalRateRepository {
     return rate;
   }
 
+  /** @returns {Promise<number>} the share of every rent the city pays, a fraction */
+  async getHousingAidRate() {
+    return this.#read('housingAidRate');
+  }
+
+  /** @param {number} rate a fraction @returns {Promise<number>} */
+  async setHousingAidRate(rate) {
+    await this.#write({ housingAidRate: rate });
+    return rate;
+  }
+
   /** @returns {Promise<number>} the corporate tax rate the player set, a fraction */
   async getCorporateTaxRate() {
     return this.#read('corporateTaxRate');

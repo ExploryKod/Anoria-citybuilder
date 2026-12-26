@@ -10,10 +10,11 @@ use crate::journal::{Journal, Line, LoanTerms, newest_first};
 use crate::ledger::{Chart, Date, LedgerError, Outcome, Request, cash_of, holder_of, must_record, record};
 use crate::money::{rate_of, round_half_up, round_quotient};
 use crate::rates::MONTHS_PER_YEAR;
+use crate::savings::{Move, Way, move_savings};
 
 pub const SHARE_UNITS: i64 = 1_000_000;
 
-const AID_TYPES: [&str; 8] = [
+const AID_TYPES: [&str; 10] = [
     "aid_loan_received",
     "aid_loan_repaid",
     "od_aid_loan_abandoned",
@@ -22,6 +23,8 @@ const AID_TYPES: [&str; 8] = [
     "liquidation_surplus_paid",
     "stake_sold",
     "stake_bought",
+    "od_stake_left",
+    "od_stake_returned",
 ];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -49,6 +52,8 @@ pub struct Holder {
     pub holder_id: String,
     pub account_kind: Option<String>,
     pub shares: i64,
+    /// What it paid for them.
+    pub capital: i64,
 }
 
 pub struct Company {
@@ -119,18 +124,24 @@ pub fn shares_held_in(lines: &[Line], company: &str, nominal: f64) -> Result<(i6
     for line in newest_first(lines).into_iter().filter(|line| line.counterparty.as_deref() == Some(company)) {
         match line.kind.as_str() {
             "stake_sold" => city -= shares_of(line)?,
-            "stake_bought" => {
-                let shares = shares_of(line)?;
+            "od_stake_returned" => city += shares_of(line)?,
+            "stake_bought" | "od_stake_left" => {
+                let sign = if line.kind == "stake_bought" { 1 } else { -1 };
+                let (shares, capital) = (sign * shares_of(line)?, sign * line.amount);
                 let (Some(account), Some((holder_id, account_kind))) = (line.account_key(), holder_of(line)) else {
                     return Err(LedgerError::NotRecorded { kind: line.kind.clone(), description: format!("no buyer: {}", line.description) });
                 };
                 match holders.iter_mut().find(|holder| holder.account == account) {
-                    Some(holder) => holder.shares += shares,
+                    Some(holder) => {
+                        holder.shares += shares;
+                        holder.capital += capital;
+                    }
                     None => holders.push(Holder {
                         account: account.to_owned(),
                         holder_id: holder_id.to_owned(),
                         account_kind: account_kind.map(str::to_owned),
                         shares,
+                        capital,
                     }),
                 }
             }
@@ -187,6 +198,54 @@ pub fn shares_bought(prices: &SharePrices, amount: i64, equity: i64, total_share
     } else {
         round_quotient(i128::from(amount) * units, i128::from(round_half_up(price * 100.0)))
     }
+}
+
+/// What shares are worth now, by the same price.
+pub fn value_of_shares(prices: &SharePrices, shares: i64, equity: i64, total_shares: i64) -> i64 {
+    if total_shares > 0 && equity as f64 / 100.0 / (total_shares as f64 / SHARE_UNITS as f64) > prices.minimum {
+        return round_quotient(i128::from(equity) * i128::from(shares), i128::from(total_shares));
+    }
+    let price = if total_shares > 0 { prices.minimum } else { prices.nominal };
+    round_quotient(i128::from(round_half_up(price * 100.0)) * i128::from(shares), i128::from(SHARE_UNITS))
+}
+
+/// What shares cost the city, at their average price.
+pub fn cost_of_shares(aid: &Aid, shares: i64) -> i64 {
+    round_quotient(i128::from(aid.shareholder_capital) * i128::from(shares), i128::from(aid.shareholder_shares))
+}
+
+/// The shares of a company a building holds.
+pub struct Stake {
+    pub company: String,
+    pub account_kind: Option<String>,
+    pub shares: i64,
+    /// What it paid for them.
+    pub capital: i64,
+    /// What they had cost the city.
+    pub city_cost: i64,
+}
+
+/// The shares a building holds, in the order of the companies' ids: what leaves its books when it is demolished.
+pub fn stakes_of(lines: &[Line], holder_id: &str, nominal: f64) -> Result<Vec<Stake>, LedgerError> {
+    let companies: std::collections::BTreeSet<&str> = lines
+        .iter()
+        .filter(|line| line.kind == "stake_bought" && holder_of(line).is_some_and(|(id, _)| id == holder_id))
+        .filter_map(|line| line.counterparty.as_deref())
+        .collect();
+    let mut stakes = Vec::new();
+    for company in companies {
+        let aid = company_aid_of(lines, company, nominal)?;
+        for holder in shares_held_in(lines, company, nominal)?.1.into_iter().filter(|holder| holder.holder_id == holder_id) {
+            stakes.push(Stake {
+                company: company.to_owned(),
+                account_kind: holder.account_kind,
+                shares: holder.shares,
+                capital: holder.capital,
+                city_cost: cost_of_shares(&aid, holder.shares),
+            });
+        }
+    }
+    Ok(stakes)
 }
 
 /// The nominal and minimum prices of a share, in euros.
@@ -278,30 +337,58 @@ pub enum SaleRefusal {
     BuyerInsufficientFunds,
 }
 
-/// The city sells shares it holds to the property company (its building and business account), at what they cost it.
+/// Who buys shares from the city: the property company with its business account, or a household with its savings at a bank.
+#[derive(Debug, Clone, Copy)]
+pub enum Buyer<'a> {
+    Owner { id: &'a str, account: &'a str },
+    Household { id: &'a str, bank: &'a str },
+}
+
+/// The city sells shares it holds at what they are worth now, and books the difference with what they cost it.
 #[allow(clippy::too_many_arguments)]
 pub fn sell_city_stake(
     journal: &mut Journal,
     chart: &Chart,
-    nominal: f64,
+    prices: &SharePrices,
     hamlet_id: &str,
     date: Date,
     company: &str,
     shares: i64,
-    buyer: Option<(&str, &str)>,
+    buyer: Option<Buyer>,
 ) -> Result<Option<SaleRefusal>, LedgerError> {
-    let aid = company_aid_of(journal.lines(), company, nominal)?;
-    if shares > shares_held_in(journal.lines(), company, nominal)?.0 {
+    let aid = company_aid_of(journal.lines(), company, prices.nominal)?;
+    if shares > shares_held_in(journal.lines(), company, prices.nominal)?.0 {
         return Ok(Some(SaleRefusal::NotEnoughShares));
     }
-    let Some((buyer, account)) = buyer else {
+    let Some(buyer) = buyer else {
         return Ok(Some(SaleRefusal::NoBuyer));
     };
-    let amount = round_quotient(i128::from(aid.shareholder_capital) * i128::from(shares), i128::from(aid.shareholder_shares));
-    if cash_of(journal, hamlet_id, &format!("{buyer}/{account}")) < amount {
-        return Ok(Some(SaleRefusal::BuyerInsufficientFunds));
-    }
+    let equity = book_equity(&journal.fold().totals_of(Some(company), Some(hamlet_id), None));
+    let amount = value_of_shares(prices, shares, equity, aid.total_shares);
+    let gain = amount - cost_of_shares(&aid, shares);
     let shown = round_half_up(shares as f64 / SHARE_UNITS as f64 * 100.0) as f64 / 100.0;
+    let (buyer, account) = match buyer {
+        Buyer::Owner { id, account } => {
+            if cash_of(journal, hamlet_id, &format!("{id}/{account}")) < amount {
+                return Ok(Some(SaleRefusal::BuyerInsufficientFunds));
+            }
+            (id, account)
+        }
+        // Savings are drawn in whole euros: what is over stays in the household's cash.
+        Buyer::Household { id, bank } => {
+            let drawn = Move {
+                house: id,
+                bank,
+                amount: (amount + 99).div_euclid(100) * 100,
+                description: format!("Retrait sur l'épargne pour acheter des parts ({shown} parts)"),
+                business_key: None,
+            };
+            if move_savings(journal, chart, hamlet_id, date, Way::Withdrawal, drawn)?.is_some() {
+                return Ok(Some(SaleRefusal::BuyerInsufficientFunds));
+            }
+            (id, "particulier")
+        }
+    };
     for (kind, of_buyer) in [("stake_sold", false), ("stake_bought", true)] {
         let request = Request {
             kind: kind.to_owned(),
@@ -314,6 +401,19 @@ pub fn sell_city_stake(
             account_kind: of_buyer.then(|| account.to_owned()),
             counterparty: Some(company.to_owned()),
             transaction_id: Some(format!("stake:{company}:{}", date.turn)),
+            ..Request::default()
+        };
+        must_write(journal, chart, hamlet_id, date, request)?;
+    }
+    if gain != 0 {
+        let (kind, word) = if gain > 0 { ("od_stake_gain", "Gain") } else { ("od_stake_loss", "Perte") };
+        let request = Request {
+            kind: kind.to_owned(),
+            amount: gain.abs(),
+            description: format!("[OD] {word} sur les parts cédées ({shown} parts)"),
+            business_key: Some(format!("{kind}:{hamlet_id}:{company}:{}", date.turn)),
+            building_instance_id: Some(company.to_owned()),
+            counterparty: Some(company.to_owned()),
             ..Request::default()
         };
         must_write(journal, chart, hamlet_id, date, request)?;

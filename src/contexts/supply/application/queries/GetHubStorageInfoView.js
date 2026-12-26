@@ -3,7 +3,7 @@ import { getResourceRoles } from '../../../../shared/building-catalog/resourceRo
 import { getResourceCategoryPresentation } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { HUB_STORAGE_MODES, HUB_STORAGE_PERCENT_DEFAULT, HUB_STORAGE_MODE_LABELS, planHubStorage } from '../../domain/policies/HubStorageOrdersPolicy.js';
 import { describeStockOrigins } from '../../domain/policies/HubStockOriginsPolicy.js';
-import { getCategoriesForRole, getMaxStockForBuilding, getCollectionSchedule } from '../../domain/policies/ResourceRolePolicy.js';
+import { getCategoriesForRole, getMaxStockForBuilding, harvestSaleScheduleOf } from '../../domain/policies/ResourceRolePolicy.js';
 import { monthsUntilNextMatch } from '../../domain/policies/ResourceSchedulePolicy.js';
 import { computeCarryOver, computeAutonomyMonths } from '../../domain/policies/HubCapacityPolicy.js';
 
@@ -106,9 +106,9 @@ export class GetHubStorageInfoView {
       // What is left from before the last harvest, and how long the stock lasts at last month's pace.
       carryOverTotal: lines.reduce((sum, line) => sum + line.carryOver, 0),
       autonomyMonths: computeAutonomyMonths(currentTotal, buildingRow.lastOutflow?.units),
-      // Months until the hub's own collection schedule next fires (its harvest), when a calendar is given.
+      // Months until the next harvest it keeps comes in, when a calendar is given.
       harvestInMonths: timeContextAhead
-        ? monthsUntilNextMatch(getCollectionSchedule(buildingRow.type), timeContextAhead)
+        ? monthsUntilNextMatch(harvestSaleScheduleOf(buildingRow.type), timeContextAhead)
         : null,
       storageViews,
       linkedMarkets: Object.freeze(

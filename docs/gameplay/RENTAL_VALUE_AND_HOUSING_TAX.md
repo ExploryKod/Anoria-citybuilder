@@ -15,19 +15,22 @@ Décidé et construit le 2026-12-25. Ce document explique la règle et ses raiso
 
 ## Les loyers
 
-- Les fondateurs (leur société de location) portent l'entretien de toutes les maisons, vides comprises, moins la subvention du hameau, plus leur marge. Ce total est **partagé entre les maisons
-  habitées selon leur valeur locative** (`rentQuoteOf`, `RentPolicy.js` ; `rentals`, `month_end_inputs.rs`). Avant, chaque maison payait la même part.
-- **Le total ne change pas** quand une maison évolue : elle paie plus, les autres un peu moins. Choix fait pour ne pas déséquilibrer l'économie. Si les fondateurs doivent gagner de
-  l'argent un jour, c'est leur marge (`rentMargin`, 0 aujourd'hui) qui le décide.
-- Exemple, 40 € à couvrir, deux maisons de niveau 1 et une de niveau 2 : 10 €, 10 € et 20 € (au lieu de 13,34 € chacune).
-- Dans la partie de difficulté moyenne, le hameau subventionne tout l'entretien : les loyers y sont à zéro tant que le joueur ne baisse pas la subvention.
+- Loyer d'une maison = **une part de sa valeur locative** (`rentYield`, 8 % par an, `LegalFormCatalog.js`), qui fait vivre les fondateurs, **plus sa part des charges** du propriétaire.
+- Les charges : l'entretien de toutes les maisons, vides comprises, moins la subvention du hameau. Elles sont **partagées entre les maisons louées selon leur valeur locative** (`rentQuoteOf`, `RentPolicy.js` ;
+  `rentals`, `month_end_inputs.rs`). Avec la subvention par défaut (tout l'entretien), elles sont nulles : il reste la part de la valeur locative.
+- Exemple, sans charges : 4 € par mois au niveau 1, 8 € au niveau 2, 24 € au niveau 6. Une maison qui évolue rapporte plus.
+- **Les fondateurs ne se paient pas de loyer** et entretiennent eux-mêmes leur maison (entretien 0) : au premier jour, rien ne sort de la caisse.
+- Pourquoi (2026-12-25) : les loyers ne couvraient que l'entretien, déjà subventionné, donc ils valaient zéro. Les fondateurs vivaient d'un traitement versé d'office à chacun, même au chasseur-cueilleur. Le hameau
+  ne paie plus que ceux qui tiennent une **fonction publique**, percepteur ou banque centrale (`foundersInOffice`, `founders_in_office`, réglage `administratorStipend`). Les autres vivent de la cueillette, puis
+  des loyers que leur société leur distribue.
+- **La ville en paie une part, l'aide au logement** (`housingAidRate`, 100 % au départ, réglable) : le foyer ne doit que le reste. Quand le Trésor est vide, c'est la ville qui doit, jamais le foyer.
 - Le loyer du local d'une coopérative ne suit pas la valeur locative : il reste sa part de l'entretien.
 
 ## L'encadrement des loyers
 
 - Le plafond est un **pourcentage de la valeur locative, par an** (`rentCapRate`, 4 % par défaut), et non plus un montant par maison : un montant unique n'aurait touché que les belles maisons.
 - Le loyer mensuel ne dépasse donc pas `valeur locative × plafond ÷ 12`. Ce que le plafond empêche de couvrir est la perte du propriétaire.
-- Le pourcentage est bas parce que les loyers du jeu ne couvrent que l'entretien.
+- À 4 %, il réduit de moitié ce que les fondateurs demandent pour eux (8 %).
 
 ## La taxe d'habitation
 

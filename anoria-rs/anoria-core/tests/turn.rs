@@ -183,6 +183,7 @@ fn a_turn_does_what_the_js_does() {
                     year: whole(&date["year"]),
                     month_index: whole(&date["monthIndex"]),
                     turn: whole(&date["turn"]),
+                    days_per_month: whole(&scenario["daysPerMonth"]),
                 };
                 let conditions = Conditions {
                     yield_factors: goods

@@ -257,6 +257,21 @@ export function getCollectionSchedule(hubType) {
   return collectionSchedules.get(hubType);
 }
 
+/**
+ * The months the harvests a granary keeps come in: the `sale` windows of the crops it collects (what the animals and the cooperatives give comes at any time, and is no harvest).
+ * @param {string} hubType
+ * @returns {{ unit: 'month', values: ReadonlyArray<string> } | null} null for a hub that keeps no crop, or that collects on a schedule of its own (a warehouse)
+ */
+export function harvestSaleScheduleOf(hubType) {
+  const collector = findRoleEntry(hubType, 'collector');
+  if (!collector || collector.schedule) return null;
+  const months = new Set(Object.values(buildingCatalog)
+    .flatMap((definition) => definition.resourceRoles ?? [])
+    .filter((entry) => entry.role === 'producer' && entry.gatheredOverMonth && entry.categories.some((category) => collector.categories.includes(category)))
+    .flatMap((entry) => entry.sale.schedule.values));
+  return months.size === 0 ? null : { unit: 'month', values: MONTH_IDS.filter((month) => months.has(month)) };
+}
+
 function deriveCollectionSchedule(hubType, collector) {
   const months = new Set();
   let producers = 0;

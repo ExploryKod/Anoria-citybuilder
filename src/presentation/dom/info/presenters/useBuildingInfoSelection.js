@@ -38,7 +38,8 @@ import {
   setBuildingInfoTitle,
   syncBuildingInfoTabs,
 } from '../layout/buildingInfoLayout.js';
-import { prependWorkButton } from '../views/workButton.js';
+import { prependSitesButton, prependWorkButton } from '../views/workButton.js';
+import { crewFactsOf } from '../../../../shared/building-catalog/siteCrewQueries.js';
 import { playDoorOpenSound } from '../../../audio/SoundEffects.js';
 
 /**
@@ -122,7 +123,7 @@ async function enrichBuildingInfoViewModel(groupId, vm, housing) {
     );
     const budget = await vm.accounting.getTreasurySnapshot();
     extra.periodKey = budget?.turn !== undefined
-      ? (TimeManager.getTimeInfo(budget.turn)?.monthIndex ?? null)
+      ? (TimeManager.getTimeInfo(budget.turn)?.monthNumber ?? null)
       : null;
     // The house's health environment (the histogram of the Habitants tab), read for the month the records above are read for.
     try {
@@ -131,8 +132,10 @@ async function enrichBuildingInfoViewModel(groupId, vm, housing) {
       console.error('[BuildingInfo] describeHouseHealth failed:', error);
       extra.houseHealth = null;
     }
-    // The founders' food and hunger, in place of a health they do not have.
-    if (houseIsOutsideHealth(vm.buildingType)) extra.foundersFood = await vm.supply.describeFoundersTable();
+    extra.houseMeals = await vm.supply.describeHouseMeals(vm.uniqueId);
+    if (houseIsOutsideHealth(vm.buildingType)) {
+      extra.foundersByPost = await vm.employment.getFoundersByPost();
+    }
     // Same structural check as the farm group — a house's OWN business is a recipe like any workshop's.
     extra.activitySupplyGaps = await vm.supply.describeActivitySupplyAccess({
       id: vm.uniqueId,
@@ -201,6 +204,7 @@ async function renderGroupTabs(groupDef, vm) {
 
       if (handler?.render && (model != null || alwaysRender)) await handler.render(panel, model);
       clearLoading(panel);
+      if (tabSpec === tabs[0] && crewFactsOf(vm.buildingType)) prependSitesButton(panel);
       if (tabSpec === tabs[0] && workTab) prependWorkButton(panel, workTab);
     }
   } finally {
@@ -307,7 +311,9 @@ export async function useBuildingInfoSelection(selectedObject, ctx) {
     vm = {
       ...vm,
       wagePerWorker: buildingRow ? await accounting.getWagePerWorkerOf(buildingType) : null,
-      employerContributionRate: (await accounting.getSalarySettings()).employerContributionRate,
+      // A construction company pays each of its trades its own wage (null for any other building)
+      wagesByTrade: buildingRow ? await accounting.getWagesByTrade(buildingType) : null,
+      employerContributionRate: (await accounting.getSocialRates()).employerContributionRate,
       // The owner's house sells the land: its Prix tab sets what the land is sold at
       land,
       isPropertyOwner: uniqueId ? await accounting.isPropertyOwner(uniqueId) : false,

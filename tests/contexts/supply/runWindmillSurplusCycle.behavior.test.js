@@ -183,21 +183,21 @@ describe('Supply — windmill surplus cycle', () => {
     );
   });
 
-  test('outside December clears collectedByHub flags only when set', async () => {
+  test('outside the months a crop is sold in, nothing is collected and its collectedByHub flag is cleared', async () => {
     const outcome = await runCycle.execute({
-      month: 'november',
-      monthIndex: 10,
+      month: 'march',
+      monthIndex: 2,
       dayInMonth: 15,
       year: 2,
     });
 
-    expect(outcome.ranCollection).toBe(false);
+    expect(outcome.ranCollection).toBe(true);
     expect((await repo.findSupplyView(cabbageFarmId)).collectedByHub).toBe(false);
     expect((await repo.findById(wheatFarmId)).stocks.wheat).toBe(10);
   });
 
-  test('October collects the cabbage before it spoils and leaves the wheat for December', async () => {
-    const outcome = await runCycle.execute({ month: 'october', monthIndex: 9, dayInMonth: 15, year: 2, turn: 14 });
+  test('January collects the cabbage and leaves the wheat for August', async () => {
+    const outcome = await runCycle.execute({ month: 'january', monthIndex: 0, dayInMonth: 15, year: 2, turn: 14 });
 
     expect(outcome.ranCollection).toBe(true);
     expect(outcome.hubs[0].totalUnits).toBe(4);
@@ -205,10 +205,10 @@ describe('Supply — windmill surplus cycle', () => {
     expect((await repo.findById(wheatFarmId)).stocks.wheat).toBe(10);
   });
 
-  test('December collects the wheat and marks it sold to the windmill; the cabbage was sold in October', async () => {
+  test('August collects the wheat and marks it sold to the windmill; the cabbage waits for its own month', async () => {
     const outcome = await runCycle.execute({
-      month: 'december',
-      monthIndex: 11,
+      month: 'august',
+      monthIndex: 7,
       dayInMonth: 15,
       year: 2,
       turn: 15,
@@ -227,15 +227,15 @@ describe('Supply — windmill surplus cycle', () => {
     expect(repo.raw.get(wheatFarmId).salesToHub).toHaveLength(1);
   });
 
-  test('December day 1 resets farm sales for the year', async () => {
+  test('August day 1 resets farm sales for the year', async () => {
     repo.raw.get(wheatFarmId).salesToHub = [
       { year: 1, productType: 'wheat', quantity: 5 },
       { year: 2, productType: 'wheat', quantity: 3 },
     ];
 
     await runCycle.execute({
-      month: 'december',
-      monthIndex: 11,
+      month: 'august',
+      monthIndex: 7,
       dayInMonth: 1,
       year: 2,
       turn: 1,
@@ -247,10 +247,10 @@ describe('Supply — windmill surplus cycle', () => {
   });
 
   describe('what the hub carries over from before a harvest', () => {
-    const december = (dayInMonth, year = 2) => ({ month: 'december', monthIndex: 11, dayInMonth, year, turn: dayInMonth });
+    const august = (dayInMonth, year = 2) => ({ month: 'august', monthIndex: 7, dayInMonth, year, turn: dayInMonth });
 
     test('the first harvest of the game carries nothing over: the hub was empty', async () => {
-      await runCycle.execute(december(1));
+      await runCycle.execute(august(1));
 
       const { year, stocks, harvested } = repo.raw.get(windmillId).carryOver;
       expect(year).toBe(2);
@@ -262,18 +262,18 @@ describe('Supply — windmill surplus cycle', () => {
     test('a later harvest carries over what the hub still held before it, not the harvest itself', async () => {
       repo.raw.get(windmillId).stocks = { wheat: 226, food: 226 };
 
-      await runCycle.execute(december(1));
+      await runCycle.execute(august(1));
 
       expect((await repo.findById(windmillId)).stocks.wheat).toBe(236);
       expect(repo.raw.get(windmillId).carryOver.stocks.wheat).toBe(226);
     });
 
-    test('the next passes of the same December, with nothing left to collect, keep it as it was', async () => {
+    test('the next passes of the same August, with nothing left to collect, keep it as it was', async () => {
       repo.raw.get(windmillId).stocks = { wheat: 226, food: 226 };
 
-      await runCycle.execute(december(1));
-      await runCycle.execute(december(2));
-      await runCycle.execute(december(5));
+      await runCycle.execute(august(1));
+      await runCycle.execute(august(2));
+      await runCycle.execute(august(5));
 
       expect(repo.raw.get(windmillId).carryOver).toEqual({
         year: 2,
@@ -282,13 +282,13 @@ describe('Supply — windmill surplus cycle', () => {
       });
     });
 
-    test('a farm collected later in the same December does not turn the earlier harvest into carry-over', async () => {
+    test('a farm collected later in the same August does not turn the earlier harvest into carry-over', async () => {
       repo.raw.get(windmillId).stocks = { wheat: 226, food: 226 };
       const lateFarmId = createBuildingInstanceId();
 
-      await runCycle.execute(december(1));
+      await runCycle.execute(august(1));
       repo.raw.set(lateFarmId, farm(lateFarmId, 'Farm-Wheat', { wheat: 50, food: 50 }, { salesToHub: [], salesToDistributor: [] }));
-      await runCycle.execute(december(3));
+      await runCycle.execute(august(3));
 
       expect((await repo.findById(windmillId)).stocks.wheat).toBe(286);
       expect(repo.raw.get(windmillId).carryOver.stocks.wheat).toBe(226);
@@ -300,13 +300,13 @@ describe('Supply — windmill surplus cycle', () => {
       const windmillCapacity = repo.raw.get(windmillId).maxStock;
       repo.raw.get(windmillId).hubStorageOrders = { wheat: { mode: 'accept', maxPercent: 100 } };
       repo.raw.get(windmillId).stocks = { wheat: 226, food: 226 };
-      await runCycle.execute(december(1, 2));
+      await runCycle.execute(august(1, 2));
 
       // A year on: 90 left of everything, new harvest waiting on the farm
       repo.raw.get(windmillId).stocks = { wheat: 90, food: 90 };
       repo.raw.get(wheatFarmId).flags.collectedByHub = false;
       repo.raw.get(wheatFarmId).stocks = { wheat: 288, food: 288 };
-      await runCycle.execute(december(1, 3));
+      await runCycle.execute(august(1, 3));
 
       const record = repo.raw.get(windmillId).carryOver;
       expect(record.year).toBe(3);

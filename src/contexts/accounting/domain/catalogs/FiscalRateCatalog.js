@@ -8,7 +8,7 @@
 /**
  * The income tax (IR) is progressive, fixed at three bands: exempt below `salaryTaxThreshold1`, `salaryTaxRate1` on the
  * part between the two thresholds, `salaryTaxRate2` on the part above `salaryTaxThreshold2` (see withholdIncomeTax).
- * @type {Readonly<{ housingTaxRate: number, minimumWage: number, minimumWageBasketRatio: number, salaryTaxThreshold1: number, salaryTaxRate1: number, salaryTaxThreshold2: number, salaryTaxRate2: number, unemploymentBenefitRate: number, employerContributionRate: number, employeeContributionRate: number, rentCapRate: number, administratorStipend: number, corporateTaxRate: number, houseMaintenanceSubsidyRate: number }>}
+ * @type {Readonly<{ housingTaxRate: number, minimumWage: number, minimumWageBasketRatio: number, salaryTaxThreshold1: number, salaryTaxRate1: number, salaryTaxThreshold2: number, salaryTaxRate2: number, unemploymentBenefitRate: number, employerContributionRate: number, employeeContributionRate: number, rentCapRate: number, administratorStipend: number, corporateTaxRate: number, houseMaintenanceSubsidyRate: number, housingAidRate: number }>}
  */
 export const DEFAULT_HAMLET_FISCAL_RATES = Object.freeze({
   // The share of a house's rental value (rentalValue.js) its residents pay the city a year.
@@ -28,15 +28,17 @@ export const DEFAULT_HAMLET_FISCAL_RATES = Object.freeze({
   employerContributionRate: 0.25,
   employeeContributionRate: 0.1,
   // The ceiling of a year's rent when the hamlet controls rents (see `DEFAULT_RENT_CONTROL_ENABLED`), a share of the house's rental value. The rent itself is not set
-  // here: the owner (the property company) shares the upkeep it bears among its tenants (see rentQuoteOf). An unpaid rent becomes a debt the house settles when it has the money.
+  // here: the owner (the property company) asks a share of the rental value and the upkeep it bears (see rentQuoteOf). An unpaid rent becomes a debt the house settles when it has the money.
   rentCapRate: 0.04,
-  // What the city pays each administrator a month (the mayor's house): the player's choice, apart from the minimum wage. It starts at a first wage (see
-  // START_WAGE_BY_SKILL_LEVEL), so the mayor's house can pay its needs from the first month; too low, its services are cut and its tiers (so its skills) stay out of reach.
+  // What the city pays a month to each founder who holds a public office (a tax collector, one named to the central bank): the player's choice, apart from the minimum wage.
+  // The other founders are paid nothing: they live on what they gather, then on the rents of their property company.
   administratorStipend: 8,
   // The corporate tax (IS) on a company's profit of the year, and on a cooperative's surplus: a quarter, as it was before the player could set it.
   corporateTaxRate: 0.25,
   // The share of a house's upkeep the hamlet pays its owner (a fraction): the owner (the property company) bears the rest, which the rents cover. All of it by default.
   houseMaintenanceSubsidyRate: 1,
+  // The share of every rent the city pays the owner in the household's place, the same for all (SettleHouseRents.js). All of it at first: the player lowers it as the economy grows.
+  housingAidRate: 1,
 });
 
 /**
@@ -92,6 +94,7 @@ export const HAMLET_FISCAL_RATE_BOUNDS = Object.freeze({
   administratorStipend: Object.freeze({ min: 0, max: 100, integer: true }),
   corporateTaxRate: Object.freeze({ min: 0, max: 0.6, integer: false }),
   houseMaintenanceSubsidyRate: Object.freeze({ min: 0, max: 1, integer: false }),
+  housingAidRate: Object.freeze({ min: 0, max: 1, integer: false }),
 });
 
 /** A service's subsidy, in whole percent of its price: 0 = the inhabitants pay all of it. */
@@ -156,6 +159,7 @@ export function fiscalSliderBounds() {
     administratorStipend: HAMLET_FISCAL_RATE_BOUNDS.administratorStipend,
     corporateTaxPercent: inPercent(HAMLET_FISCAL_RATE_BOUNDS.corporateTaxRate),
     houseMaintenanceSubsidyPercent: inPercent(HAMLET_FISCAL_RATE_BOUNDS.houseMaintenanceSubsidyRate),
+    housingAidPercent: inPercent(HAMLET_FISCAL_RATE_BOUNDS.housingAidRate),
     policyRatePercent: inPercent(FEDERAL_MONETARY_POLICY_BOUNDS.policyRate),
     reserveRatioPercent: inPercent(FEDERAL_MONETARY_POLICY_BOUNDS.reserveRatio),
     serviceSubsidyPercent: SERVICE_SUBSIDY_BOUNDS,

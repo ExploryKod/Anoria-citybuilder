@@ -1,110 +1,54 @@
-import { html } from '../../shell/safeHtml.js';
+import { readAdvisorFacts } from '../../../../composition/advisorFacts.js';
+import { showAdministratorSection } from '../AdministratorPanel.js';
+import { advisorReportOf } from './advisorThemes.js';
 
+const el = (tag, className, text) => {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+
+/** The chief advisor's report: a headline, then one finding per theme, the gravest first. Each opens the section where the player can look into it. */
 export class ReportSectionPresenter {
-    constructor() {
-        this.periodType = 'year';
-        this.reportData = null;
-    }
+  #reading = 0;
 
-    init() {
-        this.loadReportData();
-    }
+  /** @param {Parameters<typeof readAdvisorFacts>[0]} deps */
+  constructor(deps) {
+    this.deps = deps;
+  }
 
-    async loadReportData() {
-        this.reportData = this.generatePlaceholderReport();
-        this.render();
-    }
+  #element(id) {
+    const node = document.getElementById(id);
+    if (!node) throw new Error(`[report] #${id} is missing from the page`);
+    return node;
+  }
 
-    generatePlaceholderReport() {
-        return {
-            period: {
-                type: 'year',
-                label: 'cette année'
-            },
-            items: [
-                { category: 'Emploi', status: 'normal', message: 'La ville n\'a pas de problèmes d\'emploi' },
-                { category: 'Finances', status: 'normal', message: 'Aucun changement prévu' },
-                { category: 'Migration', status: 'danger', message: 'Le manque de logements empêche l\'immigration' },
-                { category: 'Stocks alimentaires', status: 'danger', message: 'Nos niveaux de nourriture sont faibles' },
-                { category: 'Consommation alimentaire', status: 'danger', message: 'AUCUNE NOURRITURE stockée le mois dernier !' },
-                { category: 'Militaire', status: 'positive', message: 'Aucune menace signalée' },
-                { category: 'Criminalité', status: 'positive', message: 'Aucun problème signalé' },
-                { category: 'Santé', status: 'normal', message: 'La santé de la ville est moyenne' },
-                { category: 'Éducation', status: 'positive', message: 'Aucun problème signalé' },
-                { category: 'Religion', status: 'positive', message: 'Tous les besoins sont satisfaits' },
-                { category: 'Divertissement', status: 'positive', message: 'Tous les besoins sont satisfaits' },
-                { category: 'Sentiment de la ville', status: 'positive', message: 'Les habitants sont satisfaits de vous' }
-            ]
-        };
-    }
+  async refresh() {
+    this.#reading += 1;
+    const reading = this.#reading;
+    this.#element('report-headline').textContent = '…';
+    this.#element('report-groups').replaceChildren();
+    const { headline, groups } = advisorReportOf(await readAdvisorFacts(this.deps));
+    // Opened again meanwhile: the later reading is the one to show.
+    if (reading !== this.#reading) return;
+    this.#element('report-headline').textContent = headline;
+    this.#element('report-groups').replaceChildren(...groups.map((group) => this.#group(group)));
+  }
 
-    setPeriodType(type) {
-        const periodLabels = {
-            'month': 'ce mois',
-            'season': 'cette saison',
-            'year': 'cette année'
-        };
-        
-        this.periodType = type;
-        if (this.reportData) {
-            this.reportData.period = {
-                type: type,
-                label: periodLabels[type] || 'cette année'
-            };
-            this.updatePeriodDisplay();
-        }
-    }
-
-    updatePeriodDisplay() {
-        const periodInfo = document.getElementById('report-period-info');
-        if (periodInfo && this.reportData) {
-            periodInfo.textContent = `Rapport basé sur les données de ${this.reportData.period.label}`;
-        }
-    }
-
-    render() {
-        if (!this.reportData) return;
-
-        this.updatePeriodDisplay();
-        this.renderReportItems();
-    }
-
-    renderReportItems() {
-        const reportList = document.getElementById('report-list');
-        if (!reportList || !this.reportData) return;
-
-        reportList.innerHTML = html`${this.reportData.items.map(item => {
-            const statusClass = item.status || 'normal';
-            const statusTextClass = `report-item-status ${statusClass}`;
-
-            return html`
-                <div class="report-item ${statusClass}">
-                    <div class="report-item-bullet"></div>
-                    <div class="report-item-content">
-                        <div class="report-item-label">${item.category}</div>
-                        <div class="${statusTextClass}">${item.message}</div>
-                    </div>
-                </div>
-            `;
-        })}`;
-    }
-
-    updateReportItem(category, status, message) {
-        if (!this.reportData) return;
-
-        const item = this.reportData.items.find(i => i.category === category);
-        if (item) {
-            item.status = status;
-            item.message = message;
-            this.renderReportItems();
-        }
-    }
-
-    addReportItem(category, status, message) {
-        if (!this.reportData) return;
-
-        this.reportData.items.push({ category, status, message });
-        this.renderReportItems();
-    }
+  #group({ id, label, findings }) {
+    const group = el('section', `report-group report-group--${id}`);
+    const list = el('ul', 'report-list');
+    list.append(...findings.map(({ label: theme, text, section }) => {
+      const item = el('li', 'report-item');
+      const button = el('button', 'report-item__button');
+      button.type = 'button';
+      button.append(el('span', 'report-item__theme', theme), el('span', 'report-item__text', text));
+      button.addEventListener('click', () => showAdministratorSection(section));
+      item.append(button);
+      return item;
+    }));
+    group.append(el('h3', 'report-group__title', label), list);
+    return group;
+  }
 }
-

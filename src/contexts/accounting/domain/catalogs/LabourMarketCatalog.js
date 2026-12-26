@@ -18,7 +18,7 @@
 export const START_WAGE_BASE = 8;
 
 /** @type {Readonly<Record<string, number>>} the advanced trades, which start above the base: skill → monthly gross wage */
-export const START_WAGE_BY_SKILL = Object.freeze({ 'artisanat-specialise': 11, 'energie-nucleaire': 11, 'medecine-hospitaliere': 11, 'arts-scene': 11 });
+export const START_WAGE_BY_SKILL = Object.freeze({ 'artisanat-specialise': 11, 'energie-nucleaire': 11, 'medecine-hospitaliere': 11, 'arts-scene': 11, btp: 11 });
 
 /**
  * The cost of living: what a month costs one citizen of a reference household, at the prices on the shelves (see CostOfLivingPolicy.js).

@@ -1,8 +1,11 @@
+import { getBuildingDefinition } from '../building-catalog/buildingCatalog.js';
 import {
   CASUALTY_SHARE,
   KINDS_WITHOUT_SOLIDITY,
   MAX_MONTHLY_COLLAPSE_CHANCE,
-  MONTHLY_WEAR,
+  MONTHLY_REPAIR,
+  MONTHLY_WEAR_BY_CATEGORY,
+  MONTHLY_WEAR_BY_TYPE,
   RISK_BELOW,
   SOLIDITY_MAX,
   WARNING_BELOW,
@@ -32,14 +35,21 @@ export function solidityOf(row) {
   return row.solidity;
 }
 
+/** @param {string} type @returns {number} what a month without upkeep takes from a building of this type */
+export function monthlyWearOf(type) {
+  const wear = MONTHLY_WEAR_BY_TYPE[type] ?? MONTHLY_WEAR_BY_CATEGORY[getBuildingDefinition(type)?.construction?.category];
+  if (!(wear > 0)) throw new Error(`[solidity] "${type}" has no monthly wear: neither its type nor its category declares one in SolidityCatalog.js`);
+  return wear;
+}
+
 /**
- * @param {{ solidity: number, upkeepPaid: boolean }} params
- * @returns {number} the solidity after a month: unchanged when the upkeep was paid, worn by `MONTHLY_WEAR` (down to 0) when it was not
+ * @param {{ type: string, solidity: number, upkeepPaid: boolean }} params
+ * @returns {number} the solidity after a month: repaired a little when the upkeep was paid, worn as the type wears when it was not
  */
-export function solidityAfterMonth({ solidity, upkeepPaid }) {
+export function solidityAfterMonth({ type, solidity, upkeepPaid }) {
   assertSolidity(solidity, 'the solidity');
   if (typeof upkeepPaid !== 'boolean') throw new Error(`[solidity] whether the upkeep was paid must be told, got ${upkeepPaid}`);
-  return upkeepPaid ? solidity : Math.max(0, solidity - MONTHLY_WEAR);
+  return upkeepPaid ? Math.min(SOLIDITY_MAX, solidity + MONTHLY_REPAIR) : Math.max(0, solidity - monthlyWearOf(type));
 }
 
 /** @param {number} solidity @returns {'sound' | 'warning' | 'at-risk'} `warning`: the alert sprite shows; `at-risk`: the building may collapse each month */

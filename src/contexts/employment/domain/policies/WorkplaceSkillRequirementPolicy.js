@@ -13,6 +13,7 @@
  * here.
  */
 import { buildingCatalog } from '../../../../shared/building-catalog/buildingCatalog.js';
+import { skillsAskedBy } from '../../../../shared/building-catalog/siteCrewQueries.js';
 
 /** @type {Readonly<Record<string, string>>} */
 export const WORKPLACE_REQUIRED_SKILL = Object.freeze(
@@ -57,5 +58,5 @@ export function isAppointedWorkplace(buildingType) {
 
 /** @returns {ReadonlyArray<string>} */
 export function allWorkplaceEmploymentSkills() {
-  return Object.freeze([...new Set(Object.values(WORKPLACE_REQUIRED_SKILL))]);
+  return Object.freeze([...new Set(Object.keys(WORKPLACE_REQUIRED_SKILL).flatMap(skillsAskedBy))]);
 }

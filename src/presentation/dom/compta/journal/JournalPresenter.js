@@ -252,6 +252,7 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
     entry.type === 'payroll_tax' ||
     entry.type === 'vat' ||
     entry.type === 'producer_revenue' ||
+    entry.type === 'works_revenue' ||
     entry.type === 'corporate_tax_revenue' ||
     entry.type === 'corporate_tax_debt_received' ||
     entry.type === 'contribution_debt_received' ||
@@ -259,6 +260,7 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
     entry.type === 'service_subsidy_received' ||
     entry.type === 'subsidy_companies_received' ||
     entry.type === 'subsidy_housing_received' ||
+    entry.type === 'housing_aid_received' ||
     entry.type === 'social_contribution' ||
     entry.type === 'household_participation' ||
     entry.type === 'household_dividend' ||
@@ -291,19 +293,20 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
     vat: 'TVA ventes',
     producer_revenue: 'Ventes HT',
     producer_purchase: 'Achats HT',
+    works_revenue: 'Travaux facturés HT',
     producer_wage: 'Salaires des ouvriers',
     household_wage: 'Salaire perçu',
     corporate_tax: 'Impôt sur les sociétés',
     corporate_tax_revenue: 'Impôt sur les sociétés perçu',
-    subsidy_companies: 'Subvention entretien entreprise',
-    subsidy_housing: 'Subvention entretien habitation',
+    subsidy_companies: 'Aide à l’entretien des entreprises',
+    subsidy_housing: 'Aide à l’entretien des maisons',
     capital_funds: 'Capital de départ',
     construction: 'Construction',
     construction_refund: 'Remboursement construction',
     exceptional_expenses: 'Réparation',
     maintenance: 'Maintenance mensuelle',
     salary: 'Salaires fonctionnaires',
-    unemployment_benefit: 'Salaires chômeurs',
+    unemployment_benefit: 'Allocations chômage',
     service_subsidy: 'Subventions des services',
     service_sales: 'Ventes de services',
     consumer_purchase: 'Achats des maisons',
@@ -322,6 +325,7 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
     subsidy_companies_received: 'Subvention entretien reçue',
     subsidy_housing_received: 'Subvention entretien des maisons reçue',
     employer_contribution: 'Cotisations patronales',
+    housing_aid: 'Aide au logement versée',    housing_aid_received: 'Aide au logement reçue de la ville',
     rent_paid: 'Loyer payé',    rent_received: 'Loyer perçu',
     premises_rent_paid: 'Loyer du local payé',    premises_rent_received: 'Loyer du local perçu',
     land_purchase: 'Terrain acheté',    land_sale: 'Terrain vendu',

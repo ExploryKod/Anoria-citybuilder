@@ -207,6 +207,11 @@ db.version(25).stores({
   tradeVolumeLimits: '[flow+good]',
 });
 
+// v26: the construction sites, one row per building ordered and not standing yet (SiteWorkPolicy.js); `id` is the building's own once it stands.
+db.version(26).stores({
+  constructionSites: 'id, hamletId',
+});
+
 // The residents of a house are its citizens (residentsProjection.js): `pop` is not stored on the house row, it is served on every read of the table from the count the
 // citizens make. The citizens' hooks keep that count: a change moves it at once (what the code reads right after writing is true), and a transaction that fails gives
 // back what it moved.

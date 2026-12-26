@@ -130,12 +130,12 @@ export function createServerMode() {
 
     /**
      * Day `turn`, computed by the server and written into the game. Returns what the turn still has to act on.
-     * @returns {Promise<{ neglected: string[], stateUnpaid: Record<string, number>, taxUncollectedYear: number | null }>}
+     * @returns {Promise<{ neglected: string[], stateUnpaid: Record<string, number>, taxUncollectedYear: number | null, cooperative: { houseType: string, capital: number } | null }>}
      */
     async playDay(turn) {
       const opensMonth = TimeManager.getTimeInfo(turn).dayInMonth === 1;
       // A company created since the last month receives its founding capital before the server settles its first one.
-      const { waiting } = opensMonth ? await fundCompaniesBeforeMonth(turn) : { waiting: 0 };
+      const { waiting, cooperative } = opensMonth ? await fundCompaniesBeforeMonth(turn) : { waiting: 0, cooperative: null };
       const { serverMs, day } = await asked(() => remote.advance({ turn, hamletId: requireActiveHamletId(), opensMonth }));
       failures = 0;
       tell(true, `jour ${turn} calculé en ${Math.round(serverMs)} ms`);
@@ -143,6 +143,7 @@ export function createServerMode() {
         neglected: day.neglected,
         stateUnpaid: waiting > 0 ? { ...day.stateUnpaid, company_capital_paid: waiting } : day.stateUnpaid,
         taxUncollectedYear: day.taxUncollectedYear,
+        cooperative,
       };
     },
   };

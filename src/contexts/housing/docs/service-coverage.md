@@ -55,6 +55,12 @@ coverage lasts" into two independent catalog numbers:
   `socialCategoryCatalog.js`). How many periods a single successful visit's
   flag stays valid before the requirement goes back to unmet.
 
+The months compared are numbered since the game began (`monthNumberOf` in
+`src/shared/time/TimeCalendar.js`, `Calendar::month_number` in Rust), never by
+their place in the year: numbered 0 to 11, a December visit no longer covered
+January, and a service stopped for exactly a year looked served again. The same
+number dates every record of a need met (`lastConsumption.month`, ...).
+
 Since coverage is checked as `periodKey - servedFlags[category] <
 coveragePeriods`, a visit doesn't need to land every single period to keep
 a house covered — only within the window. Once the gap reaches
@@ -84,13 +90,12 @@ had to change for Housing to read it correctly:
    fixed in Supply's equivalents** — fixed the same way, with a generic
    `...rest` passthrough. Without this, `servedFlags` would never have
    reached `HouseTierRequirementPolicy` at all.
-2. **`periodKey` (current month index) didn't exist anywhere in the
+2. **`periodKey` (the number of the current month) didn't exist anywhere in the
    evolution call chain** — `EvolveAllHouseBuildings`/`EvolveHouseBuilding`
-   took no time param at all. Threaded it through, mirroring exactly how
-   `housingPopulationGrowthSystem.js` already gets `monthIndex` from
+   took no time param at all. Threaded it through, from
    `getTimeInfo`:
    `createGameRuntime.js` (has `getTimeInfo`) → `housingEvolutionSystem.js`
-   (now takes `getTimeInfo` too, computes `timeInfo.monthIndex`) →
+   (now takes `getTimeInfo` too, reads `timeInfo.monthNumber`) →
    `housing.evolveAllHouseBuildings({ periodKey })` (composition wrapper) →
    `EvolveAllHouseBuildings.execute({ periodKey })` → per house
    `EvolveHouseBuilding.execute({ houseId, periodKey })` →
@@ -214,8 +219,7 @@ once, `lastConsumption` would need that same shared-key generalization —
 **not done now**, and deliberately not built ahead of that real need:
 `lastConsumption` is also read directly (still as a flat `{ totalUnfed,
 month }` record) by pre-existing, unrelated famine/population-growth code
-(`FamineConsequencesPolicy.js`, `FamishedPopulationPolicy.js`,
-`GrowHousePopulation.js`) and the house info panel — restructuring it now
+(`FamineConsequencesPolicy.js`, `FamishedPopulationPolicy.js`) and the house info panel — restructuring it now
 would ripple through all of those for a good that doesn't exist yet.
 
 `serviceCoverage` (and now `demandMet`/`goodsVariety`) also got a

@@ -101,6 +101,7 @@ export function renderCityLedgerTable(comparison) {
 
   const expenseFields = [
     { key: 'construction', thisYear: 'constructionThisYear', lastYear: 'constructionLastYear' },
+    { key: 'companyFunding', thisYear: 'companyFundingThisYear', lastYear: 'companyFundingLastYear' },
     { key: 'maintenance', thisYear: 'maintenanceThisYear', lastYear: 'maintenanceLastYear' },
     { key: 'salary', thisYear: 'salaryThisYear', lastYear: 'salaryLastYear' },
     {
@@ -112,6 +113,8 @@ export function renderCityLedgerTable(comparison) {
     { key: 'serviceSubsidy', thisYear: 'serviceSubsidyThisYear', lastYear: 'serviceSubsidyLastYear' },
     { key: 'companySubsidy', thisYear: 'companySubsidyThisYear', lastYear: 'companySubsidyLastYear' },
     { key: 'housingSubsidy', thisYear: 'housingSubsidyThisYear', lastYear: 'housingSubsidyLastYear' },
+    { key: 'housingAid', thisYear: 'housingAidThisYear', lastYear: 'housingAidLastYear' },
+    { key: 'guarantees', thisYear: 'guaranteesThisYear', lastYear: 'guaranteesLastYear' },
     { key: 'repairs', thisYear: 'repairsThisYear', lastYear: 'repairsLastYear' },
     { key: 'diplomaticGifts', thisYear: 'diplomaticGiftsThisYear', lastYear: 'diplomaticGiftsLastYear' },
     { key: 'imports', thisYear: 'importsThisYear', lastYear: 'importsLastYear' },

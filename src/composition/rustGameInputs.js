@@ -73,6 +73,8 @@ export async function readSettings() {
     taxCollection: await accounting.getTaxPercents(),
     depositRate: policy.savingsRate,
     salary: await accounting.getSalarySettings(),
+    // The founders the hamlet pays: those who hold a public office.
+    paidFounders: (await accounting.getAdministratorPayStatus()).paid,
     sicknessCover: await accounting.getSicknessCover(),
     insuranceMandatory: (await accounting.getInsuranceLaw()).mandatory,
     // Oldest first: the last one of a skill and level is the rate in force.
@@ -89,6 +91,7 @@ export async function readSettings() {
     payoutRate: (await accounting.getCompanyAid()).policy.dividendPayoutRate,
     rentControl: await accounting.getRentControl(),
     houseSubsidyRate: await accounting.getHouseMaintenanceSubsidyRate(),
+    housingAidRate: await accounting.getHousingAidRate(),
     corporateTaxRate: await accounting.getCorporateTaxRate(),
   };
 }
@@ -117,6 +120,7 @@ export async function readChoices(turn) {
     defaultPolicyRate: policy.defaultRate,
     defaultReserveRatio: policy.defaultReserveRatio,
     founderPlan: getOrCreateEmploymentContext().getFounderPlan(),
+    freeTime: getOrCreateEmploymentContext().getFreeTimePlan(),
     worldMarket: await new WorldMarketRepository().get(),
     worldHarvest: (await getOrCreateSupplyContext().getWorldClimateOfYear(TimeManager.getTimeInfo(turn).year)).harvestFactor,
     // The climates a new year is drawn after.
@@ -142,5 +146,6 @@ export async function readGame(turn) {
     settings: await readSettings(),
     choices: await readChoices(turn),
     trade: await readTrade(),
+    sites: await getOrCreateConstructionContext().listSites(),
   };
 }

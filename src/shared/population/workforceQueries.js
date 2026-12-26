@@ -26,6 +26,16 @@ export function houseIsOutsideHealth(houseType) {
 }
 
 /**
+ * The founders' house among the buildings of a hamlet; null where they do not live.
+ * @template {{ type: string }} Row
+ * @param {ReadonlyArray<Row>} rows
+ * @returns {Row | null}
+ */
+export function foundersHouseOf(rows) {
+  return rows.find(({ type }) => getBuildingDefinition(type)?.residentialGroup === 'administrators') ?? null;
+}
+
+/**
  * What a grave illness makes of the residents of a house: the catalog's `invalidity` fact of their social category, `{ permanent }`, or null for a category that cannot
  * become invalid (the administrators', who are exempt from the deaths of poor health too).
  * @param {string} houseType

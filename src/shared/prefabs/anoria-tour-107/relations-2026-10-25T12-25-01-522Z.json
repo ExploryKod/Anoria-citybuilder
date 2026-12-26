@@ -4,7 +4,7 @@
     {
       "cityId": "briga",
       "status": "active",
-      "goodSatisfaction": { "export": { "wheat": 0, "carrot": 0 }, "import": { "coal": 0 } },
+      "goodSatisfaction": { "export": { "wheat": 0, "carrot": 0, "pumpkin": 0 }, "import": { "coal": 0 } },
       "goodReview": { "export": {}, "import": {} },
       "contractStartMonth": 1,
       "contractEndMonth": null,

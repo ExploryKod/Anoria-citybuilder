@@ -2,6 +2,11 @@
  * House — pure format (VM → display models).
  */
 
+import { FOUNDER_POSTS } from '../../../../../shared/population/FounderPostCatalog.js';
+import { PORTIONS_PER_MEAL } from '../../../../../shared/population/MealCatalog.js';
+import { freshPortions } from '../../../../../shared/population/HouseMealPolicy.js';
+import { monthNumberOf } from '../../../../../shared/time/TimeCalendar.js';
+import { WILD_FOODS } from '../../../../../shared/resource-catalog/WildFoodCatalog.js';
 import {
   getHouseDwellingLevelAriaLabel,
   getHouseDwellingLevelLabel,
@@ -62,10 +67,10 @@ export function formatHouseLayoutOptions() {
  * Where a household's people work: one entry per type of building that employs some of them (the most first). The ones with no job are in the
  * "Problèmes" block (see problemsOf). Read from the household's residents (the accounting's one reading of who works where), never
  * counted a second time. Null when the residents could not be read.
- * @param {ReadonlyArray<{ status: string, workplaceType: string | null }> | null | undefined} residents
+ * @param {{ residents: ReadonlyArray<{ status: string, workplaceType: string | null }> | null | undefined, foundersByPost?: Record<string, number> }} vm
  * @returns {Array<{ emoji: string, count: number, label: string, ariaLabel: string }> | null}
  */
-function employersOf(residents) {
+function employersOf({ residents, foundersByPost }) {
   if (!residents) return null;
   /** @type {Map<string, number>} */
   const workersByType = new Map();
@@ -78,10 +83,9 @@ function employersOf(residents) {
       const name = buildingName(type);
       return { emoji: raw(buildingIconHtml(type)), count, label: name, ariaLabel: `${count} de cette maison travaillent : ${name}` };
     });
-  // The administrators work in no building: their employer is the hamlet, which pays them a stipend.
-  const administrators = residents.filter((resident) => resident.status === 'administrator').length;
-  if (administrators > 0) {
-    employers.push({ emoji: '🏛️', count: administrators, label: 'Hameau', ariaLabel: `${administrators} de cette maison sont payés par le hameau` });
+  // The founders work in no building: they are at the posts the player shares them out over.
+  for (const [post, count] of Object.entries(foundersByPost ?? {})) {
+    if (count > 0) employers.push({ emoji: FOUNDER_POSTS[post].emoji, count, label: count > 1 ? FOUNDER_POSTS[post].plural : FOUNDER_POSTS[post].label, ariaLabel: `${count} de cette maison : ${FOUNDER_POSTS[post].label}` });
   }
   return employers;
 }
@@ -186,15 +190,15 @@ export function formatHouseSkillsModel(vm) {
   return {
     skills: heldSkills,
     upcomingSkills: upcoming,
-    employers: employersOf(vm.residents),
+    employers: employersOf(vm),
     problems: problemsOf(vm),
     anchorX: vm.anchorX,
     anchorY: vm.anchorY,
   };
 }
 
-/** Says what the figures of the Ressources tab are: a house keeps no stock, it shows what it ate. */
-const CONSUMED_LAST_MONTH_CAPTION = 'Consommé le mois dernier :';
+/** Says what the figures of the Ressources tab are. */
+const RESOURCES_CAPTION = 'Nourriture : les repas du dernier jour et la réserve. Le reste : consommé le mois dernier.';
 const NO_MEAL_YET = '–';
 
 /** A number as the player reads it (0,25 — never 0.25). */
@@ -225,7 +229,7 @@ export function formatHouseResourcesModel(vm) {
   const basicNeeds = entries
     .filter((entry) => !isService(entry))
     .map((entry, index) =>
-      needOf(
+      entry.mealByMeal ? foodNeed(entry, vm) : needOf(
         entry,
         index === 0 ? (vm.lastConsumption ?? null) : (vm.buildingRow?.[entry.outcomeField] ?? null),
         vm.buildingPop,
@@ -235,8 +239,37 @@ export function formatHouseResourcesModel(vm) {
   const serviceEntries = entries.filter(isService);
 
   return {
-    caption: CONSUMED_LAST_MONTH_CAPTION,
+    caption: RESOURCES_CAPTION,
     needs: serviceEntries.length > 0 ? [...basicNeeds, servicesNeedOf(serviceEntries, vm)] : basicNeeds,
+  };
+}
+
+/** The food of a house, a meal a day each: what was eaten of every food on the last day, wild or from the market, and what the house keeps of it. */
+function foodNeed(entry, vm) {
+  const table = vm.houseMeals?.table ?? null;
+  const need = needOf(entry, vm.lastConsumption ?? null, vm.buildingPop, vm.buildingRow?.supplyShortfall ?? null);
+  const held = table ? { ...table.reserve, ...freshPortions(table.fresh) } : {};
+  const meals = (food, kind) => (food[kind] ?? 0) / PORTIONS_PER_MEAL;
+  return {
+    ...need,
+    card: {
+      ...need.card,
+      detailText: 'Besoin : un repas par habitant et par jour',
+      ariaLabel: vm.lastConsumption ? `${need.card.label} : ${vm.lastConsumption.taken} habitants nourris sur ${vm.lastConsumption.demand}` : need.card.ariaLabel,
+    },
+    details: [...Object.keys(WILD_FOODS), ...entry.categories].map((kind) => {
+      const label = goodLabel(kind);
+      const eaten = table ? formatNumber(meals(table.eaten, kind)) : NO_MEAL_YET;
+      // The market's baskets wait whole in the house's stock: a basket feeds one person for a month.
+      const baskets = vm.buildingRow?.stocks?.[kind] ?? 0;
+      const kept = table ? formatNumber(meals(held, kind)) : NO_MEAL_YET;
+      const wild = WILD_FOODS[kind];
+      const reserve = wild ? `Réserve : ${kept} (se garde ${wild.keepsDays} jours)` : `Réserve : ${kept}${baskets > 0 ? ` + ${baskets} panier${baskets > 1 ? 's' : ''}` : ''}`;
+      return {
+        kind, icon: goodIcon(kind), label, met: (table?.eaten[kind] ?? 0) > 0, valueText: eaten, detailText: reserve,
+        ariaLabel: table ? `${label} : ${eaten} repas au dernier jour. ${reserve}` : `${label} : pas encore de repas`,
+      };
+    }),
   };
 }
 
@@ -279,7 +312,7 @@ function flagServiceCard(category, vm) {
   const { label, emoji } = getServiceCategoryDisplay(category);
   const met = vm.periodKey != null && vm.servedFlags?.[category] === vm.periodKey;
   const cutOff = vm.buildingRow?.serviceCutOff;
-  const insolvable = !met && vm.periodKey != null && cutOff?.monthIndex === vm.periodKey && cutOff?.categories?.includes(category);
+  const insolvable = !met && vm.periodKey != null && cutOff && monthNumberOf(cutOff) === vm.periodKey && cutOff.categories.includes(category);
   const reason = insolvable ? 'insolvable' : 'inexistant';
   return {
     kind: category,
@@ -301,7 +334,7 @@ function flagServiceCard(category, vm) {
  */
 function unmetKeywords(shortfall, totalKey, month) {
   if (!shortfall || month == null) return [];
-  const record = [shortfall.current, shortfall.previous].find((candidate) => candidate && candidate.monthIndex === month);
+  const record = [shortfall.current, shortfall.previous].find((candidate) => candidate && monthNumberOf(candidate) === month);
   const figures = record?.byNeed?.[totalKey];
   if (!figures) return [];
   const keywords = [];
@@ -408,7 +441,7 @@ export function formatHouseActivityModel(vm) {
 /**
  * What the property company shows: the rents it asks, how many houses pay it, what the last settlement owed and collected, and
  * each tenant's situation. `null` when the house is not the owner (nobody holds the owner skill yet): it lets nothing.
- * @param {{ rentTotal: number, breakEvenTotal: number, capped: boolean, monthlyLoss: number, tenants: Array<{ id: string, name: string, rentalValue: number, rent: number, debt: number }>, due: number, collected: number, debtTotal: number } | null} board
+ * @param {{ rentTotal: number, breakEvenTotal: number, capped: boolean, monthlyLoss: number, tenants: Array<{ id: string, name: string, rentalValue: number, rent: number, debt: number }>, due: number, collected: number, aided: number, debtTotal: number } | null} board
  */
 function rentalOf(board) {
   if (!board) return { rows: [], tenants: [], note: "Aucune maison à louer : la maison doit être habitée pour percevoir des loyers." };
@@ -416,11 +449,12 @@ function rentalOf(board) {
   return {
     rows: [
       { label: 'Loyers demandés', value: `${formatEuro(board.rentTotal)} / mois${board.capped ? ' (plafonné)' : ''}` },
-      { label: 'Loyers qui couvriraient les charges', value: `${formatEuro(board.breakEvenTotal)} / mois` },
-      ...(board.capped ? [{ label: 'Perte mensuelle (loyers plafonnés)', value: formatEuro(-board.monthlyLoss) }] : []),
+      { label: 'Dont charges à couvrir', value: `${formatEuro(board.breakEvenTotal)} / mois` },
+      ...(board.monthlyLoss > 0 ? [{ label: 'Perte mensuelle (loyers plafonnés)', value: formatEuro(-board.monthlyLoss) }] : []),
       { label: 'Locataires', value: String(board.tenants.length) },
-      { label: 'Loyers dus au dernier règlement', value: formatEuro(board.due) },
+      { label: 'Part des habitants au dernier règlement', value: formatEuro(board.due) },
       { label: 'Loyers perçus', value: formatEuro(board.collected) },
+      { label: 'Payé par la ville (aide au logement)', value: formatEuro(board.aided) },
       { label: 'Dettes de loyer', value: formatEuro(board.debtTotal) },
     ],
     tenants: board.tenants.map((tenant) => ({

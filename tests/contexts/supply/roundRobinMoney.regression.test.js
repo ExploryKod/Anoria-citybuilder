@@ -13,6 +13,7 @@ function run({ source, funds, need, price, priceOf = () => price }) {
     categories: ['food'],
     sourceStock: { food: source },
     consumerIds: ['house'],
+    startAt: 0,
     isEligible: () => true,
     repository,
     createStock: (raw) => ({ ...raw }),

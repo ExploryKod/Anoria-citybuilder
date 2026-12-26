@@ -288,9 +288,9 @@ export const SOCIAL_CATEGORY = Object.freeze({
   // The city's administrators (the mayor's house): six at most, whatever the tier. From the first tier, with no requirement, they hold
   // `proprietaire` (collects the rents and lets the other houses be built, see the houses' `requiresPlaced`) and the collection of every tax
   // (citizen, income, VAT, companies' tax, customs), and hunt and gather the wild food they live on (`chasse-cueillette`), and build the artisans' houses (`construction-amateur`; both in FounderPostCatalog.js). The second tier grants nothing yet. No workplace asks for these as a worker:
-  // they are the house's own functions, and the house reaches its tiers only while its needs are paid (so while its stipend is enough).
+  // they are the house's own functions, and the house reaches its tiers only while its needs are paid (from the rents, and the pay of those in a public office).
   // The one exception is `banque-centrale`: the central bank's two posts are filled by appointment from this house (`employment.appointed`), not by the
-  // labour market, and its administrators stay paid by the city.
+  // labour market, and they are paid by the city, as the tax collectors are.
   administrators: Object.freeze({
     eligibleSectors: Object.freeze([]),
     // They let the city's houses: a property company, which collects the rents (the `proprietaire` skill).

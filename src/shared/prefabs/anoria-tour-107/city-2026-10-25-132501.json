@@ -180,7 +180,7 @@
           1
         ]
       ],
-      "lastEnergyProductionMonth": 9,
+      "lastEnergyProductionMonth": 22,
       "unmetDemand": 6,
       "salesToDistributor": [],
       "salesToHub": [],
@@ -1478,12 +1478,12 @@
       "footprintHeight": 2,
       "placementRotationStep": 0,
       "employees": {
-        "worker_need": 4,
-        "worker": 4,
+        "worker_need": 1,
+        "worker": 1,
         "sector": 2,
         "salary": 40,
         "workerSources": {
-          "9551cf7d-6669-4829-bde8-01d3d0456777": 4
+          "9551cf7d-6669-4829-bde8-01d3d0456777": 1
         }
       },
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
@@ -1862,12 +1862,12 @@
       "footprintHeight": 2,
       "placementRotationStep": 0,
       "employees": {
-        "worker_need": 2,
-        "worker": 2,
+        "worker_need": 1,
+        "worker": 1,
         "sector": 2,
         "salary": 20,
         "workerSources": {
-          "9551cf7d-6669-4829-bde8-01d3d0456777": 2
+          "9551cf7d-6669-4829-bde8-01d3d0456777": 1
         }
       },
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
@@ -2063,10 +2063,8 @@
         ]
       ],
       "distributorTooFar": false,
-      "lastPopulationGrowthMonth": 5,
-      "lastConsumptionMonth": 9,
       "lastConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 6,
         "taken": 6,
         "totalUnfed": 0,
@@ -2077,36 +2075,36 @@
           "wheat": 6
         }
       },
-      "lastGoodsConsumptionMonth": 9,
+      "lastGoodsConsumptionMonth": 22,
       "lastGoodsConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 1.5,
         "taken": 0,
         "totalUnfed": 2,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastHeatConsumptionMonth": 9,
+      "lastHeatConsumptionMonth": 22,
       "lastHeatConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 0.6000000000000001,
         "taken": 0,
         "totalUnfed": 1,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastLightConsumptionMonth": 9,
+      "lastLightConsumptionMonth": 22,
       "lastLightConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 0.6000000000000001,
         "taken": 0,
         "totalUnfed": 1,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastWaterMonth": 9,
+      "lastWaterMonth": 22,
       "lastWaterConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 24,
         "taken": 24,
         "totalUnfed": 0,
@@ -2117,9 +2115,9 @@
           "water": 24
         }
       },
-      "lastEnergyMonth": 9,
+      "lastEnergyMonth": 22,
       "lastEnergyConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 6,
         "taken": 6,
         "totalUnfed": 0,
@@ -2229,9 +2227,9 @@
         }
       },
       "servedFlags": {
-        "doctor": 9,
-        "fire": 9,
-        "primarySchool": 9
+        "doctor": 22,
+        "fire": 22,
+        "primarySchool": 22
       },
       "level": 2,
       "solidity": 100
@@ -2939,12 +2937,12 @@
       "footprintHeight": 1,
       "placementRotationStep": 0,
       "employees": {
-        "worker_need": 3,
-        "worker": 3,
+        "worker_need": 1,
+        "worker": 1,
         "sector": 1,
         "salary": 30,
         "workerSources": {
-          "2cb16220-1c03-44cc-812e-a06f5c176d48": 3
+          "2cb16220-1c03-44cc-812e-a06f5c176d48": 1
         }
       },
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
@@ -2969,7 +2967,8 @@
       "salesToDistributor": [],
       "salesToHub": [],
       "collectedByHub": false,
-      "solidity": 100
+      "solidity": 100,
+      "firstHarvestYear": 0
     },
     {
       "instanceId": "6e6f263a-81dc-4217-a081-93195a939f05",
@@ -3024,12 +3023,12 @@
       "footprintHeight": 1,
       "placementRotationStep": 0,
       "employees": {
-        "worker_need": 3,
-        "worker": 3,
+        "worker_need": 1,
+        "worker": 1,
         "sector": 1,
         "salary": 30,
         "workerSources": {
-          "2cb16220-1c03-44cc-812e-a06f5c176d48": 3
+          "2cb16220-1c03-44cc-812e-a06f5c176d48": 1
         }
       },
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
@@ -3054,7 +3053,8 @@
       "salesToDistributor": [],
       "salesToHub": [],
       "collectedByHub": false,
-      "solidity": 100
+      "solidity": 100,
+      "firstHarvestYear": 0
     },
     {
       "instanceId": "9a973967-fa0b-4c00-9853-d9352c206c8d",
@@ -3282,7 +3282,7 @@
           12
         ]
       ],
-      "lastWaterProductionMonth": 9,
+      "lastWaterProductionMonth": 22,
       "unmetDemand": 24,
       "salesToDistributor": [],
       "salesToHub": [],
@@ -3371,10 +3371,8 @@
       ],
       "saleWindowOpen": true,
       "distributorTooFar": false,
-      "lastPopulationGrowthMonth": 4,
-      "lastConsumptionMonth": 9,
       "lastConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 12,
         "taken": 12,
         "totalUnfed": 0,
@@ -3385,36 +3383,36 @@
           "wheat": 12
         }
       },
-      "lastGoodsConsumptionMonth": 9,
+      "lastGoodsConsumptionMonth": 22,
       "lastGoodsConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 3,
         "taken": 0,
         "totalUnfed": 3,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastHeatConsumptionMonth": 9,
+      "lastHeatConsumptionMonth": 22,
       "lastHeatConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastLightConsumptionMonth": 9,
+      "lastLightConsumptionMonth": 22,
       "lastLightConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastWaterMonth": 9,
+      "lastWaterMonth": 22,
       "lastWaterConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 48,
         "taken": 48,
         "totalUnfed": 0,
@@ -3425,9 +3423,9 @@
           "water": 48
         }
       },
-      "lastEnergyMonth": 9,
+      "lastEnergyMonth": 22,
       "lastEnergyConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 12,
         "taken": 12,
         "totalUnfed": 0,
@@ -3585,9 +3583,9 @@
         }
       },
       "servedFlags": {
-        "doctor": 9,
-        "fire": 9,
-        "primarySchool": 9
+        "doctor": 22,
+        "fire": 22,
+        "primarySchool": 22
       },
       "lastFailedSale": {
         "year": 0,
@@ -3814,11 +3812,9 @@
         "carrotCake": true
       },
       "distributorTooFar": false,
-      "lastPopulationGrowthMonth": 4,
       "saleWindowOpen": true,
-      "lastConsumptionMonth": 9,
       "lastConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 12,
         "taken": 12,
         "totalUnfed": 0,
@@ -3829,36 +3825,36 @@
           "wheat": 12
         }
       },
-      "lastGoodsConsumptionMonth": 9,
+      "lastGoodsConsumptionMonth": 22,
       "lastGoodsConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 3,
         "taken": 0,
         "totalUnfed": 3,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastHeatConsumptionMonth": 9,
+      "lastHeatConsumptionMonth": 22,
       "lastHeatConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastLightConsumptionMonth": 9,
+      "lastLightConsumptionMonth": 22,
       "lastLightConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastWaterMonth": 9,
+      "lastWaterMonth": 22,
       "lastWaterConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 48,
         "taken": 48,
         "totalUnfed": 0,
@@ -3869,9 +3865,9 @@
           "water": 48
         }
       },
-      "lastEnergyMonth": 9,
+      "lastEnergyMonth": 22,
       "lastEnergyConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 12,
         "taken": 12,
         "totalUnfed": 0,
@@ -3981,9 +3977,9 @@
         }
       },
       "servedFlags": {
-        "doctor": 9,
-        "fire": 9,
-        "primarySchool": 9
+        "doctor": 22,
+        "fire": 22,
+        "primarySchool": 22
       },
       "salesToDistributor": [],
       "salesToHub": [],
@@ -4044,12 +4040,12 @@
       "footprintHeight": 1,
       "placementRotationStep": 0,
       "employees": {
-        "worker_need": 3,
-        "worker": 3,
+        "worker_need": 1,
+        "worker": 1,
         "sector": 1,
         "salary": 30,
         "workerSources": {
-          "2cb16220-1c03-44cc-812e-a06f5c176d48": 3
+          "2cb16220-1c03-44cc-812e-a06f5c176d48": 1
         }
       },
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
@@ -4080,7 +4076,8 @@
           "turn": 55
         }
       },
-      "solidity": 100
+      "solidity": 100,
+      "firstHarvestYear": 0
     },
     {
       "instanceId": "52e11a7f-9f6f-40f7-9cd4-4946c3f2d475",
@@ -4135,12 +4132,12 @@
       "footprintHeight": 1,
       "placementRotationStep": 0,
       "employees": {
-        "worker_need": 3,
-        "worker": 3,
+        "worker_need": 1,
+        "worker": 1,
         "sector": 1,
         "salary": 30,
         "workerSources": {
-          "2cb16220-1c03-44cc-812e-a06f5c176d48": 3
+          "2cb16220-1c03-44cc-812e-a06f5c176d48": 1
         }
       },
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
@@ -4171,7 +4168,8 @@
           "turn": 55
         }
       },
-      "solidity": 100
+      "solidity": 100,
+      "firstHarvestYear": 0
     },
     {
       "instanceId": "e6d15377-2b9b-4e7e-b57e-382046e752d2",
@@ -4294,12 +4292,12 @@
       "footprintHeight": 1,
       "placementRotationStep": 0,
       "employees": {
-        "worker_need": 3,
-        "worker": 3,
+        "worker_need": 1,
+        "worker": 1,
         "sector": 1,
         "salary": 30,
         "workerSources": {
-          "60c28a45-10cd-42a6-9a5a-5978b811d2e1": 3
+          "60c28a45-10cd-42a6-9a5a-5978b811d2e1": 1
         }
       },
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
@@ -4330,7 +4328,8 @@
           "turn": 55
         }
       },
-      "solidity": 100
+      "solidity": 100,
+      "firstHarvestYear": 0
     },
     {
       "instanceId": "ccbdbad4-4d97-44bf-9dea-c6b4ce925d41",
@@ -4385,12 +4384,12 @@
       "footprintHeight": 1,
       "placementRotationStep": 0,
       "employees": {
-        "worker_need": 3,
-        "worker": 3,
+        "worker_need": 1,
+        "worker": 1,
         "sector": 1,
         "salary": 30,
         "workerSources": {
-          "60c28a45-10cd-42a6-9a5a-5978b811d2e1": 3
+          "60c28a45-10cd-42a6-9a5a-5978b811d2e1": 1
         }
       },
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
@@ -4421,7 +4420,8 @@
           "turn": 55
         }
       },
-      "solidity": 100
+      "solidity": 100,
+      "firstHarvestYear": 0
     },
     {
       "type": "Tree-Fruit",
@@ -4544,55 +4544,53 @@
       ],
       "saleWindowOpen": true,
       "distributorTooFar": false,
-      "lastPopulationGrowthMonth": 4,
-      "lastConsumptionMonth": 9,
       "lastConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 6,
         "taken": 0,
         "totalUnfed": 6,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastGoodsConsumptionMonth": 9,
+      "lastGoodsConsumptionMonth": 22,
       "lastGoodsConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 1.5,
         "taken": 0,
         "totalUnfed": 2,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastHeatConsumptionMonth": 9,
+      "lastHeatConsumptionMonth": 22,
       "lastHeatConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 0.6000000000000001,
         "taken": 0,
         "totalUnfed": 1,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastLightConsumptionMonth": 9,
+      "lastLightConsumptionMonth": 22,
       "lastLightConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 0.6000000000000001,
         "taken": 0,
         "totalUnfed": 1,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastWaterMonth": 9,
+      "lastWaterMonth": 22,
       "lastWaterConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 24,
         "taken": 0,
         "totalUnfed": 24,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastEnergyMonth": 9,
+      "lastEnergyMonth": 22,
       "lastEnergyConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 6,
         "taken": 0,
         "totalUnfed": 6,
@@ -4746,9 +4744,9 @@
         }
       },
       "servedFlags": {
-        "doctor": 9,
-        "fire": 9,
-        "primarySchool": 9
+        "doctor": 22,
+        "fire": 22,
+        "primarySchool": 22
       },
       "lastFailedSale": {
         "year": 0,
@@ -4975,10 +4973,8 @@
         "carrotCake": true
       },
       "distributorTooFar": false,
-      "lastPopulationGrowthMonth": 4,
-      "lastConsumptionMonth": 9,
       "lastConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 12,
         "taken": 12,
         "totalUnfed": 0,
@@ -4989,36 +4985,36 @@
           "wheat": 12
         }
       },
-      "lastGoodsConsumptionMonth": 9,
+      "lastGoodsConsumptionMonth": 22,
       "lastGoodsConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 3,
         "taken": 0,
         "totalUnfed": 3,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastHeatConsumptionMonth": 9,
+      "lastHeatConsumptionMonth": 22,
       "lastHeatConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastLightConsumptionMonth": 9,
+      "lastLightConsumptionMonth": 22,
       "lastLightConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastWaterMonth": 9,
+      "lastWaterMonth": 22,
       "lastWaterConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 48,
         "taken": 48,
         "totalUnfed": 0,
@@ -5029,9 +5025,9 @@
           "water": 48
         }
       },
-      "lastEnergyMonth": 9,
+      "lastEnergyMonth": 22,
       "lastEnergyConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 12,
         "taken": 12,
         "totalUnfed": 0,
@@ -5142,9 +5138,9 @@
         }
       },
       "servedFlags": {
-        "doctor": 9,
-        "fire": 9,
-        "primarySchool": 9
+        "doctor": 22,
+        "fire": 22,
+        "primarySchool": 22
       },
       "salesToDistributor": [],
       "salesToHub": [],
@@ -5250,10 +5246,8 @@
         "carrotCake": true
       },
       "distributorTooFar": false,
-      "lastPopulationGrowthMonth": 4,
-      "lastConsumptionMonth": 9,
       "lastConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 12,
         "taken": 12,
         "totalUnfed": 0,
@@ -5264,36 +5258,36 @@
           "wheat": 12
         }
       },
-      "lastGoodsConsumptionMonth": 9,
+      "lastGoodsConsumptionMonth": 22,
       "lastGoodsConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 3,
         "taken": 0,
         "totalUnfed": 3,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastHeatConsumptionMonth": 9,
+      "lastHeatConsumptionMonth": 22,
       "lastHeatConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastLightConsumptionMonth": 9,
+      "lastLightConsumptionMonth": 22,
       "lastLightConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastWaterMonth": 9,
+      "lastWaterMonth": 22,
       "lastWaterConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 48,
         "taken": 48,
         "totalUnfed": 0,
@@ -5304,9 +5298,9 @@
           "water": 48
         }
       },
-      "lastEnergyMonth": 9,
+      "lastEnergyMonth": 22,
       "lastEnergyConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 12,
         "taken": 12,
         "totalUnfed": 0,
@@ -5417,9 +5411,9 @@
         }
       },
       "servedFlags": {
-        "doctor": 9,
-        "fire": 9,
-        "primarySchool": 9
+        "doctor": 22,
+        "fire": 22,
+        "primarySchool": 22
       },
       "salesToDistributor": [],
       "salesToHub": [],
@@ -5715,10 +5709,8 @@
       ],
       "saleWindowOpen": true,
       "distributorTooFar": false,
-      "lastPopulationGrowthMonth": 4,
-      "lastConsumptionMonth": 9,
       "lastConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 12,
         "taken": 12,
         "totalUnfed": 0,
@@ -5729,36 +5721,36 @@
           "wheat": 12
         }
       },
-      "lastGoodsConsumptionMonth": 9,
+      "lastGoodsConsumptionMonth": 22,
       "lastGoodsConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 3,
         "taken": 0,
         "totalUnfed": 3,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastHeatConsumptionMonth": 9,
+      "lastHeatConsumptionMonth": 22,
       "lastHeatConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastLightConsumptionMonth": 9,
+      "lastLightConsumptionMonth": 22,
       "lastLightConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastWaterMonth": 9,
+      "lastWaterMonth": 22,
       "lastWaterConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 48,
         "taken": 48,
         "totalUnfed": 0,
@@ -5769,9 +5761,9 @@
           "water": 48
         }
       },
-      "lastEnergyMonth": 9,
+      "lastEnergyMonth": 22,
       "lastEnergyConsumption": {
-        "month": 9,
+        "month": 22,
         "demand": 12,
         "taken": 12,
         "totalUnfed": 0,
@@ -5891,9 +5883,9 @@
         }
       },
       "servedFlags": {
-        "doctor": 9,
-        "fire": 9,
-        "primarySchool": 9
+        "doctor": 22,
+        "fire": 22,
+        "primarySchool": 22
       },
       "salesToDistributor": [],
       "salesToHub": [],
@@ -6667,7 +6659,7 @@
       },
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
-      "workplaceId": "2030a157-3c86-4a47-9154-35517df1a236",
+      "workplaceId": null,
       "mentalHealth": 70,
       "severeMonths": 0,
       "invalid": false,
@@ -6683,7 +6675,7 @@
       },
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
-      "workplaceId": "2030a157-3c86-4a47-9154-35517df1a236",
+      "workplaceId": null,
       "mentalHealth": 70,
       "severeMonths": 0,
       "invalid": false,
@@ -6715,7 +6707,7 @@
       },
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
-      "workplaceId": "6e6f263a-81dc-4217-a081-93195a939f05",
+      "workplaceId": null,
       "mentalHealth": 70,
       "severeMonths": 0,
       "invalid": false,
@@ -6747,7 +6739,7 @@
       },
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
-      "workplaceId": "6e6f263a-81dc-4217-a081-93195a939f05",
+      "workplaceId": null,
       "mentalHealth": 70,
       "severeMonths": 0,
       "invalid": false,
@@ -6763,7 +6755,7 @@
       },
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
-      "workplaceId": "52e11a7f-9f6f-40f7-9cd4-4946c3f2d475",
+      "workplaceId": null,
       "mentalHealth": 70,
       "severeMonths": 0,
       "invalid": false,
@@ -6795,7 +6787,7 @@
       },
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
-      "workplaceId": "2e5b02f1-c266-47e4-b404-8a39ab52c18d",
+      "workplaceId": null,
       "mentalHealth": 70,
       "severeMonths": 0,
       "invalid": false,
@@ -6811,7 +6803,7 @@
       },
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
-      "workplaceId": "52e11a7f-9f6f-40f7-9cd4-4946c3f2d475",
+      "workplaceId": null,
       "mentalHealth": 70,
       "severeMonths": 0,
       "invalid": false,
@@ -6827,7 +6819,7 @@
       },
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
-      "workplaceId": "2e5b02f1-c266-47e4-b404-8a39ab52c18d",
+      "workplaceId": null,
       "mentalHealth": 70,
       "severeMonths": 0,
       "invalid": false,
@@ -7163,7 +7155,7 @@
       },
       "houseId": "60c28a45-10cd-42a6-9a5a-5978b811d2e1",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
-      "workplaceId": "aa4385de-5121-4412-9bf7-ddfeade791e9",
+      "workplaceId": null,
       "mentalHealth": 70,
       "severeMonths": 0,
       "invalid": false,
@@ -7179,7 +7171,7 @@
       },
       "houseId": "60c28a45-10cd-42a6-9a5a-5978b811d2e1",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
-      "workplaceId": "aa4385de-5121-4412-9bf7-ddfeade791e9",
+      "workplaceId": null,
       "mentalHealth": 70,
       "severeMonths": 0,
       "invalid": false,
@@ -7195,7 +7187,7 @@
       },
       "houseId": "60c28a45-10cd-42a6-9a5a-5978b811d2e1",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
-      "workplaceId": "ccbdbad4-4d97-44bf-9dea-c6b4ce925d41",
+      "workplaceId": null,
       "mentalHealth": 70,
       "severeMonths": 0,
       "invalid": false,
@@ -7211,7 +7203,7 @@
       },
       "houseId": "60c28a45-10cd-42a6-9a5a-5978b811d2e1",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
-      "workplaceId": "ccbdbad4-4d97-44bf-9dea-c6b4ce925d41",
+      "workplaceId": null,
       "mentalHealth": 70,
       "severeMonths": 0,
       "invalid": false,
@@ -7243,7 +7235,7 @@
       },
       "houseId": "9551cf7d-6669-4829-bde8-01d3d0456777",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
-      "workplaceId": "810be22f-5b2c-4087-a0f8-fe55bd849d9a",
+      "workplaceId": null,
       "mentalHealth": 70,
       "severeMonths": 0,
       "invalid": false,
@@ -7275,7 +7267,7 @@
       },
       "houseId": "9551cf7d-6669-4829-bde8-01d3d0456777",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
-      "workplaceId": "a3f6b1b2-a108-4489-8d83-65619d408211",
+      "workplaceId": null,
       "mentalHealth": 70,
       "severeMonths": 0,
       "invalid": false,
@@ -7291,7 +7283,7 @@
       },
       "houseId": "9551cf7d-6669-4829-bde8-01d3d0456777",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
-      "workplaceId": "810be22f-5b2c-4087-a0f8-fe55bd849d9a",
+      "workplaceId": null,
       "mentalHealth": 70,
       "severeMonths": 0,
       "invalid": false,
@@ -7307,7 +7299,7 @@
       },
       "houseId": "9551cf7d-6669-4829-bde8-01d3d0456777",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
-      "workplaceId": "810be22f-5b2c-4087-a0f8-fe55bd849d9a",
+      "workplaceId": null,
       "mentalHealth": 70,
       "severeMonths": 0,
       "invalid": false,

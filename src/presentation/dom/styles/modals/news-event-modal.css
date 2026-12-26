@@ -77,7 +77,7 @@
 
 /*
  * The text the catalogs write (richText.js): real blocks, all on the same left edge. A paragraph is short and says one thing; a heading (h3, the modal's title is the h2)
- * opens a part; a list shows no bullet, each line a quiet card with an accent rule; bold picks out the words to catch at a glance.
+ * opens a part; a list shows no bullet and no indent, an icon in its place; bold picks out the words to catch at a glance.
  */
 .news-event-paragraph {
   margin: 0;
@@ -117,29 +117,86 @@
   margin: 0.5em 0 0;
   /* The browser's own indent would push the text off the edge the paragraph is on. */
   padding: 0;
-  /* A list is a row of pills that wraps: short items sit side by side, a long one takes the width it needs and wraps its text */
-  display: flex;
-  flex-flow: row wrap;
-  gap: 8px;
+  /* As many equal columns as the width holds, a single one on a narrow phone. */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  gap: 6px 16px;
   text-align: left;
 }
 
+.news-event-list--sentences {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The icon, then the text: a text that wraps stays aligned on itself, never under the icon. */
 .news-event-list > li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   margin: 0;
-  padding: 6px 14px;
+  padding: 0;
   min-width: 0;
-  max-width: 100%;
-  border-radius: 16px;
-  background: #fdebd8;
-  color: var(--primary);
-  font-size: 0.9rem;
-  font-weight: 600;
-  line-height: 1.35;
+}
+
+.news-event-list-icon {
+  flex: 0 0 1.4em;
+}
+
+.news-event-list-text {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .news-event-list > li::marker {
   content: none;
+}
+
+/* The way to a screen (interfacePath.js): the buttons to press, in order, told apart by their icons and the space between them (no chevron); it wraps on a narrow phone. */
+.interface-path {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin: 0.8em 0;
+  padding: 0;
+}
+
+.interface-path:last-child {
+  margin-bottom: 0;
+}
+
+.interface-path__step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+}
+
+.interface-path__step::marker {
+  content: none;
+}
+
+.interface-path__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--cta);
+  border-radius: var(--border-radius-small);
+  background: #fff;
+  color: var(--cta);
+}
+
+.interface-path__icon svg {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
 }
 
 /* The buildings a dépêche shows under its text, all in one row. */
@@ -387,6 +444,37 @@
   width: 56px;
   height: 56px;
   object-fit: contain;
+}
+
+/*
+ * A dépêche (and the tutorial's history) on a tablet or a computer: a wide card, always inside the window, its text a little larger so that a long line stays easy to
+ * read. The confirmation keeps its own width. Before the rule of the phone in landscape below, which takes the whole screen and must win over this one.
+ */
+@media screen and (min-width: 768px) {
+  .news-event-modal:not(.confirm-modal) .news-event-modal-card {
+    box-sizing: border-box;
+    width: min(900px, 92vw);
+    max-height: 88vh;
+  }
+
+  .news-event-modal:not(.confirm-modal) .news-event-modal-header,
+  .news-event-modal:not(.confirm-modal) .news-event-modal-content {
+    padding-inline: 28px;
+  }
+
+  .news-event-modal:not(.confirm-modal) .news-event-modal-body {
+    font-size: 1.08rem;
+    line-height: 1.55;
+  }
+
+  .news-event-modal:not(.confirm-modal) .news-event-heading {
+    font-size: 1.12rem;
+  }
+
+  /* A picture does not grow with the card until it hides the text. */
+  .news-event-modal:not(.confirm-modal) .news-event-image {
+    max-height: 45vh;
+  }
 }
 
 .news-event-modal-footer {

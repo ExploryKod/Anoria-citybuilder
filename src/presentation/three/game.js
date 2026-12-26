@@ -3,6 +3,9 @@
  * Context / treasury / tick wiring live in composition/.
  */
 
+import { getAppService } from '../../composition/appServices.js';
+import { DEFAULT_SITE_PRIORITY } from '../../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { SITES_TAB } from '../dom/admin/work/staffingBoardView.js';
 import {
   registerAppService,
   getMultiplayerManager,
@@ -123,9 +126,16 @@ import {
   showDemolitionRefusedNotification,
   showClientPriorityNotification,
   showPlacementNeedsNotification,
+  showPopulationArrivalNotification,
   showPopulationDepartureNotification,
 } from '../dom/shell/BuildingNotifications.js';
-import { hideToast, showErrorToast, showToast } from '../dom/shell/ToastNotifier.js';
+import { hideToast, showErrorToast, showInfoToast, showSuccessToast, showToast, showWarningToast } from '../dom/shell/ToastNotifier.js';
+import { showFlashToast } from '../dom/shell/flashToast.js';
+import { confirmSiteCancellation, howToFindBuilders, showConstructionSite } from '../dom/construction/constructionSiteModal.js';
+import { tilesOfSite } from '../../contexts/construction/application/queries/ReadConstructionSite.js';
+import { buildingName } from '../dom/shell/CatalogVocabulary.js';
+import { SITE_DELIVERED_EVENT } from '../../composition/createGameRuntime.js';
+import { foundersCanBuild } from '../../shared/construction-catalog/constructionSiteQueries.js';
 import { presentBuildingInfoSelection } from '../dom/info/presenters/useBuildingInfoSelection.js';
 import { buildingPlacementCatalog } from '../../shared/building-catalog/index.js';
 import {
@@ -178,7 +188,9 @@ ensureGameRuntimeBootstrapped();
 
 /** Stops the previous game's listener when a new game is created in the same page. */
 let stopPopulationDepartureToasts = null;
+let stopPopulationArrivalToasts = null;
 let stopCompanyLiquidationToasts = null;
+let stopSiteDeliveries = null;
 let stopBuildingCollapseToasts = null;
 let stopBuildingCollapseFailureToasts = null;
 let stopCompanyLiquidationFailureToasts = null;
@@ -436,6 +448,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
     const standing = new Map(limited.map(([type]) => [type, new Set()]));
     for (const column of city?.tiles ?? []) {
       for (const tile of column ?? []) {
+        // A building being built counts too
+        if (tile?.site) standing.get(tile.site.type)?.add(tile.site.id);
         const instances = standing.get(tile?.buildingId);
         if (!instances) continue;
         if (!tile.instanceId) throw new Error(`[game] a "${tile.buildingId}" stands on a tile with no instanceId: it cannot be counted against maxPerHamlet`);
@@ -520,6 +534,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
       buildingType,
       gameTurn: time,
       placementRotationStep: rotationStep,
+      // The editor draws a map: nothing is built there, all of it stands
+      immediate: isEditorMode(),
     });
 
     if (!result.success) {
@@ -532,6 +548,11 @@ export function createGame(gameStore, assetManager, citySize = null) {
         showGenericErrorNotification(buildingType, result.reason);
       }
       return false;
+    }
+
+    if (result.site) {
+      await followOrderedSites([result.instanceId]);
+      return true;
     }
 
     // Paid and written: show the building now, not after the history, the news and the sweep of the whole city below
@@ -586,6 +607,87 @@ export function createGame(gameStore, assetManager, citySize = null) {
     return true;
   }
 
+  /** The construction sites of the hamlet as they are now: on their tiles, and as the tint of their ground. */
+  let shownSites = [];
+  async function showSites() {
+    shownSites = await constructionApi.stampSites(city);
+    const waits = (site) => site.waiting !== null;
+    scene.siteTint.show({
+      valid: shownSites.filter((site) => !waits(site)).flatMap(tilesOfSite),
+      blocked: [],
+      area: shownSites.filter(waits).flatMap(tilesOfSite),
+    });
+    await scene.siteWorks.show(shownSites, { daySeconds: getTickIntervalMs() / 1000 / getDaysPerTick() });
+  }
+
+  /** Buildings were ordered: their ground is marked, and the player is told once what the work lacks, if it lacks builders. */
+  async function followOrderedSites(ids) {
+    await showSites();
+    playPlaceBuildingSound();
+    const ordered = shownSites.filter((site) => ids.includes(site.id));
+    if (ordered.some((site) => isLimitedBuilding(site.type))) syncLimitedBuildingButtons();
+    await refreshPlacementPresentation();
+    await syncSessionHud({ housing, employment, gameUI });
+    const [site] = ordered;
+    const able = await constructionApi.canWorkOnSite(site);
+    if (able) showInfoToast(foundersCanBuild(site.type)
+      ? 'Chantier ouvert.'
+      : `Chantier ouvert, devis de ${formatEuro(site.quote)}.`);
+    else showFlashToast('warning', 'Le chantier attend des bâtisseurs.', { title: 'Trouver des bâtisseurs', message: howToFindBuilders(site) });
+    if (game) game.play();
+  }
+
+  /** The player asks about a site: what it lacks, and what to do with it. */
+  async function openSite(id) {
+    const site = (await constructionApi.listSites()).find((one) => one.id === id);
+    if (!site) throw new Error(`[game] the tile names a construction site that is not in the hamlet: ${id}`);
+    const asked = await showConstructionSite(site);
+    if (asked === 'first' && !(await constructionApi.setSitePriority({ id, priority: site.priority === 1 ? DEFAULT_SITE_PRIORITY : 1 }))) showInfoToast('Ce chantier vient de se terminer.');
+    if (asked === 'company') {
+      const withCompany = !site.withCompany;
+      const changed = await constructionApi.setSiteCompany({ id, withCompany });
+      showInfoToast(!changed ? 'Ce chantier vient de se terminer.' : withCompany ? 'L’entreprise peut venir sur ce chantier.' : 'Ce chantier est réservé à vos fondateurs.');
+    }
+    if (asked === 'all') getAppService('workSectionPresenter').open(SITES_TAB);
+    if (asked === 'cancel') await cancelSites([id]);
+  }
+
+  /** @param {ReadonlyArray<string>} ids */
+  async function cancelSites(ids) {
+    const sites = (await constructionApi.listSites()).filter((site) => ids.includes(site.id));
+    if (sites.length === 0 || !(await confirmSiteCancellation(sites))) return;
+    for (const { id } of sites) {
+      // (a site may have been finished while the player was reading)
+      if ((await constructionApi.listSites()).some((site) => site.id === id)) await constructionApi.cancelSite({ city, id, turn: time });
+    }
+    playBulldozeSound();
+    await showSites();
+    if (sites.some((site) => isLimitedBuilding(site.type))) syncLimitedBuildingButtons();
+    await refreshPlacementPresentation();
+    await syncSessionHud({ housing, employment, gameUI });
+  }
+
+  /** The buildings whose site is finished, one after the other: the map, the jobs, the links and the HUD follow as after a placement. */
+  let deliveries = Promise.resolve();
+  async function onSiteDelivered({ instanceId, buildingType, x, y }) {
+    await scene.update(city, time, { meshAt: { x, y } });
+    await showSites();
+    await recordBuildingHistory('placed', { id: instanceId, type: buildingType, x, y });
+    showSuccessToast(`Chantier terminé : ${buildingName(buildingType)}.`);
+    if (isLimitedBuilding(buildingType)) syncLimitedBuildingButtons();
+    if (constructionPause) {
+      await noteChangesInConstructionMode([{ event: 'placed', buildingType, instanceId, x, y }]);
+    } else {
+      await syncEmploymentAfterBuildingChange(scene, city, buildingType);
+      void advanceTutorialAfterPlacement();
+      await syncSupplyLinksAfterBuildingChange({ supply, construction: constructionApi, city, event: 'placed', buildingType, instanceId, x, y });
+      await refreshPlacementPresentation();
+      await syncSessionHud({ housing, employment, gameUI, includeEmployment: true });
+    }
+    const multiplayerManager = getMultiplayerManager();
+    if (multiplayerManager?.isMultiplayer) await multiplayerManager.placeBuilding(buildingType, x, y);
+  }
+
   function getTickIntervalMs() {
     // Clamped to the sane range, not snapped to one of the 13 ladder steps: the Settings panel's
     // "secondes entre chaque tour" field wants a precise value, not the nearest preset.
@@ -607,10 +709,17 @@ export function createGame(gameStore, assetManager, citySize = null) {
     'housing.populationDeparted',
     showPopulationDepartureNotification
   );
+  stopPopulationArrivalToasts?.();
+  stopPopulationArrivalToasts = getSharedEventBus().subscribe('housing.populationArrived', showPopulationArrivalNotification);
   // A company liquidated for its debts: the map follows (see onCompanyLiquidated)
   stopCompanyLiquidationToasts?.();
   stopCompanyLiquidationToasts = getSharedEventBus().subscribe('gameplay.companyLiquidated', (event) => {
     onCompanyLiquidated(event).catch((error) => console.error('[game] The screen could not follow a liquidated company:', error));
+  });
+  // A construction site is finished: its building shows and starts to live (see onSiteDelivered)
+  stopSiteDeliveries?.();
+  stopSiteDeliveries = getSharedEventBus().subscribe(SITE_DELIVERED_EVENT, (event) => {
+    deliveries = deliveries.then(() => onSiteDelivered(event)).catch((error) => console.error('[game] The screen could not follow a finished site:', error));
   });
   // A building that collapsed for want of upkeep: the map follows, and the player is told who died (see onBuildingCollapsed)
   stopBuildingCollapseToasts?.();
@@ -880,7 +989,10 @@ export function createGame(gameStore, assetManager, citySize = null) {
     }
     await scene.update(city, time);
     // The editor draws a map, it holds no land for sale
-    if (!isEditorMode()) await loadPlots();
+    if (!isEditorMode()) {
+      await loadPlots();
+      await showSites();
+    }
   }
 
   /**
@@ -1575,6 +1687,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
       }
 
       const placed = [];
+      const sites = [];
       for (const plot of valid) {
         const result = await constructionApi.placeBuildingAtTile({
           city,
@@ -1583,6 +1696,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
           buildingType,
           gameTurn: time,
           placementRotationStep: rotationStep,
+          immediate: isEditorMode(),
         });
         if (!result.success) {
           if (result.reason === 'insufficient_funds') {
@@ -1591,6 +1705,10 @@ export function createGame(gameStore, assetManager, citySize = null) {
             showGenericErrorNotification(buildingType, result.reason);
           }
           break;
+        }
+        if (result.site) {
+          sites.push(result.instanceId);
+          continue;
         }
         placed.push({ plot, instanceId: result.instanceId });
         // Paid and written: this house shows now, one by one as the drag is laid, not all together after the sweep of the whole city
@@ -1607,6 +1725,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
       }
 
       timer.step('payment + save + history');
+      if (sites.length > 0) await followOrderedSites(sites);
       if (placed.length === 0) {
         return;
       }
@@ -1704,8 +1823,10 @@ export function createGame(gameStore, assetManager, citySize = null) {
     const taken = new Map();
     const area = [];
     for (const { x, y } of squareTiles) {
-      const buildingId = city.tiles[x]?.[y]?.buildingId;
-      if (!buildingId) {
+      const { buildingId, site } = city.tiles[x]?.[y] ?? {};
+      if (site) {
+        for (const tile of tilesOfSite(shownSites.find((one) => one.id === site.id))) taken.set(`${tile.x},${tile.y}`, tile);
+      } else if (!buildingId) {
         area.push({ x, y });
       } else if (!isUndemolishable(buildingId)) {
         for (const tile of tilesOfBuildingAt(x, y)) taken.set(`${tile.x},${tile.y}`, tile);
@@ -1791,6 +1912,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
    * @param {Array<{ x: number, y: number, instanceId?: string | null }>} targets
    */
   async function demolishTiles(targets) {
+    const siteIds = new Set(targets.map(({ x, y }) => city.tiles[x][y].site?.id).filter(Boolean));
+    if (siteIds.size > 0) await cancelSites([...siteIds]);
     // What the map set on the grid (trees, rocks, bushes...) is cleared too: it costs nothing and brings nothing down. Each piece is a record of the hamlet:
     // the record goes with it, so what it held (the wood of a tree...) goes down in the figures the game counts.
     let clearedProps = 0;
@@ -1938,7 +2061,10 @@ export function createGame(gameStore, assetManager, citySize = null) {
    * and the map, the construction buttons (its place is free again) and the HUD follow, as after the player's own demolition.
    */
   async function onCompanyLiquidated(event) {
-    showErrorToast(`🏦 ${event.name} est en faillite : ses comptes sont liquidés et le bâtiment est démoli.`, { timeout: 6000 });
+    showFlashToast('error', `🏦 Faillite : ${event.name}.`, {
+      title: `Faillite : ${event.name}`,
+      message: 'L’entreprise ne pouvait plus payer ses dettes.\n\nSes comptes sont **liquidés** et le bâtiment est **démoli**.',
+    });
     await scene.update(city, time);
     if (isLimitedBuilding(event.buildingType)) syncLimitedBuildingButtons();
     await syncEmploymentAfterBuildingChange(scene, city, event.buildingType);
@@ -2209,6 +2335,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
         return;
       }
       await demolishTiles([{ x, y, instanceId: selectedObject.userData?.instanceId ?? tile.instanceId ?? null }]);
+    } else if (behaviorMode === BEHAVIOR_MODE.SELECT && tile.site) {
+      await openSite(tile.site.id);
     } else if (behaviorMode === BEHAVIOR_MODE.SELECT) {
       await presentBuildingInfoSelection(selectedObject, {
         city,
@@ -2642,6 +2770,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
       if (!silent) {
         // Felled trees are gone: the placement gate must not count them anymore.
         await refreshPlacementPresentation();
+        if (!isEditorMode()) await showSites();
       }
     },
 

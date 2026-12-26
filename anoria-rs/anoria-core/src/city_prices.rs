@@ -103,18 +103,23 @@ pub(crate) fn calendar_of(catalogs: &Value, turn: i64, days_per_month: i64) -> R
         year: turn / (days_per_month * MONTHS_PER_YEAR),
         month_index,
         turn,
+        days_per_month,
     })
 }
 
-fn months_to_harvest(catalogs: &Value, turn: i64, days_per_month: i64) -> Result<i64, String> {
-    let schedule = &catalogs["derived"]["annualHarvestSchedule"];
+/// The months until the next harvest of the fields that stand; a whole year when there is none.
+fn months_to_harvest(catalogs: &Value, world: &World, turn: i64, days_per_month: i64) -> Result<i64, String> {
+    let by_type = &catalogs["derived"]["harvestScheduleByType"];
+    let schedules: Vec<&Value> = world.buildings.values().map(|building| &by_type[&building.kind]).filter(|schedule| !schedule.is_null()).collect();
     for ahead in 0..=MONTHS_PER_YEAR {
         let calendar = calendar_of(catalogs, turn + ahead * days_per_month, days_per_month)?;
-        if matches(schedule, &calendar).map_err(|error| format!("{error:?}"))? {
-            return Ok(ahead);
+        for schedule in &schedules {
+            if matches(schedule, &calendar).map_err(|error| format!("{error:?}"))? {
+                return Ok(ahead);
+            }
         }
     }
-    Err("the catalog declares no annual harvest within a year".to_owned())
+    Ok(MONTHS_PER_YEAR)
 }
 
 /// A need whose price follows its stock: its goods, what the city holds of it and what its houses use up.
@@ -184,7 +189,7 @@ pub fn open_prices(
     let period = Period { year: date.year as u32, month_index: date.month_index as u32 };
     let window = PriceBook::window(&catalog, period).map_err(|error| format!("{error:?}"))?;
     let mut book = PriceBook::default();
-    let harvest = months_to_harvest(catalogs, turn, days_per_month)?;
+    let harvest = months_to_harvest(catalogs, world, turn, days_per_month)?;
     book.open(
         period,
         &inflows(rows, &goods(catalogs)?, window)?,

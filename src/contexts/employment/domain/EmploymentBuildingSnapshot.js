@@ -14,6 +14,9 @@ export function createEmploymentBuildingSnapshot({
   sector = 0,
   workerSources = {},
   appointedFrom = {},
+  crews = null,
+  crewFloor = null,
+  freeTime = null,
 } = {}) {
   if (!id || typeof id !== 'string') {
     throw new Error('EmploymentBuildingSnapshot: id is required');
@@ -42,5 +45,10 @@ export function createEmploymentBuildingSnapshot({
     // The residents the posts of an appointed workplace (`employment.appointed`, the central bank) are filled with, `{ houseId: count }`: named by the house,
     // no part of the labour market, so they are in no house's `workerSources` (those count the jobs a house's workers hold, and its seekers of work).
     appointedFrom: appointedFrom && typeof appointedFrom === 'object' ? appointedFrom : {},
+    // A construction company's staff, crew by crew, and the posts it may not close before the month is paid (DepotStaffingPolicy.js); null for any other building.
+    crews,
+    crewFloor,
+    // What the residents who have no job do of their free time, by activity (FreeActivityCatalog.js); null until the first distribution, and for a building that is no house.
+    freeTime,
   });
 }

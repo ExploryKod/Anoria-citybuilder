@@ -23,7 +23,7 @@ function settle({ buildings, subsidyRate }) {
     fundsOf: async () => 0,
     companyFundsOf: async () => 1e9, // a company that can pay everything: these tests are not about debts
     getJournalEntries: async () => [],
-    businessFundsOf: async () => 0,
+    businessFundsOf: async () => 1e9,
     getVatRates: async () => ({}),
     sumHouseSales: async () => [],
     sumBankInterestByBuilding: async () => [],

@@ -30,7 +30,7 @@ function fakeSupply() {
     runMonthlyResourceCycle: async () => {
       foodCalls += 1;
     },
-    feedFounders: async () => {},
+    feedHouses: async () => {},
     // The housing pass runs with the supply read once (the real one keeps its rows for the pass): the double just runs the work.
     readOnce: async (work) => work(),
   };
@@ -42,7 +42,7 @@ function fakeHousing() {
   return {
     growthCalls: () => growthCalls,
     evolutionCalls: () => evolutionCalls,
-    growAllHousePopulation: async () => {
+    moveHouseGroups: async () => {
       growthCalls += 1;
       return { housesProcessed: 0, housesChanged: 0, changes: [] };
     },
@@ -92,6 +92,7 @@ function fakeIntelligence() {
 
 function baseRuntimeDeps(overrides = {}) {
   return {
+    construction: { workSites: async () => {}, deliverFinishedSites: async () => [] },
     parcels: fakeParcels(),
     supply: fakeSupply(),
     housing: fakeHousing(),
@@ -115,8 +116,9 @@ describe('createGameRuntime', () => {
     expect(runtime.pipeline.getSystemNames('simulation')).toEqual([
       'parcels.roadAccess',
       'supply.monthlyResourceCycle',
-      'supply.foundersMeal',
-      'housing.populationGrowth',
+      'supply.meals',
+      'construction.sites',
+      'housing.moves',
       'housing.evolution',
       'housing.health',
       'employment.redistribute',
@@ -126,6 +128,7 @@ describe('createGameRuntime', () => {
       'commerce.checkNewRelations',
       'commerce.monthlyCityTrade',
       'land.monthlyPurchases',
+      'construction.deliveries',
     ]);
     expect(runtime.world).toBeDefined();
   });

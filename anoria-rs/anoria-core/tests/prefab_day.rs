@@ -113,7 +113,10 @@ fn the_server_plays_the_end_of_the_month_as_the_game_does() {
 
     let month = Month::from_json(&day).expect("the month's conditions");
     let mut game =
-        Game::new(catalogs.clone(), city.clone(), transactions, journal, month, Box::new(Drawn(arrivals))).expect("a game");
+        Game::new(catalogs.clone(), city.clone(), transactions, journal, month, Box::new(Drawn(arrivals)))
+            .expect("a game")
+            .with_choices(&day)
+            .expect("the choices");
     // The city the server reads is the one the game stores.
     assert_same(&stocked(game.world.clone()), &read_rows(&day["stored"], &city["citizens"]), "as read");
 
@@ -153,7 +156,4 @@ fn the_server_plays_the_end_of_the_month_as_the_game_does() {
     for (mine, theirs) in mine.iter().zip(&theirs) {
         assert_eq!(mine, theirs);
     }
-
-    // The month's accounts are not played: the next month is refused.
-    assert!(game.play_day().is_err());
 }

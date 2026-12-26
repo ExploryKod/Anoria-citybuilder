@@ -41,8 +41,8 @@ export async function initAdminSections(deps) {
   initHealthSection(deps);
   initWorkSection(deps);
   initStorageSection(deps);
-  initReportSection(deps);
   initArchivesSection(deps);
+  if (deps.trade && deps.employment) initReportSection(deps);
   if (deps.trade) initCommerceSection(deps);
   initTaxesSection(deps);
   initCompanyAidSection(deps);

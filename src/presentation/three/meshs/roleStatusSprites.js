@@ -231,8 +231,8 @@ async function applyProducerCycleSprites(ctx, mesh, instanceId, saleEntry, asset
 export async function applyRoleStatusSprites(ctx, { mesh, type, instanceId }) {
   const roles = getResourceRoles(type);
 
-  // A mesh that follows the calendar (a planted field) is told the season through the hook its adapter put on it.
-  mesh.userData?.applySeason?.(TimeManager.getTimeInfo(ctx.time).season);
+  // A mesh that follows the calendar (a planted field) is told the month through the hook its adapter put on it.
+  mesh.userData?.applyMonth?.(TimeManager.getTimeInfo(ctx.time).monthIndex);
 
   if (roles.some((entry) => entry.role === 'hub')) {
     await applyHubSprites(ctx, mesh, instanceId);

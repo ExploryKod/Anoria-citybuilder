@@ -65,6 +65,32 @@
   display: none !important;
 }
 
+.build-tool-hover-preview__note {
+  max-width: min(256px, 67vw);
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+  color: #1d2228;
+}
+
+.build-tool-hover-preview__note p {
+  margin: 0;
+}
+
+.build-tool-hover-preview__note p + p {
+  margin-top: 6px;
+}
+
+.build-tool-hover-preview__note[hidden],
+.build-tool-hover-preview__img[hidden] {
+  display: none;
+}
+
+.build-tool-hover-preview--city-kit .build-tool-hover-preview__note {
+  color: #f5f6f8;
+}
+
 /* Dark city-kit card — light pill instead of a dark-on-dark chip */
 .build-tool-hover-preview--city-kit .build-tool-hover-preview__price {
   color: #f5f6f8;

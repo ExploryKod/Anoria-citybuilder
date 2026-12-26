@@ -173,21 +173,32 @@ pub trait Ruins {
     fn demolish(&mut self, id: &str, dead: &[usize]) -> Result<(), PriceError>;
 }
 
-/// A month's wear of the buildings that have a solidity, in the order given: those whose upkeep was not paid lose, and a worn one may
-/// collapse.
+/// A building with a solidity bar.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Standing {
+    pub id: String,
+    pub kind: String,
+    pub solidity: f64,
+}
+
+/// A month's wear of the buildings that have a solidity, in the order given: those whose upkeep was not paid lose what their type
+/// declares, the others are repaired a little, and a worn one may collapse.
 pub fn wear_buildings(
     catalog: &PriceCatalog,
-    solidities: &mut [(String, f64)],
+    buildings: &mut [Standing],
     neglected: &[String],
     ruins: &mut impl Ruins,
     random: &mut Random,
 ) -> Result<(), PriceError> {
     let figure = |name: &str| catalog.figure("solidity", name).and_then(number);
-    let (wear, risk_below) = (figure("MONTHLY_WEAR")?, figure("RISK_BELOW")?);
+    let (repair, risk_below, full) = (figure("MONTHLY_REPAIR")?, figure("RISK_BELOW")?, figure("SOLIDITY_MAX")?);
+    let wears = catalog.figure("derived", "monthlyWearByType")?;
     let (max_chance, casualty_share) = (figure("MAX_MONTHLY_COLLAPSE_CHANCE")?, figure("CASUALTY_SHARE")?);
-    for (id, solidity) in solidities {
+    for Standing { id, kind, solidity } in buildings {
         if neglected.contains(id) {
-            *solidity = (*solidity - wear).max(0.0);
+            *solidity = (*solidity - number(&wears[kind.as_str()])?).max(0.0);
+        } else {
+            *solidity = (*solidity + repair).min(full);
         }
         let chance = if *solidity >= risk_below { 0.0 } else { max_chance * (1.0 - *solidity / risk_below) };
         // A draw for every building, sound or not.

@@ -45,7 +45,7 @@ Limites : l'onglet Finances d'une entreprise montrait déjà la part de la ville
 
 ## Fait ensuite (étapes 3 et 4 et les coopératives)
 
-3. **Actionnaires privés et dividendes** : la ville vend ses parts à la société propriétaire (`SellCityStake`, depuis la fiche de l'entreprise, onglet Finances) à ce qu'elles lui ont coûté ; les lignes `stake_sold` / `stake_bought` portent les parts ; `sharesHeldIn` lit qui les détient ; en janvier chaque détenteur reçoit sa part des dividendes
+3. **Actionnaires privés et dividendes** : la ville vend ses parts à la société propriétaire ou à un foyer qui a des économies en banque (`SellCityStake`, depuis la fiche de l'entreprise, onglet Finances) à ce qu'elles valent au moment de la vente (le gain ou la perte est écrit) ; les lignes `stake_sold` / `stake_bought` portent les parts ; `sharesHeldIn` lit qui les détient ; en janvier chaque détenteur reçoit sa part des dividendes
    (`state_dividend_*` pour la ville, `private_dividend_*` pour un privé) sur ce que la caisse de l'entreprise permet. Limites : le seul acheteur est la société propriétaire ; pas de rachat ni de prix de marché.
 4. **Bilan de la ville** (`StateBalanceSheetPolicy`) : ce qu'elle détient face à ce qu'elle doit et son résultat, lu des totaux de son compte, deux côtés qui s'accordent ou une erreur ; dans la section Patrimoine.
 5. **Coopératives** : les maisons qui ont une activité propre sont listées avec leurs propriétaires (leurs habitants).

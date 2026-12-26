@@ -56,7 +56,7 @@
  *  - kenneyFarmField entries: `geometry.glb` is the ground GLB (tiled per footprint tile) and
  *    `crop` describes the crop planted on it (perTile, stages — one GLB per growth stage —, stageBySeason,
  *    defaultStage, requiresStaff, idleStage, previewStage) — see
- *    kenneyFarmFieldAdapter.js. The game drives it through mesh.userData.applySeason(season)
+ *    kenneyFarmFieldAdapter.js. The game drives it through mesh.userData.applyMonth(monthIndex)
  *    and mesh.userData.applyStaffing(staffed).
  *  - statusIcons (optional): where and how big this building's status icons are (`{ [iconKey]: { position?, scale? } }`,
  *    iconKey as in statusIconAnchors.js). An icon it does not list uses the generic default. Tuned per building,
@@ -86,6 +86,7 @@
  *    procedural THREE geometry
  *    with a shared Lambert material, not cloned GLB meshes.
  */
+import { cropCycleGraphicsOf, cropStagesOf, fieldAsset } from './fieldAssets.js';
 
 /**
  * Color for a `button.theme` cluster's carousel buttons (idle/hover/selected) — the ONLY place a
@@ -150,16 +151,36 @@ export const STAFF_LEVEL_COLORS = Object.freeze({
   6: '#5c5f66',
 });
 
-/** What a crop field shows through the year: one icon per season, the field's own look follows the same ids. */
-const CROP_CYCLE_GRAPHICS = Object.freeze([
-  { id: 'winter', when: { unit: 'season', values: ['winter'] }, status: 'fallow' },
-  { id: 'spring', when: { unit: 'season', values: ['spring'] }, status: 'grow-food' },
-  { id: 'summer', when: { unit: 'season', values: ['summer'] }, status: 'harvest' },
-  { id: 'autumn', when: { unit: 'season', values: ['autumn'] }, status: 'sell-food' },
-]);
-
 /** The tent of the founders' camp. */
 const TENT_GLB = '/resources/kenney_nature-kit/Models/GLTF format/tent_detailedClosed.glb';
+
+/** The models of a fenced yard of two tiles by two. */
+const FENCE_GLB = '/resources/kenney_nature-kit/Models/GLTF format/fence_simple.glb';
+const FENCE_GATE_GLB = '/resources/kenney_nature-kit/Models/GLTF format/fence_gate.glb';
+const FENCED_YARD = Object.freeze([
+  { glb: FENCE_GLB, x: -0.5, z: -0.45, yawDeg: 0, scale: 1 },
+  { glb: FENCE_GLB, x: 0.5, z: -0.45, yawDeg: 0, scale: 1 },
+  { glb: FENCE_GLB, x: -0.45, z: -0.5, yawDeg: 90, scale: 1 },
+  { glb: FENCE_GLB, x: -0.45, z: 0.5, yawDeg: 90, scale: 1 },
+  { glb: FENCE_GLB, x: 0.45, z: -0.5, yawDeg: -90, scale: 1 },
+  { glb: FENCE_GLB, x: 0.45, z: 0.5, yawDeg: -90, scale: 1 },
+  { glb: FENCE_GLB, x: -0.5, z: 0.45, yawDeg: 180, scale: 1 },
+  { glb: FENCE_GATE_GLB, x: 0.5, z: 0.45, yawDeg: 180, scale: 1 },
+]);
+const LOG_STACK_GLB = '/resources/kenney_nature-kit/Models/GLTF format/log_stackLarge.glb';
+const STONE_GLB = '/resources/kenney_nature-kit/Models/GLTF format/stone_smallA.glb';
+
+/** The pen of a livestock farm: its fence and the fodder in a corner. The animals are drawn by WildlifeController.js (LIVESTOCK in walkerAssets.js). */
+const penAsset = ({ type, emoji, inside }) => ({
+  source: 'kenneyGlbGroup',
+  geometry: { glb: null, sourceKey: null, aliases: [], parts: [...FENCED_YARD, ...inside] },
+  transform: { rotationDeg: null, positionOffsetY: 0.1, scale: null },
+  presentation: { mode: 'lit', castShadow: true, receiveShadow: true, renderOrder: null, frustumCulled: true, displayColor: null },
+  button: { theme: 'crops', editorGroup: null, label: type, tooltip: type, icon: { kind: 'emoji', value: emoji } },
+  tags: ['farms', 'building'],
+});
+const FODDER_GLB = '/resources/kenney_nature-kit/Models/GLTF format/crops_wheatStageB.glb';
+const PERCH_GLB = '/resources/kenney_nature-kit/Models/GLTF format/log.glb';
 
 /** The lumberjack's mesh, shared by both lumberjacks (they differ only in the economy catalog). */
 const LUMBERJACK_MESH = {
@@ -238,7 +259,7 @@ export const BUILDING_ASSETS = Object.freeze({
       scale: 1,
     },
     // Assembled field: the ground above + one wheat model per growth stage (nature kit).
-    cycleGraphics: CROP_CYCLE_GRAPHICS,
+    cycleGraphics: cropCycleGraphicsOf('Farm-Wheat'),
     crop: {
       perTile: 2,
       stages: {
@@ -246,8 +267,7 @@ export const BUILDING_ASSETS = Object.freeze({
         growing: { glb: '/resources/kenney_nature-kit/Models/GLTF format/crops_wheatStageA.glb' },
         ripe: { glb: '/resources/kenney_nature-kit/Models/GLTF format/crops_wheatStageB.glb' },
       },
-      stageBySeason: { Hiver: 'fallow', Printemps: 'growing', 'Été': 'ripe', Automne: 'ripe' },
-      defaultStage: 'ripe',
+      stageByMonth: cropStagesOf('Farm-Wheat'),
       // No workers → no crop at all (constant fallow); the ghost still previews it.
       requiresStaff: true,
       idleStage: 'fallow',
@@ -289,7 +309,7 @@ export const BUILDING_ASSETS = Object.freeze({
     },
     // Assembled field like Farm-Wheat. The nature kit has a single (mature) carrot model:
     // the young stage reuses it at half size.
-    cycleGraphics: CROP_CYCLE_GRAPHICS,
+    cycleGraphics: cropCycleGraphicsOf('Farm-Carrot'),
     crop: {
       perTile: 3,
       stages: {
@@ -297,8 +317,7 @@ export const BUILDING_ASSETS = Object.freeze({
         growing: { glb: '/resources/kenney_nature-kit/Models/GLTF format/crop_carrot.glb', scale: 0.5 },
         ripe: { glb: '/resources/kenney_nature-kit/Models/GLTF format/crop_carrot.glb' },
       },
-      stageBySeason: { Hiver: 'fallow', Printemps: 'growing', 'Été': 'ripe', Automne: 'ripe' },
-      defaultStage: 'ripe',
+      stageByMonth: cropStagesOf('Farm-Carrot'),
       requiresStaff: true,
       idleStage: 'fallow',
       previewStage: 'ripe',
@@ -339,7 +358,7 @@ export const BUILDING_ASSETS = Object.freeze({
     },
     // Assembled field like Farm-Wheat. The nature kit has no cabbage: the leafy-crop
     // models (2 growth stages) stand in for it.
-    cycleGraphics: CROP_CYCLE_GRAPHICS,
+    cycleGraphics: cropCycleGraphicsOf('Farm-Cabbage'),
     crop: {
       perTile: 2,
       stages: {
@@ -347,8 +366,7 @@ export const BUILDING_ASSETS = Object.freeze({
         growing: { glb: '/resources/kenney_nature-kit/Models/GLTF format/crops_leafsStageA.glb' },
         ripe: { glb: '/resources/kenney_nature-kit/Models/GLTF format/crops_leafsStageB.glb' },
       },
-      stageBySeason: { Hiver: 'fallow', Printemps: 'growing', 'Été': 'ripe', Automne: 'ripe' },
-      defaultStage: 'ripe',
+      stageByMonth: cropStagesOf('Farm-Cabbage'),
       requiresStaff: true,
       idleStage: 'fallow',
       previewStage: 'ripe',
@@ -394,8 +412,8 @@ export const BUILDING_ASSETS = Object.freeze({
         growing: { glb: '/resources/kenney_nature-kit/Models/GLTF format/tree_small.glb', scale: 0.5 },
         ripe: { glb: '/resources/kenney_nature-kit/Models/GLTF format/tree_small.glb' },
       },
-      stageBySeason: { Hiver: 'ripe', Printemps: 'growing', 'Été': 'ripe', Automne: 'ripe' },
-      defaultStage: 'ripe',
+      // The trees stay: what changes is their fruit's season.
+      stageByMonth: cropStagesOf('Farm-Olive', 'ripe'),
       requiresStaff: true,
       idleStage: 'fallow',
       previewStage: 'ripe',
@@ -418,6 +436,11 @@ export const BUILDING_ASSETS = Object.freeze({
     },
     tags: ['farms', 'building'],
   },
+  'Farm-Turnip': fieldAsset({ type: 'Farm-Turnip', perTile: 3, growing: { model: 'crop_turnip', scale: 0.5 }, ripe: { model: 'crop_turnip' }, emoji: '🌱' }),
+  'Farm-Melon': fieldAsset({ type: 'Farm-Melon', perTile: 2, growing: { model: 'crop_melon', scale: 0.4 }, ripe: { model: 'crop_melon' }, emoji: '🍈' }),
+  'Farm-Pumpkin': fieldAsset({ type: 'Farm-Pumpkin', perTile: 2, growing: { model: 'crop_pumpkin', scale: 0.4 }, ripe: { model: 'crop_pumpkin' }, emoji: '🎃' }),
+  'Farm-Hens': penAsset({ type: 'Farm-Hens', emoji: '🐔', inside: [{ glb: FODDER_GLB, x: -0.75, z: -0.75, yawDeg: 0, scale: 0.6 }, { glb: PERCH_GLB, x: 0.7, z: -0.75, yawDeg: 0, scale: 0.6 }] }),
+  'Farm-Cows': penAsset({ type: 'Farm-Cows', emoji: '🐄', inside: [{ glb: FODDER_GLB, x: -0.75, z: -0.75, yawDeg: 0, scale: 0.8 }, { glb: FODDER_GLB, x: -0.4, z: -0.75, yawDeg: 90, scale: 0.8 }] }),
   // Grenier (id Windmill-001; taille alignée sur houses, override explicite)
   'Windmill-001': {
     source: 'kenneyCityKit',
@@ -2782,6 +2805,43 @@ export const BUILDING_ASSETS = Object.freeze({
   'Lumberjack-Industry': {
     ...LUMBERJACK_MESH,
     button: { ...LUMBERJACK_MESH.button, label: 'Bûcheron industriel', tooltip: 'Bûcheron industriel' },
+  },
+  // Dépôt de chantier — a fenced yard with its wood and stones (level 1); a workshop of the industrial kit once builders of the BTP organise it (level 2)
+  'BuildersYard': {
+    source: 'kenneyGlbGroup',
+    geometry: {
+      glb: null,
+      sourceKey: null,
+      aliases: [],
+      parts: [
+        ...FENCED_YARD,
+        { glb: LOG_STACK_GLB, x: -0.5, z: -0.35, yawDeg: 90, scale: 1 },
+        { glb: STONE_GLB, x: 0.35, z: -0.45, yawDeg: 20, scale: 1 },
+        { glb: STONE_GLB, x: 0.6, z: -0.2, yawDeg: 70, scale: 0.8 },
+      ],
+    },
+    transform: {
+      rotationDeg: null,
+      positionOffsetY: 0.1,
+      scale: null,
+    },
+    presentation: {
+      mode: 'lit',
+      castShadow: true,
+      receiveShadow: true,
+      renderOrder: null,
+      frustumCulled: true,
+      displayColor: null,
+    },
+    button: {
+      theme: 'wood',
+      editorGroup: null,
+      label: 'Dépôt de chantier',
+      tooltip: 'Dépôt de chantier',
+      icon: { kind: 'png', value: '/resources/kenney_nature-kit/Isometric/log_stackLarge_NE.png' },
+    },
+    tags: ['industry', 'building'],
+    levelVariants: { 2: 'Kenney-Industrial-building-k' },
   },
   // Atelier de meubles — RÉASSIGNÉ au kit Kenney Industrial building-f (economy/footprint keyed to 'Factory-Furniture').
   'Factory-Furniture': {

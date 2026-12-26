@@ -21,7 +21,7 @@ import { INSURANCE_COMPANIES } from './insuranceCompanies.js';
  * adding a good is one edit here — never a name written in code.
  * Crops are supplied through the farm → silo → market → house chain: a house eats nothing it did not receive.
  */
-const SUPPLIED_GOODS = ['wheat', 'carrot', 'cabbage', 'bread', 'cabbageSoup'];
+const SUPPLIED_GOODS = ['wheat', 'carrot', 'cabbage', 'turnip', 'melon', 'pumpkin', 'egg', 'milk', 'bread', 'cabbageSoup'];
 /** Aggregate stock field summing every good a citizen can eat. */
 const DIET_TOTAL_KEY = 'food';
 
@@ -47,7 +47,7 @@ const MERCHANT_ACTIVITY_GOODS = [
   'dealDecoratedPot', 'dealDecoratedPlate', 'dealGildedPot', 'dealGildedPlate',
   'dealBook', 'dealCarrotCake',
   // The surplus of the fields, sold abroad: apart from the import deal of the same crop (dealWheat), whose direction is the other.
-  'dealWheatExport', 'dealCarrotExport',
+  'dealWheatExport', 'dealCarrotExport', 'dealPumpkin',
   // What the cooperative makes of the harvest and of the water, sold abroad.
   'dealBread', 'dealCabbageSoup',
 ];
@@ -99,15 +99,47 @@ const LIGHT_TOTAL_KEY = 'light';
 const CITIZEN_MONTHLY_LIGHT_NEED = 0.1;
 const MARKET_LIGHT_MAX_STOCK = 60;
 
-/** When a crop is sold to its hub: the windmill's collection month, declared on the field it collects from. */
-const HARVEST_SALE = { schedule: { unit: 'month', values: ['december'] } };
 /**
- * The cabbage keeps two months, the other crops three or more: harvested at the start of autumn, it would be gone before December. It is sold the month after its harvest,
- * and the granary collects in that month too: it collects in the months its crops are sold in (see getCollectionSchedule).
+ * A field's year: one harvest, worked for over a whole month (`gatheredOverMonth`: it is the share of the month's hands that were there), and sold the month after, so the
+ * granary collects then (see getCollectionSchedule). The fields do not all harvest in the same month: a crew goes from one to the next.
+ * @param {{ good: string, harvest: string, sale: string, amount: number, clients?: string[] }} crop the months by their calendar id
  */
-const CABBAGE_SALE = { schedule: { unit: 'month', values: ['october'] } };
-/** The olive keeps one month: it is sold in the month of its harvest, to the warehouse that feeds the oil press. */
-const OLIVE_SALE = { schedule: { unit: 'month', values: ['september'] } };
+const cropRole = ({ good, harvest, sale, amount, clients }) => ({
+  role: 'producer',
+  categories: [good],
+  schedule: { unit: 'month', values: [harvest] },
+  gatheredOverMonth: true,
+  sale: { schedule: { unit: 'month', values: [sale] } },
+  amount,
+  yieldFactor: 'climate',
+  periodLock: { field: 'lastProductionYear', unit: 'year' },
+  ...(clients ? { clients } : {}),
+});
+/** A field: one farmer all year, seasonal hands in the month of its harvest. */
+const FIELD_EMPLOYMENT = { sector: 1, workerNeed: 3, permanentPosts: 1, requiredSkill: 'fermier' };
+
+/** The months an animal has no grass to graze. */
+const MONTHS_WITHOUT_GRASS = ['november', 'december', 'january', 'february', 'march'];
+/**
+ * Animals kept in a pen by one farmer, all year: every month they give `amount` baskets of `good` and eat `fodder` baskets of wheat from a granary, or only in the months
+ * `fodderMonths` names. Without their fodder they give nothing, and none of them dies.
+ */
+const livestock = ({ displayName, price, good, amount, fodder, fodderMonths }) => ({
+  displayName,
+  requiresRoad: false,
+  placementNotice: true,
+  construction: { price, category: 'farms' },
+  employment: { sector: 1, workerNeed: 1, requiredSkill: 'fermier' },
+  resourceRoles: [{
+    role: 'producer',
+    categories: [good],
+    schedule: { unit: 'always' },
+    amount,
+    inputs: [{ category: 'wheat', amount: fodder, from: { role: 'hub', range: Infinity }, ...(fodderMonths ? { when: { unit: 'month', values: fodderMonths } } : {}) }],
+    periodLock: { field: 'lastProductionMonth', unit: 'month' },
+    clients: ['Market-Stall-Red'],
+  }],
+});
 
 /**
  * An industrial cycle of two steps, one a month: the first sets a base, the second multiplies it, and the
@@ -265,6 +297,7 @@ const MERCHANT_ACTIVITY_ROLES = [
   // The surplus of the fields: the merchants buy it from the granary, after the citizens and the artisans (the farm's `clients`), so only what is left goes abroad.
   dealRecipe('wheat', 'dealWheatExport'),
   dealRecipe('carrot', 'dealCarrotExport'),
+  dealRecipe('pumpkin', 'dealPumpkin'),
 ];
 
 /*
@@ -296,16 +329,12 @@ const HOUSE_DIET_CONSUMER = {
   categories: [...SUPPLIED_GOODS],
   totalKey: DIET_TOTAL_KEY,
   amount: CITIZEN_MONTHLY_NEED,
-  // Asks for exactly this period's meal and holds nothing back: the supply hub stays the
-  // one place where the stock lives, and a house shows what it ate (`lastConsumption`).
+  // A month of meals ahead, no more: the supply hub stays the one place where the stock lives.
   stockTarget: { periods: 1 },
-  schedule: { unit: 'always' },
-  periodLock: { field: 'lastConsumptionMonth', unit: 'month' },
+  // Eaten a meal a day, after what the house gathered (FeedHouses.js), not once a month; what was eaten is told by `lastConsumption`.
+  mealByMeal: true,
   outcomeField: 'lastConsumption',
 };
-
-/** The founders' diet: the market delivers it like any house's, but they eat it a meal a day, after what they gathered (FeedFounders.js), not once a month. */
-const FOUNDERS_DIET_CONSUMER = { ...HOUSE_DIET_CONSUMER, mealByMeal: true };
 
 /**
  * A second need, wholly parallel to the diet: goods a citizen wears out, drawn from the market like
@@ -659,14 +688,15 @@ export const BUILDING_ECONOMY = {
   'House-Mayor': {
     displayName: 'Fondateurs',
     construction: { price: 10, category: 'houses' },
-    accounting: { maintenance: 6 },
+    // The founders look after their own house: it costs nobody anything.
+    accounting: { maintenance: 0 },
     residentialGroup: 'administrators',
     maxPerHamlet: 1,
     // It holds the property company that owns every other building: it cannot be demolished (to be moved one day, as in Anno).
     undemolishable: true,
     // A new game starts with this one standing, for free, and its founders in it: a camp of tents until it evolves (see shared/gameplay/foundingCamp.js).
     foundingCamp: Object.freeze({ founders: 6 }),
-    resourceRoles: HOUSE_RESOURCE_ROLES.map((entry) => (entry === HOUSE_DIET_CONSUMER ? FOUNDERS_DIET_CONSUMER : entry)),
+    resourceRoles: HOUSE_RESOURCE_ROLES,
   },
   'House-Blue': {
     displayName: 'Commerçants',
@@ -696,76 +726,63 @@ export const BUILDING_ECONOMY = {
 
   // Farms — fields, no road needed (`requiresRoad: false`): they employ, produce
   // and are collected by a hub whether or not a road touches them.
-  // `schedule`/`amount` below: farms harvest their annual crop once, in
-  // autumn (see ResourceSchedulePolicy.js for the schedule shape). The yield is
+  // Each harvests once a year, in its own month. The yield is
   // FARM_ANNUAL_YIELD: what CITIZENS_FED_PER_FARM citizens eat over a year, no margin.
+  // Citizens eat first, then the animals; the cooperatives (House-Red) get what is left over, then the merchants' export deals (House-Blue) what they leave.
   'Farm-Wheat': {
     displayName: 'Champ de blé',
     requiresRoad: false,
     construction: { price: 10, category: 'farms' },
-    employment: { sector: 1, workerNeed: 3, requiredSkill: 'fermier' },
-    resourceRoles: [{
-      role: 'producer',
-      categories: ['wheat'],
-      schedule: { unit: 'season', values: ['autumn'] },
-      sale: HARVEST_SALE,
-      amount: FARM_ANNUAL_YIELD,
-      yieldFactor: 'climate',
-      periodLock: { field: 'lastProductionYear', unit: 'year' },
-      // Citizens eat first; the cake business (House-Red) gets what is left over, then the merchants' export deals (House-Blue) what the cakes leave.
-      clients: ['Market-Stall-Red', 'House-Red', 'House-Blue'],
-    }],
+    employment: FIELD_EMPLOYMENT,
+    resourceRoles: [cropRole({ good: 'wheat', harvest: 'july', sale: 'august', amount: FARM_ANNUAL_YIELD, clients: ['Market-Stall-Red', 'Farm-Hens', 'Farm-Cows', 'House-Red', 'House-Blue'] })],
   },
   'Farm-Carrot': {
     displayName: 'Champ de carottes',
     requiresRoad: false,
     construction: { price: 20, category: 'farms' },
-    employment: { sector: 1, workerNeed: 3, requiredSkill: 'fermier' },
-    resourceRoles: [{
-      role: 'producer',
-      categories: ['carrot'],
-      schedule: { unit: 'season', values: ['autumn'] },
-      sale: HARVEST_SALE,
-      amount: FARM_ANNUAL_YIELD,
-      yieldFactor: 'climate',
-      periodLock: { field: 'lastProductionYear', unit: 'year' },
-      clients: ['Market-Stall-Red', 'House-Red', 'House-Blue'],
-    }],
+    employment: FIELD_EMPLOYMENT,
+    resourceRoles: [cropRole({ good: 'carrot', harvest: 'september', sale: 'october', amount: FARM_ANNUAL_YIELD, clients: ['Market-Stall-Red', 'House-Red', 'House-Blue'] })],
   },
   'Farm-Cabbage': {
     displayName: 'Champ de choux',
     requiresRoad: false,
     construction: { price: 30, category: 'farms' },
-    employment: { sector: 1, workerNeed: 3, requiredSkill: 'fermier' },
-    resourceRoles: [{
-      role: 'producer',
-      categories: ['cabbage'],
-      schedule: { unit: 'season', values: ['autumn'] },
-      sale: CABBAGE_SALE,
-      amount: FARM_ANNUAL_YIELD,
-      yieldFactor: 'climate',
-      periodLock: { field: 'lastProductionYear', unit: 'year' },
-      // Citizens eat first; the cooperative's soup (House-Red) gets what is left over.
-      clients: ['Market-Stall-Red', 'House-Red'],
-    }],
+    employment: FIELD_EMPLOYMENT,
+    resourceRoles: [cropRole({ good: 'cabbage', harvest: 'december', sale: 'january', amount: FARM_ANNUAL_YIELD, clients: ['Market-Stall-Red', 'House-Red'] })],
   },
 
-  // Olive grove: the first field whose harvest is not eaten. Same shape as the crop fields — one annual harvest,
-  // sold to a hub in the sale window — but what it grows goes to the oil press (Factory-Oil), not to the citizens.
+  'Farm-Turnip': {
+    displayName: 'Champ de navets',
+    requiresRoad: false,
+    construction: { price: 20, category: 'farms' },
+    employment: FIELD_EMPLOYMENT,
+    resourceRoles: [cropRole({ good: 'turnip', harvest: 'may', sale: 'june', amount: FARM_ANNUAL_YIELD, clients: ['Market-Stall-Red'] })],
+  },
+  'Farm-Melon': {
+    displayName: 'Champ de melons',
+    requiresRoad: false,
+    construction: { price: 30, category: 'farms' },
+    employment: FIELD_EMPLOYMENT,
+    resourceRoles: [cropRole({ good: 'melon', harvest: 'august', sale: 'september', amount: FARM_ANNUAL_YIELD, clients: ['Market-Stall-Red'] })],
+  },
+  'Farm-Pumpkin': {
+    displayName: 'Champ de courges',
+    requiresRoad: false,
+    construction: { price: 20, category: 'farms' },
+    employment: FIELD_EMPLOYMENT,
+    resourceRoles: [cropRole({ good: 'pumpkin', harvest: 'october', sale: 'november', amount: FARM_ANNUAL_YIELD, clients: ['Market-Stall-Red', 'House-Blue'] })],
+  },
+
+  'Farm-Hens': livestock({ displayName: 'Poulailler', price: 40, good: 'egg', amount: 8, fodder: 4 }),
+  'Farm-Cows': livestock({ displayName: 'Étable à vaches', price: 60, good: 'milk', amount: 8, fodder: 4, fodderMonths: MONTHS_WITHOUT_GRASS }),
+
+  // Olive grove: the first field whose harvest is not eaten: what it grows goes to the oil press (Factory-Oil), not to the citizens.
   'Farm-Olive': {
     displayName: 'Champ d\'oliviers',
     requiresRoad: false,
     construction: { price: 30, category: 'farms' },
-    employment: { sector: 1, workerNeed: 3, requiredSkill: 'fermier' },
-    resourceRoles: [{
-      role: 'producer',
-      categories: ['olive'],
-      schedule: { unit: 'season', values: ['autumn'] },
-      sale: OLIVE_SALE,
-      amount: OLIVE_ANNUAL_YIELD,
-      yieldFactor: 'climate',
-      periodLock: { field: 'lastProductionYear', unit: 'year' },
-    }],
+    employment: FIELD_EMPLOYMENT,
+    resourceRoles: [cropRole({ good: 'olive', harvest: 'november', sale: 'december', amount: OLIVE_ANNUAL_YIELD })],
   },
 
   // Pottery workshops (2026-09-08) — a second independent quantity-good
@@ -917,6 +934,34 @@ export const BUILDING_ECONOMY = {
   // Furniture workshop (2026-09-23): a recipe — it turns wood into furniture. Its `inputs[].from` says
   // where the wood comes from: a hub (warehouse) within range that holds it, nearest first. With no wood
   // there, it idles and runs again as soon as some arrives. Retune the ratio or the range here.
+  // The construction company: the yard where the materials are left and the builders clock in. Its posts are the organisers' (`workerNeed`), always open, and the
+  // builders', as many as the open sites ask for (`siteCrews`; the rule is DepotStaffingPolicy.js). It sells its work to the city (docs/gameplay/CONSTRUCTION_SITES.md).
+  BuildersYard: {
+    displayName: 'Dépôt de chantier',
+    construction: { price: 30, category: 'industry' },
+    employment: {
+      sector: 3,
+      // The organisers while there are sites; one keeps the yard when there is none. The builders come on top, as many as the sites take.
+      workerNeed: 2,
+      permanentPosts: 1,
+      foundingPosts: 4,
+      requiredSkill: 'construction-simple',
+      pollution: 1,
+      siteCrews: {
+        // The yard is at the highest level whose organisers can be found in the city. Without an organiser at work, none of its sites moves.
+        levels: [
+          { level: 1, organiserSkill: 'construction-simple', builderSkills: ['construction-simple'] },
+          { level: 2, organiserSkill: 'btp', builderSkills: ['construction-simple', 'btp'] },
+        ],
+        // The most builders of one trade a yard hires, whatever the sites ask for.
+        maxBuildersPerSkill: 12,
+        // What the organisers keep in the yard, taken from the map around it, and the units each brings in a day.
+        yardGoods: { rock: 30, wood: 30 },
+        unitsPerOrganiser: 2,
+      },
+    },
+    accounting: { maintenance: 2 },
+  },
   'Factory-Furniture': {
     displayName: 'Atelier de meubles',
     placementNotice: true,
@@ -1011,7 +1056,8 @@ export const BUILDING_ECONOMY = {
   'Windmill-001': {
     displayName: 'Grenier',
     construction: { price: 50, category: 'industry' },
-    employment: { sector: 2, workerNeed: 4, requiredSkill: 'stockage-alimentaire' },
+    // One storekeeper opens it; the others come as the hamlet grows.
+    employment: { sector: 2, workerNeed: 4, permanentPosts: 1, inhabitantsPerPost: 50, requiredSkill: 'stockage-alimentaire' },
     accounting: { maintenance: 4 },
     // No `range` on 'collector': today it collects city-wide (matches
     // RunHubSurplusCycle passing every source, unfiltered by distance).
@@ -1040,7 +1086,7 @@ export const BUILDING_ECONOMY = {
     placementNotice: true,
     displayName: 'Marché',
     construction: { price: 10, category: 'markets' },
-    employment: { sector: 2, workerNeed: 2, requiredSkill: 'vente-alimentaire' },
+    employment: { sector: 2, workerNeed: 2, permanentPosts: 1, inhabitantsPerPost: 60, requiredSkill: 'vente-alimentaire' },
     // Unlimited reach (2026-09-11, same reasoning as the water tank below) — a
     // debugging aid so a house's food access is never confounded by tile
     // distance while chasing other bugs; `placementRequires`'s hub range

@@ -4,9 +4,10 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
 
+use crate::depots::{Crew, DepotStaff};
 use crate::serving::{ClientSetting, Demand};
-use crate::world::{
-    Ban, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, FailedSale, FoundersTable, HubLink, InputsTaken, Marks, Missed, Outcome, SaleToHub,
+use crate::world::{Move, 
+    Ban, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, FailedSale, MealTable, HubLink, InputsTaken, Marks, Missed, Outcome, SaleToHub,
     HubTransfer, ShortfallMonth, Shortfalls, StorageOrder,
 };
 
@@ -29,6 +30,11 @@ fn list(value: &Value) -> &[Value] {
 /// An object of the row as a map; nothing when the row has no such field.
 pub fn map_of<T>(value: &Value, read: impl Fn(&Value) -> T) -> BTreeMap<String, T> {
     value.as_object().into_iter().flatten().map(|(key, item)| (key.clone(), read(item))).collect()
+}
+
+fn move_of(value: &Value) -> Option<Move> {
+    let count = value["count"].as_i64()?;
+    Some(Move { turn: whole(&value["turn"]), count, cause: value["cause"].as_str().map(str::to_owned) })
 }
 
 fn names(value: &Value) -> Vec<String> {
@@ -116,6 +122,8 @@ pub fn building_of(row: &Value) -> (String, Building) {
             .map(|(field, key)| (field.clone(), whole(key)))
             .collect(),
         served_flags: map_of(&row["servedFlags"], whole),
+        first_harvest_year: row["firstHarvestYear"].as_i64(),
+        harvest_work: given(row, "harvestWork").map(|work| (whole(&work["year"]), whole(&work["days"]))),
         cycle_state: map_of(&row["cycleState"], |state| CycleState {
             index: whole(&state["index"]) as usize,
             value: state["value"].as_f64().expect("a value"),
@@ -225,16 +233,37 @@ pub fn building_of(row: &Value) -> (String, Building) {
         departures: map_of(&row["departures"], |crisis| Crisis {
             of: whole(&crisis["of"]),
             left: whole(&crisis["left"]),
-            months: whole(&crisis["months"]),
-            settled_month: whole(&crisis["settledMonth"]),
+            count: whole(&crisis["count"]),
+            settled_at: whole(&crisis["settledAt"]),
         }),
         repopulation_bans: map_of(&row["repopulationBans"], |ban| Ban { until: whole(&ban["until"]), remaining: whole(&ban["remaining"]) }),
-        founders_table: row.get("foundersTable").filter(|table| !table.is_null()).map(|table| FoundersTable {
-            reserve: whole(&table["reserve"]),
-            on_the_way: whole(&table["onTheWay"]),
-            market_meals: whole(&table["marketMeals"]),
-            brought: whole(&table["brought"]),
+        arrival_due: row["arrivalDue"].as_i64(),
+        jobless_since: row["joblessSince"].as_i64(),
+        moved_in: move_of(&row["movedIn"]),
+        moved_out: move_of(&row["movedOut"]),
+        free_time: row.get("freeTime").filter(|doing| !doing.is_null()).map(|doing| map_of(doing, whole)),
+        meal_table: row.get("mealTable").filter(|table| !table.is_null()).map(|table| MealTable {
+            fresh: map_of(&table["fresh"], |batches| batches.as_array().expect("the batches of a wild food").iter().map(whole).collect()),
+            reserve: map_of(&table["reserve"], whole),
+            on_the_way: map_of(&table["onTheWay"], whole),
+            brought: map_of(&table["brought"], whole),
+            eaten: map_of(&table["eaten"], whole),
+            last_eaten: map_of(&table["lastEaten"], whole),
             hunger: map_of(&table["hunger"], whole),
+        }),
+        depot: row["crews"].as_array().map(|crews| DepotStaff {
+            crews: crews
+                .iter()
+                .map(|crew| Crew {
+                    organiser: text(crew, "role") == "organiser",
+                    skill: text(crew, "skill").to_owned(),
+                    posts: whole(&crew["posts"]),
+                    sources: map_of(&crew["sources"], whole),
+                    absent: map_of(&crew["absent"], whole),
+                })
+                .collect(),
+            floor: map_of(&row["crewFloor"], whole),
+            level: whole(&row["crewLevel"]),
         }),
     };
     (text(row, "id").to_owned(), building)

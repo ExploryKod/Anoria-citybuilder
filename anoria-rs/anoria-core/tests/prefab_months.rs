@@ -5,7 +5,7 @@
 
 mod common;
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 
 use anoria_core::chance::Chance;
 use anoria_core::city::{citizens_from_export, world_from_export};
@@ -26,8 +26,6 @@ struct Tape {
     trade: VecDeque<f64>,
     climate: VecDeque<f64>,
     world_climate: VecDeque<f64>,
-    /// An inhabitant of the city, the mould of a stand-in.
-    passer: Citizen,
 }
 
 impl Chance for Tape {
@@ -48,17 +46,8 @@ impl Chance for Tape {
     }
 
     fn newcomer(&mut self, _: &PriceCatalog, house: &str, turn: i64) -> Result<Citizen, PriceError> {
-        let waiting = self.arrivals.get_mut(house).filter(|waiting| waiting.first().is_some_and(|one| one.arrival_turn <= turn));
-        // Someone who moves in and is turned out the same day (the house drops a tier) is never in the recorded city: a stand-in takes
-        // their place. Were they to stay, the inhabitants compared at the end of the turn would differ.
-        let mut arriving = match waiting {
-            Some(waiting) => waiting.remove(0),
-            None => Citizen { id: format!("passing-{turn}-{house}"), arrival_turn: turn, ..self.passer.clone() },
-        };
-        arriving.workplace_id = None;
-        arriving.severe_months = 0;
-        arriving.invalid = false;
-        Ok(arriving)
+        let waiting = self.arrivals.get_mut(house).filter(|waiting| waiting.first().is_some_and(|one| one.arrival_turn == turn));
+        Ok(waiting.unwrap_or_else(|| panic!("turn {turn}: the game saw nobody arrive in {house}")).remove(0))
     }
 }
 
@@ -152,25 +141,13 @@ fn plays_as_recorded(file: &str, sold_between_hubs: bool) {
     }
     let turns = list(&recorded["turns"]);
 
-    // Who was not in the city at the start, as each was first seen.
-    let mut seen: BTreeSet<String> = citizens_from_export(&city).expect("the citizens").into_values().flatten().map(|one| one.id).collect();
-    let mut arrivals = Citizens::new();
-    for day in turns {
-        for (house, residents) in citizens_from_export(day).expect("the citizens of a turn") {
-            for one in residents {
-                if seen.insert(one.id.clone()) {
-                    arrivals.entry(house.clone()).or_default().push(one);
-                }
-            }
-        }
-    }
-    let passer = citizens_from_export(&city).expect("the citizens").into_values().flatten().next().expect("an inhabitant");
+    let arrivals = citizens_from_export(&json!({ "citizens": recorded["arrivals"] })).expect("who arrived");
     let draws = list(&recorded["worldDraws"]).iter().map(|draw| draw.as_f64().expect("a draw")).collect();
     let month = Month::from_json(&recorded["conditions"]).expect("the month's conditions");
     let trade_draws = list(&recorded["tradeDraws"]).iter().map(|draw| draw.as_f64().expect("a draw")).collect();
     let climate_draws = |name: &str| list(&recorded[name]).iter().map(|draw| draw.as_f64().expect("a draw")).collect();
     let (climate, world_climate) = (climate_draws("climateDraws"), climate_draws("worldClimateDraws"));
-    let tape = Tape { arrivals, world: draws, trade: trade_draws, climate, world_climate, passer };
+    let tape = Tape { arrivals, world: draws, trade: trade_draws, climate, world_climate };
     let mut game = Game::new(catalogs.clone(), city.clone(), transactions, journal, month, Box::new(tape))
         .expect("a game")
         .with_choices(&recorded)
@@ -210,6 +187,16 @@ fn plays_as_recorded(file: &str, sold_between_hubs: bool) {
 
         let export = json!({ "buildings": day["buildings"], "citizens": day["citizens"] });
         let expected = stocked(world_from_export(&export, &catalog).expect("the game's rows"));
+        // The wild food comes back, or ends with its season, on a month's last day in the browser (`RunMonthlyWildFoodGrowth.js`), which then sends the game again.
+        if (turn + 1) % whole(&city["config"]["daysPerMonth"]) == 0 {
+            for row in list(&day["buildings"]).iter().filter(|row| row["category"] == "nature") {
+                let id = text(row, "instanceId");
+                let (Some(piece), Some(grown)) = (game.world.buildings.get_mut(id), expected.buildings.get(id)) else { continue };
+                for food in object(&catalogs["wildFoods"]["WILD_FOODS"]).keys() {
+                    piece.stocks.insert(food.clone(), grown.stocks.get(food).copied().unwrap_or(0));
+                }
+            }
+        }
         let world = stocked(game.world.clone());
         let buildings: Vec<String> = expected
             .buildings

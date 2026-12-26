@@ -1,6 +1,7 @@
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { isRoadType } from '../../../../shared/building-catalog/roadQueries.js';
-import { getAnnualHarvestSchedule, getAnnualSupplyEntry, getConsumerEntries, getPerCapitaDemand } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { harvestMonthOf } from '../../../../shared/building-catalog/openPosts.js';
+import { getAnnualSupplyEntry, getConsumerEntries, getPerCapitaDemand } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { getSkillDisplay } from '../../../../shared/population/skillCatalog.js';
 import { SOCIAL_CATEGORY } from '../../../../shared/population/socialCategoryCatalog.js';
 import { MONTHS, MONTHS_PER_YEAR, SEASONS } from '../../../../shared/time/TimeCalendar.js';
@@ -209,7 +210,7 @@ const CONDITION_KINDS = Object.freeze({
       return Number.isInteger(months) && months <= argument;
     },
   }),
-  // The annual harvest is on: the month the catalog's harvest schedule names.
+  // The annual harvest is on: the harvest month of the tutorial's field.
   harvest: Object.freeze({
     validate: (argument) => {
       if (argument !== true) throw new Error('[tutorial] the condition "harvest" takes `true`');
@@ -343,19 +344,16 @@ function fieldsToFeed(argument) {
   return String(Math.ceil((Number(houses) * need) / yearly));
 }
 
-/** `{harvest:when}`: the season(s) or month(s) the catalog's harvest schedule names. */
-function harvestWhen() {
-  const schedule = getAnnualHarvestSchedule();
-  if (!schedule || (schedule.unit !== 'season' && schedule.unit !== 'month') || !Array.isArray(schedule.values) || schedule.values.length === 0) {
-    throw new Error(`[tutorial] "{harvest:when}": the catalog's harvest schedule must name seasons or months, got ${JSON.stringify(schedule)}`);
-  }
-  // A season or a month is written with a capital in the catalog; in the middle of a sentence it takes none ("en automne").
-  return schedule.values.join(', ').toLowerCase();
+/** `{harvest:<field id>}`: the month that field is harvested in, without the capital of the calendar's name. */
+function harvestWhen(fieldType) {
+  const month = harvestMonthOf(fieldType);
+  if (month === null) throw new Error(`[tutorial] "{harvest:${fieldType}}": the catalog gives it no harvest`);
+  return MONTHS[month].toLowerCase();
 }
 
 /**
  * The words the catalog decides, put into a text: `{building:<id>}` is that building's name, `{skill:<id>}` that skill's label, `{skillicon:<id>}` its
- * emoji, `{harvest:when}` the harvest's season or month, `{farms:<n>*<house id>/<field id>}` the fields it takes to feed n such houses.
+ * emoji, `{harvest:<field id>}` the month that field is harvested in, `{farms:<n>*<house id>/<field id>}` the fields it takes to feed n such houses.
  * An id the catalogs do not know throws: no stand-in word.
  * @param {string} text
  * @returns {string}
@@ -363,10 +361,7 @@ function harvestWhen() {
 export function resolveTutorialText(text) {
   const resolved = text.replace(TOKEN, (_whole, kind, id) => {
     if (kind === 'farms') return fieldsToFeed(id);
-    if (kind === 'harvest') {
-      if (id !== 'when') throw new Error(`[tutorial] "{harvest:${id}}": only {harvest:when} exists`);
-      return harvestWhen();
-    }
+    if (kind === 'harvest') return harvestWhen(id);
     if (kind === 'skillicon') {
       const emoji = getSkillDisplay(id).emoji;
       if (emoji === '…') throw new Error(`[tutorial] "{skillicon:${id}}" is not a skill of the skill catalog`);

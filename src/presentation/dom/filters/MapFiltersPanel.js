@@ -55,7 +55,7 @@ export function initMapFiltersPanel(deps = {}) {
     const label = button.dataset.label;
     button.classList.toggle('active', on);
     button.setAttribute('aria-pressed', on ? 'true' : 'false');
-    button.title = on ? `${label} : affichées (cliquer pour masquer)` : `${label} : masquées (cliquer pour afficher)`;
+    button.title = on ? `${label} : affichées` : `${label} : masquées`;
   }
 
   openBtn.addEventListener('click', (event) => {

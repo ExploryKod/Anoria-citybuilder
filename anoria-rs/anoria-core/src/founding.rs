@@ -3,7 +3,6 @@
 
 use std::collections::BTreeSet;
 
-use crate::debts::Payables;
 use crate::entry::account_key;
 use crate::journal::{Journal, Line, LoanTerms};
 use crate::ledger::{Chart, Date, LedgerError, Request, must_record, state_cash};
@@ -14,8 +13,9 @@ use crate::money::{round_half_up, scale, to_centimes};
 pub struct Need {
     pub building_id: String,
     pub account_kind: Option<String>,
-    /// What its month costs at full staffing, in euros.
+    /// What its month costs, in euros, and the months it must hold without a sale.
     pub monthly_need: f64,
+    pub months: f64,
     /// What its stock is worth when full, at cost, in euros.
     pub stock_value: f64,
     pub name: String,
@@ -49,7 +49,6 @@ pub fn founded_accounts<'l>(lines: impl IntoIterator<Item = &'l Line>) -> BTreeS
 pub fn fund_new_companies(
     journal: &mut Journal,
     chart: &Chart,
-    payables: &Payables,
     hamlet_id: &str,
     date: Date,
     month_label: &str,
@@ -67,7 +66,7 @@ pub fn fund_new_companies(
         let loan = scale(working, &[policy.loan_share]);
         let shareholder = scale(working, &[policy.shareholder_share]);
         // The participation takes what the loan and the shareholding leave, and is added to the founding capital.
-        let capital = round_half_up(need.monthly_need * payables.founding_capital_months * 100.0) + working - loan - shareholder;
+        let capital = round_half_up(need.monthly_need * need.months * 100.0) + working - loan - shareholder;
         let owed = capital + shareholder + loan;
         // The Treasury is read again for each company: each one funded lowers it.
         if owed > state_cash(journal, hamlet_id) {

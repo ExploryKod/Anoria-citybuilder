@@ -11,12 +11,14 @@ import {
 
 /**
  * Maintenance costs. A house, a hub or a resourceRole-less workplace (the bank) costs what its own catalog entry
- * declares (`accounting.maintenance` — see `houseMaintenanceCost`/`isIndustrialWorkplace` below); `Farm` and
- * `Market` are category-level defaults (no single building type owns them), so they stay declared locally.
+ * declares (`accounting.maintenance` — see `houseMaintenanceCost`/`isIndustrialWorkplace` below); `Farm`,
+ * `Market` and `Workplace` (a workshop, a school, a care, safety or leisure building) are category-level defaults
+ * (no single building type owns them), so they stay declared locally. A building nobody works in (a decoration) costs nothing.
  */
 const DEFAULT_MAINTENANCE_COSTS = Object.freeze({
   Farm: 2,
   Market: 2,
+  Workplace: 2,
 });
 
 export { DEFAULT_MAINTENANCE_COSTS };
@@ -92,6 +94,10 @@ function classifyMaintenanceBuilding(type, maintenanceCosts) {
       throw new Error(`[BuildingMaintenanceBreakdownPolicy] "${type}" declares no accounting.maintenance`);
     }
     return { category: 'industry', cost };
+  }
+  const definition = buildingCatalog[type];
+  if (definition?.employment) {
+    return { category: definition.construction.category === 'farms' ? 'farms' : 'industry', cost: maintenanceCosts.Workplace };
   }
   return { category: null, cost: 0 };
 }

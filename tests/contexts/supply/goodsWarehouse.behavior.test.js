@@ -93,7 +93,7 @@ const ids = (...names) => Object.fromEntries(names.map((name) => [name, createBu
 const purchases = [];
 
 describe('Supply — goods warehouse', () => {
-  test('collects the goods of producers in range all year, while the windmill waits for its own month', async () => {
+  test('collects the goods of producers in range all year, while the windmill waits for the month of a crop', async () => {
     const id = ids('wh', 'near', 'far', 'mill', 'farm');
     const repo = new InMemoryRepository([
       { id: id.wh, type: 'Warehouse', x: 0, y: 0, stocks: {} },
@@ -103,7 +103,7 @@ describe('Supply — goods warehouse', () => {
       { id: id.farm, type: 'Farm-Wheat', x: 21, y: 20, stocks: { wheat: 50, food: 50 } },
     ]);
 
-    // July: not the windmill's month.
+    // July: the wheat is not sold yet.
     await cycleOver(repo).execute({ month: 'july', monthIndex: 6, dayInMonth: 5, year: 1, turn: 1 });
 
     expect(repo.raw.get(id.wh).stocks.wood).toBe(10);
@@ -111,7 +111,6 @@ describe('Supply — goods warehouse', () => {
     expect(repo.raw.get(id.far).stocks.wood).toBe(10); // beyond the warehouse's range
     expect(repo.raw.get(id.mill).stocks.wheat ?? 0).toBe(0);
     expect(repo.raw.get(id.farm).stocks.wheat).toBe(50);
-    expect(repo.raw.get(id.mill).flags.isCollecting).toBe(false);
   });
 
   test('a workshop draws its wood from a warehouse in range for its first step, and idles when there is none', async () => {

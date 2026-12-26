@@ -89,7 +89,7 @@ function seeded(seed) {
       prices.push({ harvest: String(harvest), draws, indices: Object.fromEntries(Object.entries(indices).map(([good, index]) => [good, String(index)])) });
     }
 
-    const buildings = Array.from({ length: 60 }, (_, index) => ({ instanceId: `b${String(index).padStart(3, '0')}`, kind: 'other', type: 'x', x: 0, y: 0, solidity: 10 + draw.below(91) }));
+    const buildings = Array.from({ length: 60 }, (_, index) => ({ instanceId: `b${String(index).padStart(3, '0')}`, kind: 'other', type: ['Farm-Wheat', 'House-Red', 'Pub', 'NuclearPlant'][index % 4], x: 0, y: 0, solidity: 10 + draw.below(91) }));
     const people = new Map(buildings.map((row) => [row.instanceId, draw.below(7)]));
     let falls = [];
     let standing = buildings;
@@ -111,7 +111,7 @@ function seeded(seed) {
       announce: () => {},
       reportFailure: () => {},
     });
-    const start = buildings.map((row) => ({ id: row.instanceId, solidity: row.solidity, people: people.get(row.instanceId) }));
+    const start = buildings.map((row) => ({ id: row.instanceId, type: row.type, solidity: row.solidity, people: people.get(row.instanceId) }));
     const wearMonths = [];
     for (let month = 0; month < 36; month += 1) {
       const neglected = standing.filter(() => draw.below(2) === 0).map((row) => row.instanceId);

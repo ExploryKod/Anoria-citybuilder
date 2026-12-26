@@ -8,11 +8,12 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
+use crate::depots::CrewFacts;
 use crate::money::to_centimes;
 use crate::pay::Bands;
 use crate::people::skill_level;
 use crate::price::PriceCatalog;
-use crate::producer::{Enterprise, GoodsPair, Household, Nature, Owner, PublicPay, ServiceFlow, Words};
+use crate::producer::{Enterprise, GoodsPair, Household, Nature, Owner, PaidCrew, PublicPay, ServiceFlow, Words};
 use crate::world::{Building, World};
 
 /// The hamlet's settings and the wages its labour market has moved. Amounts are euros.
@@ -27,7 +28,9 @@ pub struct Settings {
     pub unemployment_rate: f64,
     pub employer_rate: f64,
     pub employee_rate: f64,
+    /// What a founder in a public office is paid a month, and how many there are.
     pub stipend: f64,
+    pub paid_founders: i64,
     pub social_security_covers: bool,
     pub insurance_mandatory: bool,
     /// The player's bands, levied only while someone holds their collection.
@@ -51,6 +54,8 @@ pub struct Workplace {
     pub wage: Option<f64>,
     pub assigned: Vec<(String, u32)>,
     pub absent: Vec<(String, u32)>,
+    /// A construction company's workers, trade by trade.
+    pub crews: Vec<PaidCrew>,
     /// A house's businesses; none for another building.
     pub enterprises: Vec<Enterprise>,
 }
@@ -213,7 +218,7 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
             let pop = count(building.inhabitants, "inhabitants", id)?;
             let seeking = if category["seeksWork"] == false { 0 } else { pop };
             let invalid = if seeking > 0 { count(building.invalid_count, "invalid residents", id)? } else { 0 };
-            households.push(Household { id: id.to_owned(), pop: seeking, invalid, salaried: pop - seeking });
+            households.push(Household { id: id.to_owned(), pop: seeking, invalid, salaried: if seeking < pop { count(settings.paid_founders, "founders in office", id)? } else { 0 } });
         }
         let skill = definition["employment"]["requiredSkill"].as_str();
         let sells = catalog
@@ -221,17 +226,18 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
             .map_err(|error| format!("{error:?}"))?
             .iter()
             .any(|entry| matches!(entry["role"].as_str(), Some("producer" | "hub" | "distributor")));
-        let company = category.is_none() && (sells || skill.is_some_and(|skill| money_skills.iter().any(|money| money == skill)));
+        let builds = CrewFacts::of(catalog, kind).map_err(|error| format!("{error:?}"))?.is_some();
+        let company = category.is_none() && (sells || builds || skill.is_some_and(|skill| money_skills.iter().any(|money| money == skill)));
+        let wage_of = |skill: &str, level: i64| -> Result<f64, String> {
+            let rate = match settings.wage_rates.get(&format!("{skill}:{level}")) {
+                Some(&rate) => rate,
+                None if level == 1 => start_by_skill[skill].as_f64().unwrap_or(start_base),
+                None => return Err(format!("the skill \"{skill}\" is asked at level {level}: a skill has one level")),
+            };
+            Ok(to_centimes(floored(rate)) as f64 / 100.0)
+        };
         let wage = match skill {
-            Some(skill) if company => {
-                let level = definition["employment"]["requiredSkillLevel"].as_i64().unwrap_or(1);
-                let rate = match settings.wage_rates.get(&format!("{skill}:{level}")) {
-                    Some(&rate) => rate,
-                    None if level == 1 => start_by_skill[skill].as_f64().unwrap_or(start_base),
-                    None => return Err(format!("the skill \"{skill}\" is asked at level {level}: a skill has one level")),
-                };
-                Some(to_centimes(floored(rate)) as f64 / 100.0)
-            }
+            Some(skill) if company => Some(wage_of(skill, definition["employment"]["requiredSkillLevel"].as_i64().unwrap_or(1))?),
             _ => None,
         };
         // A type that lists companies (the insurers) is one company per building: its name and premium are the company's.
@@ -249,7 +255,7 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
         let maintenance = to_centimes(upkeep[kind].as_f64().ok_or_else(|| format!("the catalog gives no upkeep for \"{kind}\""))?);
         let monthly_need = match wage {
             Some(wage) => {
-                let workers = definition["employment"]["workerNeed"].as_f64().ok_or_else(|| format!("\"{kind}\" declares no staff"))?;
+                let workers = figure("derived", "costedPosts")?[kind].as_f64().ok_or_else(|| format!("\"{kind}\" declares no staff"))?;
                 let payroll = to_centimes(workers * wage) as f64 / 100.0;
                 Some(payroll * (1.0 + settings.employer_rate) + maintenance as f64 / 100.0)
             }
@@ -266,11 +272,13 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
             let at_first_tier = Building { level: 1, ..building.clone() };
             if skill_level(catalog, &at_first_tier, owner_skill).map_err(|error| format!("{error:?}"))? >= 1 {
                 let rental = enterprises.iter().find(|enterprise| !enterprise.sells).ok_or_else(|| format!("the owner {id} has no rental enterprise"))?;
-                let margin = figure("legalForms", "LEGAL_FORMS")?[&rental.id]["regime"]["rentMargin"].as_f64();
+                let regime = &figure("legalForms", "LEGAL_FORMS")?[&rental.id]["regime"];
+                let term = |name: &str| regime[name].as_f64().ok_or_else(|| format!("the legal form of \"{}\" gives no {name}", rental.id));
                 owner = Some(Owner {
                     id: id.to_owned(),
                     business_account: format!("entreprise:{}", rental.id),
-                    rent_margin: margin.ok_or_else(|| format!("the legal form of \"{}\" gives no rent margin", rental.id))?,
+                    rent_margin: term("rentMargin")?,
+                    rent_yield: term("rentYield")?,
                 });
             }
         }
@@ -280,6 +288,11 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
             None if company => Nature::Company,
             None => Nature::Other,
         };
+        let crews = building.and_then(|building| building.depot.as_ref()).map_or(&[][..], |staff| &staff.crews);
+        let crews = crews
+            .iter()
+            .map(|crew| Ok(PaidCrew { wage: wage_of(&crew.skill, 1)?, assigned: sources(&crew.sources, id)?, absent: sources(&crew.absent, id)? }))
+            .collect::<Result<_, String>>()?;
         workplaces.push(Workplace {
             id: id.to_owned(),
             name: insurer.map_or(&definition["displayName"], |insurer| &insurer["name"]).as_str().ok_or_else(|| format!("\"{kind}\" has no catalog name"))?.to_owned(),
@@ -291,23 +304,26 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
             // Who works there is read on the city as it stands, not on the export's row.
             assigned: sources(&building.ok_or_else(|| format!("{id} is not in the world"))?.worker_sources, id)?,
             absent: sources(&building.ok_or_else(|| format!("{id} is not in the world"))?.absent_sources, id)?,
+            crews,
             enterprises,
         });
     }
 
     // What the unemployment benefit is a share of: the lowest wage in force.
     let benefit_base = settings.wage_rates.values().copied().chain([start_base]).map(floored).fold(f64::INFINITY, f64::min);
+    // The contributions are withheld with the income tax, by the same founder: with nobody to collect them the social security takes nothing and pays nothing.
+    let percent = settings.income_tax_percent;
+    let collected = percent > 0.0;
     let public_pay = PublicPay {
         benefit_base,
-        unemployment_rate: settings.unemployment_rate,
-        employer_rate: settings.employer_rate,
-        employee_rate: settings.employee_rate,
+        unemployment_rate: if collected { settings.unemployment_rate } else { 0.0 },
+        employer_rate: settings.employer_rate * percent / 100.0,
+        employee_rate: settings.employee_rate * percent / 100.0,
         stipend: settings.stipend,
-        social_security_covers: settings.social_security_covers,
+        social_security_covers: collected && settings.social_security_covers,
         insurance_mandatory: settings.insurance_mandatory,
     };
-    let percent = settings.income_tax_percent;
-    let bands = if percent > 0.0 {
+    let bands = if collected {
         Bands { rate1: settings.bands.rate1 * percent / 100.0, rate2: settings.bands.rate2 * percent / 100.0, ..settings.bands }
     } else {
         Bands { threshold1: 0.0, rate1: 0.0, threshold2: 0.0, rate2: 0.0 }

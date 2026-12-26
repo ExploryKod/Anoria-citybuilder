@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, VecDeque};
 use anoria_core::employment::SkillMarket;
 use anoria_core::price::{PriceCatalog, PriceError};
 use anoria_core::rules::{
-    Ruins, Signal, WageMove, advance_world_market, crop_harvest_factor, draw_climate_year, settle_wages, wear_buildings,
+    Ruins, Signal, WageMove, advance_world_market, crop_harvest_factor, draw_climate_year, settle_wages, Standing, wear_buildings,
 };
 use common::*;
 use serde_json::Value;
@@ -102,7 +102,11 @@ fn the_rules_do_what_the_js_does() {
     let mut solidities = Vec::new();
     for building in list(&scenario["start"]) {
         falls.people.insert(text(building, "id"), whole(&building["people"]) as usize);
-        solidities.push((text(building, "id").to_owned(), whole(&building["solidity"]) as f64));
+        solidities.push(Standing {
+            id: text(building, "id").to_owned(),
+            kind: text(building, "type").to_owned(),
+            solidity: whole(&building["solidity"]) as f64,
+        });
     }
     for (index, month) in list(&scenario["wearMonths"]).iter().enumerate() {
         let neglected: Vec<String> =
@@ -116,11 +120,12 @@ fn the_rules_do_what_the_js_does() {
             .map(|fall| (text(fall, "id").to_owned(), list(&fall["dead"]).iter().map(|dead| whole(dead) as usize).collect()))
             .collect();
         assert_eq!(falls.fallen, by_js, "wear month {index}");
-        solidities.retain(|(id, _)| !falls.fallen.iter().any(|(fallen, _)| fallen == id));
+        solidities.retain(|building| !falls.fallen.iter().any(|(fallen, _)| *fallen == building.id));
         let standing: Vec<(String, f64)> = list(&month["standing"])
             .iter()
             .map(|row| (text(row, "id").to_owned(), whole(&row["solidity"]) as f64))
             .collect();
-        assert_eq!(solidities, standing, "wear month {index}");
+        let worn: Vec<(String, f64)> = solidities.iter().map(|building| (building.id.clone(), building.solidity)).collect();
+        assert_eq!(worn, standing, "wear month {index}");
     }
 }

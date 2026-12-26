@@ -91,6 +91,8 @@ fn fields(building: &Building) -> Map<String, Value> {
         put(field, json!(period));
     }
     put("servedFlags", json!(building.served_flags));
+    put("firstHarvestYear", json!(building.first_harvest_year));
+    put("harvestWork", building.harvest_work.map_or(Value::Null, |(year, days)| json!({ "year": year, "days": days })));
     put("cycleState", map(&building.cycle_state, |state| json!({ "index": state.index, "value": state.value, "opened": state.opened })));
     put("activityShortfall", json!(building.shortfall));
     put("activityInputs", map(&building.inputs_taken, |taken| json!({ "year": taken.year, "monthIndex": taken.month_index, "takenByCategory": taken.by_category })));
@@ -138,19 +140,38 @@ fn fields(building: &Building) -> Map<String, Value> {
         put("level", json!(building.level));
         put("sickCount", json!(building.sick_count));
         put("invalidCount", json!(building.invalid_count));
-        put("departures", map(&building.departures, |crisis| json!({ "of": crisis.of, "left": crisis.left, "months": crisis.months, "settledMonth": crisis.settled_month })));
+        put("departures", map(&building.departures, |crisis| json!({ "of": crisis.of, "left": crisis.left, "count": crisis.count, "settledAt": crisis.settled_at })));
         put("repopulationBans", map(&building.repopulation_bans, |ban| json!({ "until": ban.until, "remaining": ban.remaining })));
+        put("arrivalDue", json!(building.arrival_due));
+        put("joblessSince", json!(building.jobless_since));
+        for (field, moved) in [("movedIn", &building.moved_in), ("movedOut", &building.moved_out)] {
+            if let Some(moved) = moved {
+                put(field, match &moved.cause {
+                    Some(cause) => json!({ "turn": moved.turn, "count": moved.count, "cause": cause }),
+                    None => json!({ "turn": moved.turn, "count": moved.count }),
+                });
+            }
+        }
+        if let Some(doing) = &building.free_time {
+            put("freeTime", json!(doing));
+        }
     }
-    if let Some(table) = &building.founders_table {
-        put("foundersTable", json!({
-            "reserve": table.reserve, "onTheWay": table.on_the_way, "marketMeals": table.market_meals, "brought": table.brought, "hunger": table.hunger,
+    if let Some(table) = &building.meal_table {
+        put("mealTable", json!({
+            "fresh": table.fresh, "lastEaten": table.last_eaten, "reserve": table.reserve, "onTheWay": table.on_the_way, "brought": table.brought, "eaten": table.eaten, "hunger": table.hunger,
         }));
     }
     if let Some(workers) = building.workers {
         let absent: i64 = building.absent_sources.values().sum();
-        put("employees", json!({
-            "worker": workers + absent, "workerSources": building.worker_sources, "absentSources": building.absent_sources, "appointedFrom": building.appointed_from,
-        }));
+        let mut employees = json!({
+            "worker": workers + absent, "workerSources": building.worker_sources, "absentSources": building.absent_sources, "appointedFrom": building.appointed_from, "worker_need": building.worker_need,
+        });
+        if let Some(staff) = &building.depot {
+            employees["crews"] = staff.crews.iter().map(|crew| json!({ "role": crew.role(), "skill": crew.skill, "posts": crew.posts, "sources": crew.sources, "absent": crew.absent })).collect();
+            employees["crewFloor"] = json!(staff.floor);
+            employees["crewLevel"] = json!(staff.level);
+        }
+        put("employees", employees);
     }
     row
 }

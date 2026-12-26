@@ -89,6 +89,7 @@ export function bootGameContexts() {
     gameplay,
   });
   const runtime = createGameRuntime({
+    construction,
     parcels,
     supply,
     housing,

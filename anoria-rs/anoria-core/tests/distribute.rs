@@ -49,6 +49,7 @@ fn the_distribution_does_what_the_js_does() {
             year: whole(&date["year"]),
             month_index: whole(&date["monthIndex"]),
             turn: whole(&date["turn"]),
+            days_per_month: i64::from(days_per_month),
         };
         let category = text(step, "category");
         let at = format!("step {index}, {category} at turn {}", calendar.turn);

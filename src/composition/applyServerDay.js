@@ -8,7 +8,6 @@ import { requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.
 import { getOrCreateAccountingContext } from './createAccountingContext.js';
 import { recordDeaths } from './gameplayMortalityState.js';
 import { listResidentialTypes } from '../shared/building-identity/index.js';
-import { getOrCreateSupplyContext } from './createSupplyContext.js';
 import { TimeManager } from '../shared/time/TimeManager.js';
 
 /** The yearly housing tax's line says its year and what each kind of house paid (`RecordHousingTaxIncome.js`). */
@@ -36,6 +35,12 @@ async function writeBuildings(day) {
     const next = { ...row, ...patch };
     if (patch.employees) next.employees = { ...row.employees, ...patch.employees };
     await db.houses.put(next);
+  }
+}
+
+async function writeSites(day) {
+  for (const [id, progress] of Object.entries(day.sites)) {
+    if ((await db.constructionSites.update(id, progress)) === 0 && !(await db.constructionSites.get(id))) throw new Error(`[server] the server worked on a construction site the game does not have: ${id}`);
   }
 }
 
@@ -89,9 +94,10 @@ export async function applyServerDay(day) {
   // The journal's memory must hold the disk's lines before it is given new ones.
   await sessionJournalStore.ensureHydrated();
   const written = [];
-  const tables = [db.houses, db.citizens, db.journal, db.supplyTraceability, db.cityRelations, db.relationEvents, db.wageRates, db.gameSettings];
+  const tables = [db.houses, db.citizens, db.journal, db.supplyTraceability, db.cityRelations, db.relationEvents, db.wageRates, db.gameSettings, db.constructionSites];
   await db.transaction('rw', tables, async () => {
     await writeBuildings(day);
+    await writeSites(day);
     // Through the registry: it keeps the residents in memory, and the game is sent back to the server from that memory.
     await getOrCreateCitizenRegistry().replaceResidents(hamletId, day.citizens);
     for (const line of await withTaxDetail(day.lines)) {
@@ -105,11 +111,7 @@ export async function applyServerDay(day) {
   // Only after the commit: the memory never holds a line the disk refused.
   for (const { row, id } of written) sessionLedgerBuffer.appendPersisted(row, id);
 
-  const { famine, health, suicide } = day.deaths;
-  if (famine > 0) {
-    recordDeaths(famine, 'famine');
-    await getOrCreateSupplyContext().recordFamineDeaths(TimeManager.getTimeInfo(day.turn), famine);
-  }
+  const { health, suicide } = day.deaths;
   if (health > 0) recordDeaths(health, 'health');
   if (suicide > 0) recordDeaths(suicide, 'suicide');
 }

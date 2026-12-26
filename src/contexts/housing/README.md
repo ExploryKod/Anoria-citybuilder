@@ -23,23 +23,25 @@ Code and ubiquitous language are **English**. UI copy may stay French.
 | **Residential house** | Blue, Red, Purple, or Palace building |
 | **Population (`pop`)** | Total residents at a house (persisted aggregate) |
 | **Resident capacity** | Max `pop`: 6 (regular), 7 (palace = 6 + 1 additive slot) |
-| **Growth** | +1 `pop`/month up to capacity when road connected |
+| **Arrival** | A group of 6 (`HOUSE_GROUP`), 3 days after the house has at least 3 free places and a road |
+| **Departure** | A group of 6 leaves a house in distress: rent unpaid, no paid job, no meal (`DepartureCauseCatalog.js`) |
 | **Palace evolution** | Purple → Palace adds +1 to `pop` (additive slot, not a replacement) |
 
 Worker-eligible **citizens** and **élites** (labor-market terms) are defined in **Employment** — see `contexts/employment/docs/rules.md`.
 
 ## Invariants (v1)
 
-- Population grows **+1 per month** up to cap when road connected
-- Growth is **not tied to food** (famished citizens allowed)
+- People come and go **by group, never one by one** (`HouseMovesCatalog.js`)
+- A house with a distress under way calls nobody, and stays empty for a while after a departure
+- Hunger kills nobody in an ordinary house: it slows the work, then people leave
 - No road → `pop = 0`
 - Regular house cap: **6**; palace cap: **7**
-- One growth tick per house per month (`lastPopulationGrowthMonth`)
+- Arrivals are judged every day; the date of the next one is on the house (`arrivalDue`)
 
 ## Use cases
 
-### Growth (H1 — done)
-- `GrowHousePopulation`, `GrowAllHousePopulation`, `GetCityPopulationSummary`
+### Arrivals and departures
+- `WelcomeHouseGroups`, `RunDepartures`, `GetCityPopulationSummary`
 
 ### Evolution (H2–H3 — done)
 - `FoodAffluencePolicy`, `HouseEvolutionPolicy`

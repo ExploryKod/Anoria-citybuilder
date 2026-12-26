@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::money::{round_half_up, round_quotient};
+use crate::posts::harvest_entry;
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving::{self, Market};
 use crate::world::{Building, Calendar, CycleState, InputsTaken, World, add, amount_of, distance, matches, take};
@@ -133,7 +134,7 @@ impl<M: Market> Harvest<'_, M> {
     /// All or nothing: the plan of the inputs, `None` when one is missing.
     fn plan_inputs<'e>(
         &mut self,
-        inputs: &'e [Value],
+        inputs: &[&'e Value],
         need: &dyn Fn(&Value) -> Result<i64, PriceError>,
     ) -> Result<Option<Plan<'e>>, PriceError> {
         let mut plan = Plan { own: Vec::new(), draws: Vec::new() };
@@ -204,9 +205,9 @@ impl<M: Market> Harvest<'_, M> {
             let factor_of = |field: &str, none: f64| step[field].as_f64().unwrap_or(none);
             let mut advanced = false;
             if open || (waits && state.opened) {
-                let inputs: &[Value] = step["inputs"].as_array().map_or(&[], Vec::as_slice);
+                let inputs: Vec<&Value> = step["inputs"].as_array().into_iter().flatten().collect();
                 let need = |input: &Value| whole(&input["amount"], "an input's amount");
-                let plan = if operational { self.plan_inputs(inputs, &need)? } else { None };
+                let plan = if operational { self.plan_inputs(&inputs, &need)? } else { None };
                 if let Some(plan) = plan {
                     self.take_inputs(plan)?;
                     state.value = if state.index == 0 { factor_of("amount", 0.0) } else { state.value * factor_of("factor", 1.0) };
@@ -214,7 +215,7 @@ impl<M: Market> Harvest<'_, M> {
                     if !inputs.is_empty() {
                         short = false;
                         let mut by_category = BTreeMap::new();
-                        for input in inputs {
+                        for input in &inputs {
                             by_category.insert(good(&input["category"])?.to_owned(), need(input)?);
                         }
                         taken =
@@ -296,6 +297,34 @@ impl<M: Market> Harvest<'_, M> {
         }
     }
 
+    /// The first year the field gives a harvest, told the first day it is seen: it must have grown before.
+    fn first_harvest_year(&mut self) -> Result<i64, PriceError> {
+        if let Some(year) = self.building().first_harvest_year {
+            return Ok(year);
+        }
+        let kind = &self.building().kind;
+        let entry = harvest_entry(self.catalog, kind)?.ok_or_else(|| error(format!("{kind} is no field")))?;
+        let months = self.catalog.figure("derived", "monthIds")?.as_array().ok_or_else(|| error("the calendar has no months".to_owned()))?;
+        let harvest = months.iter().position(|month| *month == entry["schedule"]["values"][0]).ok_or_else(|| error(format!("{kind} names no harvest month")))?;
+        let grown = harvest as i64 - self.calendar.month_index >= whole(self.catalog.figure("openPosts", "GROWTH_MONTHS")?, "the months a field grows")?;
+        let year = self.calendar.year + i64::from(!grown);
+        self.building_mut().first_harvest_year = Some(year);
+        Ok(year)
+    }
+
+    /// Counts the day's hands; on the last day of the month, the days worked over those of a full crew. `None` while the harvest goes on, or when nobody worked.
+    fn hands_of_the_month(&mut self) -> Result<Option<(i64, i64)>, PriceError> {
+        let kind = &self.building().kind;
+        let posts = whole(&self.catalog.definition(kind)?["employment"]["workerNeed"], "the posts of a field")?;
+        let (_, have) = staffing(self.building())?;
+        let before = self.building().harvest_work.filter(|(year, _)| *year == self.calendar.year).map_or(0, |(_, days)| days);
+        let days = before + have.min(posts);
+        let (year, month_days) = (self.calendar.year, self.calendar.days_per_month);
+        self.building_mut().harvest_work = Some((year, days));
+        let over = (self.calendar.turn + 1) % month_days == 0;
+        Ok((over && days > 0).then_some((days, posts * month_days)))
+    }
+
     fn plain_entry(
         &mut self,
         entry: &Value,
@@ -304,10 +333,12 @@ impl<M: Market> Harvest<'_, M> {
         source_need: usize,
         conditions: &Conditions,
     ) -> Result<(), PriceError> {
-        if !matches(&entry["schedule"], self.calendar)? {
+        let field = entry["gatheredOverMonth"] == true;
+        let first_year = if field { self.first_harvest_year()? } else { self.calendar.year };
+        if !matches(&entry["schedule"], self.calendar)? || self.calendar.year < first_year {
             return Ok(());
         }
-        let gated = entry["requiresOperational"] != false;
+        let gated = entry["requiresOperational"] != false && !field;
         if gated && !is_operational(self.catalog, self.building())? {
             return Ok(());
         }
@@ -315,7 +346,7 @@ impl<M: Market> Harvest<'_, M> {
         let period_key = match lock["unit"].as_str() {
             None => None,
             Some("year") => Some(self.calendar.year),
-            Some("month") => Some(self.calendar.month_index),
+            Some("month") => Some(self.calendar.month_number()),
             Some(other) => return Err(error(format!("unknown period unit \"{other}\""))),
         };
         if let Some(key) = period_key {
@@ -327,6 +358,13 @@ impl<M: Market> Harvest<'_, M> {
                 return Ok(());
             }
         }
+        // A harvest is worked for over its month: each day's hands count, and it is in on the last one.
+        let hands = if field {
+            let Some(hands) = self.hands_of_the_month()? else { return Ok(()) };
+            Some(hands)
+        } else {
+            None
+        };
         if !entry["scale"].is_null() {
             return Err(error("an entry that scales with inhabitants is not ported".to_owned()));
         }
@@ -345,6 +383,9 @@ impl<M: Market> Harvest<'_, M> {
         if staffed < 1.0 && amount > 0 {
             let made = if staffed <= 0.0 { 0 } else { round_quotient(i128::from(amount) * i128::from(have), i128::from(need)) };
             amount = made.max(1);
+        }
+        if let Some((days, all)) = hands {
+            amount = round_quotient(i128::from(amount) * i128::from(days), i128::from(all)).max(1);
         }
         let source = &entry["source"];
         let drawing = source["draw"] == true;
@@ -369,12 +410,22 @@ impl<M: Market> Harvest<'_, M> {
             }
         }
 
-        let inputs: &[Value] = entry["inputs"].as_array().map_or(&[], Vec::as_slice);
+        // Some are only asked in the months they name (the fodder of the winter).
+        let mut inputs: Vec<&Value> = Vec::new();
+        for input in entry["inputs"].as_array().into_iter().flatten() {
+            if input["when"].is_null() || matches(&input["when"], self.calendar)? {
+                inputs.push(input);
+            }
+        }
         let input_need = |input: &Value| {
             let needed = whole(&input["amount"], "an input's amount")?;
             Ok(if share < 1.0 { ((needed as f64 * share).ceil() as i64).max(1) } else { needed })
         };
-        let Some(plan) = self.plan_inputs(inputs, &input_need)? else {
+        let plan = self.plan_inputs(&inputs, &input_need)?;
+        if plan.is_none() != (self.building().shortfall.get(category).copied() == Some(true)) {
+            self.building_mut().shortfall.insert(category.to_owned(), plan.is_none());
+        }
+        let Some(plan) = plan else {
             return Ok(());
         };
         if !source.is_null() {

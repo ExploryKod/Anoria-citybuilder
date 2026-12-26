@@ -887,7 +887,7 @@ impl<M: Market + Sellers> Trading<'_, M> {
             });
             let Some(entry) = yearly else { continue };
             let lock = text(&entry["periodLock"]["field"], "lock field")?;
-            if !is_operational(self.catalog, field)? || field.locks.get(lock) == Some(&self.calendar.year) {
+            if !is_operational(self.catalog, field)? || field.locks.get(lock) == Some(&self.calendar.year) || field.first_harvest_year.is_some_and(|year| year > self.calendar.year) {
                 continue;
             }
             let need = field.worker_need.unwrap_or(0);

@@ -187,7 +187,7 @@ export const BUILDING_INFO_GROUP_DEFS = Object.freeze({
       },
       {
         id: BUILDING_INFO_TAB_IDS.residents,
-        format: (vm) => (vm.uniqueId ? { accounting: vm.accounting, buildingId: vm.uniqueId, buildingType: vm.buildingType, health: vm.houseHealth, foundersFood: vm.foundersFood } : null),
+        format: (vm) => (vm.uniqueId ? { accounting: vm.accounting, buildingId: vm.uniqueId, buildingType: vm.buildingType, health: vm.houseHealth, meals: vm.houseMeals } : null),
         render: (container, model) => renderHouseResidentsTab(container, model),
       },
       {

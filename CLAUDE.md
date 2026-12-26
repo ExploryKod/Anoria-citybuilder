@@ -33,8 +33,8 @@ A term the catalog does not give is shown as "…" with a one-time `console.warn
 what is still hardcoded or undeclared stands out (`pnpm console:tag vocabulary --follow` while `pnpm dev` runs). This
 is the one exception to "no silent fallbacks": it is visible and warned about, never a made-up word.
 
-Still hand-written on purpose: the tutorial and news narrative, generic role nouns ("Fermes"), the placeholder
-report, accounting labels.
+Still hand-written on purpose: the tutorial and news narrative, generic role nouns ("Fermes"), the chief advisor's
+sentences (`advisorThemes.js`; the names in them come from the catalog), accounting labels.
 
 ## Ask before creating or changing an icon
 
@@ -108,19 +108,26 @@ exposed it.
 ## A building wears when its upkeep is not paid, and may collapse
 
 Every building but a road or the nature has a `solidity` bar (`src/shared/solidity/`, row field, strict: a missing bar throws). Each month `WearBuildings` wears the buildings whose
-upkeep was not paid (`neglected`, told by the settlement: the State's refused upkeep, a company in difficulty), and a worn-out one may collapse: it is demolished as the player would,
+upkeep was not paid that month (`neglected`, told by the settlement; a company's other debts do not count), by what their type declares (`SolidityCatalog`), and repairs the others a little; a worn-out one may collapse: it is demolished as the player would,
 and part of the people inside die under the cause `accident`. Plan and figures: `docs/gameplay/PLAN_COLLAPSE.md`.
+
+## Settlers live on what they find, then on their work
+
+Every resident eats a meal a day (`HouseMealPolicy`): what the house gathered first, then the market's baskets. Hunger slows the work and never kills outside the founders' house: people leave, by groups of 6 as they
+come (`HouseMovesCatalog`, `DepartureCauseCatalog`). Whoever has no paid job gathers or builds, in the order the player sets per social category (`FreeTimePolicy`). Contributions and unemployment benefits exist only
+while a founder collects the taxes. The city pays a share of every rent, the **housing aid** (`housingAidRate`, 100 % at first, `SettleHouseRents`): the house owes the rest only, and an empty Treasury makes the city
+the debtor, never the house. Design and reasons: `docs/gameplay/PLAN_SETTLERS.plan.md`.
 
 ## Who owns what is derived, and a loan names its lender
 
 No row says who owns it: ownership is read (`OwnershipRegisterPolicy`, `getOwnershipRegister`, the admin "Patrimoine" section) from the journal and the buildings, never stored. A city loan
-names its lender: a bank of the game (`lenderBuildingId`) or a partner city (`lenderCityId`, `ExternalLenderCatalog`); one that names neither throws. The city may sell the shares it holds to the property company (`SellCityStake`: `stake_sold`/`stake_bought`, at their cost); every holder is paid its dividend in January
+names its lender: a bank of the game (`lenderBuildingId`) or a partner city (`lenderCityId`, `ExternalLenderCatalog`); one that names neither throws. The city may sell the shares it holds to the property company or to a household with savings (`SellCityStake`: `stake_sold`/`stake_bought`, at what they are worth now; the gain or the loss is `od_stake_gain`/`od_stake_loss`; a demolished house's go back to the city); every holder is paid its dividend in January
 (`SettleCompanyAid`), and the city has a balance sheet read from its account (`StateBalanceSheetPolicy`, never plugged). Plan: `docs/gameplay/PLAN_OWNERSHIP.md`.
 
 ## A house's rental value sets its rent and its housing tax
 
-A house's level gives its rental value (`rentalValue` in `socialCategoryCatalog.js`, read by `rentalValueOf`, never stored). The owner's costs are shared among the tenants by it (the total does not move), a rent cap is
-a share of it, and the housing tax (`housing_tax`, November) is levied on it, never on the rent paid nor per head. Doc: `docs/gameplay/RENTAL_VALUE_AND_HOUSING_TAX.md`.
+A house's level gives its rental value (`rentalValue` in `socialCategoryCatalog.js`, read by `rentalValueOf`, never stored). The owner (the founders' property company) asks a share of it (`rentYield`), and
+shares its costs among the tenants by it; the founders pay themselves no rent, and the hamlet pays only those in a public office (`foundersInOffice`). A rent cap is a share of it, and the housing tax (`housing_tax`, November) is levied on it, never on the rent paid nor per head. Doc: `docs/gameplay/RENTAL_VALUE_AND_HOUSING_TAX.md`.
 
 ## Prices follow the climate, supply and demand, and the world
 
@@ -257,7 +264,7 @@ inside a turn's hot path. A view that waits for the journal shows "…", never a
 ## Two notions in the city ledger, two rows
 
 The ledger's lines are read from the fold of the journal's legs (what moved the city's cash in the year, by M57 account, see
-`CityLedgerLineMappingPolicy`): money that moved against an account no line takes throws. A new account the city books against
+`CityLedgerLineMappingPolicy`): money that moved against an account no line takes throws. Payments of a different nature that rightly share an account (261, 65741) have each their own line, told apart by their type (`TYPES_APART`): the books never change for the sake of a label. A new account the city books against
 needs its line there.
 
 "Trésorerie" is the cash in the till: at 31 December for a past year, now for the current one (the snapshot with
@@ -311,11 +318,19 @@ jumps while it loads and changes shape from one tab or content to the next. The 
 
 A text the player reads in a modal is written to be scanned, not read like a novel: short paragraphs that say one thing, **bold** on the words to catch first, a heading
 only when a part needs one, and lists for anything that enumerates. One convention for all of them, laid out by `src/presentation/dom/shell/richText.js`: a blank line
-starts a block, `## ` is a heading (h3 — the modal's own title is the h2, so the hierarchy is h2 then h3, never skipped), `- ` lines are a list (a row of pills that wraps, one per line,
-no visible bullet), `**…**` is bold. It is built with the DOM (`renderRichText`, text nodes only), never with `innerHTML`: a text that holds markup (a name the player typed)
+starts a block, `## ` is a heading (h3 — the modal's own title is the h2, so the hierarchy is h2 then h3, never skipped), `- ` lines are a list (a grid of left-aligned columns, one
+item per line of text, no bullet, no indent, no background; a single column when an item is a sentence) and each starts with an emoji, its icon (`- 🔨 **…**`, the catalog's when it has one), `**…**` is bold. It is built with the DOM (`renderRichText`, text nodes only), never with `innerHTML`: a text that holds markup (a name the player typed)
 stays text, so there is no escaping to forget. Do not put a text a player or a catalog wrote into `innerHTML`. Everything reads from the left edge (title, paragraphs, lists), never centred. A new modal reuses `ConfirmModal.js`
 (`confirmModal`, `noticeModal`) or the news modal and its classes; it does not write its own text styles. The explanations behind a "?" live in
 `src/shared/help-catalog/HelpCatalog.js` (figures are put in bold automatically; shared sentences are `FRAGMENTS`), a dépêche's text in `NewsDraftCatalog.js`.
+
+**A flash message (toast) is one short sentence**, read before it goes away: never a long explanation, a list of conditions or a "how to". What takes longer to say goes behind its "?"
+(`showFlashToast` in `flashToast.js`), which opens it in a modal the player reads at leisure. An unexpected error keeps its cause in the message.
+
+**Never explain a gesture the screen already shows** (everywhere: dépêches, hints, toasts, tooltips): no "glissez les postes d'une priorité à l'autre", "limitez leur nombre avec −", "cliquez pour agrandir".
+A handle, a − button or a button explains itself. Say what the player cannot see: what a choice causes, and where to go when the screen is not open. **The way to a screen is shown, not told**: a line `> administrator > work` in the
+text draws the real buttons to press, icon and name copied from the page (`src/presentation/dom/shell/interfacePath.js`; a new button is one entry there), never "dans la section X du panneau". What stays: the
+`aria-label`s (a screen reader has no picture), the controls page, and the tutorial when it teaches a gesture nothing on the screen shows (draw a road, right-click a building).
 
 ## What a player types, or another player sends, is text and never markup (XSS)
 

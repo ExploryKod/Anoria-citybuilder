@@ -290,23 +290,15 @@ describe('RunCityResourceCycle', () => {
       categories: ['school'],
       season: 'summer',
       month: 'January',
-      timeInfo: { turn: 1, monthIndex: 5 },
+      timeInfo: { turn: 1, year: 1, monthIndex: 5 },
       maxDistance: 5,
     });
 
     expect(result.distributorsProcessed).toBe(1);
     const houseRow = await repo.findBuildingRow(HOUSE_ID);
-    // Pinned to the EXACT monthIndex, not just "some number" — this is the
-    // regression the bug hid behind: `period` built here used to omit
-    // `monthIndex` (only `season`/`month`, the string name), so
-    // PeriodLockPolicy.resolvePeriodKey('month', ...) fell back to 0 every
-    // time. A house's tier requirement compares this flag against the REAL
-    // current monthIndex (see HouseTierRequirementPolicy.js), so a flag
-    // stuck at 0 only ever matched in month 0 and looked permanently
-    // unserved (or caused a demotion) every month after — the service
-    // could be fully staffed and in range and houses would still never
-    // reach that tier.
-    expect(houseRow.servedFlags).toEqual({ school: 5 });
+    // Pinned to the exact month, numbered since the game began: a tier requirement compares this flag with the month now (see HouseTierRequirementPolicy.js),
+    // so a flag stuck on one value leaves a house unserved for ever, however well staffed the service is.
+    expect(houseRow.servedFlags).toEqual({ school: 18 });
     expect(events).toEqual([
       {
         type: 'supply.resourceDeliveryRoute',
@@ -324,17 +316,17 @@ describe('RunCityResourceCycle', () => {
     await cycle.execute({
       categories: ['school'],
       season: 'summer',
-      timeInfo: { turn: 1, monthIndex: 6 },
+      timeInfo: { turn: 1, year: 1, monthIndex: 6 },
       maxDistance: 5,
     });
-    expect((await repo.findBuildingRow(HOUSE_ID)).servedFlags).toEqual({ school: 6 });
+    expect((await repo.findBuildingRow(HOUSE_ID)).servedFlags).toEqual({ school: 19 });
 
     await cycle.execute({
       categories: ['school'],
       season: 'summer',
-      timeInfo: { turn: 2, monthIndex: 7 },
+      timeInfo: { turn: 2, year: 1, monthIndex: 7 },
       maxDistance: 5,
     });
-    expect((await repo.findBuildingRow(HOUSE_ID)).servedFlags).toEqual({ school: 7 });
+    expect((await repo.findBuildingRow(HOUSE_ID)).servedFlags).toEqual({ school: 20 });
   });
 });

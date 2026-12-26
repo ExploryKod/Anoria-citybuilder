@@ -15,6 +15,7 @@ import {
 import { getRequiredSkillForBuilding, isAppointedWorkplace } from './policies/WorkplaceSkillRequirementPolicy.js';
 import { employmentShortfallCauses } from './policies/EmploymentShortfallPolicy.js';
 import { openPostsOf } from './policies/StaffingPlanPolicy.js';
+import { hiredIn } from '../../../shared/building-catalog/siteCrewQueries.js';
 import { residentsSeekingWork } from '../../../shared/population/workforceQueries.js';
 
 /**
@@ -110,14 +111,20 @@ export function computeCityEmploymentSummary(buildings, openPosts) {
     bySector[sector].workers += worker;
     bySector[sector].need += vacant;
 
+    // A construction company's posts are told trade by trade; the player's limit closes the last ones first.
     const skillId = getRequiredSkillForBuilding(building.type);
-    if (skillId) {
-      if (!bySkill[skillId]) {
-        bySkill[skillId] = { workerNeed: 0, workers: 0, need: 0 };
-      }
-      bySkill[skillId].workerNeed += need;
-      bySkill[skillId].workers += worker;
-      bySkill[skillId].need += vacant;
+    let openLeft = open;
+    const posts = building.crews?.length > 0
+      ? building.crews.map((crew) => ({ skill: crew.skill, need: crew.posts, workers: hiredIn(crew) }))
+      : [{ skill: skillId, need, workers: worker }];
+    for (const { skill, need: asked, workers } of posts) {
+      if (!skill) continue;
+      const opened = Math.min(asked, openLeft);
+      openLeft -= opened;
+      bySkill[skill] ??= { workerNeed: 0, workers: 0, need: 0 };
+      bySkill[skill].workerNeed += asked;
+      bySkill[skill].workers += workers;
+      bySkill[skill].need += Math.max(0, opened - workers);
     }
   }
 

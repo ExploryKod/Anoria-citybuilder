@@ -62,6 +62,7 @@ fn a_month_books_what_the_js_books() {
                 building_id: text(need, "buildingId").to_owned(),
                 account_kind: optional_text(need, "accountKind").map(str::to_owned),
                 monthly_need: number(&need["monthlyNeed"]),
+                months: number(&need["months"]),
                 stock_value: number(&need["stockValue"]),
                 name: text(need, "name").to_owned(),
             })
@@ -75,7 +76,7 @@ fn a_month_books_what_the_js_books() {
             interest_starts_after_months: count(&policy["interestStartsAfterMonths"]),
         };
         let label = format!("{} {}", text(&month["written"], "month"), date.year);
-        let waiting = fund_new_companies(&mut journal, &chart, &payables, "h1", date, &label, policy, &needs).expect("founding");
+        let waiting = fund_new_companies(&mut journal, &chart, "h1", date, &label, policy, &needs).expect("founding");
         assert_eq!(waiting, centimes(&month["waiting"]), "waiting in month {turn}");
 
         let settled = &month["settled"];
@@ -102,7 +103,7 @@ fn a_month_books_what_the_js_books() {
                 })
                 .collect(),
         };
-        settle_house_rents(&mut journal, &chart, &payables, "h1", date, &settled, &rentals).expect("rents");
+        settle_house_rents(&mut journal, &chart, &payables, "h1", date, &settled, &rentals, number(&month["housingAidRate"])).expect("rents");
 
         let total = count(&month["lineCount"]) as usize;
         assert_eq!(journal.lines().len(), total, "lines at the end of month {turn}");

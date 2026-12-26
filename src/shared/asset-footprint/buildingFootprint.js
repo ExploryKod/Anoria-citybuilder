@@ -41,6 +41,11 @@ export const BUILDING_FOOTPRINT = Object.freeze({
   'School': Object.freeze({ width: 2, depth: 2 }),
   'Theatre': Object.freeze({ width: 3, depth: 2 }),
   'Farm-Cabbage': Object.freeze({ width: 1, depth: 1 }),
+  'Farm-Turnip': Object.freeze({ width: 1, depth: 1 }),
+  'Farm-Melon': Object.freeze({ width: 1, depth: 1 }),
+  'Farm-Pumpkin': Object.freeze({ width: 1, depth: 1 }),
+  'Farm-Hens': Object.freeze({ width: 2, depth: 2 }),
+  'Farm-Cows': Object.freeze({ width: 2, depth: 2 }),
   'Farm-Carrot': Object.freeze({ width: 1, depth: 1 }),
   'Farm-Wheat': Object.freeze({ width: 1, depth: 1 }),
   'Farm-Olive': Object.freeze({ width: 1, depth: 1 }),
@@ -58,6 +63,7 @@ export const BUILDING_FOOTPRINT = Object.freeze({
   'Mine': Object.freeze({ width: 1, depth: 2 }),
   // Lumberjack reassigns its geometry to Kenney industrial building-o (see buildingAssets.js) — 1x2 there.
   // Furniture workshop / Warehouse reassign to Kenney industrial building-f (2x2) / building-a (3x2).
+  BuildersYard: Object.freeze({ width: 2, depth: 2 }),
   'Factory-Furniture': Object.freeze({ width: 2, depth: 2 }),
   'Warehouse': Object.freeze({ width: 3, depth: 2 }),
   'TradeWarehouse': Object.freeze({ width: 2, depth: 2 }), // industrial building-h

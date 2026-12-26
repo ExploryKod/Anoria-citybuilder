@@ -133,10 +133,11 @@ export function createWalkerEventController({ scene, citizenManager, citizenPath
     activeWalkers.delete(walkerId);
   }
 
-  function update(deltaTime) {
+  /** @param {number} deltaTime seconds @param {{ isSeen: (x: number, y: number) => boolean }} around */
+  function update(deltaTime, { isSeen }) {
     for (const walker of activeWalkers.values()) {
       const { citizen, path } = walker;
-      if (citizen.mixer) {
+      if (citizen.mixer && isSeen(citizen.character.position.x, citizen.character.position.z)) {
         citizen.mixer.update(deltaTime);
       }
 

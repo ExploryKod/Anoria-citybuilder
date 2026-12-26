@@ -3,7 +3,7 @@ import { buildingNameInSentence, goodAmount, goodLabel, namesOfBuildings } from 
 import { closedPosts, roadCause, shortageCause } from './staffingReasonFormat.js';
 import { staffFigureOf } from '../../../../../shared/building-catalog/staffingFigures.js';
 import { asksPublicAid, PUBLIC_AID_REQUEST_EMOJI } from './problemsInfoFormat.js';
-import { departureCauses } from '../../../../../shared/population/DepartureCauseCatalog.js';
+import { departureCauses, departureDelay } from '../../../../../shared/population/DepartureCauseCatalog.js';
 import { HUNGER_CAUSES } from '../../../../../shared/population/HungerCauseCatalog.js';
 import { splitUnfedByCause } from '../../../../../composition/housingCatalog.js';
 import { formatEuro } from '../../../../../contexts/accounting/presentation/formatMoney.js';
@@ -131,9 +131,9 @@ function foodForecastComplaints(vm) {
 }
 
 /**
- * A house's crises of departure (see RunMonthlyDepartures.js), worded by the catalog: once inhabitants have left, "<icon> x/y" with the detail in
+ * A house's crises of departure (see RunDepartures.js), worded by the catalog: once inhabitants have left, "<icon> x/y" with the detail in
  * its tooltip; before that, the warning of the cause ("<icon> <label>"), whose tooltip says how long is left. Once the crisis is over, the penalty
- * the house serves before it can be repopulated ("<icon> <penalty>", the months left in its tooltip).
+ * the house serves before it can be repopulated ("<icon> <penalty>", what is left of it in its tooltip).
  * @param {import('../../buildingInfoTypes.js').BuildingInfoViewModel} vm
  * @returns {ReadonlyArray<{ text: string, detail: string }>}
  */
@@ -145,7 +145,7 @@ function departureComplaints(vm) {
     const crisis = crises[causeId];
     const ban = bans[causeId];
     if (ban && !crisis) {
-      complaints.push({ text: `${cause.icon} ${cause.penalty}`, detail: cause.penaltyDetail.replace('{months}', String(ban.remaining)) });
+      complaints.push({ text: `${cause.icon} ${cause.penalty}`, detail: cause.penaltyDetail.replace('{left}', departureDelay(cause, ban.remaining)) });
     }
     if (!crisis) continue;
     if (crisis.left > 0) {
@@ -154,7 +154,7 @@ function departureComplaints(vm) {
         detail: `${crisis.left} des ${crisis.of} habitants sont partis : ${cause.reason}`,
       });
     } else {
-      complaints.push({ text: `${cause.icon} ${cause.label}`, detail: cause.warning.replace('{months}', String(Math.max(0, cause.thresholdMonths - crisis.months))) });
+      complaints.push({ text: `${cause.icon} ${cause.label}`, detail: cause.warning.replace('{left}', departureDelay(cause, Math.max(0, cause.threshold - crisis.count))) });
     }
   }
   return complaints;

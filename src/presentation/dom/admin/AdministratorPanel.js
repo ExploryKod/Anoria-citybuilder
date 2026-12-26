@@ -16,6 +16,15 @@ export function openAdministratorSection(sectionId) {
   openOnSection(sectionId);
 }
 
+/** @type {((sectionId: string) => void) | null} set once the panel is there */
+let showInOpenPanel = null;
+
+/** Goes from one section to another, the panel being open already. @param {string} sectionId */
+export function showAdministratorSection(sectionId) {
+  if (!showInOpenPanel) throw new Error('[admin] the administrator panel is not ready: no section can be shown');
+  showInOpenPanel(sectionId);
+}
+
 /** A main-thread block shorter than this is not reported (measurement only). */
 const LONG_TASK_REPORT_MS = 150;
 
@@ -172,7 +181,7 @@ export function initAdministratorPanel(deps = {}) {
   }
 
   /** @param {string} [sectionId] the section it opens on */
-  function openPanel(sectionId = 'finances') {
+  function openPanel(sectionId = 'report') {
     administratorPanel.classList.add('active');
     popupManager?.forceOpenPopup('administrator-panel');
     showSection(sectionId);
@@ -262,14 +271,13 @@ export function initAdministratorPanel(deps = {}) {
       section.setAttribute('aria-hidden', 'true');
     }
   });
-  showSection('finances');
+  showSection('report');
   openOnSection = openPanel;
+  showInOpenPanel = (sectionId) => showSection(sectionId, { focusTab: true });
 
   registerAppFunction?.('openAdministratorPanel', () => openPanel());
   registerAppFunction?.('closeAdministratorPanel', closePanel);
-  registerAppFunction?.('showAdministratorSection', (sectionId) => {
-    showSection(sectionId, { focusTab: true });
-  });
+  registerAppFunction?.('showAdministratorSection', showInOpenPanel);
 
   document.getElementById('administrator-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();

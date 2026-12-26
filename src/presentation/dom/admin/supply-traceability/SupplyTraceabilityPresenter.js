@@ -5,7 +5,7 @@
 import { tryResolveBuildingInstanceIdFromRef } from '../../../../shared/building-identity/index.js';
 import {
   getSuppliedCategories,
-  getAnnualHarvestSchedule,
+  harvestScheduleOf,
   getAnnualSupplyEntry,
   getAnnualYieldPerProducer,
   getMaxStockForBuilding,
@@ -14,22 +14,13 @@ import {
   getResourceStockShape,
 } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { buildingNameInSentence, goodAmount, goodLabel, typesHoldingRole } from '../../shell/CatalogVocabulary.js';
-import { getTimeInfo, MONTHS, SEASON_EMOJI } from '../../../../shared/time/TimeCalendar.js';
-import { toSupplySeason } from '../../../../composition/supplyTimeLabels.js';
+import { getTimeInfo, MONTH_IDS, MONTHS, SEASON_EMOJI } from '../../../../shared/time/TimeCalendar.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
-import { BUILDING_ASSETS } from '../../../three/assets/buildingAssets.js';
 import { html } from '../../shell/safeHtml.js';
 
 const NO_WORK_ICON = '/resources/textures/status/no-work.png';
 
-/** French label per crop stage — the stages themselves come from the crop catalog. */
-const CROP_STAGE_LABELS = Object.freeze({ fallow: 'Jachère', growing: 'Semailles', ripe: 'Maturité' });
-
-/** Season → crop stage, read from the first field that declares one. */
-const cropStageBySeason =
-  Object.values(BUILDING_ASSETS).find((asset) => asset.crop?.stageBySeason)?.crop.stageBySeason ?? {};
-
-const harvestSchedule = getAnnualHarvestSchedule();
+const harvestMonths = harvestScheduleOf().values;
 
 /**
  * Season icon and what the fields are doing, for the corner of a month card.
@@ -38,9 +29,7 @@ const harvestSchedule = getAnnualHarvestSchedule();
  */
 function seasonBadge(monthIndex) {
   const { season } = getTimeInfo(monthIndex, 1);
-  const isHarvest =
-    harvestSchedule?.unit === 'season' && harvestSchedule.values?.includes(toSupplySeason(season));
-  const label = isHarvest ? 'Récolte' : (CROP_STAGE_LABELS[cropStageBySeason[season]] ?? '');
+  const label = harvestMonths.includes(MONTH_IDS[monthIndex]) ? 'Récolte' : '';
   return { emoji: SEASON_EMOJI[season] ?? '', label };
 }
 

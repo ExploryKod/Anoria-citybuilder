@@ -86,6 +86,19 @@ export function sharesBoughtBy({ amount, equity, totalShares }) {
 }
 
 /**
+ * What shares of a company are worth now (`sharePriceOf`), to the centime. Computed from the equity and the shares, for the reason `sharesBoughtBy` gives.
+ * @param {{ shares: number, equity: number, totalShares: number }} params the equity in euros
+ * @returns {number} centimes
+ */
+export function valueOfShares({ shares, equity, totalShares }) {
+  const price = sharePriceOf({ equity, totalShares });
+  const atEquity = totalShares > 0 && price > MINIMUM_SHARE_PRICE;
+  return atEquity
+    ? roundQuotient([toCentimes(equity), toShareUnits(shares)], [toShareUnits(totalShares)])
+    : roundQuotient([toCentimes(price), toShareUnits(shares)], [SHARE_UNITS]);
+}
+
+/**
  * The stake the city holds in a company: the shares it holds over all the shares.
  * @param {{ shareholderShares: number, totalShares: number }} params
  * @returns {number} a fraction, 0 for a company with no share

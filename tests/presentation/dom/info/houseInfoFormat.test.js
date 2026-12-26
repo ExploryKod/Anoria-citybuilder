@@ -9,10 +9,6 @@ const needOf = (model, kind) => model.needs.find((need) => need.kind === kind);
 const goodOf = (model, needKind, kind) => needOf(model, needKind).details.find((card) => card.kind === kind);
 
 describe('formatHouseResourcesModel — needs first, goods in detail', () => {
-  test('says clearly that the figures are last month\'s consumption', () => {
-    expect(formatHouseResourcesModel({ lastConsumption: null }).caption).toBe('Consommé le mois dernier :');
-  });
-
   // Services (2026-10-10) sit under their own "Services" need rather than one each — see
   // servicesNeedOf in houseInfoFormat.js. "card" being the basic diet/goods/heat/light needs, "services"
   // the aggregate over the house's 9 service categories (flag or quantity mode alike).
@@ -24,6 +20,7 @@ describe('formatHouseResourcesModel — needs first, goods in detail', () => {
 
   test('a fully fed house reads 8/8, met', () => {
     const model = formatHouseResourcesModel({
+      buildingType: 'House-Red',
       lastConsumption: { demand: 8, taken: 8, totalUnfed: 0, takenByCategory: { wheat: 5, cabbage: 3 } },
     });
     const card = needOf(model, 'food').card;
@@ -33,21 +30,13 @@ describe('formatHouseResourcesModel — needs first, goods in detail', () => {
 
   test('a house that could not eat enough reads 4/8, not met', () => {
     const model = formatHouseResourcesModel({
+      buildingType: 'House-Red',
       lastConsumption: { demand: 8, taken: 4, totalUnfed: 4, takenByCategory: { wheat: 4 } },
     });
     const card = needOf(model, 'food').card;
     expect(card.valueText).toBe('4/8');
     expect(card.met).toBe(false);
-    expect(card.ariaLabel).toContain('4 sur 8');
-  });
-
-  test('the detail of a need says how much of each of its goods was used', () => {
-    const model = formatHouseResourcesModel({
-      lastConsumption: { demand: 8, taken: 8, totalUnfed: 0, takenByCategory: { wheat: 5, cabbage: 3 } },
-    });
-    expect(goodOf(model, 'food', 'wheat').valueText).toBe('5');
-    expect(goodOf(model, 'food', 'cabbage').valueText).toBe('3');
-    expect(goodOf(model, 'food', 'carrot').valueText).toBe('0');
+    expect(card.ariaLabel).toContain('4 habitants nourris sur 8');
   });
 
   test('each need reads its own record: goods used up never show as food', () => {
@@ -62,17 +51,19 @@ describe('formatHouseResourcesModel — needs first, goods in detail', () => {
     expect(needOf(model, 'food').details.some((card) => card.kind === 'pot')).toBe(false);
   });
 
-  test('a stock left in the house is no longer what is shown', () => {
+  test('a house reads every food it ate on the last day, wild ones included, and what it keeps of it', () => {
     const model = formatHouseResourcesModel({
-      stocks: { wheat: 9, food: 9 },
-      lastConsumption: { demand: 8, taken: 4, totalUnfed: 4, takenByCategory: { wheat: 4 } },
+      buildingType: 'House-Red', buildingPop: 6, buildingRow: { stocks: { wheat: 2 } }, lastConsumption: { demand: 6, taken: 6, totalUnfed: 0, takenByCategory: {} },
+      houseMeals: { table: { fresh: { fish: [250, 1000] }, reserve: { wheat: 100 }, onTheWay: {}, brought: {}, eaten: { fish: 450, game: 150 }, lastEaten: {}, hunger: {} }, foragers: 2, inReach: {} },
     });
-    expect(goodOf(model, 'food', 'wheat').valueText).toBe('4');
-    expect(needOf(model, 'food').card.valueText).toBe('4/8');
+    expect(needOf(model, 'food').card.valueText).toBe('6/6');
+    expect(goodOf(model, 'food', 'fish')).toMatchObject({ met: true, valueText: '4,5', detailText: 'Réserve : 12,5 (se garde 2 jours)' });
+    expect(goodOf(model, 'food', 'wheat').detailText).toBe('Réserve : 1 + 2 paniers');
+    expect(goodOf(model, 'food', 'berries')).toMatchObject({ met: false, valueText: '0' });
   });
 
   test('before any meal, nothing is claimed', () => {
-    const model = formatHouseResourcesModel({ lastConsumption: null });
+    const model = formatHouseResourcesModel({ buildingType: 'House-Red', lastConsumption: null });
     expect(needOf(model, 'food').card.valueText).toBe('–');
     expect(needOf(model, 'food').card.met).toBe(false);
   });
@@ -84,7 +75,7 @@ describe('formatHouseResourcesModel — needs first, goods in detail', () => {
       lastConsumption: { demand: 12, taken: 12, totalUnfed: 0, takenByCategory: { wheat: 12 } },
       buildingRow: { lastGoodsConsumption: { demand: 3, taken: 3, totalUnfed: 0, takenByCategory: { pot: 3 } } },
     });
-    expect(needOf(model, 'food').card.detailText).toBe('Besoin : 12 hab. × 1 panier');
+    expect(needOf(model, 'food').card.detailText).toBe('Besoin : un repas par habitant et par jour');
     expect(needOf(model, 'goods').card.detailText).toBe('Besoin : 12 hab. × 0,25 bien');
   });
 

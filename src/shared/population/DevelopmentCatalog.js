@@ -18,3 +18,11 @@ export const DEVELOPMENT_DIMENSIONS = Object.freeze({
  * Nations' is under any real subsistence; the upper one is a prosperous hamlet. First values, to tune with a play-through.
  */
 export const INCOME_GOALPOSTS = Object.freeze({ min: 3, max: 250 });
+
+/** The services the advisor speaks of, by theme (the categories of ResourceCategoryCatalog.js). */
+export const ADVISED_SERVICES = Object.freeze({
+  health: Object.freeze(['doctor', 'hospital']),
+  education: Object.freeze(['primarySchool', 'school', 'library']),
+  security: Object.freeze(['fire', 'police']),
+  leisure: Object.freeze(['pub', 'theatre', 'cinema']),
+});

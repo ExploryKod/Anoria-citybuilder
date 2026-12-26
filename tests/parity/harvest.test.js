@@ -5,6 +5,7 @@ import { ProduceResource } from '../../src/contexts/supply/application/commands/
 import { HubServing } from '../../src/contexts/supply/application/services/HubServing.js';
 import { buildingCatalog } from '../../src/shared/building-catalog/buildingCatalog.js';
 import { getResourceRoles } from '../../src/shared/building-catalog/resourceRoleQueries.js';
+import { useDaysPerMonthForTests } from '../../src/config/events.js';
 import { MONTH_IDS } from '../../src/shared/time/TimeCalendar.js';
 
 /**
@@ -14,6 +15,7 @@ import { MONTH_IDS } from '../../src/shared/time/TimeCalendar.js';
 const file = process.env.HARVEST_OUT;
 
 const MONTHS = 30;
+const DAYS = 5;
 const SEASONS = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
 
 const producers = () => Object.keys(buildingCatalog).filter((type) => getResourceRoles(type).some((role) => role.role === 'producer'));
@@ -21,7 +23,7 @@ const producers = () => Object.keys(buildingCatalog).filter((type) => getResourc
 /** The hubs, the deposits and every producer twice: one fully staffed, one short-handed or unroaded. */
 function world() {
   const buildings = [];
-  const place = (id, type, x, y, rest = {}) => buildings.push({ id, type, x, y, roadCount: 1, worker: 3, workerNeed: 3, stocks: {}, ...rest });
+  const place = (id, type, x, y, rest = {}) => buildings.push({ id, type, x, y, roadCount: 1, worker: 3, workerNeed: 3, firstHarvestYear: null, harvestWork: null, stocks: {}, ...rest });
   const inputs = [...new Set(producers().flatMap((type) => getResourceRoles(type)
     .flatMap((role) => [...(role.inputs ?? []), ...(role.cycle ?? []).flatMap((step) => step.inputs ?? [])]).map((input) => input.category)))];
   Object.keys(buildingCatalog).filter((type) => getResourceRoles(type).some((role) => role.role === 'hub')).forEach((type, index) => {
@@ -74,14 +76,17 @@ function world() {
 
     const ids = [...rows.keys()].filter((id) => id.startsWith('full-') || id.startsWith('short-'));
     const months = [];
-    for (let turn = 0; turn < MONTHS; turn += 1) {
-      const calendar = { turn, year: Math.floor(turn / 12) + 1, monthIndex: turn % 12, month: MONTH_IDS[turn % 12], season: SEASONS[turn % 12] };
+    useDaysPerMonthForTests(DAYS);
+    // Every day of the months: a harvest counts the hands of each.
+    for (let turn = 0; turn < MONTHS * DAYS; turn += 1) {
+      const month = Math.floor(turn / DAYS);
+      const calendar = { turn, year: Math.floor(month / 12) + 1, monthIndex: month % 12, month: MONTH_IDS[month % 12], season: SEASONS[month % 12] };
       hubServing.invalidateCache();
       for (const buildingId of ids) await command.execute({ buildingId, period: calendar });
       months.push({ calendar, rows: structuredClone([...rows.values()]), purchases: purchases.splice(0) });
     }
     expect(months.some((month) => month.purchases.length > 0)).toBe(true);
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify({ start, order: ids, deals: [...deals], yields, months }));
+    writeFileSync(file, JSON.stringify({ start, daysPerMonth: DAYS, order: ids, deals: [...deals], yields, months }));
   });
 });

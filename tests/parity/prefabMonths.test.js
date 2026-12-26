@@ -112,6 +112,11 @@ async function provokeTrade(context) {
         return saveClimate.call(this, years);
       };
 
+      // Who arrives, as drawn: someone who comes on a month's last day is judged the same evening, so the citizens a turn leaves no longer say with what health they came.
+      const arrivals = [];
+      const keepArrival = (_key, citizen) => { arrivals.push({ ...citizen }); };
+      db.citizens.hook('creating', keepArrival);
+
       const turns = [];
       let written = 0;
       for (let turn = first; turn <= LAST_TURN; turn += 1) {
@@ -126,6 +131,7 @@ async function provokeTrade(context) {
         });
         written = lines.length;
       }
+      db.citizens.hook('creating').unsubscribe(keepArrival);
 
       expect(bench.errors()).toEqual([]);
       expect(turns.filter((day) => TimeManager.getTimeInfo(day.turn).dayInMonth === 1)).toHaveLength(4);
@@ -135,7 +141,7 @@ async function provokeTrade(context) {
         expect(sales.map((line) => line.type).sort()).toEqual(['producer_purchase', 'producer_revenue']);
       }
       mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, JSON.stringify({ deliveries, conditions, choices, worldDraws, climateDraws, worldClimateDraws, tradeDraws, trade, turns, ...settings }));
+      writeFileSync(file, JSON.stringify({ deliveries, arrivals, conditions, choices, worldDraws, climateDraws, worldClimateDraws, tradeDraws, trade, turns, ...settings }));
     } finally {
       WorldMarketRepository.prototype.save = save;
       ClimateRepository.prototype.save = saveClimate;

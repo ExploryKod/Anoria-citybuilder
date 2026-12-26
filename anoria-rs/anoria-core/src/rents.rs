@@ -1,11 +1,13 @@
 //! The month's rents (`SettleHouseRents.js`, `RentPolicy.js`): every house pays the owner what it owes as far as its money goes, what it
-//! cannot pay stays a debt; the business of a house pays for its premises apart. Amounts are centimes.
+//! cannot pay stays a debt; the business of a house pays for its premises apart. The city's housing aid pays the owner a share of each rent, and
+//! the house owes the rest only. Amounts are centimes.
 
 use std::collections::BTreeMap;
 
 use crate::debts::{Claim, OpenDebts, Payables, plan_company_payments};
 use crate::journal::{Journal, Line};
-use crate::ledger::{Chart, Date, LedgerError, Request, cash_of, holder_of, must_record};
+use crate::ledger::{Chart, Date, LedgerError, Outcome, Request, cash_of, holder_of, must_record, record};
+use crate::money::scale;
 
 const PERSONAL_ACCOUNT: &str = "particulier";
 
@@ -113,6 +115,8 @@ fn line(kind: &str, amount: i64, description: String, tenant: &str, owner: &str,
     }
 }
 
+/// What the city could not pay of its housing aid, and owes the owner.
+#[allow(clippy::too_many_arguments)]
 pub fn settle_house_rents(
     journal: &mut Journal,
     chart: &Chart,
@@ -121,26 +125,33 @@ pub fn settle_house_rents(
     written: Date,
     settled: &Settled,
     rentals: &Rentals,
-) -> Result<(), LedgerError> {
+    aid_rate: f64,
+) -> Result<i64, LedgerError> {
     // Both read once, before the month's own lines.
     let debts = rent_debts(journal.lines());
     let open = payables.open(journal.lines())?;
     let owner = &rentals.owner_id;
     let month = format!("{}:{}", settled.year, settled.month_index);
     let mut books = Books { journal, chart, hamlet_id, written };
+    let mut aid_unpaid = 0;
 
     for tenant in &rentals.tenants {
         let id = &tenant.id;
-        let owed = debts.get(id).copied().unwrap_or(0) + tenant.rent;
+        let aid = scale(tenant.rent, &[aid_rate]);
+        let rent = tenant.rent - aid;
+        let owed = debts.get(id).copied().unwrap_or(0) + rent;
         let paid = owed.min(cash_of(books.journal, hamlet_id, &format!("{id}/{PERSONAL_ACCOUNT}")).max(0));
         let names = format!("{} → {}", tenant.name, rentals.owner_name);
 
-        if tenant.rent > 0 {
+        if aid > 0 && !pay_aid(&mut books, rentals, tenant, aid, settled)? {
+            aid_unpaid += aid;
+        }
+        if rent > 0 {
             books.record(Request {
                 account_building_id: Some(owner.clone()),
                 account_kind: Some(rentals.owner_account.clone()),
                 counterparty: Some(id.clone()),
-                ..line("info_rent_due", tenant.rent, format!("[Informatif] Loyer dû {names} - {}", settled.label), id, owner, settled)
+                ..line("info_rent_due", rent, format!("[Informatif] Loyer dû {names} - {}", settled.label), id, owner, settled)
             })?;
         }
         if paid > 0 {
@@ -164,7 +175,28 @@ pub fn settle_house_rents(
             settle_premises(&mut books, payables, &open, rentals, tenant, premises, settled)?;
         }
     }
-    Ok(())
+    Ok(aid_unpaid)
+}
+
+/// The city's share of one rent, the city's line first: `false` when its Treasury cannot pay it, and it owes it.
+fn pay_aid(books: &mut Books<'_>, rentals: &Rentals, tenant: &Tenant, aid: i64, settled: &Settled) -> Result<bool, LedgerError> {
+    let (id, owner) = (&tenant.id, &rentals.owner_id);
+    let words = format!("Aide au logement {} → {} - {}", tenant.name, rentals.owner_name, settled.label);
+    let transaction = Some(format!("{}:{}:housing_aid:{id}:{owner}", settled.year, settled.month_index));
+    let city = |kind: &str, description: String| Request { counterparty: Some(owner.clone()), ..line(kind, aid, description, id, owner, settled) };
+    let payment = Request { transaction_id: transaction.clone(), ..city("housing_aid", words.clone()) };
+    if record(books.journal, books.chart, books.hamlet_id, books.written, payment)? == Outcome::TreasuryInsufficient {
+        books.record(city("od_state_arrears_housing_aid", format!("[OD] {words} : à payer")))?;
+        return Ok(false);
+    }
+    books.record(Request {
+        account_building_id: Some(owner.clone()),
+        account_kind: Some(rentals.owner_account.clone()),
+        counterparty: Some(id.clone()),
+        transaction_id: transaction,
+        ..line("housing_aid_received", aid, words, id, owner, settled)
+    })?;
+    Ok(true)
 }
 
 /// The business pays its old debt of rent first, then the rent of the month; what it cannot pay is a debt, booked on both sides.

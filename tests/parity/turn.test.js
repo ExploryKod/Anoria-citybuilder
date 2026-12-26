@@ -9,7 +9,7 @@ import { depositKindsOf } from '../../src/shared/building-catalog/depositQueries
 import { getMaxStockForBuilding } from '../../src/contexts/supply/domain/policies/ResourceRolePolicy.js';
 import { TRADE_CATALOG } from '../../src/shared/trade-catalog/TradeCatalog.js';
 import { MONTH_IDS } from '../../src/shared/time/TimeCalendar.js';
-import { TimeManager } from '../../src/shared/time/TimeManager.js';
+import { useDaysPerMonthForTests } from '../../src/config/events.js';
 
 /**
  * Whole supply turns of a drawn city played by the JS, with buildings demolished and placed between them, for the Rust core to play again
@@ -18,7 +18,7 @@ import { TimeManager } from '../../src/shared/time/TimeManager.js';
  */
 const file = process.env.TURN_OUT;
 
-const TURNS = 200;
+const TURNS = 300;
 const DAYS = 5;
 const SEASONS = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
 
@@ -37,9 +37,10 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
 
 (file ? describe : describe.skip)('a whole turn of supply', () => {
   test('writes what drawn turns do', async () => {
+    useDaysPerMonthForTests(DAYS);
     const warned = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const failed = jest.spyOn(console, 'error');
-    const below = seeded(2);
+    const below = seeded(4);
     const rows = new Map();
     const taken = new Set();
     let next = 0;
@@ -53,7 +54,7 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
         y = below(18);
       } while (taken.has(`${x} ${y}`));
       taken.add(`${x} ${y}`);
-      const row = { id, type, x, y, roadCount: below(12) === 0 ? 0 : 1, worker: below(12) === 0 ? 0 : 1 + below(2), workerNeed: 2, stocks: {}, pop: below(9), ...rest };
+      const row = { id, type, x, y, roadCount: below(12) === 0 ? 0 : 1, worker: below(12) === 0 ? 0 : 1 + below(2), workerNeed: 2, firstHarvestYear: null, harvestWork: null, stocks: {}, pop: below(9), ...rest };
       const max = getMaxStockForBuilding(type);
       if (Number.isFinite(max) && max > 0) row.maxStock = max;
       const goods = getResourceRoles(type).filter((entry) => entry.role === 'hub').flatMap((entry) => entry.categories);
@@ -163,8 +164,8 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
         }
       }
 
-      const month = Math.floor((turn - 1) / DAYS);
-      const period = { turn, year: Math.floor(month / 12) + 1, monthIndex: month % 12, dayInMonth: ((turn - 1) % DAYS) + 1, month: MONTH_IDS[month % 12], season: SEASONS[month % 12] };
+      const month = Math.floor(turn / DAYS);
+      const period = { turn, year: Math.floor(month / 12) + 1, monthIndex: month % 12, dayInMonth: (turn % DAYS) + 1, month: MONTH_IDS[month % 12], season: SEASONS[month % 12] };
       events = [];
       await supply.run(period);
       events.forEach((event) => seen.add(event.type));
@@ -185,7 +186,7 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
       file,
       JSON.stringify({
         start,
-        daysPerMonth: TimeManager.DAYS_PER_MONTH,
+        daysPerMonth: DAYS,
         reachCategories: getSuppliedCategories(),
         needs: needs.map((need) => need.categories),
         externalClients: Object.fromEntries(

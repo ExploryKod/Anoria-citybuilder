@@ -1,6 +1,7 @@
 import { hasResourceRole } from '../../domain/policies/ResourceRolePolicy.js';
 import { depositKindsOf } from '../../../../shared/building-catalog/depositQueries.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
+import { crewFactsOf } from '../../../../shared/building-catalog/siteCrewQueries.js';
 import { houseHoldsSkill } from '../../../../shared/population/workforceQueries.js';
 import { instanceIdFromHouseRow } from '../../../../shared/building-identity/index.js';
 
@@ -28,6 +29,9 @@ let naturalResources = [];
 /** The houses, the level they reached and who lives there: which skills the hamlet holds. @type {Array<{ type: string, level: number, pop: number }>} */
 let houses = [];
 
+/** The types of the construction companies that stand. @type {string[]} */
+let siteCompanies = [];
+
 /**
  * @param {object[]} rows - Dexie building rows
  */
@@ -48,6 +52,8 @@ export function refreshSupplyPlacementIndex(rows = []) {
     .map((row) => ({ id: instanceIdFromHouseRow(row), type: row.type, x: row.x, y: row.y, stocks: row.stocks ?? {} }));
 
   houses = rows.filter((row) => getBuildingDefinition(row.type)?.residentialGroup).map((row) => ({ type: row.type, level: row.level, pop: row.pop }));
+
+  siteCompanies = rows.map((row) => row.type).filter((type) => crewFactsOf(type) !== null);
 
   distributors = rows
     .filter((row) => hasResourceRole(row.type, 'distributor'))
@@ -81,6 +87,11 @@ export function hamletHoldsSkill(skill) {
   });
 }
 
+/** The types of the construction companies that stand in the hamlet (they take the places the founders leave on a site). */
+export function getPlacedSiteCompanies() {
+  return siteCompanies;
+}
+
 export function hasSupplyPlacementHub() {
   return hubs.length > 0;
 }
@@ -90,4 +101,5 @@ export function resetSupplyPlacementIndexForTests() {
   hubs = [];
   distributors = [];
   houses = [];
+  siteCompanies = [];
 }

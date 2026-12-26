@@ -36,7 +36,7 @@ export const TUTORIAL_START_TOOLS = Object.freeze(['House-Mayor']);
  * Every `news` says `blocking`: `true` and the dépêche cannot be closed (its `action` button is the only way out, and it comes back until it is done), `false` otherwise.
  *
  * Words the catalogs decide are tokens, never typed: `{building:<id>}` (a building's name), `{skill:<id>}` (a skill's label), `{skillicon:<id>}` (its
- * emoji), `{harvest:when}` (the season of the harvest), `{farms:3*House-Red/Farm-Wheat}` (the fields it takes to feed 3 such houses). A token never
+ * emoji), `{harvest:Farm-Wheat}` (the month that field is harvested in), `{farms:3*House-Red/Farm-Wheat}` (the fields it takes to feed 3 such houses). A token never
  * takes an article before it (the catalog's name has a gender and an elision this file cannot know): the names are quoted with « ». The sentences
  * are narrative and carry no figure (costs, ranges and durations move with the balance); the counts of houses are the only numbers, in the data.
  *
@@ -51,7 +51,7 @@ export const TUTORIAL_STEPS = Object.freeze([
     unlocks: listRoadTools(),
     counter: { after: null, label: 'Routes', items: [{ roads: true, atLeast: 4 }], highlight: ['constructionMode', 'road'] },
     done: [{ roadBuilt: 4 }],
-    reminder: { after: 15, every: 20, duration: REMINDER_MS, text: `Il faut tracer quatre routes : cliquez sur le bouton de route, à côté du bouton en forme de maison, puis faites glisser la souris.` },
+    reminder: { after: 15, every: 20, duration: REMINDER_MS, text: `Tracez quatre routes, avec le bouton de route de la barre du bas.` },
     news: {
       title: 'Des routes pour la cité',
       body: `Vos bâtiments communiquent par les **routes** : **tracez-en quatre**. Cliquez sur le bouton de route, à côté du bouton en forme de maison, `
@@ -76,14 +76,36 @@ export const TUTORIAL_STEPS = Object.freeze([
     unlocks: ['House-Red'],
     counter: { after: null, label: 'Maisons « {building:House-Red} »', items: [{ type: 'House-Red', atLeast: 3 }], highlight: ['constructionMode', 'construction', 'artisans', 'tool:House-Red'] },
     done: [{ built: { type: 'House-Red', atLeast: 3 } }],
-    reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Il vous reste à bâtir des maisons « {building:House-Red} » : trois en tout.` },
+    reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Il vous faut trois maisons « {building:House-Red} ». Cliquez sur un chantier bloqué.` },
     news: {
       title: 'Les bras de la terre',
       body: `La maison « {building:House-Red} » abrite ceux qui savent travailler la terre : leur compétence « {skill:fermier} » fera tourner vos champs. `
-        + `Une seule maison ne donne pas assez de bras : bâtissez-en trois.`,
+        + `Une seule maison ne donne pas assez de bras : **bâtissez-en trois**.\n\n`
+        + `## Vos fondateurs les bâtissent\nMettez des fondateurs au poste « **{skill:construction-amateur}** ».\n> administrator > work\n`
+        + `Ils vont chercher le bois et la pierre autour du chantier, puis bâtissent pendant **plusieurs jours**. Gardez assez de chasseurs-cueilleurs pour les nourrir.\n\n`
+        + `**Cliquez sur un chantier** pour voir où il en est.`,
       teaser: 'Des exilés cherchent un toit…',
       blocking: false,
       action: { kind: 'buildTool', toolId: 'House-Red' },
+    },
+  },
+  {
+    // From here on everything is built by a construction company: the founders put up its first yard, as they did the houses.
+    id: 'yard',
+    delay: 0,
+    unlocks: ['BuildersYard'],
+    counter: { after: null, label: '{building:BuildersYard}', items: [{ type: 'BuildersYard', atLeast: 1 }], highlight: ['constructionMode', 'construction', 'artisans', 'tool:BuildersYard'] },
+    done: [{ built: 'BuildersYard' }],
+    reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Sans « {building:BuildersYard} », personne ne bâtira vos champs : posez-le au bord d'une route.` },
+    news: {
+      title: 'Une entreprise pour bâtir',
+      body: `Vos fondateurs ne savent bâtir que les maisons « {building:House-Red} » et un premier « {building:BuildersYard} ». **Tout le reste, c'est lui qui le bâtit** : posez-le **au bord d'une route**.\n\n`
+        + `## Une vraie entreprise\nElle emploie des habitants qui ont la compétence « {skill:construction-simple} » : quelques organisateurs à demeure, et des bâtisseurs selon les chantiers ouverts. `
+        + `La ville lui paie les travaux **au fur et à mesure**. Sans chantier, elle paie quand même ses organisateurs.\n\n`
+        + `**Cliquez dessus** pour voir son personnel, sa cour et ses comptes.`,
+      teaser: 'Qui bâtira les champs ?',
+      blocking: false,
+      action: { kind: 'buildTool', toolId: 'BuildersYard' },
     },
   },
   {
@@ -99,7 +121,8 @@ export const TUTORIAL_STEPS = Object.freeze([
       title: 'De quoi les nourrir',
       body: `Vos habitants doivent manger : posez {farms:3*House-Red/Farm-Wheat} « {building:Farm-Wheat} » pour les nourrir. Un champ n'a pas besoin de `
         + `route, mais il lui faut des travailleurs ayant la compétence « {skill:fermier} » : les habitants de vos maisons « {building:House-Red} » `
-        + `les fourniront. Il ne donne sa récolte qu'une fois l'an.`,
+        + `les fourniront. Il ne donne sa récolte qu'une fois l'an.\n\n`
+        + `C'est votre « {building:BuildersYard} » qui les bâtit : gardez-lui des bras.`,
       teaser: 'Les habitants ont faim…',
       blocking: false,
       action: { kind: 'buildTool', toolId: 'Farm-Wheat' },
@@ -129,7 +152,7 @@ export const TUTORIAL_STEPS = Object.freeze([
     // Nothing to say: the dépêche comes from the shortage itself ('workers-needed', or 'merchants-needed' for the market and the granary), the toasts tell when each building has its workers.
     id: 'staff-the-chain',
     delay: 0,
-    reminder: { after: 40, every: 60, duration: REMINDER_MS, text: `Un bâtiment sans ses travailleurs reste muet : vérifiez que chacun est pourvu, sinon il manque des maisons.` },
+    reminder: { after: 40, every: 60, duration: REMINDER_MS, text: `Un bâtiment sans travailleurs s’arrête. Il manque peut-être des maisons.` },
     done: [{ foodCovered: 'staffed' }, { staffed: 'Windmill-001' }, { staffed: 'Market-Stall-Red' }],
     news: null,
   },
@@ -145,6 +168,9 @@ const SALE_CHAIN_LACKS_HANDS = Object.freeze([
   { noWork: ['Market-Stall-Red', 'Windmill-001'] },
 ]);
 
+/** The field the tutorial speaks of: its harvest month is the one the `harvest` condition waits for. */
+export const TUTORIAL_FIELD = 'Farm-Wheat';
+
 /**
  * The dispatches of the tutorial: dépêches that come when their moment comes, whichever step the player is on. A dispatch is
  * `{ id, news, when?, unless?, step?, delay? }`, its trigger read exactly like a toast's (see TUTORIAL_TOASTS), and it is written once.
@@ -158,7 +184,8 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
     id: 'famine-warning',
     step: 'farms',
     delay: 0,
-    when: [{ harvestWithin: 3 }],
+    // A field must have grown for three months before its harvest (openPosts.js): a month is left to place it.
+    when: [{ harvestWithin: 4 }],
     unless: [{ foodCovered: 'built' }],
     news: {
       title: 'La famine menace',
@@ -207,7 +234,7 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
       image: {
         src: '/tuto/messages.png',
         alt: 'L’onglet « Messages » d’un champ de blé : trop de champs, conservation insuffisante faute de grenier, impayés',
-        caption: `L'onglet « Messages » d'un « {building:Farm-Wheat} » (clic droit sur le champ) : ici, trop de champs, aucun grenier en état de marche, et des impayés. Cliquez sur l'image pour l'agrandir.`,
+        caption: `L'onglet « Messages » d'un « {building:Farm-Wheat} » (clic droit sur le champ) : ici, trop de champs, aucun grenier en état de marche, et des impayés.`,
       },
     },
   },
@@ -303,15 +330,15 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
       body: `L'eau coule enfin jusqu'à vos maisons « {building:House-Purple} » et « {building:House-Red} ». C'est un pas vers **l'évolution** : une maison `
         + `dont les besoins sont comblés passe au niveau supérieur, abrite plus d'habitants et leur donne de **nouveaux savoirs**.\n\n`
         + `Prenons une maison « {building:House-Purple} » : pour passer du **niveau 1 au niveau 2**, il lui faut :\n`
-        + `- une **route** ;\n`
-        + `- au moins un **habitant** ;\n`
-        + `- de la **nourriture** ;\n`
-        + `- de l'**eau** ;\n`
-        + `- des **soins médicaux**.\n\n`
+        + `- 🛣️ une **route** ;\n`
+        + `- 👤 au moins un **habitant** ;\n`
+        + `- 🍽️ de la **nourriture** ;\n`
+        + `- 💧 de l'**eau** ;\n`
+        + `- ⚕️ des **soins médicaux**.\n\n`
         + `Ces besoins se lisent dans l'onglet **« Services »** de sa fiche (clic droit sur la maison) :\n`
-        + `- une **coche** ✓ : le besoin est comblé ;\n`
-        + `- une **croix** : il manque encore ;\n`
-        + `- **« inexistant »** : aucun bâtiment ne fournit encore ce service à la maison, comme les soins médicaux ici.`,
+        + `- ✅ une **coche** : le besoin est comblé ;\n`
+        + `- ❌ une **croix** : il manque encore ;\n`
+        + `- 🚫 **« inexistant »** : aucun bâtiment ne fournit encore ce service à la maison, comme les soins médicaux ici.`,
       teaser: 'Un messager parle d’avenir…',
       blocking: false,
       illustrations: [
@@ -397,7 +424,7 @@ const TOAST_LONG_MS = 10000;
  * `{ id, kind, duration, text, when?, unless?, step?, delay?, highlight? }`:
  * - `duration`: milliseconds on screen (required).
  * - `when` / `unless`: conditions that must all hold / none of which may hold. The kinds include the city's facts (`built`, `housed`, `staffed`,
- *   `foodCovered`) and the game's clock: `turnAtLeast: N`, `season: 'Automne'`, `month: 'Septembre'`, `harvest: true` (the catalog's harvest month).
+ *   `foodCovered`) and the game's clock: `turnAtLeast: N`, `season: 'Automne'`, `month: 'Septembre'`, `harvest: true` (the harvest month of `TUTORIAL_FIELD`).
  * - `step`: a step id; the moment is on only once the player has reached that step (is on it or past it). Use it alone for "when this instruction arrives".
  * - `delay`: turns the moment must last before it shows (always said, 0 = at once).
  * - `until`: conditions that, once they all hold, take the toast off the screen (the player did what it points at) and clear its highlight; a toast
@@ -450,7 +477,7 @@ export const TUTORIAL_TOASTS = Object.freeze([
     unless: [{ built: 'Market-Stall-Red' }],
     delay: 0,
     highlight: ['constructionMode', 'construction', 'merchants'],
-    text: `Pour les poser : cliquez sur le bouton en forme de maison, puis sur la pastille « {building:House-Blue} », où se trouvent « {building:Market-Stall-Red} » et « {building:Windmill-001} ».`,
+    text: `« {building:Market-Stall-Red} » et « {building:Windmill-001} » sont sous la pastille « {building:House-Blue} ».`,
   },
   {
     // A little before the dépêche of the sale ('trade-chain', 30 turns after the step is reached): the wait is a good time to stop the clock. It says only
@@ -472,7 +499,7 @@ export const TUTORIAL_TOASTS = Object.freeze([
     kind: 'info',
     step: 'trade',
     delay: 8,
-    text: `La récolte se vend en {harvest:when}. D'ici là, vos champs poussent.`,
+    text: `Le blé se récolte en {harvest:Farm-Wheat} et se vend le mois suivant. D'ici là, vos champs poussent.`,
   },
   {
     // Due with the first dépêche of the tutorial (the artisans'); a toast waits for the dépêche to be closed, so it comes right after it is read.

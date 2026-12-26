@@ -2,15 +2,20 @@ import { buildRentBusinessKey } from '../../domain/policies/LedgerBusinessKeys.j
 import { PERSONAL_ACCOUNT, businessAccountOf } from '../../domain/policies/AccountKeyPolicy.js';
 import { houseEnterpriseOf, houseEnterprises } from '../../../../shared/population/workforceQueries.js';
 import { rentDebtsOf, rentOfMonth } from '../../domain/policies/RentPolicy.js';
+import { STATE_ARREARS_KINDS, stateArrearsTypesOf } from '../../../../shared/accounting-catalog/StateArrearsCatalog.js';
+import { scaleEuros } from '../../../../shared/money/fixedPoint.js';
 import { payablesOf, planCompanyPayments } from '../../domain/policies/DebtPolicy.js';
 import { PAYABLE_KINDS } from '../../domain/catalogs/PayableCatalog.js';
 
 /**
- * Application service — once a month, every house (the owner's own included) pays its rent to the owner (the mayor's house, whose residents hold the owner
+ * Application service — once a month, every house but the owner's own pays its rent to the owner (the mayor's house, whose residents hold the owner
  * skill). The rent falls due whether or not the house can pay (`info_rent_due`); the house pays what it owes, its debt included, as far as its money
  * goes (`rent_paid` on its personal account, `rent_received` on the owner's business account), and what it cannot pay stays a debt, derived from the
  * journal (see RentPolicy.js). With no owner there is nobody to be paid: no rent falls due. Run after the month's other charges, so the money a house
  * has is what is left of its month. Each line is written once per house and per month: the business key refuses a second one.
+ *
+ * The city's housing aid pays the owner a share of each rent (`housing_aid`): the house owes the rest only, so neither its debt nor its departure ever comes from that
+ * share. When the Treasury is empty, the city owes the owner its share (StateArrearsCatalog.js).
  */
 export class SettleHouseRents {
   /**
@@ -20,6 +25,7 @@ export class SettleHouseRents {
    *   that pay it (named as the catalog names them, for the journal lines), or null when no house is an owner
    * @param {(rentals: object) => Promise<{ rents: Record<string, number> }>} deps.getRentQuote the monthly rent the owner asks each house, by its id: it shares the upkeep it bears by their rental value,
    *   within the hamlet's rent control (see rentQuoteOf)
+   * @param {() => Promise<number>} deps.getHousingAidRate the share of each rent the city pays, a fraction
    * @param {(rentals: object, houseType: string) => Promise<number>} deps.getPremisesRent the monthly rent of the premises a house's business works in (see premisesRentOf)
    * @param {(houseId: string, businessAccount: string) => Promise<number>} deps.businessFundsOf what a business account of a house holds now
    * @param {() => Promise<Array<object>>} deps.getJournalEntries the journal lines (the debts are derived from them)
@@ -34,10 +40,14 @@ export class SettleHouseRents {
    * @param {object} params
    * @param {number} params.time the turn the lines are dated by
    * @param {number} params.deliveredTime a turn of the month being settled
+   * @returns {Promise<{ stateUnpaid: Record<string, number> }>} what the city's Treasury could not pay, in euros by kind of payment
    */
   async execute({ time, deliveredTime }) {
     const rentals = await this.deps.getRentalHouses();
-    if (!rentals) return;
+    if (!rentals) return { stateUnpaid: {} };
+    const aidRate = await this.deps.getHousingAidRate();
+    if (!(aidRate >= 0 && aidRate <= 1)) throw new Error(`[rent] the housing aid is a share between 0 and 1, got ${aidRate}`);
+    let aidUnpaid = 0;
     const timeInfo = this.deps.getTimeInfo(deliveredTime);
     const { rents } = await this.deps.getRentQuote(rentals);
     const entries = await this.deps.getJournalEntries();
@@ -48,13 +58,20 @@ export class SettleHouseRents {
     // The rents are the income of the owner's property company: its business account, not the house's other enterprises'.
     const ownerBusinessAccount = businessAccountOf(houseEnterpriseOf(rentals.ownerType, 'rental').id);
 
+    if (STATE_ARREARS_KINDS.housing_aid.creditorAccount !== ownerBusinessAccount) {
+      throw new Error(`[rent] the housing aid is owed to "${STATE_ARREARS_KINDS.housing_aid.creditorAccount}" (StateArrearsCatalog), but the owner's account is "${ownerBusinessAccount}"`);
+    }
+
     for (const { id: tenantId, type, name } of rentals.tenants) {
+      const aid = Math.round(scaleEuros(rents[tenantId], aidRate) * 100);
       const month = rentOfMonth({
-        rent: rents[tenantId],
+        rent: (Math.round(rents[tenantId] * 100) - aid) / 100,
         debt: debts.get(tenantId) ?? 0,
         funds: await this.deps.fundsOf(tenantId),
       });
       const names = `${name} → ${rentals.ownerName}`;
+
+      if (aid > 0 && !(await this.#payAid({ aid, tenantId, ownerId, ownerBusinessAccount, names, time, timeInfo, monthLabel }))) aidUnpaid += aid;
 
       if (month.due > 0) {
         await this.#record({
@@ -95,6 +112,27 @@ export class SettleHouseRents {
 
       await this.#settlePremises({ tenant: { id: tenantId, type, name }, rentals, ownerBusinessAccount, payables, time, timeInfo, monthLabel });
     }
+    return { stateUnpaid: aidUnpaid > 0 ? { housing_aid: aidUnpaid / 100 } : {} };
+  }
+
+  /** The city's share of one rent, the city's line first: a Treasury that cannot pay it owes it. @returns {Promise<boolean>} whether it was paid */
+  async #payAid({ aid, tenantId, ownerId, ownerBusinessAccount, names, time, timeInfo, monthLabel }) {
+    const line = (type, description, account) => ({
+      turn: time, type, amount: aid / 100, description,
+      businessKey: buildRentBusinessKey(type, tenantId, ownerId, timeInfo.year, timeInfo.monthIndex),
+      ...account,
+    });
+    const city = { accountBuildingId: null, counterpartyBuildingId: ownerId };
+    const transactionId = `${timeInfo.year}:${timeInfo.monthIndex}:housing_aid:${tenantId}:${ownerId}`;
+    const words = `Aide au logement ${names} - ${monthLabel}`;
+    const paid = await this.deps.recordLedgerEntry({ ...line('housing_aid', words, city), transactionId });
+    if (!paid.recorded && paid.reason === 'treasury_insufficient') {
+      await this.#record(line(stateArrearsTypesOf('housing_aid').payable, `[OD] ${words} : à payer`, city));
+      return false;
+    }
+    if (!paid.recorded && paid.reason !== 'duplicate_business_key') throw new Error(`[rent] the housing aid "${words}" was not recorded: ${paid.reason}`);
+    await this.#record({ ...line('housing_aid_received', words, { accountBuildingId: ownerId, accountKind: ownerBusinessAccount, counterpartyBuildingId: tenantId }), transactionId });
+    return true;
   }
 
   /**

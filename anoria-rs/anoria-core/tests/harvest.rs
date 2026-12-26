@@ -44,6 +44,7 @@ fn the_harvest_does_what_the_js_does() {
             year: whole(&date["year"]),
             month_index: whole(&date["monthIndex"]),
             turn: whole(&date["turn"]),
+            days_per_month: whole(&scenario["daysPerMonth"]),
         };
         conditions.yield_factors = order
             .iter()

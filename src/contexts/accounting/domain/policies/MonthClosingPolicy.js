@@ -8,6 +8,7 @@
 import { accountKeyOf } from './AccountKeyPolicy.js';
 import { isOperationDiverse, odLegsOf } from '../../../../shared/accounting-catalog/PcgJournalCatalog.js';
 import { roundQuotient } from '../../../../shared/money/fixedPoint.js';
+import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 
 const toCentimes = (amount) => Math.round(amount * 100);
 const greatestCommonDivisor = (a, b) => (b === 0 ? a : greatestCommonDivisor(b, a % b));
@@ -22,6 +23,24 @@ const CONSTRUCTION_MARKER = 'Building: ';
 export function buildingTypeOfConstruction(line) {
   return typeof line.description === 'string' && line.description.startsWith(CONSTRUCTION_MARKER) ? line.description.slice(CONSTRUCTION_MARKER.length).trim() : null;
 }
+
+/** The lines that make what a building cost, and which way; the delivery of its site costs nothing and says when it stood. */
+const CONSTRUCTION_SIGNS = Object.freeze({ construction: 1, od_site_materials: 1, od_site_delivered: 0, construction_refund: -1 });
+
+/**
+ * What a journal line adds to a building: its cost, and the month it was built, the latest its lines name (a site is paid over months and stands at the last).
+ * @param {{ type: string, amount: number, year: number, month: number, buildingInstanceId?: string | null }} line
+ * @returns {{ centimes: number, builtKey: number | null } | null} null for a line that is not of a building; `builtKey`: null for a refund
+ */
+export function constructionPartOf(line) {
+  const sign = CONSTRUCTION_SIGNS[line.type];
+  if (sign === undefined || !line.buildingInstanceId) return null;
+  if (!Number.isInteger(line.year) || !Number.isInteger(line.month)) throw new Error(`[ledger] the ${line.type} line of building ${line.buildingInstanceId} has no year and month`);
+  return { centimes: sign * Math.round(line.amount * 100), builtKey: sign < 0 ? null : line.year * MONTHS_PER_YEAR + (line.month - 1) };
+}
+
+/** The later of two months, either of them unknown. */
+export const latestMonth = (a, b) => (a === null || b === null ? (a ?? b) : Math.max(a, b));
 
 /**
  * What the books carry per building of the fixed assets (213), in centimes: the net of the opérations diverses that moved it (the contribution, the

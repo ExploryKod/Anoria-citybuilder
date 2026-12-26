@@ -13,6 +13,13 @@ function formatMonths(months) {
   return `${String(Math.round(months * 10) / 10).replace('.', ',')} mois`;
 }
 
+/** What is left to live: in days under a month, since a day is what the player sees pass. @param {number} turns @param {number} daysPerMonth */
+function formatLeft(turns, daysPerMonth) {
+  if (turns >= daysPerMonth) return formatMonths(turns / daysPerMonth);
+  const days = Math.max(0, Math.ceil(turns));
+  return `${days} jour${days > 1 ? 's' : ''}`;
+}
+
 /** The span a delivery cycle covers, as the player reads it: "sur l'année écoulée", "sur les 6 derniers mois", "sur le mois écoulé". */
 function cycleSpanText(months) {
   if (months === MONTHS_PER_YEAR) return "sur l'année écoulée";
@@ -41,7 +48,7 @@ export function shelfLifeBarsModel(board) {
         label: goodLabel(good.category),
         amountText: goodAmount(good.category, good.amount),
         usedFraction: usedFractionOf(oldest.remainingTurns, good.lifeTurns),
-        remainingText: `reste ${formatMonths(oldest.remainingTurns / board.daysPerMonth)} sur ${formatMonths(good.lifeTurns / board.daysPerMonth)}`,
+        remainingText: `reste ${formatLeft(oldest.remainingTurns, board.daysPerMonth)} sur ${formatMonths(good.lifeTurns / board.daysPerMonth)}`,
         spoilage: {
           fraction: good.cycle.handled > 0 ? good.cycle.spoiled / good.cycle.handled : 0,
           text:

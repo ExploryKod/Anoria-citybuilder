@@ -33,8 +33,8 @@ describe('SupplyBalancePolicy — how many producers a city is missing', () => {
     expect(chainVerdictOf({ judged: false, buildingsMissing: 0, goods: [] })).toBe('idle');
   });
 
-  test('the calendar of a seasonal good is what the catalog declares: the cabbage is harvested in autumn, sold in October, keeps two months', () => {
-    expect(declaredCalendarOf('cabbage')).toEqual({ harvest: { unit: 'season', values: ['autumn'] }, sale: { unit: 'month', values: ['october'] }, keepsMonths: 2, keepsInStoreMonths: 8 });
+  test('the calendar of a seasonal good is what the catalog declares: the cabbage is harvested in December, sold in January, keeps two months', () => {
+    expect(declaredCalendarOf('cabbage')).toEqual({ harvest: { unit: 'month', values: ['december'] }, sale: { unit: 'month', values: ['january'] }, keepsMonths: 2, keepsInStoreMonths: 8 });
     // A good made every month has no calendar to tell.
     expect(declaredCalendarOf('pot')).toBeNull();
   });

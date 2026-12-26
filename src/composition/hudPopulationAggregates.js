@@ -12,10 +12,18 @@ import { computeCityEmploymentSummary, openPostsInHamlet } from '../contexts/emp
 import { staffingPlanOf } from '../contexts/employment/domain/policies/StaffingPlanPolicy.js';
 import { createHousingBuildingSnapshot } from '../contexts/housing/domain/HousingBuildingSnapshot.js';
 import { createEmploymentBuildingSnapshot } from '../contexts/employment/domain/EmploymentBuildingSnapshot.js';
-import { isResidentialHouseType } from '../contexts/housing/domain/policies/HouseCapacityPolicy.js';
+import { isResidentialHouseType, maxPopulationForLevel, residentialGroupOfType } from '../contexts/housing/domain/policies/HouseCapacityPolicy.js';
+import { relevantServiceCoverageRequirements } from '../contexts/housing/domain/policies/HouseLevelPolicy.js';
+import { departureCauses } from '../shared/population/DepartureCauseCatalog.js';
+import { isServedNow } from '../shared/population/DevelopmentIndexPolicy.js';
+import { ARRIVAL_MIN_ROOM } from '../shared/population/HouseMovesCatalog.js';
+import { SOCIAL_CATEGORY } from '../shared/population/socialCategoryCatalog.js';
+import { houseIsOutsideHealth } from '../shared/population/workforceQueries.js';
+import { getServiceCategories } from '../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { normalizeResidentialType } from '../contexts/housing/domain/HouseTypeCatalog.js';
 import { instanceIdFromHouseRow } from '../shared/building-identity/index.js';
 import { residentsCountOf } from '../shared/population/residentsCount.js';
+import { crewFactsOf, crewsOfRow } from '../shared/building-catalog/siteCrewQueries.js';
 import { staffFigureOf } from '../shared/building-catalog/staffingFigures.js';
 import { levelOfRow } from '../shared/building-identity/houseLevel.js';
 import {
@@ -153,8 +161,6 @@ function toHousingSnapshot(row) {
     roadCount: row.roads ?? 0,
     pop: residentsCountOf(row),
     level: levelOfRow(row),
-    lastPopulationGrowthMonth: row.lastPopulationGrowthMonth ?? null,
-    lastFamineDeathMonth: row.lastFamineDeathMonth ?? null,
     lastConsumption: row.lastConsumption ?? null,
     supplyShortfall: row.supplyShortfall ?? null,
     stocks: row.stocks || createEmptyStocks(),
@@ -180,6 +186,7 @@ function toEmploymentSnapshot(row) {
     workerNeed: staffFigureOf(row, 'worker_need'),
     sector: employees.sector ?? 0,
     workerSources: employees.workerSources ?? {},
+    ...(crewFactsOf(row.type) ? { crews: crewsOfRow(row) } : {}),
   });
 }
 
@@ -272,4 +279,51 @@ export async function getDevelopmentReading() {
     unemploymentPercentage: snapshot.employment.unemploymentPercentage,
     houses: rows.map((row) => ({ pop: residentsCountOf(row), servedFlags: row.servedFlags ?? {} })),
   };
+}
+
+/**
+ * The houses of the active hamlet as the chief advisor reads them (the founders' house apart: nobody moves into it or out of it, and no service is asked there).
+ * - `free`: the places nobody lives in; `calling`: the houses with room for a group;
+ * - `leaving`: per cause, the houses people are leaving or about to leave (`house.departures`), and what is left before the next departure;
+ * - `banned`: the houses nobody moves into for now, because people left them;
+ * - `services`: per service, the inhabitants whose house asks for it to climb a level or to keep its own (`asked`), those it does not reach (`lacking`), and those of them whose
+ *   house already stands on it and will lose its level (`losing`).
+ * @param {{ periodKey: number }} params the number of the month now (`monthNumberOf`)
+ * @returns {Promise<{ count: number, inhabitants: number, free: number, calling: number, banned: number, leaving: Array<{ causeId: string, houses: number, left: number }>,
+ *   services: Record<string, { asked: number, lacking: number, losing: number }> }>}
+ */
+export async function getHousesReading({ periodKey }) {
+  const rows = (await db.houses.toArray()).filter((row) => rowMatchesScope(row, 'active')
+    && isResidentialHouseType(normalizeResidentialType(row.type || '')) && !houseIsOutsideHealth(row.type));
+  const services = Object.fromEntries(getServiceCategories().map((category) => [category, { asked: 0, lacking: 0, losing: 0 }]));
+  const reading = { count: rows.length, inhabitants: 0, free: 0, calling: 0, banned: 0, leaving: [], services };
+  const coverageOf = (requirements) => requirements.filter(({ kind }) => kind === 'serviceCoverage').map(({ category }) => category);
+
+  for (const row of rows) {
+    const residentialGroup = residentialGroupOfType(row.type);
+    const level = levelOfRow(row);
+    const pop = residentsCountOf(row);
+    const room = Math.max(0, maxPopulationForLevel(level, residentialGroup) - pop);
+    reading.inhabitants += pop;
+    reading.free += room;
+    const banned = Object.keys(row.repopulationBans ?? {}).length > 0;
+    if (banned) reading.banned += 1;
+    else if (room >= ARRIVAL_MIN_ROOM && Object.keys(row.departures ?? {}).length === 0) reading.calling += 1;
+
+    const holding = coverageOf(SOCIAL_CATEGORY[residentialGroup].tiers[level].requirements);
+    const wanted = coverageOf(relevantServiceCoverageRequirements({ level, residentialGroup }));
+    for (const category of new Set([...holding, ...wanted])) {
+      const served = isServedNow(row.servedFlags?.[category], periodKey);
+      services[category].asked += pop;
+      if (served) continue;
+      services[category].lacking += pop;
+      if (holding.includes(category)) services[category].losing += pop;
+    }
+  }
+  for (const [causeId, cause] of departureCauses()) {
+    const crises = rows.map(({ departures }) => departures?.[causeId]).filter(Boolean);
+    if (crises.length === 0) continue;
+    reading.leaving.push({ causeId, houses: crises.length, left: Math.max(0, cause.threshold - Math.max(...crises.map(({ count }) => count))) });
+  }
+  return reading;
 }

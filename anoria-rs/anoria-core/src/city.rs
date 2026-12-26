@@ -66,6 +66,9 @@ pub fn world_from_export(export: &Value, catalog: &PriceCatalog) -> Result<World
         row["workerSources"] = employees["workerSources"].clone();
         row["absentSources"] = employees["absentSources"].clone();
         row["appointedFrom"] = employees["appointedFrom"].clone();
+        for field in ["crews", "crewFloor", "crewLevel"] {
+            row[field] = employees[field].clone();
+        }
         if house {
             row["pop"] = residents.remove(id).unwrap_or(0).into();
         }

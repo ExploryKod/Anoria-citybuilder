@@ -1,7 +1,7 @@
 import { casualtiesAmong, collapseChanceOf, solidityAfterMonth, solidityOf } from '../../../../shared/solidity/SolidityPolicy.js';
 
 /**
- * Application service — each month, the buildings wear and may collapse (docs/gameplay/PLAN_COLLAPSE.md). A building whose upkeep was paid keeps its solidity; one whose
+ * Application service — each month, the buildings wear and may collapse (docs/gameplay/PLAN_COLLAPSE.md). A building whose upkeep was paid is repaired a little; one whose
  * upkeep was not (`neglected`, told by the month's settlement) loses a month's wear. A building under the risk threshold then collapses with the chance its bar gives:
  * the people inside who are hit die (counted as accidents), and the building is demolished as the player would (BulldozeBuildingAtTile: a company's books are closed
  * first), which frees the place. The player is told by an event.
@@ -45,7 +45,7 @@ export class WearBuildings {
       const before = solidityOf(row);
       if (before === null) continue;
       const instanceId = this.deps.instanceIdFromHouseRow(row);
-      const after = solidityAfterMonth({ solidity: before, upkeepPaid: !neglectedIds.has(instanceId) });
+      const after = solidityAfterMonth({ type: row.type, solidity: before, upkeepPaid: !neglectedIds.has(instanceId) });
       if (after !== before) await this.deps.updateBuildingFields(instanceId, { solidity: after });
       if (!(this.deps.random() < collapseChanceOf(after))) continue;
 

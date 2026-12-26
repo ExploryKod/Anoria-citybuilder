@@ -8,7 +8,7 @@ describe('the hungry of a house, told apart by cause', () => {
   const entry = getQuantityConsumerEntry(houseType);
   const totalKey = entry.totalKey ?? getTotalKeyForCategory(entry.categories[0]);
   const shortfall = (unpaid, shortage) => ({ current: { year: 1, monthIndex: 4, byNeed: { [totalKey]: { unpaid, shortage } } }, previous: null });
-  const split = (unfed, supplyShortfall) => splitUnfedByCause({ unfed, houseType, lastConsumption: { month: 4 }, supplyShortfall });
+  const split = (unfed, supplyShortfall) => splitUnfedByCause({ unfed, houseType, lastConsumption: { month: 17 }, supplyShortfall });
 
   test('nothing unpaid, or no seller reached the house: all pénurie', () => {
     expect(split(6, null)).toEqual({ disette: 0, penurie: 6 });

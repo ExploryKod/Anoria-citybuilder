@@ -87,7 +87,7 @@ describe('servicesInfoFormat — evolution requirements', () => {
       houseVm({
         buildingPop: 1,
         periodKey: 4,
-        buildingRow: { serviceCutOff: { monthIndex: 4, categories: ['water'] } },
+        buildingRow: { serviceCutOff: { year: 0, monthIndex: 3, categories: ['water'] } },
       }),
     );
 

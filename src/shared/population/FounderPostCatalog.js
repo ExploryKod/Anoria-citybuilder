@@ -11,10 +11,12 @@ import { SKILL_CATALOG } from './skillCatalog.js';
 export const TAX_COLLECTOR_POST = 'founder-collector';
 export const FORAGER_POST = 'founder-forager';
 
+export const BUILDER_POST = 'founder-builder';
+
 export const FOUNDER_POSTS = Object.freeze({
   [FORAGER_POST]: Object.freeze({ label: SKILL_CATALOG[FORAGING_SKILL].label, plural: 'Chasseurs-cueilleurs', emoji: SKILL_CATALOG[FORAGING_SKILL].emoji, detail: 'Nourrit les fondateurs, avec la nourriture sauvage', priority: 1 }),
-  'founder-builder': Object.freeze({ label: SKILL_CATALOG[FIRST_HOUSES_SKILL].label, plural: 'Bâtisseurs-amateurs', emoji: SKILL_CATALOG[FIRST_HOUSES_SKILL].emoji, detail: 'Bâtit les maisons des artisans (effet à venir)', priority: 3 }),
-  [TAX_COLLECTOR_POST]: Object.freeze({ label: 'Percepteur', plural: 'Percepteurs', emoji: '🧾', detail: 'Sans lui, aucun impôt n’est levé', priority: 3 }),
+  [BUILDER_POST]: Object.freeze({ label: SKILL_CATALOG[FIRST_HOUSES_SKILL].label, plural: 'Bâtisseurs-amateurs', emoji: SKILL_CATALOG[FIRST_HOUSES_SKILL].emoji, detail: 'Bâtit les premières maisons d’artisans', priority: 3 }),
+  [TAX_COLLECTOR_POST]: Object.freeze({ label: 'Percepteur', plural: 'Percepteurs', emoji: '🧾', detail: 'Sans lui, ni impôts, ni cotisations, ni allocations', priority: 3 }),
 });
 
 /** The most founders one post can hold: all those a hamlet can have. */

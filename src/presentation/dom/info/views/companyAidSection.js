@@ -66,9 +66,14 @@ export async function companyAidSection({ accounting, buildingId }) {
       }
     });
 
-    // The city may sell the shares it holds to the property company, at what they cost it: the buyer then gets their dividends.
+    // The city may sell the shares it holds, at what they are worth now, to the property company or to a household with savings: the buyer then gets their dividends.
     const sale = [];
     if (company.shareholderShares > 0) {
+      const buyers = await accounting.listStakeBuyers();
+      const buyer = el('select', 'company-aid-field');
+      buyer.setAttribute('aria-label', 'Acheteur');
+      for (const { id, name, money } of buyers) buyer.append(new Option(`${name} (${euros(money)})`, id));
+      buyer.disabled = buyers.length === 0;
       const sold = el('input', 'company-aid-field');
       sold.type = 'number';
       sold.min = '0.01';
@@ -78,17 +83,25 @@ export async function companyAidSection({ accounting, buildingId }) {
       sold.setAttribute('aria-label', 'Parts à vendre');
       const saleError = el('p', 'building-finance-note company-aid-error');
       saleError.hidden = true;
-      const sell = el('button', 'company-aid-apply', 'Vendre à la société propriétaire');
+      const sell = el('button', 'company-aid-apply', 'Vendre');
       sell.type = 'button';
+      sell.disabled = buyers.length === 0;
+      const price = el('p', 'building-finance-note');
+      const showPrice = () => {
+        const value = Number(sold.value);
+        price.textContent = buyers.length === 0 ? refusals.no_buyer : value > 0 ? `Prix : ${(Math.round(value * company.sharePrice * 100) / 100).toLocaleString('fr-FR')} €` : '';
+      };
+      sold.addEventListener('input', showPrice);
       const refusals = {
-        no_buyer: 'Aucune société propriétaire ne peut acheter.',
-        buyer_insufficient_funds: 'La société propriétaire n’a pas assez d’argent pour ces parts.',
+        no_buyer: 'Personne ne peut acheter : ni société propriétaire, ni maison avec de l’épargne.',
+        buyer_insufficient_funds: 'Cet acheteur n’a pas assez d’argent pour ces parts.',
         not_enough_shares: 'L’État ne détient pas autant de parts.',
       };
+      showPrice();
       sell.addEventListener('click', async () => {
         saleError.hidden = true;
         try {
-          const outcome = await accounting.sellCityStake({ buildingId, shares: Number(sold.value) });
+          const outcome = await accounting.sellCityStake({ buildingId, shares: Number(sold.value), buyerId: buyer.value });
           if (outcome.sold) await render();
           else {
             saleError.textContent = refusals[outcome.reason];
@@ -99,7 +112,7 @@ export async function companyAidSection({ accounting, buildingId }) {
           saleError.hidden = false;
         }
       });
-      sale.push(el('p', 'building-finance-note', `L'État détient ${Math.round(company.shareholderShares * 100) / 100} parts de cette entreprise.`), sold, saleError, sell);
+      sale.push(el('p', 'building-finance-note', `L'État détient ${Math.round(company.shareholderShares * 100) / 100} parts de cette entreprise.`), buyer, sold, price, saleError, sell);
     }
 
     section.replaceChildren(el('h4', 'company-aid-title', 'Aide de la ville'), held, form, amount, preview, error, apply, ...sale);

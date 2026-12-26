@@ -1,5 +1,7 @@
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
+import { costedPostsOf } from '../../../../shared/building-catalog/openPosts.js';
 import { getResourceRoles } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
 
 /**
@@ -32,12 +34,13 @@ export function monthlyInputsOf(entry) {
       for (const input of step.inputs ?? []) inputs.push({ category: input.category, amount: input.amount / (entry.cycle[0].when?.interval ?? 1) });
     }
   }
-  for (const input of entry.inputs ?? []) inputs.push({ category: input.category, amount: input.amount });
+  // An input only some months ask for (the fodder of the winter) is spread over the year.
+  for (const input of entry.inputs ?? []) inputs.push({ category: input.category, amount: input.when ? (input.amount * input.when.values.length) / MONTHS_PER_YEAR : input.amount });
   return inputs;
 }
 
 /**
- * The standard cost of one unit a producer makes: its month at full staffing (its workers at the labour market's wage for the skill and
+ * The standard cost of one unit a producer makes: its month with the posts it is costed on (its workers at the labour market's wage for the skill and
  * level its workplace requires, its upkeep, the inputs it draws at their price) over the units it makes that month. It is the cost the sale price
  * is built on (cost plus the producer's margin): a standard cost, so it does not move with how busy the building is, only with the wage, the upkeep
  * and the price of its inputs.
@@ -60,7 +63,7 @@ export function standardUnitCostOf({ buildingType, category, wageRateOf, mainten
   const units = monthlyUnitsOf(entry);
   if (!(units > 0)) throw new Error(`[cost] "${buildingType}" makes no unit of "${category}" a month: its cost per unit is undefined`);
   // A worker costs the gross wage and the employer's contribution on it.
-  const labour = employment.workerNeed * wageRateOf(employment.requiredSkill, employment.requiredSkillLevel ?? 1) * (1 + employerContributionRate);
+  const labour = costedPostsOf(buildingType) * wageRateOf(employment.requiredSkill, employment.requiredSkillLevel ?? 1) * (1 + employerContributionRate);
   const inputs = monthlyInputsOf(entry).reduce((sum, input) => sum + input.amount * inputPriceOf(input.category), 0);
   return roundToCentime((labour + maintenanceCostOf(buildingType) + inputs) / units);
 }

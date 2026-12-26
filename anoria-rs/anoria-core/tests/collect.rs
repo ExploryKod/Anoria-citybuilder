@@ -34,6 +34,7 @@ fn the_hubs_collect_what_the_js_hubs_collect() {
             year: whole(&date["year"]),
             month_index: whole(&date["monthIndex"]),
             turn: whole(&date["turn"]),
+            days_per_month: 1,
         };
         for change in list(&pass["changed"]) {
             let stocks = &mut world.buildings.get_mut(text(change, "id")).expect("a building").stocks;

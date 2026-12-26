@@ -1,5 +1,5 @@
-import { SOLIDITY_MAX } from '../../../../../shared/solidity/SolidityCatalog.js';
-import { solidityOf, solidityStatusOf } from '../../../../../shared/solidity/SolidityPolicy.js';
+import { MONTHLY_REPAIR, SOLIDITY_MAX } from '../../../../../shared/solidity/SolidityCatalog.js';
+import { monthlyWearOf, solidityOf, solidityStatusOf } from '../../../../../shared/solidity/SolidityPolicy.js';
 import { BUILDING_KIND_FARM } from '../../../../../shared/building-identity/BuildingKind.js';
 
 /** How the bar is said of a construction: it stands or it falls. */
@@ -29,7 +29,8 @@ const FARM_WORDING = Object.freeze({
 /**
  * The solidity bar of a building (docs/gameplay/PLAN_COLLAPSE.md) for the État tab.
  * @param {{ buildingRow: object | null }} vm
- * @returns {{ percent: number, status: 'sound' | 'warning' | 'at-risk', title: string, helpId: string, text: string, danger: string | undefined } | null}
+ * @returns {{ percent: number, status: 'sound' | 'warning' | 'at-risk', title: string, helpId: string, text: string, danger: string | undefined, wear: number, repair: number } | null}
+ *   wear, repair: what a month without upkeep takes and what a paid one gives back, as shares of the bar;
  *   null for a building with no bar (a road, the nature)
  */
 export function formatSolidityModel(vm) {
@@ -45,5 +46,7 @@ export function formatSolidityModel(vm) {
     helpId: wording.helpId,
     text: wording.text[status],
     danger: wording.danger[status],
+    wear: monthlyWearOf(vm.buildingRow.type) / SOLIDITY_MAX,
+    repair: MONTHLY_REPAIR / SOLIDITY_MAX,
   };
 }

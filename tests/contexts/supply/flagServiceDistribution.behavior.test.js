@@ -77,7 +77,7 @@ describe('Supply — school coverage (flag consumption)', () => {
   test('marks reached houses served this month, no stock moves at all', async () => {
     const outcome = await useCase.execute({
       sourceId: schoolId,
-      period: { monthIndex: 3 },
+      period: { year: 0, monthIndex: 3 },
       consumerRefs: [{ instanceId: house1Id }, { instanceId: house2Id }],
     });
 
@@ -94,7 +94,7 @@ describe('Supply — school coverage (flag consumption)', () => {
     // Shared servedFlags field, keyed by category — same "one field, many
     // keys" shape `stocks` already uses, so a new service never needs a
     // new field name (see PeriodLockPolicy.js).
-    expect(h1.servedFlags).toEqual({ school: 3 });
+    expect(h1.servedFlags).toEqual({ school: 4 });
     // Food consumer entry on the same house untouched by the school pass.
     expect(h1.stocks.food).toBe(0);
   });
@@ -102,13 +102,13 @@ describe('Supply — school coverage (flag consumption)', () => {
   test('refuses a second pass in the same month — nothing left to serve', async () => {
     await useCase.execute({
       sourceId: schoolId,
-      period: { monthIndex: 3 },
+      period: { year: 0, monthIndex: 3 },
       consumerRefs: [{ instanceId: house1Id }],
     });
 
     const second = await useCase.execute({
       sourceId: schoolId,
-      period: { monthIndex: 3 },
+      period: { year: 0, monthIndex: 3 },
       consumerRefs: [{ instanceId: house1Id }],
     });
 
@@ -119,18 +119,18 @@ describe('Supply — school coverage (flag consumption)', () => {
   test('serves again the following month', async () => {
     await useCase.execute({
       sourceId: schoolId,
-      period: { monthIndex: 3 },
+      period: { year: 0, monthIndex: 3 },
       consumerRefs: [{ instanceId: house1Id }],
     });
 
     const next = await useCase.execute({
       sourceId: schoolId,
-      period: { monthIndex: 4 },
+      period: { year: 0, monthIndex: 4 },
       consumerRefs: [{ instanceId: house1Id }],
     });
 
     expect(next.distributed).toBe(true);
-    expect((await repo.findById(house1Id)).servedFlags).toEqual({ school: 4 });
+    expect((await repo.findById(house1Id)).servedFlags).toEqual({ school: 5 });
   });
 
   test('skips a house without road access', async () => {
@@ -139,7 +139,7 @@ describe('Supply — school coverage (flag consumption)', () => {
 
     const outcome = await useCase.execute({
       sourceId: schoolId,
-      period: { monthIndex: 1 },
+      period: { year: 0, monthIndex: 1 },
       consumerRefs: [{ instanceId: house1Id }],
     });
 
@@ -153,7 +153,7 @@ describe('Supply — school coverage (flag consumption)', () => {
     // never reaches the 'source_empty' check the quantity branch has.
     const outcome = await useCase.execute({
       sourceId: schoolId,
-      period: { monthIndex: 1 },
+      period: { year: 0, monthIndex: 1 },
       consumerRefs: [{ instanceId: house1Id }],
     });
     expect(outcome.distributed).toBe(true);
@@ -187,7 +187,7 @@ describe('Supply — a bounded service (capacity per worker, houses served in th
 
   test('one worker reaches 40 inhabitants: the first house in the queue, then the first that still fits', async () => {
     const useCase = new DistributeResourceToConsumers(repo, unlimitedConsumerMoney, referencePriceBook, queueOf([ids.a, ids.b, ids.c]));
-    const outcome = await useCase.execute({ sourceId: ids.doctor, period: { monthIndex: 3 }, consumerRefs: refs });
+    const outcome = await useCase.execute({ sourceId: ids.doctor, period: { year: 0, monthIndex: 3 }, consumerRefs: refs });
 
     // a (30) fits; b (25) would make 55 > 40, passed over; c (10) fits: 40.
     expect(outcome.transfers.map((transfer) => transfer.consumerId)).toEqual([ids.a, ids.c]);
@@ -196,21 +196,21 @@ describe('Supply — a bounded service (capacity per worker, houses served in th
 
   test('asked again in the same period it serves no more than its capacity', async () => {
     const useCase = new DistributeResourceToConsumers(repo, unlimitedConsumerMoney, referencePriceBook, queueOf([ids.a, ids.b, ids.c]));
-    await useCase.execute({ sourceId: ids.doctor, period: { monthIndex: 3 }, consumerRefs: refs });
-    const second = await useCase.execute({ sourceId: ids.doctor, period: { monthIndex: 3 }, consumerRefs: refs });
+    await useCase.execute({ sourceId: ids.doctor, period: { year: 0, monthIndex: 3 }, consumerRefs: refs });
+    const second = await useCase.execute({ sourceId: ids.doctor, period: { year: 0, monthIndex: 3 }, consumerRefs: refs });
     expect(second.distributed).toBe(false);
     expect((await repo.findById(ids.b)).servedFlags).toBeUndefined();
   });
 
   test('the rule decides who is reached: the house the queue puts first is served before a larger one', async () => {
     const useCase = new DistributeResourceToConsumers(repo, unlimitedConsumerMoney, referencePriceBook, queueOf([ids.b, ids.c, ids.a]));
-    const outcome = await useCase.execute({ sourceId: ids.doctor, period: { monthIndex: 3 }, consumerRefs: refs });
+    const outcome = await useCase.execute({ sourceId: ids.doctor, period: { year: 0, monthIndex: 3 }, consumerRefs: refs });
     // b (25) and c (10) fit within 40 (35); a (30) does not.
     expect(outcome.transfers.map((transfer) => transfer.consumerId)).toEqual([ids.b, ids.c]);
   });
 
   test('a bounded service asked without a service queue throws, naming what is missing', async () => {
     const useCase = new DistributeResourceToConsumers(repo, unlimitedConsumerMoney, referencePriceBook);
-    await expect(useCase.execute({ sourceId: ids.doctor, period: { monthIndex: 3 }, consumerRefs: refs })).rejects.toThrow(/service queue/);
+    await expect(useCase.execute({ sourceId: ids.doctor, period: { year: 0, monthIndex: 3 }, consumerRefs: refs })).rejects.toThrow(/service queue/);
   });
 });

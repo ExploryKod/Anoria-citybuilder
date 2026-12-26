@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="/src/presentation/dom/styles/tutorial.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/objectives.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/news-event-modal.css">
+    <link rel="stylesheet" href="/src/presentation/dom/styles/modals/construction-site.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/shelf-life.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/parameters.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/legends.css">
@@ -1798,6 +1799,22 @@
             <div class="administrator-nav-carousel">
             <div class="administrator-nav-buttons" role="tablist" aria-label="Catégories du panneau administrateur">
                 <button 
+                    class="administrator-nav-btn report-btn" 
+                    id="admin-nav-report"
+                    data-section="report"
+                    title="Rapport"
+                    aria-label="Ouvrir la section Rapport">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text">
+                        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+                        <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                        <path d="M10 9H8"/>
+                        <path d="M16 13H8"/>
+                        <path d="M16 17H8"/>
+                    </svg>
+                    <span class="sr-only">Rapport</span>
+                </button>
+
+                <button 
                     type="button"
                     class="administrator-nav-btn" 
                     id="admin-nav-finances"
@@ -2020,22 +2037,6 @@
                     </svg>
                     <span class="sr-only">Archives</span>
                 </button>
-
-                <button 
-                    class="administrator-nav-btn report-btn" 
-                    id="admin-nav-report"
-                    data-section="report"
-                    title="Rapport"
-                    aria-label="Ouvrir la section Rapport">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text">
-                        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
-                        <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
-                        <path d="M10 9H8"/>
-                        <path d="M16 13H8"/>
-                        <path d="M16 17H8"/>
-                    </svg>
-                    <span class="sr-only">Rapport</span>
-                </button>
             </div>
                 <button type="button" class="administrator-nav-arrow" id="administrator-nav-back" title="Précédent" aria-label="Catégories précédentes">
                     <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
@@ -2252,7 +2253,7 @@
                                                 <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>
                                             </svg>
                                         </td>
-                                        <td class="label-col finances-row-label">Capitaux prêts</td>
+                                        <td class="label-col finances-row-label">Emprunts reçus<span class="finances-explanation">À rembourser</span></td>
                                         <td class="last-year-col finances-value-positive" data-field="loanCapitalLastYear" id="loan-capital-last-year">0</td>
                                         <td class="this-year-col finances-value-positive" data-field="loanCapitalThisYear" id="loan-capital-this-year">0</td>
                                     </tr>
@@ -2281,9 +2282,15 @@
                                                 <path d="m14.91 7.79-3.64-3.64a1.4 1.4 0 0 0-3.71 1.47l2.35 2.35"/>
                                             </svg>
                                         </td>
-                                        <td class="label-col finances-row-label">Constructions</td>
+                                        <td class="label-col finances-row-label">Constructions<span class="finances-explanation">Chantiers, bâtiments et routes</span></td>
                                         <td class="last-year-col finances-value-negative" data-field="constructionLastYear" id="construction-last-year">0</td>
                                         <td class="this-year-col finances-value-negative" data-field="constructionThisYear" id="construction-this-year">0</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="indicator-col"></td>
+                                        <td class="label-col finances-row-label">Capital et prêts aux entreprises<span class="finances-explanation">Fonds de départ des entreprises et des coopératives des maisons, moins ce qui revient</span></td>
+                                        <td class="last-year-col finances-value-negative" data-field="companyFundingLastYear" id="company-funding-last-year">0</td>
+                                        <td class="this-year-col finances-value-negative" data-field="companyFundingThisYear" id="company-funding-this-year">0</td>
                                     </tr>
                                     <tr>
                                         <td class="indicator-col">
@@ -2317,7 +2324,7 @@
                                                 <line x1="22" x2="17" y1="8" y2="13"/>
                                             </svg>
                                         </td>
-                                        <td class="label-col finances-row-label">Salaires chômeurs</td>
+                                        <td class="label-col finances-row-label">Allocations chômage<span class="finances-explanation">Versées aux habitants sans emploi</span></td>
                                         <td class="last-year-col finances-value-negative" data-field="unemploymentBenefitLastYear" id="unemployment-benefit-last-year">0</td>
                                         <td class="this-year-col finances-value-negative" data-field="unemploymentBenefitThisYear" id="unemployment-benefit-this-year">0</td>
                                     </tr>
@@ -2329,21 +2336,33 @@
                                     </tr>
                                     <tr>
                                         <td class="indicator-col"></td>
-                                        <td class="label-col finances-row-label">Subventions des services</td>
+                                        <td class="label-col finances-row-label">Aide aux services publics<span class="finances-explanation">Ce que les habitants ne paient pas eux-mêmes</span></td>
                                         <td class="last-year-col finances-value-negative" data-field="serviceSubsidyLastYear" id="service-subsidy-last-year">0</td>
                                         <td class="this-year-col finances-value-negative" data-field="serviceSubsidyThisYear" id="service-subsidy-this-year">0</td>
                                     </tr>
                                     <tr>
                                         <td class="indicator-col"></td>
-                                        <td class="label-col finances-row-label">Subvention entretien entreprise</td>
+                                        <td class="label-col finances-row-label">Aide à l’entretien des entreprises<span class="finances-explanation">Moins les dividendes et les intérêts reçus d’elles</span></td>
                                         <td class="last-year-col finances-value-negative" data-field="companySubsidyLastYear" id="companysubsidy-last-year">0</td>
                                         <td class="this-year-col finances-value-negative" data-field="companySubsidyThisYear" id="companysubsidy-this-year">0</td>
                                     </tr>
                                     <tr>
                                         <td class="indicator-col"></td>
-                                        <td class="label-col finances-row-label">Subvention entretien habitation</td>
+                                        <td class="label-col finances-row-label">Aide à l’entretien des maisons<span class="finances-explanation">Part payée par la ville, réglable</span></td>
                                         <td class="last-year-col finances-value-negative" data-field="housingSubsidyLastYear" id="housingsubsidy-last-year">0</td>
                                         <td class="this-year-col finances-value-negative" data-field="housingSubsidyThisYear" id="housingsubsidy-this-year">0</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="indicator-col"></td>
+                                        <td class="label-col finances-row-label">Aide au logement<span class="finances-explanation">Part des loyers payée par la ville</span></td>
+                                        <td class="last-year-col finances-value-negative" data-field="housingAidLastYear" id="housing-aid-last-year">0</td>
+                                        <td class="this-year-col finances-value-negative" data-field="housingAidThisYear" id="housing-aid-this-year">0</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="indicator-col"></td>
+                                        <td class="label-col finances-row-label">Garanties versées<span class="finances-explanation">Salaires et épargne, quand une entreprise ou une banque disparaît</span></td>
+                                        <td class="last-year-col finances-value-negative" data-field="guaranteesLastYear" id="guarantees-last-year">0</td>
+                                        <td class="this-year-col finances-value-negative" data-field="guaranteesThisYear" id="guarantees-this-year">0</td>
                                     </tr>
                                     <tr>
                                         <td class="indicator-col">
@@ -2383,7 +2402,7 @@
                                                 <circle cx="17.5" cy="17.5" r="2.5"/>
                                             </svg>
                                         </td>
-                                        <td class="label-col finances-row-label">Intérêts</td>
+                                        <td class="label-col finances-row-label">Intérêts des emprunts<span class="finances-explanation">Le prix de l’argent emprunté</span></td>
                                         <td class="last-year-col finances-value-negative" data-field="loanInterestLastYear" id="loan-interest-last-year">0</td>
                                         <td class="this-year-col finances-value-negative" data-field="loanInterestThisYear" id="loan-interest-this-year">0</td>
                                     </tr>
@@ -2394,7 +2413,7 @@
                                                 <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>
                                             </svg>
                                         </td>
-                                        <td class="label-col finances-row-label">Remboursements</td>
+                                        <td class="label-col finances-row-label">Remboursement des emprunts<span class="finances-explanation">Capital rendu aux prêteurs</span></td>
                                         <td class="last-year-col finances-value-negative" data-field="loanRepaymentLastYear" id="loan-repayment-last-year">0</td>
                                         <td class="this-year-col finances-value-negative" data-field="loanRepaymentThisYear" id="loan-repayment-this-year">0</td>
                                     </tr>
@@ -2605,12 +2624,12 @@
                                 </div>
                             </div>
 
-                            <div class="work-group-tabs" id="work-group-tabs" role="tablist" aria-label="Groupes sociaux">
+                            <div class="work-group-tabs" id="work-group-tabs" role="tablist" aria-label="Groupes sociaux et chantiers">
                                 <!-- One tab per social group whose houses staff something: WorkSectionPresenter.js -->
                             </div>
 
                             <!-- The same three figures for the group of the selected tab -->
-                            <div class="work-summary work-summary--group">
+                            <div class="work-summary work-summary--group" id="work-group-summary">
                                 <div class="work-summary-item" data-sign="employed">
                                     <span class="work-summary-label">Employés</span>
                                     <span class="work-summary-value" id="work-group-employed">…</span>
@@ -3036,122 +3055,13 @@
                             <path d="M16 13H8"/>
                             <path d="M16 17H8"/>
                         </svg>
-                        Rapport
+                        Conseiller principal
                     </div>
                     <div class="administrator-section-content">
+                        <!-- The headline and the themes, grouped by how they fare: written by ReportSectionPresenter.js when the section opens -->
                         <div class="report-board" id="report-board">
-                            <div class="report-header">
-                                <div class="report-header-icon">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-circle">
-                                        <circle cx="12" cy="12" r="10"/>
-                                        <circle cx="12" cy="12" r="3"/>
-                                        <path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/>
-                                    </svg>
-                                </div>
-                                <h3 class="report-header-title">Conseiller Principal</h3>
-                            </div>
-
-                            <div class="report-period-info" id="report-period-info">
-                                Rapport basé sur les données de cette année
-                            </div>
-
-                            <div class="report-list" id="report-list">
-                                <div class="report-item normal">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Emploi</div>
-                                        <div class="report-item-status normal">La ville n'a pas de problèmes d'emploi</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item normal">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Finances</div>
-                                        <div class="report-item-status normal">Aucun changement prévu</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item danger">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Migration</div>
-                                        <div class="report-item-status danger">Le manque de logements empêche l'immigration</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item danger">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Stocks alimentaires</div>
-                                        <div class="report-item-status danger">Nos niveaux de nourriture sont faibles</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item danger">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Consommation alimentaire</div>
-                                        <div class="report-item-status danger">AUCUNE NOURRITURE stockée le mois dernier !</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item positive">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Militaire</div>
-                                        <div class="report-item-status positive">Aucune menace signalée</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item positive">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Criminalité</div>
-                                        <div class="report-item-status positive">Aucun problème signalé</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item normal">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Santé</div>
-                                        <div class="report-item-status normal">La santé de la ville est moyenne</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item positive">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Éducation</div>
-                                        <div class="report-item-status positive">Aucun problème signalé</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item positive">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Religion</div>
-                                        <div class="report-item-status positive">Tous les besoins sont satisfaits</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item positive">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Divertissement</div>
-                                        <div class="report-item-status positive">Tous les besoins sont satisfaits</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item positive">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Sentiment de la ville</div>
-                                        <div class="report-item-status positive">Les habitants sont satisfaits de vous</div>
-                                    </div>
-                                </div>
-                            </div>
+                            <p class="report-headline" id="report-headline" aria-live="polite">…</p>
+                            <div id="report-groups"></div>
                         </div>
                     </div>
                 </div>
@@ -3245,7 +3155,7 @@
                         </button>
                         <button class="journal-filter-pill" data-filter="unemployment_benefit" data-types='["unemployment_benefit"]'>
                             <span class="pill-color" style="background: var(--pcg64-bg); color: var(--pcg64-fg);"></span>
-                            <span class="pill-label">Salaires chômeurs</span>
+                            <span class="pill-label">Allocations chômage</span>
                         </button>
                         <button class="journal-filter-pill" data-filter="employer_contribution" data-types='["employer_contribution"]'>
                             <span class="pill-color" style="background: var(--pcg64-bg); color: var(--pcg64-fg);"></span>

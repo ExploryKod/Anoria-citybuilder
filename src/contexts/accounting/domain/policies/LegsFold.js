@@ -14,7 +14,7 @@
 
 import { accountKeyOf } from './AccountKeyPolicy.js';
 import { postingsOf } from './AccountLedgerPolicy.js';
-import { OPENING_JOURNAL, cashFlowsOfLegs, isEcriture } from './EntryLegsPolicy.js';
+import { OPENING_JOURNAL, cashChangeOfLegs, cashFlowsOfLegs, entryLegsOf, isEcriture } from './EntryLegsPolicy.js';
 
 /** The month of the à-nouveaux of a closed year: before the first month, so every later point in time includes them. */
 const CARRIED_MONTH = 0;
@@ -22,7 +22,8 @@ const CARRIED_MONTH = 0;
 /** @param {string | null} accountKey @param {string} hamletId @returns {string} */
 const scopeKeyOf = (hamletId, accountKey) => `${hamletId}\u0000${accountKey ?? ''}`;
 
-/** @typedef {{ totals: Map<string, { debit: number, credit: number }>, flows: Map<string, { in: number, out: number }> }} MonthFold */
+/** `types`: what the lines of each type moved of the cash (centimes, below nothing when paid out). `closedTypes`: the year's total of each type in a closed year (euros).
+ * @typedef {{ totals: Map<string, { debit: number, credit: number }>, flows: Map<string, { in: number, out: number }>, types: Map<string, number>, closedTypes: Map<string, number> }} MonthFold */
 
 export class LegsFold {
   /** @type {Map<string, { hamletId: string, accountKey: string | null, years: Map<number, Map<number, MonthFold>> }>} */
@@ -63,7 +64,7 @@ export class LegsFold {
     }
     const months = scope.years.get(year) ?? new Map();
     scope.years.set(year, months);
-    const fold = months.get(month) ?? { totals: new Map(), flows: new Map() };
+    const fold = months.get(month) ?? { totals: new Map(), flows: new Map(), types: new Map(), closedTypes: new Map() };
     months.set(month, fold);
     const legs = postingsOf(entry);
     for (const leg of legs) {
@@ -72,6 +73,8 @@ export class LegsFold {
       total.credit += leg.credit;
       fold.totals.set(leg.account, total);
     }
+    if (opening) for (const [type, amount] of Object.entries(entry.closing?.byType ?? {})) fold.closedTypes.set(type, (fold.closedTypes.get(type) ?? 0) + amount);
+    else fold.types.set(entry.type, (fold.types.get(entry.type) ?? 0) + cashChangeOfLegs(legs));
     // What moved the cash: a year closed by a purge no longer has its lines, so it says it in its digest.
     if (opening && !entry.closing?.cashFlows) throw new Error(`[fold] the closing of year ${entry.year} carries no cash flows: it was written by an older purge`);
     const flows = opening ? Object.entries(entry.closing.cashFlows).map(([account, flow]) => ({ account, ...flow })) : cashFlowsOfLegs(legs);
@@ -184,6 +187,22 @@ export class LegsFold {
       }
     });
     return sum;
+  }
+
+  /**
+   * What the lines of one type moved of the city's cash in a fiscal year (or one month of it): it tells apart two payments booked on the same account.
+   * @param {string} type a journal type
+   * @param {{ hamletId?: string | null, year: number, month?: number | null }} scope
+   * @returns {number} centimes, below nothing when the city paid
+   */
+  cityCashOfType(type, scope) {
+    if (typeof scope?.year !== 'number') throw new Error('[fold] the cash of a type is read for a fiscal year');
+    let centimes = 0;
+    this.#forEachMonth({ ...scope, accountKey: null }, ({ types, closedTypes }) => {
+      centimes += types.get(type) ?? 0;
+      if (closedTypes.has(type)) centimes += cashChangeOfLegs(entryLegsOf({ type, amount: closedTypes.get(type), accountBuildingId: null }).legs);
+    });
+    return centimes;
   }
 
   /**

@@ -10,11 +10,12 @@
  * Deposit lines too: a house's savings at a bank outlive the year they were put there (DepositBalancePolicy.js).
  */
 import { DEPOSIT_TYPES } from './DepositBalancePolicy.js';
+import { AID_TYPES } from './CompanyAidLedgerPolicy.js';
 import { STATE_ARREARS_KINDS, stateArrearsTypesOf } from '../../../../shared/accounting-catalog/StateArrearsCatalog.js';
 import { moneyDirectionOf } from './TreasuryFromJournalPolicy.js';
 import { accountKeyOf } from './AccountKeyPolicy.js';
 import { postingsOf } from './AccountLedgerPolicy.js';
-import { buildingTypeOfConstruction } from './MonthClosingPolicy.js';
+import { buildingTypeOfConstruction, constructionPartOf, latestMonth } from './MonthClosingPolicy.js';
 import { OPENING_JOURNAL, assertBalanced, cashFlowsOfLegs, entryLegsOf, isEcriture } from './EntryLegsPolicy.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 
@@ -35,6 +36,8 @@ export const KEPT_BY_PURGE_TYPES = Object.freeze(new Set([
   'info_loan_repayment',
   // Deposit lines: a house's savings at a bank are read from them, pair by pair, and the à-nouveaux has no counterparty.
   ...DEPOSIT_TYPES,
+  // The aid to the companies: their loans, their shares and who holds them are read from their own lines (CompanyAidLedgerPolicy.js).
+  ...AID_TYPES,
   // The State's arrears: what it owes, and to whom, outlives the year it was booked in (StateArrearsPolicy.js).
   ...Object.keys(STATE_ARREARS_KINDS).flatMap((kind) => Object.values(stateArrearsTypesOf(kind))),
 ]));
@@ -96,13 +99,12 @@ export function buildYearClosingLine({ year, hamletId, accountBuildingId, accoun
         if (leg.account === '213' && line.buildingInstanceId) assetNets.set(line.buildingInstanceId, (assetNets.get(line.buildingInstanceId) ?? 0) + legNet);
       }
     }
-    if ((line.type === 'construction' || line.type === 'construction_refund') && line.buildingInstanceId) {
+    const part = constructionPartOf(line);
+    if (part) {
       const built = constructions.get(line.buildingInstanceId) ?? { centimes: 0, builtKey: null, type: null };
-      built.centimes += (line.type === 'construction' ? 1 : -1) * Math.round(line.amount * 100);
-      if (line.type === 'construction' && built.builtKey === null) {
-        built.builtKey = line.year * MONTHS_PER_YEAR + (line.month - 1);
-        built.type = buildingTypeOfConstruction(line);
-      }
+      built.centimes += part.centimes;
+      built.builtKey = latestMonth(built.builtKey, part.builtKey);
+      if (part.builtKey !== null) built.type ??= buildingTypeOfConstruction(line);
       constructions.set(line.buildingInstanceId, built);
     }
     const timeInfo = getTimeInfo(line.turn);

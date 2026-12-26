@@ -300,7 +300,7 @@ describe('Supply — GetHubStorageInfoView: report and autonomy of a hub', () =>
   });
 
   test('says in how many months the hub next collects, from the calendar it is given', () => {
-    const contextAhead = (monthsAhead) => ({ month: ['october', 'november', 'december'][monthsAhead] ?? 'january' });
+    const contextAhead = (monthsAhead) => ({ month: ['march', 'may', 'june'][monthsAhead] ?? 'july' });
     expect(view(hubRow({}), { timeContextAhead: contextAhead }).harvestInMonths).toBe(2);
   });
 

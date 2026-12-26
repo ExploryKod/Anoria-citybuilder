@@ -19,11 +19,12 @@ export class HousingBuildingRepository {
     throw new Error('HousingBuildingRepository: port not implemented');
   }
 
-  async savePopulation(_buildingId, _payload) {
+  /** Persist a house's population and the groups that move in (see WelcomeHouseGroups.js): only the fields given. */
+  async saveArrivals(_buildingId, _fields) {
     throw new Error('HousingBuildingRepository: port not implemented');
   }
 
-  /** Persist a house's crises of departure and its population after the departures. */
+  /** Persist a house's crises of departure and who left (see RunDepartures.js): only the fields given. */
   async saveDepartures(_buildingId, _payload) {
     throw new Error('HousingBuildingRepository: port not implemented');
   }

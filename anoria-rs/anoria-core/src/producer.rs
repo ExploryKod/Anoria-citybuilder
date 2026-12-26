@@ -164,9 +164,20 @@ pub struct Building {
     pub assigned: Vec<(String, u32)>,
     pub absent: Vec<(String, u32)>,
     pub sick_absent: Vec<(String, u32)>,
+    /// A construction company's workers, crew by crew: its trades are not paid the same. Empty for any other building.
+    pub crews: Vec<PaidCrew>,
     /// An insurance company's premium, a share of a household's net wages.
     pub premium_rate: Option<f64>,
     pub enterprises: Vec<Enterprise>,
+}
+
+/// The workers of a company who are paid the same.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaidCrew {
+    /// The monthly gross wage of one of them, in euros.
+    pub wage: f64,
+    pub assigned: Vec<(String, u32)>,
+    pub absent: Vec<(String, u32)>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -174,6 +185,8 @@ pub struct Owner {
     pub id: String,
     pub business_account: String,
     pub rent_margin: f64,
+    /// What it asks for itself, a share of the rental value a year.
+    pub rent_yield: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -383,27 +396,31 @@ impl<'a> Run<'a> {
     }
 
     /// A line of the settlement: the other side of a payment the State refused is not written, and what the State owes a named creditor is
-    /// booked against what it owes.
-    fn settle(&mut self, charge: Charge, date: Date, key: String, description: String, building: &str) -> Result<(), LedgerError> {
+    /// booked against what it owes. Says whether the line was written.
+    fn settle(&mut self, charge: Charge, date: Date, key: String, description: String, building: &str) -> Result<bool, LedgerError> {
         if charge.flow.as_ref().is_some_and(|flow| self.refused.contains(flow)) {
-            return Ok(());
+            return Ok(false);
         }
         let (kind, amount, counterparty, flow) = (charge.kind.clone(), charge.amount, charge.counterparty.clone(), charge.flow.clone());
         if self.line(charge, date, key.clone(), description.clone(), building)? {
-            return Ok(());
+            return Ok(true);
         }
         self.refused.extend(flow);
         *self.settlement.state_unpaid.entry(kind.clone()).or_default() += amount;
-        if kind == "maintenance" {
-            self.neglect(building);
-        }
         if self.rates.arrears.contains(&kind)
             && let Some(counterparty) = counterparty
         {
             let owed = self::charge(&format!("od_state_arrears_{kind}"), amount, None, Some(&counterparty), None);
             self.line(owed, date, format!("{key}:arrears"), format!("[OD] {description} : à payer"), building)?;
         }
-        Ok(())
+        Ok(false)
+    }
+
+    /// A building's upkeep and what goes with it.
+    fn upkeep_line(&mut self, line: Charge, id: &str, note: &str) -> Result<bool, LedgerError> {
+        let description = format!("{} {}{note} - {}", label(&line.kind), self.name(id)?, self.month.label);
+        let key = self.key(&line.kind, id);
+        self.settle(line, self.month.written, key, description, id)
     }
 
     fn neglect(&mut self, building: &str) {
@@ -608,11 +625,45 @@ impl<'a> Run<'a> {
     }
 }
 
-/// A building's share of the month's sales and its payroll.
-#[derive(Debug, Clone, Copy, Default)]
+/// A company's payroll of the month.
+#[derive(Debug, Clone, Default)]
 struct Payroll {
     wages: i64,
     workers: u32,
+    /// What each house's workers earn, in the order they come.
+    by_house: Vec<(String, i64)>,
+    /// Trades that are not paid the same.
+    mixed: bool,
+}
+
+/// Those of the assigned who work.
+fn at_work(assigned: &[(String, u32)], away: &[(String, u32)]) -> Vec<(String, u32)> {
+    let away_of = |house: &str| away.iter().find(|(id, _)| id == house).map_or(0, |(_, workers)| *workers);
+    assigned.iter().map(|(house, workers)| (house.clone(), workers.saturating_sub(away_of(house)))).collect()
+}
+
+/// The payroll of the crews of a company, each paid its own wage.
+fn payroll_of(crews: &[(f64, Vec<(String, u32)>)]) -> Payroll {
+    let mut payroll = Payroll::default();
+    let mut rates = BTreeSet::new();
+    for (wage, sources) in crews {
+        let workers: u32 = sources.iter().map(|(_, workers)| workers).sum();
+        if workers == 0 {
+            continue;
+        }
+        let wages = to_centimes(f64::from(workers) * to_centimes(*wage) as f64 / 100.0);
+        rates.insert(to_centimes(*wage));
+        payroll.wages += wages;
+        payroll.workers += workers;
+        for (house, amount) in pay::split_wages(wages, sources) {
+            match payroll.by_house.iter_mut().find(|(id, _)| id == house) {
+                Some((_, earned)) => *earned += amount,
+                None => payroll.by_house.push((house.to_owned(), amount)),
+            }
+        }
+    }
+    payroll.mixed = rates.len() > 1;
+    payroll
 }
 
 struct Bill<'m> {
@@ -659,10 +710,7 @@ pub fn settle_producer_charges(
     let working: Vec<Vec<(String, u32)>> = assigned
         .iter()
         .zip(&absent)
-        .map(|(sources, away)| {
-            let away_of = |house: &str| away.iter().find(|(id, _)| id == house).map_or(0, |(_, workers)| *workers);
-            sources.iter().map(|(house, workers)| (house.clone(), workers.saturating_sub(away_of(house)))).collect()
-        })
+        .map(|(sources, away)| at_work(sources, away))
         .collect();
 
     let pairs: Vec<&GoodsPair> = month
@@ -715,8 +763,15 @@ pub fn settle_producer_charges(
                 continue;
             }
             let wage = building.wage.ok_or_else(|| LedgerError::Catalog { what: format!("wage for {}", building.id) })?;
-            for (house, workers) in standing_sources(&building.sick_absent, &standing) {
-                add_missed(&mut missed, &house, f64::from(workers) * to_centimes(wage) as f64 / 100.0);
+            let sick = if building.crews.is_empty() {
+                vec![(wage, &building.sick_absent)]
+            } else {
+                building.crews.iter().map(|crew| (crew.wage, &crew.absent)).collect()
+            };
+            for (wage, away) in sick {
+                for (house, workers) in standing_sources(away, &standing) {
+                    add_missed(&mut missed, &house, f64::from(workers) * to_centimes(wage) as f64 / 100.0);
+                }
             }
         }
     }
@@ -751,22 +806,23 @@ pub fn settle_producer_charges(
         .iter()
         .zip(&working)
         .map(|(building, sources)| {
-            let workers: u32 = sources.iter().map(|(_, workers)| workers).sum();
-            let wages = match building.wage {
-                Some(wage) if building.nature == Nature::Company && workers > 0 => {
-                    to_centimes(f64::from(workers) * to_centimes(wage) as f64 / 100.0)
-                }
-                None if building.nature == Nature::Company && workers > 0 => {
-                    return Err(LedgerError::Catalog { what: format!("wage for {}", building.id) });
-                }
-                _ => 0,
-            };
-            Ok(Payroll { wages, workers })
+            if building.nature != Nature::Company {
+                return Ok(Payroll::default());
+            }
+            if !building.crews.is_empty() {
+                let present = |crew: &PaidCrew| at_work(&standing_sources(&crew.assigned, &standing), &standing_sources(&crew.absent, &standing));
+                return Ok(payroll_of(&building.crews.iter().map(|crew| (crew.wage, present(crew))).collect::<Vec<_>>()));
+            }
+            match building.wage {
+                Some(wage) => Ok(payroll_of(&[(wage, sources.clone())])),
+                None if sources.iter().any(|(_, workers)| *workers > 0) => Err(LedgerError::Catalog { what: format!("wage for {}", building.id) }),
+                None => Ok(Payroll::default()),
+            }
         })
         .collect::<Result<_, _>>()?;
     let mut received: BTreeMap<&str, i64> = BTreeMap::new();
-    for (payroll, sources) in payrolls.iter().zip(&working) {
-        for (house, amount) in pay::split_wages(payroll.wages, sources) {
+    for payroll in &payrolls {
+        for (house, amount) in &payroll.by_house {
             *received.entry(house).or_default() += amount;
         }
     }
@@ -785,9 +841,9 @@ pub fn settle_producer_charges(
 
     // What each pay keeps back.
     let mut slots: Vec<Slot> = Vec::new();
-    for ((building, payroll), sources) in month.buildings.iter().zip(&payrolls).zip(&working) {
-        for (house, amount) in pay::split_wages(payroll.wages, sources) {
-            slots.push(Slot { key: format!("wage|{}|{house}", building.id), house_id: house.to_owned(), wage: true, gross: amount });
+    for (building, payroll) in month.buildings.iter().zip(&payrolls) {
+        for (house, amount) in &payroll.by_house {
+            slots.push(Slot { key: format!("wage|{}|{house}", building.id), house_id: house.clone(), wage: true, gross: *amount });
         }
     }
     for (house, pay) in &public {
@@ -922,15 +978,33 @@ pub fn settle_producer_charges(
             .into_iter()
             .partition(|line| company && (line.kind == "premises_rent_paid" || line.kind == "premises_rent_received"));
         let ownerless = if !company && month.owner.is_none() && house_ids.contains(id) { " (sans propriétaire : à la charge du hameau)" } else { "" };
-        for line in state_first(upkeep) {
-            let description = format!("{} {}{ownerless} - {}", label(&line.kind), run.name(id)?, month.label);
-            let key = run.key(&line.kind, id);
-            run.settle(line, written, key, description, id)?;
+        // The owner's upkeep comes last, out of what it was paid: the rent of a building the city runs, or its own money for a house. What is not paid is not done.
+        let rented = upkeep.iter().any(|line| line.kind == "premises_rent_paid");
+        let (mut kept, others): (Vec<Charge>, Vec<Charge>) =
+            upkeep.into_iter().partition(|line| line.kind == "maintenance" && line.holder.is_some());
+        let kept = kept.pop();
+        let mut state_paid = true;
+        for line in state_first(others) {
+            let state = line.holder.is_none();
+            let paid = run.upkeep_line(line, id, ownerless)?;
+            state_paid &= paid || !state;
         }
 
         let mut left = 0;
         if company {
-            left = settle_company(&mut run, building, payrolls[index], &working[index], &rent_lines, &debts, &withholding, treasurer)?;
+            left = settle_company(&mut run, building, &payrolls[index], &rent_lines, kept, &debts, &withholding, treasurer)?;
+        } else {
+            let affordable = match (&kept, &month.owner) {
+                (Some(line), Some(owner)) if !rented => {
+                    cash_of(run.journal, hamlet, &format!("{}/{}", owner.id, owner.business_account)) >= line.amount
+                }
+                _ => state_paid,
+            };
+            if !affordable {
+                run.neglect(id);
+            } else if let Some(line) = kept {
+                run.upkeep_line(line, id, ownerless)?;
+            }
         }
 
         let year = month.delivered.year;
@@ -989,38 +1063,26 @@ pub fn settle_producer_charges(
         regularise_income_tax(&mut run, treasurer)?;
     }
 
-    // Upkeep borne by a company in debt is not done either.
-    let indebted: BTreeSet<&str> = debts.iter().map(|debt| debt.debtor_id.as_str()).collect();
-    for building in &month.buildings {
-        let bearer = match building.nature {
-            Nature::Company => Some(building.id.as_str()),
-            Nature::House => month.owner.as_ref().map(|owner| owner.id.as_str()),
-            Nature::Road | Nature::Other => None,
-        };
-        if bearer.is_some_and(|bearer| indebted.contains(bearer)) {
-            run.neglect(&building.id);
-        }
-    }
-
     settle_insurance(&mut run, &assigned, &slots, &withholding, &missed)?;
     Ok(run.settlement)
 }
 
-/// The month of one company's charges, paid as far as its money goes. Returns what it holds once all is paid.
+/// The month of one company's charges, paid as far as its money goes: the upkeep of its premises first (its rent to the owner, who keeps them up, or its own
+/// upkeep when no owner stands), then its old debts and the rest. Returns what it holds once all is paid.
 #[allow(clippy::too_many_arguments)]
 fn settle_company(
     run: &mut Run<'_>,
     building: &Building,
-    payroll: Payroll,
-    sources: &[(String, u32)],
+    payroll: &Payroll,
     rent_lines: &[Charge],
+    upkeep: Option<Charge>,
     debts: &OpenDebts,
     withholding: &BTreeMap<String, Withheld>,
     treasurer: &mut dyn Treasurer,
 ) -> Result<i64, LedgerError> {
     let month = run.month;
     let (written, id) = (month.written, building.id.as_str());
-    let wages = pay::split_wages(payroll.wages, sources);
+    let wages: Vec<(&str, i64)> = payroll.by_house.iter().filter(|(_, amount)| *amount > 0).map(|(house, amount)| (house.as_str(), *amount)).collect();
     let employer = scale(payroll.wages, &[month.public_pay.employer_rate]);
     let rank = |kind: &str| {
         run.payables.kinds.get(kind).map(|facts| facts.rank).ok_or_else(|| LedgerError::Catalog { what: format!("payables.{kind}") })
@@ -1032,9 +1094,6 @@ fn settle_company(
     }
     if employer > 0 {
         charges.push(Claim { id: "contribution".to_owned(), rank: rank("contribution")?, amount: employer });
-    }
-    if let Some(rent) = rent_lines.first() {
-        charges.push(Claim { id: "premises_rent".to_owned(), rank: rank("premises_rent")?, amount: rent.amount });
     }
     // A debt of rent is payable only while the owner it is owed to stands.
     let owner = month.owner.as_ref();
@@ -1054,9 +1113,20 @@ fn settle_company(
 
     let mut cash = cash_of(run.journal, run.hamlet, id);
     // Short of cash, it asks the bank before anything becomes a debt.
-    let due: i64 = claims.iter().chain(&charges).map(|claim| claim.amount).sum();
+    let rent_due = rent_lines.first().map_or(0, |rent| rent.amount);
+    let own_upkeep = upkeep.as_ref().filter(|line| line.holder.as_deref() == Some(id)).map_or(0, |line| line.amount);
+    let due: i64 = claims.iter().chain(&charges).map(|claim| claim.amount).sum::<i64>() + rent_due + own_upkeep;
     if due > cash {
         cash += treasurer.borrow(run.journal, id, due - cash)?;
+    }
+    let rent_paid = cash.max(0).min(rent_due);
+    cash -= rent_paid;
+    // The owner keeps up what it is paid for; with no owner, the company keeps up what it can afford.
+    let kept_up = rent_paid == rent_due && cash >= own_upkeep;
+    if kept_up {
+        cash -= own_upkeep;
+    } else {
+        run.neglect(id);
     }
     let plan = plan_company_payments(cash, &claims, &charges);
 
@@ -1076,12 +1146,13 @@ fn settle_company(
         if paid > 0 {
             let per_worker = to_centimes(payroll.wages as f64 / 100.0 / f64::from(payroll.workers));
             let description = format!(
-                "{} {} → {} ({} ouvriers à {:.2} €) - {}",
+                "{} {} → {} ({} ouvriers à {:.2} €{}) - {}",
                 label("producer_wage"),
                 run.name(id)?,
                 run.name(house)?,
                 payroll.workers,
                 per_worker as f64 / 100.0,
+                if payroll.mixed { " en moyenne" } else { "" },
                 month.label
             );
             let key = run.trade_key("producer_wage", id, Some(house));
@@ -1130,7 +1201,7 @@ fn settle_company(
         }
     }
     if let [rent, received] = rent_lines {
-        let paid = paid_of("premises_rent");
+        let paid = rent_paid;
         if paid > 0 {
             for line in [rent, received] {
                 let description = format!("{} {} - {}", label(&line.kind), run.name(id)?, month.label);
@@ -1138,13 +1209,16 @@ fn settle_company(
                 run.settle(Charge { amount: paid, ..line.clone() }, written, key, description, id)?;
             }
         }
-        let unpaid = unpaid_of("premises_rent");
+        let unpaid = rent_due - rent_paid;
         if unpaid > 0 {
             let owner = owner.ok_or_else(|| LedgerError::Catalog { what: "owner of the premises".to_owned() })?;
             let words = format!("{} {}", label("premises_rent_paid"), run.name(id)?);
             run.payable(written, "premises_rent", id, Some(&owner.id), unpaid, &format!("{words} non payé - {}", month.label))?;
             run.receivable(owner, id, unpaid, &format!("{words} à encaisser - {}", month.label))?;
         }
+    }
+    if kept_up && let Some(line) = upkeep {
+        run.upkeep_line(line, id, "")?;
     }
     Ok(plan.left)
 }

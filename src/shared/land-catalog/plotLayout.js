@@ -39,7 +39,7 @@ export function plotFencePieces(plots) {
 export function plotMarkRefusal(tile) {
   if (!tile) return 'out_of_bounds';
   if (tile.plot) return 'plot_taken';
-  if (tile.buildingId !== undefined) return 'plot_built';
+  if (tile.buildingId !== undefined || tile.site) return 'plot_built';
   if (tile.relief && (tile.relief.obstacle || !tile.relief.flat)) return 'plot_ground';
   return null;
 }

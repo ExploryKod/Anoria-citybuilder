@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use anoria_core::aid::{Company, Form, SaleRefusal, SharePrices, inject_company_aid, sell_city_stake};
+use anoria_core::aid::{Buyer, Company, Form, SaleRefusal, SharePrices, inject_company_aid, sell_city_stake};
 use anoria_core::arrears::{ArrearsCatalog, settle_state_arrears};
 use anoria_core::bank::Banking;
 use anoria_core::debts::Payables;
@@ -123,8 +123,11 @@ fn arrears_aid_liquidations_and_statements_are_those_of_js() {
                     if !op["funded"].is_null() {
                         record(&mut journal, &chart, "h1", date, request(&op["funded"])).expect("the buyer's revenue");
                     }
-                    let buyer = optional_text(&op["buyer"], "id").map(|id| (id, text(&op["buyer"], "businessAccount")));
-                    let refused = sell_city_stake(&mut journal, &chart, prices.nominal, "h1", date, text(op, "companyId"), millionths(&op["shares"]), buyer)
+                    let buyer = optional_text(&op["buyer"], "id").map(|id| match optional_text(&op["buyer"], "bankId") {
+                        Some(bank) => Buyer::Household { id, bank },
+                        None => Buyer::Owner { id, account: text(&op["buyer"], "accountKind") },
+                    });
+                    let refused = sell_city_stake(&mut journal, &chart, &prices, "h1", date, text(op, "companyId"), millionths(&op["shares"]), buyer)
                         .unwrap_or_else(|error| panic!("{context}: {error}"));
                     let result = match refused {
                         None => "sold",

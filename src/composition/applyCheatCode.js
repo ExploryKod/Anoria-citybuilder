@@ -90,7 +90,7 @@ export const MAX_POP_CHEAT_LIMIT = 1000;
 
 /**
  * Every house of this game holds exactly `count` inhabitants, filled at once: its ceiling and its count, at any level, whatever the level
- * normally allows. The engine reads the flag at each growth pass and each evolution pass (GrowHousePopulation, EvolveHouseBuilding).
+ * normally allows. The engine reads the flag at each growth pass and each evolution pass (WelcomeHouseGroups, EvolveHouseBuilding).
  * @param {number} count
  * @returns {Promise<CheatApplyResult>}
  */

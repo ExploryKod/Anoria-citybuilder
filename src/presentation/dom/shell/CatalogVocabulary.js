@@ -1,6 +1,7 @@
 import { wildFoodOf } from '../../../shared/resource-catalog/WildFoodCatalog.js';
 import { buildingCatalog, getBuildingDefinition } from '../../../shared/building-catalog/index.js';
-import { getResourceRoles } from '../../../shared/building-catalog/resourceRoleQueries.js';
+import { GROWTH_MONTHS, harvestMonthOf } from '../../../shared/building-catalog/openPosts.js';
+import { getResourceRoles, typesHoldingRole } from '../../../shared/building-catalog/resourceRoleQueries.js';
 import { companiesOf, companyNameOf } from '../../../shared/building-catalog/buildingCompanies.js';
 import { BUILDING_ASSETS } from '../../three/assets/buildingAssets.js';
 import {
@@ -77,19 +78,7 @@ export function buildingNameInSentence(type) {
   return name === UNRESOLVED_TERM ? name : name.charAt(0).toLowerCase() + name.slice(1);
 }
 
-/**
- * Every building type that holds a role for some of the given goods — "who does this in the city".
- * @param {import('../../../shared/building-catalog/buildingCatalog.js').ResourceRoleKind} role
- * @param {ReadonlyArray<string>} categories
- * @returns {string[]} Catalog ids, in catalog order.
- */
-export function typesHoldingRole(role, categories) {
-  return Object.keys(buildingCatalog).filter((type) =>
-    getResourceRoles(type).some(
-      (entry) => entry.role === role && entry.categories.some((category) => categories.includes(category))
-    )
-  );
-}
+export { typesHoldingRole };
 
 /**
  * The names of every building that holds a role for some of the given goods.
@@ -192,6 +181,19 @@ export function wildFoodCalendar(kind) {
     `Se récolte : ${seasons(food.gatheredIn)}.`,
     `${food.renewalVerb} lentement : ${seasons(food.growsIn)}.${food.perishes ? ' Ce qui n\'est pas pris est perdu en hiver.' : ''}`,
   ];
+}
+
+/**
+ * When a field gives its first harvest, for the player who is about to place it; null for a building that is no field.
+ * @param {string} type @param {number} monthIndex the month now
+ */
+export function firstHarvestLabel(type, monthIndex) {
+  const harvest = harvestMonthOf(type);
+  if (harvest === null) return null;
+  const last = harvest - GROWTH_MONTHS;
+  const month = displayMonthByIndex(harvest).toLowerCase();
+  if (monthIndex > last) return `Première récolte : ${month} de l’an prochain.`;
+  return `Récolte : ${month}. Bâti avant la fin de ${displayMonthByIndex(last).toLowerCase()}, il donne dès cette année ; sinon, l’an prochain.`;
 }
 
 /**

@@ -4,7 +4,7 @@
 
 ## Done
 
-- **Population growth (H1):** `GrowHousePopulation`, `GrowAllHousePopulation`, `GetCityPopulationSummary`
+- **Arrivals and departures:** by groups of 6, `WelcomeHouseGroups`, `RunDepartures`, `GetCityPopulationSummary`
 - **Evolution (H2–H3):** `FoodAffluencePolicy`, `HouseEvolutionPolicy`, `EvolveHouseBuilding`, `EvolveAllHouseBuildings`, `GetResidentialHouseAtTile`
 - **Famished population (H4):** `FamishedPopulationPolicy`, `GetFamishedPopulation` — see [`docs/famished-population.md`](famished-population.md)
 - **Food affluence (H5):** `EvaluateHouseFoodAffluence`, `PreviewHouseEvolution` — see [`docs/food-affluence.md`](food-affluence.md)

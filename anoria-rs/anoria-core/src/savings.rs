@@ -11,8 +11,8 @@ use crate::ledger::{Chart, Date, LedgerError, Outcome, Request, cash_of, holder_
 use crate::money::{rate_of, round_half_up};
 use crate::rates::{BankRules, MONTHS_PER_YEAR};
 
-/// The claim of a household on its bank: what moves its cash against it is neither income nor spending.
-const SAVINGS_ACCOUNT: &str = "275";
+/// The claim of a household on its bank and the shares it bought: what moves its cash against them is neither income nor spending.
+const SAVINGS_ACCOUNTS: [&str; 2] = ["275", "261"];
 const PERSONAL_ACCOUNT: &str = "particulier";
 
 /// `1` for a line that adds to the savings, `-1` for one that takes from them, `0` otherwise.
@@ -150,9 +150,9 @@ pub fn settle_household_savings(
     for house in households {
         let account = format!("{house}/{PERSONAL_ACCOUNT}");
         let flows = |span: Span| journal.fold().cash_flows_of(Some(&account), Some(hamlet_id), span);
-        let income = flows(Span::Month(date.year, month)).iter().filter(|(other, _)| **other != SAVINGS_ACCOUNT).map(|(_, flow)| flow.r#in).sum();
+        let income = flows(Span::Month(date.year, month)).iter().filter(|(other, _)| !SAVINGS_ACCOUNTS.contains(&&***other)).map(|(_, flow)| flow.r#in).sum();
         let spending =
-            previous.map_or(0, |span| flows(span).iter().filter(|(other, _)| **other != SAVINGS_ACCOUNT).map(|(_, flow)| flow.out).sum());
+            previous.map_or(0, |span| flows(span).iter().filter(|(other, _)| !SAVINGS_ACCOUNTS.contains(&&***other)).map(|(_, flow)| flow.out).sum());
         let cash = cash_of(journal, hamlet_id, &account);
         let (deposit, withdraw) = rules.savings_move(cash, income, spending, savings.get(house).copied().unwrap_or(0), savings_rate);
         let (way, amount, label, key) = if deposit > 0 && !in_debt.contains(house) {

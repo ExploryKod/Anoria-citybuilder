@@ -370,16 +370,12 @@ export function getAnnualSupplyEntry(buildingType) {
 }
 
 /**
- * When those producers harvest (the schedule of the first one the catalog
- * declares), or `null`.
- * @returns {{ unit: string, values?: string[] } | null}
+ * The months the fields that feed the citizens harvest in, those of the types given: each crop has its own.
+ * @param {Iterable<string>} [types] every type of the catalog by default
+ * @returns {{ unit: 'month', values: string[] }} no month when none of them is such a field
  */
-export function getAnnualHarvestSchedule() {
-  for (const type of Object.keys(buildingCatalog)) {
-    const entry = getAnnualSupplyEntry(type);
-    if (entry) return entry.schedule ?? null;
-  }
-  return null;
+export function harvestScheduleOf(types = Object.keys(buildingCatalog)) {
+  return { unit: 'month', values: [...new Set([...types].flatMap((type) => getAnnualSupplyEntry(type)?.schedule.values ?? []))] };
 }
 
 /**
@@ -480,4 +476,18 @@ export function salesNatureOf(buildingType) {
   if (handedOutCategories.length > 0 && handedOutCategories.every(isService)) return 'services';
   if (roles.some((entry) => entry.role === 'collector' || entry.role === 'hub' || entry.role === 'distributor')) return 'merchandise';
   return null;
+}
+
+/**
+ * Every building type that holds a role for some of the given goods — "who does this in the city".
+ * @param {import('../../../shared/building-catalog/buildingCatalog.js').ResourceRoleKind} role
+ * @param {ReadonlyArray<string>} categories
+ * @returns {string[]} Catalog ids, in catalog order.
+ */
+export function typesHoldingRole(role, categories) {
+  return Object.keys(buildingCatalog).filter((type) =>
+    getResourceRoles(type).some(
+      (entry) => entry.role === role && entry.categories.some((category) => categories.includes(category))
+    )
+  );
 }

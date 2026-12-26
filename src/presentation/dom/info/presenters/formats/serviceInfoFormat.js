@@ -12,6 +12,8 @@
  * GetBuildingSupplyView.js for the routing this group is reached through).
  */
 
+import { crewFactsOf } from '../../../../../shared/building-catalog/siteCrewQueries.js';
+import { formatSiteCompanyStaffModel, siteCompanyStateRows } from './siteCompanyFormat.js';
 import { getBuildingDefinition } from '../../../../../shared/building-catalog/index.js';
 import { buildingInstanceName, buildingName } from '../../../shell/CatalogVocabulary.js';
 import { formatWorkplaceEmployeesPanel } from './workplaceEmployeesFormat.js';
@@ -70,6 +72,7 @@ export function formatServiceOverviewModel(vm) {
           ? [{ label: 'Service rendu', value: getServiceCategoryDisplay(category).label }]
           : []),
         ...(range != null ? [{ label: 'Portée', value: range === Infinity ? 'illimitée' : `${range} cases` }] : []),
+        ...(crewFactsOf(buildingType) ? siteCompanyStateRows(vm) : []),
       ],
     }],
   };
@@ -83,5 +86,6 @@ export function formatServiceOverviewModel(vm) {
  * @returns {import('../../buildingInfoTypes.js').InfoKvPanelModel | null}
  */
 export function formatServiceStaffModel(vm) {
+  if (vm.buildingRow?.employees && crewFactsOf(vm.buildingType)) return formatSiteCompanyStaffModel(vm);
   return formatWorkplaceEmployeesPanel(vm.buildingRow, vm.employment, staffingStatusLine(vm), vm.wagePerWorker, vm.employerContributionRate, vm.supplyView ? vm.supplyView.absentWorkers : null);
 }

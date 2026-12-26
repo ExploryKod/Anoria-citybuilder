@@ -1,3 +1,4 @@
+import { requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
 import { DexieSupplyBuildingRepository } from '../contexts/supply/infrastructure/dexie/DexieSupplyBuildingRepository.js';
 import { GetClientPriorityBoardForBuilding } from '../contexts/supply/application/queries/GetClientPriorityBoardForBuilding.js';
 import { EmptyHubGoods } from '../contexts/supply/application/commands/surplus/EmptyHubGoods.js';
@@ -20,7 +21,7 @@ import { ResetSourcesCollectedFlag } from '../contexts/supply/application/comman
 import { SetHubCollectingFlag } from '../contexts/supply/application/commands/surplus/SetHubCollectingFlag.js';
 import { MarkSourceCollectedByHub } from '../contexts/supply/application/commands/surplus/MarkSourceCollectedByHub.js';
 import { ProduceResource } from '../contexts/supply/application/commands/harvest/ProduceResource.js';
-import { FeedFounders } from '../contexts/supply/application/commands/FeedFounders.js';
+import { FeedHouses } from '../contexts/supply/application/commands/FeedHouses.js';
 import { ConsumeResource } from '../contexts/supply/application/commands/consumption/ConsumeResource.js';
 import { RunResourceCommandForRole } from '../contexts/supply/application/commands/RunResourceCommandForRole.js';
 import { ProcessHubCollection } from '../contexts/supply/application/commands/surplus/ProcessHubCollection.js';
@@ -35,6 +36,7 @@ import { DiscardMerchantDeals } from '../contexts/supply/application/commands/su
 import { getWorldCityById } from '../contexts/geography/domain/catalogs/WorldCityCatalog.js';
 import { resolveGetTimeInfo } from './gameTimeBridge.js';
 import { syncRemovedBuilding } from './parcelsOps.js';
+import { SiteMaterials } from '../contexts/supply/application/services/SiteMaterials.js';
 import { instanceIdFromHouseRow } from '../shared/building-identity/index.js';
 import { getNaturalSources, getQuantityConsumerEntries, getSuppliedCategories, getTotalKeyForCategory } from '../shared/building-catalog/resourceRoleQueries.js';
 import { YearClimate } from '../contexts/supply/application/services/YearClimate.js';
@@ -54,7 +56,6 @@ import { DescribeSupplyBalance } from '../contexts/supply/application/queries/De
 import { purchasesOfDeliveries } from '../contexts/supply/domain/policies/DeliveryPurchasePolicy.js';
 import { getSessionGameTime } from './sessionRuntime.js';
 import { MONTHS_PER_YEAR, SEASON_IDS } from '../shared/time/TimeCalendar.js';
-import { FORAGER_POST } from '../shared/population/FounderPostCatalog.js';
 import { isLoseMode } from '../config/loseMode.js';
 import { TimeManager } from '../shared/time/TimeManager.js';
 import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
@@ -186,8 +187,7 @@ export function createSupplyContext({
    */
   const describeScarcity = async () => {
     const views = await supplyBuildingRepositoryImpl.listAllSupplyViews();
-    const monthsToHarvest = monthsToHarvestAt(getSessionGameTime());
-    if (monthsToHarvest === null) throw new Error('[supply] the catalog declares no annual harvest within a year: the scarcity of food cannot be told');
+    const monthsToHarvest = monthsToHarvestAt(getSessionGameTime(), views.map(({ type }) => type));
     return SCARCE_NEEDS.map((need) => {
       const categories = new Set();
       let monthlyDemand = 0;
@@ -405,12 +405,12 @@ export function createSupplyContext({
   });
   const describeActivitySupplyAccessQuery = new DescribeActivitySupplyAccess(supplyBuildingRepositoryImpl);
   const describeFoodForecastQuery = new DescribeFoodForecast(supplyBuildingRepositoryImpl);
-  // The founders' daily meal: who they are and who gathers is the population's and the employment's to say.
-  const feedFounders = new FeedFounders({
+  // The houses' daily meal: who lives there and who gathers is the population's and the employment's to say.
+  const feedHouses = new FeedHouses({
     buildings: supplyBuildingRepositoryImpl,
-    foundersOf: async ({ id, hamletId }) => (await getOrCreateCitizenRegistry().forHouse({ houseId: id, hamletId })).map((citizen) => citizen.id),
-    countForagers: async () => (await getOrCreateEmploymentContext().getFoundersByPost())[FORAGER_POST],
-    canDie: isLoseMode,
+    citizensByHouse: () => getOrCreateCitizenRegistry().forHamlet(requireActiveHamletId()),
+    foragersByHouse: (rows) => getOrCreateEmploymentContext().foragersByHouse(rows),
+    foundersCanDie: isLoseMode,
   });
   const describeSupplyBalanceQuery = new DescribeSupplyBalance(supplyBuildingRepositoryImpl, {
     readChainFlows: (range) => supplyTraceabilityRepositoryImpl.sumChainFlows(range),
@@ -576,6 +576,28 @@ export function createSupplyContext({
       await supplyBuildingRepositoryImpl.updateBuildingFields(buildingId, { clientPriorityByGood });
     },
 
+    /**
+     * The goods of the construction sites, for a day of work (see SiteMaterials.js).
+     * @param {{ cashOf: (buyerId: string | null) => Promise<number>, onGathered: (params: object) => Promise<void>, onBought: (params: object) => Promise<void> }} deps
+     */
+    siteMaterials({ cashOf, onGathered, onBought }) {
+      hubServing.invalidateCache();
+      return new SiteMaterials({
+        buildings: supplyBuildingRepositoryImpl,
+        hubServing,
+        removeBuilding: (params) => syncRemovedBuilding(params),
+        priceOf: async (hub, good) => {
+          const period = getTimeInfo(getSessionGameTime());
+          await priceBook.ensure(period);
+          return priceBook.sellingPrice({ id: hub.id, type: hub.type }, good, period);
+        },
+        cashOf,
+        currentTurn: () => getSessionGameTime(),
+        onGathered,
+        onBought,
+      });
+    },
+
     async runMonthlyResourceCycle({ season, month, timeInfo }) {
       // One building-table snapshot for this whole tick (see HubServing.invalidateCache) instead
       // of a fresh full scan on every single producer's every single draw from a hub.
@@ -655,14 +677,25 @@ export function createSupplyContext({
       return describeResidentBasketQuery.execute();
     },
 
-    /** A day of the founders: they gather and eat a meal — see FeedFounders.js. @param {{ seasonIndex: number, monthIndex: number }} timeInfo */
-    async feedFounders({ seasonIndex, monthIndex }) {
-      return feedFounders.execute({ season: SEASON_IDS[seasonIndex], monthIndex, daysPerMonth: TimeManager.DAYS_PER_MONTH });
+    /** A day of every house: its people gather and eat a meal — see FeedHouses.js. @param {object} timeInfo @param {number} turn */
+    async feedHouses(timeInfo, turn) {
+      const daysPerMonth = TimeManager.DAYS_PER_MONTH;
+      const run = () => feedHouses.execute({ season: SEASON_IDS[timeInfo.seasonIndex], monthNumber: timeInfo.monthNumber, turn, daysPerMonth });
+      const fed = await (typeof supplyBuildingRepositoryImpl.inUnitOfWork === 'function' ? supplyBuildingRepositoryImpl.inUnitOfWork(run) : run());
+      // The month's figure of the diet: who had eaten his fill on its last day.
+      if ((turn + 1) % daysPerMonth === 0) {
+        for (const { totalKey, ...house } of fed) await traceability.recordHouseConsumptions(timeInfo, [house], totalKey);
+      }
     },
 
-    /** What the founders keep to eat, their hunger and the wild food around them; null in a hamlet without their house. */
-    async describeFoundersTable() {
-      return feedFounders.describe({ season: SEASON_IDS[TimeManager.getTimeInfo(getSessionGameTime()).seasonIndex] });
+    /** What a house keeps to eat, the hunger of its people, how many of them gather and the wild food around it. @param {string} houseId */
+    async describeHouseMeals(houseId) {
+      return feedHouses.describe({ houseId, season: SEASON_IDS[TimeManager.getTimeInfo(getSessionGameTime()).seasonIndex] });
+    },
+
+    /** Where the people of each house gather today, the nearest first. */
+    async listGatheringPlaces() {
+      return feedHouses.gatheringPlaces({ season: SEASON_IDS[TimeManager.getTimeInfo(getSessionGameTime()).seasonIndex] });
     },
 
     /** What the farms can expect in a year against the citizens' meals and the granaries' room — see DescribeFoodForecast.js. */
@@ -818,9 +851,6 @@ export function createSupplyContext({
     },
 
     /** Inhabitants lost to famine this month. */
-    async recordFamineDeaths(timeInfo, deaths) {
-      return traceability.recordFamineDeaths(timeInfo, deaths);
-    },
 
     /** The merchants' sale of an imported good to a warehouse — see SupplyTraceability.recordImportDelivery. */
     async recordImportDelivery(params) {

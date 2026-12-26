@@ -66,10 +66,12 @@ describe('the debts of a company', () => {
     expect(short.paid.get('a')).toBe(150);
   });
 
-  // The company's month: 400 of wages and 40 of contributions.
-  test('a company with 300 pays the wages first, then the contributions, and books what it cannot pay as debts', async () => {
+  // The company's month: 10 of upkeep, paid before everything, then 400 of wages and 40 of contributions.
+  test('a company with 310 pays its upkeep, then the wages, then the contributions, and books what it cannot pay as debts', async () => {
     const journal = [];
-    await settleMonth(journal, { monthIndex: 3, cash: 300 });
+    // Late with its wages, it still keeps its walls: nothing wears.
+    expect((await settleMonth(journal, { monthIndex: 3, cash: 310 })).neglected).toEqual([]);
+    expect(amountOf(journal, 'maintenance')).toBe(10);
     expect(amountOf(journal, 'producer_wage')).toBe(300);
     expect(amountOf(journal, 'household_wage')).toBe(300);
     expect(amountOf(journal, 'od_payable_wage')).toBe(100);
@@ -83,14 +85,15 @@ describe('the debts of a company', () => {
 
   test('a company with nothing pays nobody: every charge is a debt, the economy does not start without its founding capital', async () => {
     const journal = [];
-    await settleMonth(journal, { monthIndex: 3, cash: 0 });
+    expect((await settleMonth(journal, { monthIndex: 3, cash: 0 })).neglected).toContain('farm');
+    expect(amountOf(journal, 'maintenance')).toBe(0);
     expect(amountOf(journal, 'producer_wage')).toBe(0);
     expect(amountOf(journal, 'od_payable_wage')).toBe(400);
   });
 
   test('the next month the company pays its old debts first, the workers\' house and the city receiving what is paid', async () => {
     const journal = [];
-    await settleMonth(journal, { monthIndex: 3, cash: 300 });
+    await settleMonth(journal, { monthIndex: 3, cash: 310 });
     await settleMonth(journal, { monthIndex: 4, cash: 1000 });
     expect(amountOf(journal, 'wage_debt_paid')).toBe(100);
     // The house received the 300 of the first month, then the 400 of the second and the 100 owed: every wage due, none lost.

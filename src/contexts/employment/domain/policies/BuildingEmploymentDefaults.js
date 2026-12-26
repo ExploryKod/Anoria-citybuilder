@@ -2,6 +2,7 @@ import {
   BUILDING_EMPLOYEE_NEEDS,
   getBuildingEmploymentSector,
 } from '../catalogs/EmploymentSectorCatalog.js';
+import { emptyCrewsOf } from './DepotStaffingPolicy.js';
 
 /**
  * @param {string} buildingType
@@ -29,6 +30,7 @@ export function getDefaultEmployees(buildingType) {
     worker: 0,
     sector,
     salary,
+    ...emptyCrewsOf(buildingType),
   };
 }
 

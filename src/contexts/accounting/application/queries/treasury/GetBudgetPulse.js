@@ -1,5 +1,5 @@
 import { MONTHS_PER_YEAR } from '../../../../../shared/time/TimeCalendar.js';
-import { cityLedgerLineCentimes } from '../../../domain/policies/CityLedgerLineMappingPolicy.js';
+import { cityFlowsOf, cityLedgerLineCentimes } from '../../../domain/policies/CityLedgerLineMappingPolicy.js';
 import { budgetPulseOf } from '../../../domain/policies/BudgetPulsePolicy.js';
 
 /**
@@ -32,7 +32,7 @@ export class GetBudgetPulse {
     const flows = new Map();
     for (let back = 0; back < months; back += 1) {
       const index = year * MONTHS_PER_YEAR + monthIndex - back;
-      const monthFlows = fold.cashFlowsOf({ year: Math.floor(index / MONTHS_PER_YEAR), month: (((index % MONTHS_PER_YEAR) + MONTHS_PER_YEAR) % MONTHS_PER_YEAR) + 1 });
+      const monthFlows = cityFlowsOf(fold, { year: Math.floor(index / MONTHS_PER_YEAR), month: (((index % MONTHS_PER_YEAR) + MONTHS_PER_YEAR) % MONTHS_PER_YEAR) + 1 });
       for (const [account, flow] of monthFlows) {
         const sum = flows.get(account) ?? { in: 0, out: 0 };
         flows.set(account, { in: sum.in + flow.in, out: sum.out + flow.out });

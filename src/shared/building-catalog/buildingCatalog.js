@@ -64,6 +64,10 @@
  * @property {number} sector
  * @property {number} [workerNeed] Omitted when computed dynamically by the
  *   owning bounded context.
+ * @property {number} [permanentPosts] The posts open all year when `workerNeed` is only the most it can take (see openPosts.js): the others open in the month of the harvest, as the
+ *   hamlet grows (`inhabitantsPerPost`) or with the construction sites.
+ * @property {number} [inhabitantsPerPost] One post for each such number of inhabitants of the hamlet, between `permanentPosts` and `workerNeed`.
+ * @property {number} [foundingPosts] The crew a construction company's founding capital and month are costed on.
  * @property {string} [requiredSkill] Citizen skill a worker must have to staff
  *   this workplace (see shared/population/socialCategoryCatalog.js). Omitted
  *   means any worker can staff it.
@@ -105,6 +109,8 @@
  *   entry on a building that has inhabitants (household gathering): how
  *   `amount` is read. 'building' (default) = a fixed amount whatever the
  *   population; 'population' = amount × the building's inhabitants.
+ * @property {boolean} [gatheredOverMonth] On a 'producer' harvested once a year: the crop is the share of the month's hands that were there, not what stood on the first day.
+ *   An input (`inputs`) may carry a `when` schedule: it is asked only in the months it names (the fodder of the cows, when there is no grass).
  * @property {boolean} [requiresOperational] A 'producer' is normally gated
  *   on being operational (road + staffed, see OperationalGatePolicy.js).
  *   `false` lifts that gate — e.g. a house gathering food without a road.
@@ -123,7 +129,7 @@
  *   periods of its own demand (pop × `amount`) it wants to hold. A distributor
  *   fills only the gap up to that target; omitted means the consumer takes
  *   whatever it is offered. See ResourceRolePolicy.computeConsumerDeficit.
- * @property {boolean} [mealByMeal] On a 'consumer' role: its stock is eaten a meal a day by the founders (FeedFounders.js), so the once-a-period consumption leaves it alone.
+ * @property {boolean} [mealByMeal] On a 'consumer' role: its stock is eaten a meal a day (FeedHouses.js), so the once-a-period consumption leaves it alone.
  * @property {string} [totalKey] Which stock field aggregates this role's
  *   categories (e.g. 'food' for wheat/carrot/cabbage/fruit/game). Required
  *   when `categories` has more than one entry — a role with 0 or 1 category

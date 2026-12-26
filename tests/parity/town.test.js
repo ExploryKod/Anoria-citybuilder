@@ -4,12 +4,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import db from '../../src/core/persistence/dexie/db.js';
 import { DexieHousingBuildingRepository } from '../../src/contexts/housing/infrastructure/dexie/DexieHousingBuildingRepository.js';
-import { GrowHousePopulation } from '../../src/contexts/housing/application/commands/growth/GrowHousePopulation.js';
-import { GrowAllHousePopulation } from '../../src/contexts/housing/application/commands/growth/GrowAllHousePopulation.js';
+import { WelcomeHouseGroups } from '../../src/contexts/housing/application/commands/growth/WelcomeHouseGroups.js';
 import { EvolveHouseBuilding } from '../../src/contexts/housing/application/commands/evolution/EvolveHouseBuilding.js';
 import { EvolveAllHouseBuildings } from '../../src/contexts/housing/application/commands/evolution/EvolveAllHouseBuildings.js';
 import { EvolveHealthOfHouses } from '../../src/contexts/housing/application/commands/health/EvolveHealthOfHouses.js';
-import { RunMonthlyDepartures } from '../../src/contexts/housing/application/commands/departure/RunMonthlyDepartures.js';
+import { RunDepartures } from '../../src/contexts/housing/application/commands/departure/RunDepartures.js';
+import { freeTimePlanOf } from '../../src/contexts/employment/domain/policies/FreeTimePolicy.js';
+import { FREE_ACTIVITY_TYPES } from '../../src/shared/population/FreeActivityCatalog.js';
 import { houseCitizenHasSkillAtLevel, residentialGroupForHouseType } from '../../src/contexts/housing/domain/policies/GroupSkillPolicy.js';
 import { isInvalid } from '../../src/contexts/housing/domain/policies/InvalidityPolicy.js';
 import { DexieEmploymentBuildingRepository } from '../../src/contexts/employment/infrastructure/dexie/DexieEmploymentBuildingRepository.js';
@@ -21,12 +22,12 @@ import { DexieCitizenRegistry } from '../../src/shared/citizens/DexieCitizenRegi
 import { buildingCatalog } from '../../src/shared/building-catalog/buildingCatalog.js';
 import { canonicalizeHouseRecord } from '../../src/shared/building-identity/index.js';
 import { HEALTH_SICK_BELOW } from '../../src/shared/population/HealthFactorCatalog.js';
-import { departureCauses } from '../../src/shared/population/DepartureCauseCatalog.js';
+import { MONTH_IDS } from '../../src/shared/time/TimeCalendar.js';
 import { houseInvalidityRule } from '../../src/shared/population/workforceQueries.js';
 import { TEST_HAMLET_ID } from '../helpers/testHamlet.js';
 
 /**
- * Years of a drawn town played by the JS (growth, tiers, health, workers, departures, in the order of the game's turn), for the Rust core
+ * Days of a drawn town played by the JS, each a month's end too (groups that move, tiers, health, workers, departures, in the order of the game's turn), for the Rust core
  * to play again (`anoria-rs/anoria-core/tests/town.rs`). TOWN_OUT=<file> writes it. Floating figures are written as text: read back exactly.
  */
 const file = process.env.TOWN_OUT;
@@ -60,13 +61,20 @@ const harnessRow = (row) => ({
   workerSources: row.employees?.workerSources,
   absentSources: row.employees?.absentSources,
   appointedFrom: row.employees?.appointedFrom,
+  crews: row.employees?.crews,
+  crewFloor: row.employees?.crewFloor,
+  crewLevel: row.employees?.crewLevel,
   servedFlags: row.servedFlags,
   departures: row.departures,
   repopulationBans: row.repopulationBans,
   sickCount: row.sickCount,
   invalidCount: row.invalidCount,
-  lastPopulationGrowthMonth: row.lastPopulationGrowthMonth,
-  lastFamineDeathMonth: row.lastFamineDeathMonth,
+  arrivalDue: row.arrivalDue,
+  joblessSince: row.joblessSince,
+  movedIn: row.movedIn,
+  movedOut: row.movedOut,
+  freeTime: row.freeTime,
+  mealTable: row.mealTable,
   lastHealthMonth: row.lastHealthMonth,
   ...Object.fromEntries(OUTCOME_FIELDS.filter((field) => row[field]).map((field) => [field, row[field]])),
 });
@@ -100,7 +108,9 @@ const harnessCitizen = (citizen) => ({
 
     const houseTypes = Object.keys(buildingCatalog).filter((type) => buildingCatalog[type].residentialGroup);
     const workTypes = Object.keys(buildingCatalog).filter((type) => !buildingCatalog[type].residentialGroup && !buildingCatalog[type].isRoad && getDefaultEmployees(type).worker_need > 0);
-    const types = [...Array.from({ length: 4 }, () => houseTypes).flat(), ...workTypes];
+    // A second construction company, for the sites to be shared.
+    workTypes.push('BuildersYard');
+    const types = [...Array.from({ length: 4 }, () => houseTypes).flat(), ...workTypes, 'House-Red', 'House-Red', 'House-Red'];
     const free = [];
     for (let x = 0; x < 16; x += 1) for (let y = 0; y < 16; y += 1) free.push({ x, y });
     let buildings = 0;
@@ -122,14 +132,17 @@ const harnessCitizen = (citizen) => ({
     }
     const rows = async () => (await db.houses.toArray()).sort((a, b) => (a.instanceId < b.instanceId ? -1 : 1));
     const citizens = async () => Object.fromEntries([...(await registry.forHamlet(TEST_HAMLET_ID))].map(([house, list]) => [house, list.map(harnessCitizen)]));
+    // The founders are there from the start: nobody joins them.
+    const housing = new DexieHousingBuildingRepository({ citizens: registry });
+    for (const row of (await rows()).filter(({ type }) => type === 'House-Mayor')) await housing.saveArrivals(row.instanceId, { pop: 6 });
+    const residentsAtStart = await citizens();
     const start = (await rows()).map(harnessRow);
     const houseRows = start.filter((row) => buildingCatalog[row.type].residentialGroup);
     // How well each house is served: the good ones climb the ladder, the neglected fall ill.
     const care = new Map(houseRows.map((row, index) => [row.id, [0.97, 0.8, 0, 0][index % 4]]));
     const distress = new Map();
 
-    const housing = new DexieHousingBuildingRepository({ citizens: registry });
-    const growth = new GrowAllHousePopulation(housing, new GrowHousePopulation(housing));
+    const arrivalsOfDay = new WelcomeHouseGroups(housing);
     const evolveOne = new EvolveHouseBuilding(housing);
     // Read once a month, before the ladder: no staff or road moves during that pass.
     let standing = [];
@@ -156,28 +169,31 @@ const harnessCitizen = (citizen) => ({
         assign: (changes) => registry.assignWorkplaces(TEST_HAMLET_ID, changes),
       },
     });
-    const departures = new RunMonthlyDepartures(housing);
+    const departures = new RunDepartures(housing, () => registry.forHamlet(TEST_HAMLET_ID));
 
-    const seen = { up: 0, down: 0, famine: 0, health: 0, suicides: 0, departed: 0, invalid: 0, absent: 0, appointed: 0 };
+    const seen = { up: 0, down: 0, arrived: 0, impatient: 0, jobless: 0, hungry: 0, foraging: 0, building: 0, health: 0, suicides: 0, departed: 0, invalid: 0, absent: 0, appointed: 0, builders: 0, btp: 0 };
     const steps = [];
     for (month = 0; month < MONTHS; month += 1) {
       const monthIndex = month % 12;
+      const monthNumber = month + 1;
       const patches = [];
       for (const row of await rows()) {
         const patch = {};
         if (draw.chance(0.03)) patch.roads = row.roads > 0 ? 0 : 1;
         if (buildingCatalog[row.type].residentialGroup) {
           const served = () => draw.chance(care.get(row.instanceId));
-          patch.servedFlags = Object.fromEntries(SERVICES.filter(served).map((service) => [service, monthIndex - (draw.chance(0.8) ? 0 : draw.below(4))]));
+          const without = (Object.values(row.mealTable?.hunger ?? {})[0] ?? 0) + 1;
+          patch.mealTable = { fresh: {}, reserve: {}, onTheWay: {}, brought: {}, eaten: {}, lastEaten: {}, hunger: { someone: draw.chance(0.9) && care.get(row.instanceId) < 0.5 ? without : 0 } };
+          patch.servedFlags = Object.fromEntries(SERVICES.filter(served).map((service) => [service, Math.max(1, monthNumber - (draw.chance(0.8) ? 0 : draw.below(4)))]));
           for (const field of OUTCOME_FIELDS) {
             const fed = served();
             const kinds = fed ? 1 + draw.below(5) : draw.below(2);
-            patch[field] = { month: draw.chance(0.95) ? monthIndex : (monthIndex + 11) % 12, demand: 4, taken: fed ? 4 : 1, totalUnfed: fed ? 0 : 3, categoriesTaken: ['a', 'b', 'c', 'd', 'e'].slice(0, kinds), takenByCategory: {} };
+            patch[field] = { month: draw.chance(0.95) ? monthNumber : Math.max(1, monthNumber - 1), demand: 4, taken: fed ? 4 : 1, totalUnfed: fed ? 0 : 3, categoriesTaken: ['a', 'b', 'c', 'd', 'e'].slice(0, kinds), takenByCategory: {} };
           }
         }
         if (Object.keys(patch).length === 0) continue;
         await db.houses.put({ ...row, ...patch });
-        patches.push({ id: row.instanceId, ...(patch.roads === undefined ? {} : { roadCount: patch.roads }), ...(patch.servedFlags ? { servedFlags: patch.servedFlags, ...Object.fromEntries(OUTCOME_FIELDS.map((field) => [field, patch[field]])) } : {}) });
+        patches.push({ id: row.instanceId, ...(patch.roads === undefined ? {} : { roadCount: patch.roads }), ...(patch.servedFlags ? { servedFlags: patch.servedFlags, mealTable: patch.mealTable, ...Object.fromEntries(OUTCOME_FIELDS.map((field) => [field, patch[field]])) } : {}) });
       }
       const signals = new Map();
       for (const row of houseRows) {
@@ -185,21 +201,33 @@ const harnessCitizen = (citizen) => ({
         distress.set(row.id, months);
         if (months > 0) signals.set(row.id, months);
       }
-      const famineLimits = draw.chance(0.6);
+      const freeTime = freeTimePlanOf(Object.fromEntries(
+        FREE_ACTIVITY_TYPES.filter(() => draw.chance(0.4)).map(({ type }) => [type, { priority: 1 + draw.below(PRIORITY_BOXES), limit: draw.chance(0.6) ? draw.below(5) : null }]),
+      ));
       const plan = staffingPlanOf(Object.fromEntries(
-        staffedTypes().filter(() => draw.chance(0.5)).map((type) => [type, { priority: 1 + draw.below(PRIORITY_BOXES), limit: draw.chance(0.4) ? draw.below(4) : null }]),
+        staffedTypes().filter(() => draw.chance(0.5)).map((type) => [type, { priority: 1 + draw.below(PRIORITY_BOXES), limit: draw.chance(0.4) ? draw.below(4) : null }])
+          .concat(draw.chance(0.6) ? [['BuildersYard', { priority: 1, limit: null }]] : []),
       ));
       arrivals = [];
       draws = [];
 
-      const grown = await growth.execute({ monthIndex, applyFamineLimits: famineLimits });
+      const impatient = await departures.executeDay({ turn: month });
+      const { arrived } = await arrivalsOfDay.execute({ turn: month });
       standing = await rows();
-      const evolved = await evolution.execute({ periodKey: monthIndex });
-      const judged = await health.execute({ monthKey: month, periodKey: monthIndex, deathsEnabled: true });
-      const distributed = await workers.execute({ plan });
-      const left = await departures.execute({ monthKey: month, signals: { rentUnpaid: signals } });
+      const evolved = await evolution.execute({ periodKey: monthNumber });
+      const judged = await health.execute({ monthKey: month, periodKey: monthNumber, deathsEnabled: true });
+      const sites = Array.from({ length: draw.below(5) }, () => ({
+        skills: [['construction-amateur', 'construction-simple'], ['construction-simple'], ['btp']][draw.below(3)], maxBuilders: 1 + draw.below(9),
+      }));
+      const monthOpens = draw.chance(0.3);
+      const distributed = await workers.execute({ plan, freeTime, sites, monthIndex, monthOpens });
+      const left = await departures.executeMonth({ monthKey: month, turn: month, signals: { rentUnpaid: signals } });
+      // Those who left leave their posts, as the game's month does (runGameTurnEconomy.js)
+      if (left.departed > 0) await workers.execute({ plan, freeTime, sites, monthIndex, monthOpens });
 
       const after = (await rows()).map(harnessRow);
+      const workersOf = (id) => after.reduce((sum, row) => sum + (row.workerSources?.[id] ?? 0), 0);
+      expect(after.filter((row) => workersOf(row.id) > row.pop)).toEqual([]);
       const residents = await citizens();
       const changes = evolved.changes.map((change) => ({
         houseId: change.houseId,
@@ -211,24 +239,34 @@ const harnessCitizen = (citizen) => ({
       }));
       seen.up += changes.filter((change) => change.targetLevel > change.previousLevel).length;
       seen.down += changes.filter((change) => change.targetLevel < change.previousLevel).length;
-      seen.famine += grown.deaths;
+      seen.arrived += arrived;
+      seen.impatient += impatient.departed;
+      for (const cause of ['jobless', 'hungry']) seen[cause] += after.filter((row) => row.movedOut?.turn === month && row.movedOut.cause === cause).length;
+      seen.foraging += after.filter((row) => row.freeTime?.forage > 0).length;
+      seen.building += after.filter((row) => row.freeTime?.build > 0).length;
       seen.health += judged.deaths;
       seen.suicides += judged.suicides;
       seen.departed += left.departed;
       seen.invalid += after.reduce((sum, row) => sum + (row.invalidCount ?? 0), 0);
       seen.absent += after.reduce((sum, row) => sum + Object.keys(row.absentSources ?? {}).length, 0);
+      const crews = after.flatMap((row) => row.crews ?? []);
+      seen.builders += crews.filter((crew) => crew.role === 'builder' && Object.keys(crew.sources).length > 0).length;
+      seen.btp += crews.filter((crew) => crew.skill === 'btp' && Object.keys(crew.sources).length > 0).length;
       seen.appointed += after.reduce((sum, row) => sum + Object.keys(row.appointedFrom ?? {}).length, 0);
       steps.push({
         monthKey: month,
-        monthIndex,
+        monthNumber,
         patches,
-        famineLimits,
+        freeTime,
         staffing: plan,
+        sites,
+        month: MONTH_IDS[monthIndex],
+        monthOpens,
         signals: Object.fromEntries(signals),
         arrivals,
         draws,
         expected: {
-          famineDeaths: grown.deaths,
+          impatient: [impatient.departed, impatient.houses],
           changes,
           judged,
           available: distributed.availableWorkers,
@@ -242,6 +280,6 @@ const harnessCitizen = (citizen) => ({
     // The scenario reaches every branch it is there for.
     expect(Object.entries(seen).filter(([, count]) => count === 0)).toEqual([]);
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify({ start, causes: departureCauses().map(([id]) => id), steps }));
+    writeFileSync(file, JSON.stringify({ start, citizens: residentsAtStart, steps }));
   }, 120000);
 });

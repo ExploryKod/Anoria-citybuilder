@@ -6,11 +6,13 @@ async function hamletNameOf(hamletId) {
   if (!hamlet) throw new Error(`[news] item belongs to an unknown hamlet ${hamletId}`);
   return hamlet.name;
 }
+import { getAppService } from '../../../composition/appServices.js';
 import { TimeManager } from '../../../shared/time/TimeManager.js';
 import { createModalFocusSession } from '../shell/modalFocus.js';
 import { renderRichText } from '../shell/richText.js';
 import { raw } from '../shell/safeHtml.js';
 import { showOpenableToast } from '../shell/ToastNotifier.js';
+import { openAdministratorSection } from '../admin/AdministratorPanel.js';
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
 import { buildingIconHtml, buildingName } from '../shell/CatalogVocabulary.js';
 
@@ -20,6 +22,22 @@ import { buildingIconHtml, buildingName } from '../shell/CatalogVocabulary.js';
  * @type {Readonly<Record<string, { relevant: (action: object, deps: object) => boolean, iconHtml: (action: object) => string, label: (action: object) => string, title: (action: object) => string, run: (action: object, deps: object) => void }>>}
  */
 const NEWS_ACTIONS = Object.freeze({
+  // The Travail screen, on the tab the dépêche speaks of.
+  openWork: {
+    relevant: () => true,
+    iconHtml: () => '',
+    label: () => 'Ouvrir Travail',
+    title: () => 'Répartir les postes',
+    run: (action) => getAppService('workSectionPresenter').open(action.tab),
+  },
+  // The Services screen, where the city's aids are set.
+  openServices: {
+    relevant: () => true,
+    iconHtml: () => '',
+    label: () => 'Ouvrir Services',
+    title: () => 'Régler les aides de la ville',
+    run: () => openAdministratorSection('services'),
+  },
   // A partner city's gift: the button accepts it (the choice "Refuser" of the same dépêche refuses it). Once answered, it offers nothing more.
   acceptGift: {
     relevant: (action, deps) => {

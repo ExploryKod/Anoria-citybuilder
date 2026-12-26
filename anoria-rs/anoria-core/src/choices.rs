@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-use crate::employment::{StaffingRule, staffing_plan};
-use crate::founders::taxes_levied;
+use crate::employment::{FreeRule, StaffingRule, free_time_plan, staffing_plan};
+use crate::founders::{founders_in_office, taxes_levied};
 use crate::journal::{Journal, Line};
 use crate::people::skill_level;
 use crate::price::{PriceCatalog, PriceError};
@@ -29,6 +29,7 @@ pub struct Choices {
     default_reserve_ratio: f64,
     /// How the player shares the founders out over their posts.
     pub founder_plan: Vec<StaffingRule>,
+    pub free_time: Vec<FreeRule>,
     /// The month the world market stands at, counted from the first, and each traded good's price index then.
     world_month: i64,
     world_indices: BTreeMap<String, f64>,
@@ -49,6 +50,8 @@ pub struct Choices {
 pub struct InForce {
     /// The share of each tax that is levied, in percent.
     pub tax_collection: BTreeMap<String, f64>,
+    /// The founders the hamlet pays: those who hold a public office.
+    pub paid_founders: i64,
     pub vat_rates: BTreeMap<String, f64>,
     pub import_duty: BTreeMap<String, f64>,
     pub export_duty: BTreeMap<String, f64>,
@@ -87,6 +90,7 @@ impl Choices {
             default_policy_rate: one("defaultPolicyRate")?,
             default_reserve_ratio: one("defaultReserveRatio")?,
             founder_plan: staffing_plan(&recorded["founderPlan"]).map_err(|error| format!("the founders' plan: {error}"))?,
+            free_time: free_time_plan(&recorded["freeTime"])?,
             world_month: market["monthKey"].as_i64().ok_or_else(|| missing("worldMarket.monthKey"))?,
             world_indices: table(&market["indices"], "worldMarket.indices")?,
             world_harvest: one("worldHarvest")?,
@@ -179,6 +183,7 @@ impl Choices {
             refinancing_available,
             lending_frozen: lending_frozen(catalog, world, journal)?,
             tax_collection,
+            paid_founders: founders_in_office(catalog, world, &self.founder_plan)?,
             deposit_rate: (policy_rate - spread).max(0.0),
         })
     }

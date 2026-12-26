@@ -5,11 +5,12 @@
 
 import { accountKeyOf } from './AccountKeyPolicy.js';
 import { SHARE_NOMINAL_VALUE } from '../catalogs/CompanyAidCatalog.js';
+import { roundQuotient, toShareUnits } from '../../../../shared/money/fixedPoint.js';
 
 const toCentimes = (amount) => Math.round(amount * 100);
 
 /** Every type of line that says anything about the aid: a caller that reads many companies keeps only these once, then reads each company in the few that are left. */
-const AID_TYPES = new Set(['aid_loan_received', 'aid_loan_repaid', 'od_aid_loan_abandoned', 'company_capital_received', 'shareholder_capital_received', 'liquidation_surplus_paid', 'stake_sold', 'stake_bought']);
+export const AID_TYPES = new Set(['aid_loan_received', 'aid_loan_repaid', 'od_aid_loan_abandoned', 'company_capital_received', 'shareholder_capital_received', 'liquidation_surplus_paid', 'stake_sold', 'stake_bought', 'od_stake_left', 'od_stake_returned']);
 
 /** @param {Array<{ type: string }>} entries the journal's lines @returns {Array<{ type: string }>} the ones the aid is read from */
 export function aidEntriesOf(entries) {
@@ -88,7 +89,7 @@ export function bookEquityOf(totals) {
 
 /**
  * Who holds the shares of a company that entitle to its dividends: the city (the shares it bought as a shareholder, less the ones it sold) and the private holders it sold
- * them to (the lines `stake_bought`, on the buyer's own account). The shares sold stay in the company's total.
+ * them to (the lines `stake_bought`, on the buyer's own account). The shares sold stay in the company's total; those of a demolished house go back to the city.
  * @param {Array<{ type: string, shares?: number, accountBuildingId?: string | null, accountKind?: string | null, counterpartyBuildingId?: string | null, amount: number }>} entries
  *   the journal lines (at least the aid's and the sales of stakes: `aidEntriesOf`)
  * @param {string} companyId
@@ -100,13 +101,40 @@ export function sharesHeldIn(entries, companyId) {
   for (const entry of entries) {
     if (entry.counterpartyBuildingId !== companyId) continue;
     if (entry.type === 'stake_sold') city -= entry.shares;
-    else if (entry.type === 'stake_bought') {
+    else if (entry.type === 'od_stake_returned') city += entry.shares;
+    else if (entry.type === 'stake_bought' || entry.type === 'od_stake_left') {
+      const sign = entry.type === 'stake_bought' ? 1 : -1;
       const key = accountKeyOf(entry);
       const held = privateHolders.get(key) ?? { holderId: entry.accountBuildingId, accountKind: entry.accountKind ?? null, shares: 0, capital: 0 };
-      held.shares += entry.shares;
-      held.capital += toCentimes(entry.amount);
+      held.shares += sign * entry.shares;
+      held.capital += sign * toCentimes(entry.amount);
       privateHolders.set(key, held);
     }
   }
-  return { city, privateHolders: [...privateHolders.values()].filter((holder) => holder.shares > 0) };
+  return { city, privateHolders: [...privateHolders.values()].filter((holder) => holder.shares > 1e-9) };
+}
+
+/**
+ * The shares of companies a building holds (any of its accounts), by company: what leaves its books when it is demolished.
+ * @param {Array<object>} entries the journal lines (at least `aidEntriesOf`)
+ * @param {string} holderId
+ * @returns {Array<{ companyId: string, accountKind: string | null, shares: number, capital: number, cityCost: number }>} in the order of the companies' ids; `capital`: what it paid, `cityCost`: what
+ *   they had cost the city, in centimes
+ */
+export function stakesOf(entries, holderId) {
+  const companies = [...new Set(entries.filter((entry) => entry.type === 'stake_bought' && entry.accountBuildingId === holderId).map((entry) => entry.counterpartyBuildingId))].sort();
+  return companies.flatMap((companyId) =>
+    sharesHeldIn(entries, companyId).privateHolders
+      .filter((holder) => holder.holderId === holderId)
+      .map(({ accountKind, shares, capital }) => ({ companyId, accountKind, shares, capital, cityCost: costOfShares(companyAidOf(entries, companyId), shares) })));
+}
+
+/**
+ * What shares cost the city, at their average price.
+ * @param {{ shareholderCapital: number, shareholderShares: number }} aid what `companyAidOf` reads
+ * @param {number} shares
+ * @returns {number} centimes
+ */
+export function costOfShares(aid, shares) {
+  return roundQuotient([aid.shareholderCapital, toShareUnits(shares)], [toShareUnits(aid.shareholderShares)]);
 }

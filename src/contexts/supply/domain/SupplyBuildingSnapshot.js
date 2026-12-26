@@ -1,3 +1,4 @@
+import { requireMonthNumber } from '../../../shared/time/TimeCalendar.js';
 import { createSupplyStock } from './value-objects/SupplyStock.js';
 
 /**
@@ -20,7 +21,8 @@ export function createSupplyBuildingSnapshot({
   worker = 0,
   workerNeed = 0,
   lastProductionYear = null,
-  lastConsumptionMonth = null,
+  firstHarvestYear = null,
+  harvestWork = null,
   lastConsumption = null,
   pop = 0,
   level = 1,
@@ -53,12 +55,9 @@ export function createSupplyBuildingSnapshot({
         : Number.isFinite(lastProductionYear)
           ? Math.floor(lastProductionYear)
           : null,
-    lastConsumptionMonth:
-      lastConsumptionMonth === null || lastConsumptionMonth === undefined
-        ? null
-        : Number.isFinite(lastConsumptionMonth)
-          ? Math.floor(lastConsumptionMonth)
-          : null,
+    // A field: the year of its first harvest (null until the day it is first seen), and the hands' days its harvest has had this year.
+    firstHarvestYear,
+    harvestWork,
     // `...lastConsumption` passthrough first — same fix as `servedFlags`
     // (see PeriodLockPolicy.js docs): a field this constructor doesn't name
     // explicitly (e.g. `categoriesTaken`, added for diet-variety tracking)
@@ -66,7 +65,7 @@ export function createSupplyBuildingSnapshot({
     lastConsumption: lastConsumption
       ? Object.freeze({
           ...lastConsumption,
-          month: Number.isFinite(lastConsumption.month) ? Math.floor(lastConsumption.month) : 0,
+          month: requireMonthNumber(lastConsumption.month),
           demand: Number.isFinite(lastConsumption.demand) ? lastConsumption.demand : 0,
           taken: Number.isFinite(lastConsumption.taken) ? lastConsumption.taken : 0,
           totalUnfed: Number.isFinite(lastConsumption.totalUnfed) ? lastConsumption.totalUnfed : 0,

@@ -72,6 +72,8 @@ export class ProcessTurnBudget {
         stepStartedAt = performance.now();
         if (this.deps.fundNewCompanies) {
           const founding = await this.deps.fundNewCompanies({ time });
+          // The first business of a house funded this month: the caller tells the player (see runGameTurnEconomy.js).
+          result.cooperative = founding?.cooperative ?? null;
           // Companies the Treasury could not fund whole wait for their capital: they are among what the State left unpaid this month.
           if (founding?.waiting > 0) result.stateUnpaid = { ...result.stateUnpaid, company_capital_paid: founding.waiting };
         }
@@ -93,7 +95,9 @@ export class ProcessTurnBudget {
         stepDone('producerCharges');
         // The rents come last of the month's charges: a house pays what is left of its month, and what it cannot pay stays a debt.
         if (this.deps.settleHouseRents) {
-          await this.deps.settleHouseRents({ time, deliveredTime: time - 1 });
+          const rents = await this.deps.settleHouseRents({ time, deliveredTime: time - 1 });
+          // The city's share of the rents, when its Treasury could not pay it.
+          if (Object.keys(rents?.stateUnpaid ?? {}).length > 0) result.stateUnpaid = { ...result.stateUnpaid, ...rents.stateUnpaid };
         }
         stepDone('houseRents');
         // What the companies the city helped owe it back (the interest and the repayments of their loans, the dividends in January), once the month's charges are settled.

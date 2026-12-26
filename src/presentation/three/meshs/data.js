@@ -84,7 +84,7 @@ export const textures = Object.freeze({
     'collapse-risk': loadTextures(`/resources/textures/status/collapse-risk.svg`, true),
     // A company whose unpaid debts lead to its liquidation (LiquidateInsolventCompanies.js)
     'unpaid-debts': loadIconTexture('/icons/lock.svg'),
-    // The founders go hungry (FounderHungerPolicy.js)
+    // The founders go hungry (HouseMealPolicy.js)
     'founders-hungry': loadIconTexture('/icons/triangle-exclamation-point.svg')
 })
 

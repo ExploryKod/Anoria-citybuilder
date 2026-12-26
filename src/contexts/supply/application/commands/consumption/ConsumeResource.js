@@ -1,6 +1,7 @@
 import { takeAcrossCategories } from '../../../domain/value-objects/ResourceStock.js';
 import { matchesSchedule } from '../../../domain/policies/ResourceSchedulePolicy.js';
 import { isLockedForPeriod, buildLockUpdate } from '../../../domain/policies/PeriodLockPolicy.js';
+import { monthNumberOf } from '../../../../../shared/time/TimeCalendar.js';
 import {
   computeConsumerDemand,
   getCategoriesForRole,
@@ -98,7 +99,7 @@ export class ConsumeResource {
       await this.supplyBuildingRepository.updateBuildingFields(
         buildingId,
         buildLockUpdate(building, periodLock, period, categories[0], {
-          [outcomeField]: { month: period.monthIndex, demand, taken, totalUnfed, categoriesTaken, takenByCategory },
+          [outcomeField]: { month: monthNumberOf(period), demand, taken, totalUnfed, categoriesTaken, takenByCategory },
         })
       );
     }

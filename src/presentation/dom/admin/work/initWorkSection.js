@@ -5,6 +5,7 @@ import { WorkSectionPresenter } from './WorkSectionPresenter.js';
 /**
  * @param {{
  *   employment: object,
+ *   construction: object,
  *   registerAppService?: (name: string, instance: *) => void,
  * }} deps
  */
@@ -14,7 +15,7 @@ export function initWorkSection(deps) {
   const workSection = document.getElementById('admin-section-work');
   if (!workSection) return;
 
-  const presenter = new WorkSectionPresenter({ employment: deps.employment, refreshStatus: () => getGame().refreshEmployment() });
+  const presenter = new WorkSectionPresenter({ employment: deps.employment, construction: deps.construction, refreshStatus: () => getGame().refreshEmployment() });
   deps.registerAppService?.('workSectionPresenter', presenter);
 
   // Read when it is shown, and again each day while it stays open: the workers are shared out every day.

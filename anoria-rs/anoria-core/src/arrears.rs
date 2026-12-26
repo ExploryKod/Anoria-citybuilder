@@ -15,7 +15,8 @@ pub struct ArrearsKind {
     pub label: String,
     /// The line the one owed books when it is paid.
     pub creditor_kind: String,
-    pub household: bool,
+    /// The account of the creditor that is paid: a household's, a house's business, none for a company's.
+    pub creditor_account: Option<String>,
 }
 
 /// `STATE_ARREARS_KINDS`, by the payment they carry.
@@ -43,7 +44,10 @@ impl ArrearsCatalog {
                     rank: facts["rank"].as_u64().and_then(|rank| u32::try_from(rank).ok()).ok_or_else(|| missing(&format!("{name}.rank")))?,
                     label: text("label")?,
                     creditor_kind: text("creditorKind")?,
-                    household: facts["household"].as_bool().ok_or_else(|| missing(&format!("{name}.household")))?,
+                    creditor_account: match &facts["creditorAccount"] {
+                        Value::Null if facts.get("creditorAccount").is_some() => None,
+                        account => Some(account.as_str().ok_or_else(|| missing(&format!("{name}.creditorAccount")))?.to_owned()),
+                    },
                 };
                 Ok((name.clone(), kind))
             })
@@ -139,7 +143,7 @@ pub fn settle_state_arrears(
         let received = Request {
             kind: facts.creditor_kind.clone(),
             account_building_id: Some(creditor.to_owned()),
-            account_kind: facts.household.then(|| "particulier".to_owned()),
+            account_kind: facts.creditor_account.clone(),
             ..common
         };
         write(journal, received, &format!("{}:received", debt.kind), creditor)?;

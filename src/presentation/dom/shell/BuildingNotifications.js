@@ -26,6 +26,7 @@ import {
   unresolvedTerm,
 } from './CatalogVocabulary.js';
 import { confirmModal } from './ConfirmModal.js';
+import { showFlashToast } from './flashToast.js';
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
 
 /**
@@ -47,10 +48,22 @@ export function getBuildingDisplayName(buildingId) {
 }
 
 /**
+ * How the hamlet comes to hold a skill: which houses bring it, and from which level.
+ * @param {string} skill
+ * @returns {string}
+ */
+export function howToHoldSkill(skill) {
+  const houses = Object.keys(buildingCatalog).filter((type) => groupGrantsSkill(type, skill)).map((type) => buildingName(type)).join(', ');
+  const level = lowestHouseTierForWorkers(skill, 1, false);
+  return level === 1 ? `il faut une maison « ${houses} » habitée` : `faites évoluer une maison « ${houses} » habitée au niveau ${level}`;
+}
+
+/**
  * The palette of the refusals of a placement: what stops a building says its own words. Each entry names the reason it answers (`reason`: a code
  * or a pattern for a family of codes) and what it says (`say`), from the refused building's own catalog entry where the words depend on it. A new
- * condition that can stop a construction is one more entry here, and the code that refuses only has to name its reason.
- * @type {ReadonlyArray<{ reason: string | RegExp, say: (building: string, found: RegExpExecArray | null) => string }>}
+ * condition that can stop a construction is one more entry here, and the code that refuses only has to name its reason. `say` is read in a flash: one short
+ * sentence; what takes longer to explain is `more`, behind the "?" of the message.
+ * @type {ReadonlyArray<{ reason: string | RegExp, say: (building: string, found: RegExpExecArray | null) => string, more?: (building: string, found: RegExpExecArray | null) => string | null }>}
  */
 const PLACEMENT_REFUSALS = Object.freeze([
   // The ground or the purse.
@@ -58,6 +71,7 @@ const PLACEMENT_REFUSALS = Object.freeze([
   // The relief of the map: only flat ground takes a building, and a building does not straddle two levels.
   { reason: 'ground_obstructed', say: () => 'Un arbre, un rocher ou un autre obstacle bloque cet emplacement' },
   { reason: 'ground_plot', say: () => 'Ce terrain est mis en vente par la mairie : on ne peut pas y construire' },
+  { reason: 'ground_site', say: () => 'Un chantier occupe déjà ce terrain' },
   { reason: 'ground_slope_direction', say: () => 'Sur une pente, la route ne peut aller que dans le sens de la montée' },
   { reason: 'ground_road_level', say: () => 'Une route ne change de niveau que par une pente' },
   { reason: 'better_road_there', say: () => "Une meilleure route passe déjà ici : démolissez-la d'abord" },
@@ -73,19 +87,15 @@ const PLACEMENT_REFUSALS = Object.freeze([
     reason: 'building_missing',
     say: (building) => {
       const houses = (getBuildingDefinition(building)?.requiresPlaced ?? []).map((type) => getBuildingDisplayName(type)).join(', ');
-      return `Vous n'avez pas encore la compétence pour construire : bâtissez d'abord votre propre maison (${houses}) pour devenir ${getSkillDisplay(OWNER_SKILL).label.toLowerCase()}.`;
+      return `Bâtissez d'abord « ${houses} ».`;
     },
+    more: () => `C'est votre propre maison : elle fait de vous un **${getSkillDisplay(OWNER_SKILL).label.toLowerCase()}**, la compétence qu'il faut pour construire.`,
   },
   // The skill a road asks of the hamlet (the catalog's `builtWithSkill`): who holds it, and from which level.
   {
     reason: 'builder_skill_missing',
-    say: (building) => {
-      const skill = skillToBuildRoad(building);
-      const houses = Object.keys(buildingCatalog).filter((type) => groupGrantsSkill(type, skill)).map((type) => buildingName(type)).join(', ');
-      const level = lowestHouseTierForWorkers(skill, 1, false);
-      const how = level === 1 ? `il faut une maison « ${houses} » habitée` : `faites évoluer une maison « ${houses} » habitée au niveau ${level}`;
-      return `il manque la compétence « ${getSkillDisplay(skill).label} » : ${how}.`;
-    },
+    say: (building) => `Il manque la compétence « ${getSkillDisplay(skillToBuildRoad(building)).label} ».`,
+    more: (building) => `Pour l'avoir, ${howToHoldSkill(skillToBuildRoad(building))}.`,
   },
   {
     reason: 'building_limit',
@@ -104,12 +114,15 @@ const PLACEMENT_REFUSALS = Object.freeze([
           return `Construisez d'abord : ${names}.`;
         case 'too_far':
           return Number.isFinite(requirement.range) ? `${names} trop loin (portée : ${requirement.range} cases).` : `${names} introuvable.`;
-        default: {
-          // The most of this building the hamlet may hold for each building it needs, wherever they stand (the catalog's `maxPerHub`).
-          const perHub = requirement.maxPerHub ?? UNRESOLVED_TERM;
-          return `Pas assez de ${names} : ${perHub} ${getBuildingDisplayName(building)} au plus pour chacun. Construisez-en un autre.`;
-        }
+        default:
+          return `Pas assez de : ${names}.`;
       }
+    },
+    more: (building, found) => {
+      const requirement = (getBuildingDefinition(building)?.placementRequires ?? []).find((candidate) => candidate.role === found[1]);
+      if (!requirement || found[2] !== 'full') return null;
+      // The most of this building the hamlet may hold for each building it needs, wherever they stand (the catalog's `maxPerHub`).
+      return `Chacun suffit pour **${requirement.maxPerHub ?? UNRESOLVED_TERM}** « ${getBuildingDisplayName(building)} » au plus. Construisez-en un autre.`;
     },
   },
 ]);
@@ -118,30 +131,30 @@ const PLACEMENT_REFUSALS = Object.freeze([
  * Why a placement is refused, in the words of the palette; a reason the palette does not know is shown as "…" and warned about, never guessed.
  * @param {string} reason
  * @param {string} buildingType
+ * @returns {{ said: string, more: string | null }}
  */
 function translateErrorReason(reason, buildingType) {
   for (const refusal of PLACEMENT_REFUSALS) {
-    if (typeof refusal.reason === 'string') {
-      if (refusal.reason === reason) return refusal.say(buildingType, null);
-      continue;
-    }
-    const found = refusal.reason.exec(reason);
-    if (found) return refusal.say(buildingType, found);
+    const found = typeof refusal.reason === 'string' ? null : refusal.reason.exec(reason);
+    if (found || refusal.reason === reason) return { said: refusal.say(buildingType, found), more: refusal.more?.(buildingType, found) ?? null };
   }
-  return unresolvedTerm('wording for the placement refusal', reason);
+  return { said: unresolvedTerm('wording for the placement refusal', reason), more: null };
 }
 
 export function showInsufficientFundsNotification(buildingType, price) {
   const displayName = getBuildingDisplayName(buildingType);
-  showWarningToast(
-    `Fonds insuffisants — impossible de construire ${displayName} (${price}€).`
-  );
+  showFlashToast('warning', `Fonds insuffisants pour « ${displayName} ».`, {
+    title: 'Fonds insuffisants',
+    message: `« ${displayName} » coûte **${formatEuro(price)}**.\n\nIl faut les avoir **en plus** de ce que coûtent les chantiers en cours.`,
+  });
 }
 
 export function showGenericErrorNotification(buildingType, reason) {
   const displayName = getBuildingDisplayName(buildingType);
-  const translatedReason = translateErrorReason(reason, buildingType);
-  showErrorToast(`Impossible de construire ${displayName}. ${translatedReason}`);
+  const { said, more } = translateErrorReason(reason, buildingType);
+  const sentence = `Impossible de construire ${displayName}. ${said}`;
+  if (more) showFlashToast('error', sentence, { title: `Construire « ${displayName} »`, message: `${said}\n\n${more}` });
+  else showErrorToast(sentence);
 }
 
 /** " à moins de N cases", or nothing when the catalog sets no distance. */
@@ -152,9 +165,9 @@ const withinRange = (range) => (Number.isFinite(range) ? ` à moins de ${range} 
  * (`placementRequires`), a natural resource within reach (a producer's `source`), the buildings it draws its
  * supplies from (a recipe input's `from`). One general rule for every building that declares any of them.
  * @param {string} buildingType
- * @returns {string | null} A sentence, or null when the building depends on nothing.
+ * @returns {string[]} one line for each, none when the building depends on nothing
  */
-export function describePlacementNeeds(buildingType) {
+function placementNeedsOf(buildingType) {
   const definition = getBuildingDefinition(buildingType);
   const needs = [];
 
@@ -177,6 +190,12 @@ export function describePlacementNeeds(buildingType) {
     }
   }
 
+  return needs;
+}
+
+/** @param {string} buildingType @returns {string | null} what it depends on, in a sentence, or null when it depends on nothing */
+export function describePlacementNeeds(buildingType) {
+  const needs = placementNeedsOf(buildingType);
   return needs.length > 0 ? `${buildingName(buildingType)} requiert : ${needs.join(' · ')}.` : null;
 }
 
@@ -200,8 +219,13 @@ function hasPlacementNotice(buildingType) {
  */
 export function showPlacementNeedsNotification(buildingType) {
   if (!hasPlacementNotice(buildingType)) return;
-  const message = describePlacementNeeds(buildingType);
-  if (message) showInfoToast(message, { timeout: 6000 });
+  const needs = placementNeedsOf(buildingType);
+  if (needs.length === 0) return;
+  const name = buildingName(buildingType);
+  showFlashToast('info', `« ${name} » : ${needs.length} condition${needs.length > 1 ? 's' : ''} à réunir.`, {
+    title: `Ce qu'il faut à « ${name} »`,
+    message: needs.map((need) => `- 📍 ${need}`).join('\n'),
+  });
 }
 
 /**
@@ -227,10 +251,7 @@ export function describeActivitySupplyGap(gap) {
 export function showClientPriorityNotification(producerType) {
   if (!hasPlacementNotice(producerType)) return;
   if (listClientTypes(producedCategories(producerType)).length === 0) return;
-  showInfoToast(
-    `${buildingName(producerType)} : qui il livre en premier se règle depuis son propre panneau, une fois posé.`,
-    { timeout: 7000 }
-  );
+  showInfoToast(`« ${buildingName(producerType)} » : l’ordre des livraisons se règle dans sa fiche.`);
 }
 
 /**
@@ -318,10 +339,11 @@ export function confirmDemolition(entries) {
  * @param {string} buildingType The refused building's catalog id.
  */
 export function showDemolitionRefusedNotification(buildingType) {
-  showWarningToast(
-    `« ${getBuildingDisplayName(buildingType)} » ne peut pas être démolie : c'est elle qui fait de vous un ${getSkillDisplay(OWNER_SKILL).label.toLowerCase()} et qui ouvre la construction de toutes les autres maisons.`,
-    { timeout: 7000 }
-  );
+  const name = getBuildingDisplayName(buildingType);
+  showFlashToast('warning', `« ${name} » ne se démolit pas.`, {
+    title: `« ${name} » ne se démolit pas`,
+    message: `C'est ce qui fait de vous un **${getSkillDisplay(OWNER_SKILL).label.toLowerCase()}** et qui ouvre la construction de toutes les autres maisons.`,
+  });
 }
 
 /**
@@ -332,12 +354,11 @@ export function showDemolitionRefusedNotification(buildingType) {
 export function showHubCascadeNotification(hubType, destroyed = []) {
   if (!destroyed.length) return;
 
-  const labels = destroyed.map((building) => `(${building.x}, ${building.y})`).join(', ');
-
-  showWarningToast(
-    `${buildingName(hubType)} démoli — ${destroyed.length} ${namesOfDependents(hubType).join('/')} détruit(s) : ${labels}`,
-    { timeout: 6000 }
-  );
+  const names = namesOfDependents(hubType).join(', ');
+  showFlashToast('warning', `« ${buildingName(hubType)} » démoli, et ${destroyed.length} autre${destroyed.length > 1 ? 's' : ''} avec lui.`, {
+    title: `Détruits avec « ${buildingName(hubType)} »`,
+    message: `Ils ne pouvaient pas travailler sans lui (${names}) :\n${destroyed.map(({ x, y }) => `- 🏚️ case (${x}, ${y})`).join('\n')}`,
+  });
 }
 
 /**
@@ -375,18 +396,25 @@ const UNMET_REQUIREMENT_LABELS = {
 
 /**
  * "12 habitants nous quittent car le standing a changé (nourriture insuffisante)".
- * @param {{ count: number, unmet?: Array<{ kind: string, category?: string }> }} departure
+ * With a `reason` (DepartureCauseCatalog.js), a group moved out: "6 habitants nous quittent : personne n’y avait d’emploi payé".
+ * @param {{ count: number, reason?: string, unmet?: Array<{ kind: string, category?: string }> }} departure
  * @returns {string}
  */
-export function buildPopulationDepartureMessage({ count, unmet = [] }) {
+export function buildPopulationDepartureMessage({ count, reason, unmet = [] }) {
   const reasons = [
     ...new Set(unmet.map(({ kind, category }) => UNMET_REQUIREMENT_LABELS[kind]?.(category)).filter(Boolean)),
   ];
   const who = count > 1 ? `${count} habitants nous quittent` : '1 habitant nous quitte';
+  if (reason) return `${who} : ${reason}`;
   return `${who} car le standing a changé${reasons.length > 0 ? ` (${reasons.join(', ')})` : ''}`;
 }
 
-/** @param {{ count: number, unmet?: Array<{ kind: string, category?: string }> }} departure */
+/** @param {{ count: number }} arrival */
+export function showPopulationArrivalNotification({ count }) {
+  showInfoToast(`${count} habitant${count > 1 ? 's s’installent' : ' s’installe'} en ville`, { timeout: 4000 });
+}
+
+/** @param {{ count: number, reason?: string, unmet?: Array<{ kind: string, category?: string }> }} departure */
 export function showPopulationDepartureNotification(departure) {
   showWarningToast(buildPopulationDepartureMessage(departure), { timeout: 6000 });
 }

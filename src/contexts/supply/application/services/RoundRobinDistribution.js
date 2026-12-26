@@ -37,6 +37,7 @@ export function fairShares(caps, available) {
  * @param {readonly string[]} params.categories
  * @param {object} params.sourceStock - already-loaded source stock
  * @param {string[]} params.consumerIds
+ * @param {number} params.startAt which good is offered first: the day, so that a house that takes a basket now and then does not always get the same one
  * @param {(consumer: object) => boolean} params.isEligible - road/operational gate, given the fetched consumer record
  * @param {{ findById(id: string): Promise<any>, saveStocks(id: string, stock: object): Promise<void> }} params.repository
  * @param {(raw?: object) => object} params.createStock
@@ -55,6 +56,7 @@ export async function distributeRoundRobin({
   categories,
   sourceStock,
   consumerIds,
+  startAt,
   isEligible,
   repository,
   createStock,
@@ -64,6 +66,7 @@ export async function distributeRoundRobin({
   getCap = () => Infinity,
   money = null,
 }) {
+  if (!Number.isInteger(startAt)) throw new Error(`[supply] the round robin needs the day it starts from, got ${startAt}`);
   const takers = [];
   for (const consumerId of consumerIds) {
     const consumer = await repository.findById(consumerId);
@@ -89,7 +92,7 @@ export async function distributeRoundRobin({
     let units = shares[index];
     let stock = taker.stock;
     let funds = taker.funds;
-    let cursor = index;
+    let cursor = index + startAt;
     let misses = 0;
     let taken = 0;
     let blockedByMoney = false;

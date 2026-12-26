@@ -4,7 +4,25 @@ import { GetBuildingAtTile } from '../contexts/construction/application/queries/
 import { ListSceneBuildingTypes } from '../contexts/construction/application/queries/ListSceneBuildingTypes.js';
 import { PlaceBuildingWithPayment } from '../contexts/construction/application/services/PlaceBuildingWithPayment.js';
 import { PlaceBuildingAtTile } from '../contexts/construction/application/services/PlaceBuildingAtTile.js';
-import { openTilesAround } from '../contexts/construction/domain/policies/OpenGroundPolicy.js';
+import { isWalkable, openTilesAround } from '../contexts/construction/domain/policies/OpenGroundPolicy.js';
+import { OrderConstructionSite } from '../contexts/construction/application/services/OrderConstructionSite.js';
+import { WorkConstructionSites } from '../contexts/construction/application/services/WorkConstructionSites.js';
+import { DeliverFinishedSites } from '../contexts/construction/application/services/DeliverFinishedSites.js';
+import { CancelConstructionSite } from '../contexts/construction/application/services/CancelConstructionSite.js';
+import { DexieConstructionSiteRepository } from '../contexts/construction/infrastructure/dexie/DexieConstructionSiteRepository.js';
+import { SITE_PRIORITY_BOXES } from '../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { foundersCanBuild } from '../shared/construction-catalog/constructionSiteQueries.js';
+import { isSiteFinished, needsOfSite, siteOrder, stampSite } from '../contexts/construction/domain/policies/SiteWorkPolicy.js';
+import { getDaysPerMonth } from '../config/events.js';
+import { crewFactsOf } from '../shared/building-catalog/siteCrewQueries.js';
+import { resolveFootprint } from '../shared/asset-footprint/resolveFootprint.js';
+import { FIRST_HOUSES_SKILL } from '../shared/population/socialCategoryCatalog.js';
+import { getFoundingCamp } from '../shared/gameplay/foundingCamp.js';
+import { visibleTasksOf } from './visibleTasks.js';
+import { requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
+import { getOrCreateAccountingContext } from './createAccountingContext.js';
+import { getOrCreateEmploymentContext } from './createEmploymentContext.js';
+import { getOrCreateSupplyContext } from './createSupplyContext.js';
 import { FoundCamp } from '../contexts/construction/application/services/FoundCamp.js';
 import { BulldozeBuildingAtTile } from '../contexts/construction/application/services/BulldozeBuildingAtTile.js';
 import { ReclaimStaleBuildingRecords } from '../contexts/construction/application/services/ReclaimStaleBuildingRecords.js';
@@ -31,6 +49,7 @@ import {
  *
  * @param {object} [deps]
  * @param {import('../contexts/construction/application/ports/ConstructionBuildingRepository.js').ConstructionBuildingRepository} [deps.buildingRepository]
+ * @param {import('../contexts/construction/application/ports/ConstructionSiteRepository.js').ConstructionSiteRepository} [deps.siteRepository]
  * @param {import('../contexts/construction/application/ports/SceneBuildingInventoryPort.js').SceneBuildingInventoryPort} [deps.sceneBuildingInventory]
  * @param {(amount: number, reason: string, options?: { buildingInstanceId?: string }) => Promise<object>} [deps.recordExpense]
  * @param {(amount: number, reason: string) => Promise<object>} [deps.recordRefund]
@@ -42,6 +61,7 @@ import {
  */
 export function createConstructionContext({
   buildingRepository,
+  siteRepository,
   sceneBuildingInventory,
   recordExpense,
   recordRefund,
@@ -62,8 +82,38 @@ export function createConstructionContext({
     recordRefund: recordRefund ?? recordConstructionRefund,
   });
   const reclaimStaleBuildingRecords = new ReclaimStaleBuildingRecords(repository);
+  const sites = siteRepository ?? new DexieConstructionSiteRepository();
+  // The other contexts are asked when a site needs them, never at creation: they are wired after this one.
+  const siteCosts = () => getOrCreateAccountingContext().siteCosts;
+  const orderConstructionSite = new OrderConstructionSite({ sites, cityCash: () => getOrCreateAccountingContext().stateCash(), daysPerMonth: getDaysPerMonth, activeHamletId: requireActiveHamletId });
+  const deliverFinishedSites = new DeliverFinishedSites({
+    sites,
+    buildings: repository,
+    recordDelivery: (params) => siteCosts().deliver(params),
+    getDefaultEmployees: getDefaultEmployeesDep ?? getDefaultEmployees,
+    assetCatalog: catalog,
+  });
+  const cancelConstructionSite = new CancelConstructionSite({
+    sites,
+    recordAbandon: (params) => siteCosts().abandon(params),
+    recordReuse: (params) => siteCosts().valueGathered(params),
+  });
+  const workSites = (turn) => new WorkConstructionSites({
+    sites,
+    listWorkforce: async () => {
+      return getOrCreateEmploymentContext().listSiteWorkforce({ rows: await repository.listAllRows() });
+    },
+    materials: getOrCreateSupplyContext().siteMaterials({
+      cashOf: (buyerId) => (buyerId === null ? getOrCreateAccountingContext().stateCash() : getOrCreateAccountingContext().companyCash(buyerId)),
+      onGathered: (params) => siteCosts().valueGathered({ turn, ...params }),
+      onBought: (params) => siteCosts().buyGoods({ turn, ...params }),
+    }),
+    cityCash: () => getOrCreateAccountingContext().stateCash(),
+    billWork: (params) => siteCosts().billWork({ turn, ...params }),
+  }).execute({ turn });
   const placeBuildingAtTile = new PlaceBuildingAtTile({
     placeBuildingWithPayment: (data) => placeBuildingWithPayment.execute(data),
+    orderSite: (params) => orderConstructionSite.execute(params),
     reclaimStaleBuildingRecords: (params) => reclaimStaleBuildingRecords.execute(params),
     getDefaultEmployees: getDefaultEmployeesDep ?? getDefaultEmployees,
     awaitBudgetReady: awaitBudgetReadyDep ?? awaitBudgetReady,
@@ -114,8 +164,75 @@ export function createConstructionContext({
       return placeBuildingAtTile.execute(params);
     },
 
+    /** The construction sites of the active hamlet (SiteWorkPolicy.js). */
+    listSites: () => sites.list(),
+
+    /** Whether somebody can be sent to a site as things stand: people who build for nothing, or a construction company that has an organiser and does this kind of work. */
+    async canWorkOnSite(site) {
+      const { skills } = needsOfSite(site);
+      const { amateurs, depots } = await getOrCreateEmploymentContext().listSiteWorkforce({ rows: await repository.listAllRows() });
+      if (amateurs.builders > 0 && skills.includes(FIRST_HOUSES_SKILL)) return true;
+      return depots.some(({ type, level }) => crewFactsOf(type).levels.find((one) => one.level === level).builderSkills.some((skill) => skills.includes(skill)));
+    },
+
+    /** A day of work on the sites. @param {{ turn: number }} params */
+    workSites: ({ turn }) => workSites(turn),
+
+    /** The buildings whose site is finished stand from now on. @param {{ city: object, turn: number }} params */
+    deliverFinishedSites: (params) => deliverFinishedSites.execute(params),
+
+    /** @param {{ city: object, id: string, turn: number }} params */
+    cancelSite: (params) => cancelConstructionSite.execute(params),
+
+    /** The sites not finished yet, in the order they are served. */
+    listOpenSites: async () => (await sites.list()).filter((site) => !isSiteFinished(site)).sort(siteOrder),
+
+    /** @param {{ id: string, priority: number }} params the box to put a site in; false when it was finished or given up meanwhile @returns {Promise<boolean>} */
+    async setSitePriority({ id, priority }) {
+      if (!Number.isInteger(priority) || priority < 1 || priority > SITE_PRIORITY_BOXES) throw new Error(`[sites] there is no priority box ${priority}`);
+      return sites.update(id, { priority });
+    },
+
+    /** Lets a construction company work on a site the founders can build, or keeps it from them. @param {{ id: string, withCompany: boolean }} params false when it was finished or given up meanwhile @returns {Promise<boolean>} */
+    async setSiteCompany({ id, withCompany }) {
+      const site = await sites.findById(id);
+      if (!site) return false;
+      if (!foundersCanBuild(site.type)) throw new Error(`[sites] only a company can build "${site.type}": there is nothing to choose`);
+      return sites.update(id, { withCompany });
+    },
+
+    /** The sites of the hamlet are written on the tiles they keep (a game loaded, a hamlet entered). @param {object} city */
+    async stampSites(city) {
+      for (const column of city.tiles) for (const tile of column) delete tile.site;
+      const all = await sites.list();
+      for (const site of all) stampSite(city, site);
+      return all;
+    },
+
     /** The free tiles around a building, the nearest first: where people can stand. @param {{ city: object, x: number, y: number, width: number, height: number }} params */
     openTilesAround: (params) => openTilesAround(params),
+
+    /** Whether someone on foot can cross a tile. @param {{ city: object, x: number, y: number }} params */
+    isWalkable: (params) => isWalkable(params),
+
+    /**
+     * Who is to be seen at work on the map (visibleTasks.js).
+     * @param {{ houses: ReadonlyArray<{ id: string, type: string, pop: number, x: number, y: number, width: number, height: number }> }} params the houses as they stand
+     */
+    async listVisibleTasks({ houses }) {
+      const camp = getFoundingCamp().buildingType;
+      const rows = await repository.listAllRows();
+      return visibleTasksOf({
+        homes: houses.filter((house) => house.pop > 0).map((house) => ({ ...house, who: house.type === camp ? 'founder' : 'citizen' })),
+        gathering: await getOrCreateSupplyContext().listGatheringPlaces(),
+        amateurs: await getOrCreateEmploymentContext().amateursByHouse(rows),
+        sites: (await sites.list()).sort(siteOrder),
+        companies: rows.filter((row) => crewFactsOf(row.type)).map(({ instanceId, type, x, y }) => {
+          const { width, depth } = resolveFootprint(type);
+          return { id: instanceId, x, y, width, height: depth };
+        }),
+      });
+    },
 
     /** The founders' camp of a new game. @param {{ city: object, camp: { buildingType: string, founders: number }, gameTurn: number }} params */
     async foundCamp(params) {

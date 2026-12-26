@@ -57,7 +57,7 @@ function normalizeLevel(level) {
  *   when a tier declares a `serviceDemandMet` or `goodsVariety` requirement naming that `outcomeField`.
  * @param {boolean} [params.activityAccess] Whether a warehouse is within reach of the house's activity — only read
  *   when a tier declares an `activityAccess` requirement.
- * @param {number} [params.periodKey] Current month index, compared against
+ * @param {number} [params.periodKey] Number of the current month (`monthNumberOf`), compared against
  *   `servedFlags`/`lastConsumption`/`outcomes` entries — only read for the same reason.
  * @param {boolean} [params.levelsUnlocked] Cheat: the house is at the highest tier of its category whatever its requirements, and never
  *   goes down. Only ever true when the player allowed cheat codes AND the game holds the flag (see EvolveHouseBuilding).

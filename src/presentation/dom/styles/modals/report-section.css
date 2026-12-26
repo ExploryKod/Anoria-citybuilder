@@ -1,183 +1,89 @@
-/* Report Section - Inspired by Caesar 3 Chief Advisor */
+/* The chief advisor's report (ReportSectionPresenter.js): a headline, then the themes grouped by how they fare. One theme is one row, the whole row opens its section. */
 
-.report-board {
-    background: #fafafa;
-    border-radius: var(--border-radius-small);
-    padding: 20px;
-    text-align: left;
-}
-
-.report-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 20px;
-}
-
-.report-header-icon {
-    width: 40px;
-    height: 40px;
-    background: var(--info);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: white;
-    flex-shrink: 0;
-}
-
-.report-header-title {
-    font-size: 24px;
+.report-headline {
+    margin: 0 0 20px;
+    font-size: 18px;
     font-weight: 600;
-    color: var(--primary);
-    margin: 0;
-    text-align: left;
+    line-height: 1.4;
 }
 
-.report-period-info {
-    margin: 15px 0;
-    padding: 10px 12px;
-    border-radius: var(--border-radius-small);
-    font-size: 13px;
-    color: var(--primary);
-    text-align: left;
-}
-
-.report-list {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+.report-group + .report-group {
     margin-top: 20px;
 }
 
-.report-item {
+.report-group__title {
     display: flex;
-    align-items: flex-start;
-    gap: 15px;
-    padding: 12px;
-    background: white;
-    border-radius: var(--border-radius-small);
-    transition: background-color 0.2s ease;
-    box-shadow: 0 1px 2px rgba(29, 34, 40, 0.08);
-}
-
-.report-item:hover {
-    background: rgba(251, 129, 34, 0.05);
-}
-
-.report-item-bullet {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #666;
-    margin-top: 6px;
-    flex-shrink: 0;
-}
-
-.report-item-content {
-    flex: 1;
-    display: flex;
-    justify-content: flex-start;
-    align-items: flex-start;
-    gap: 20px;
-}
-
-.report-item-label {
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 4px;
     font-size: 14px;
-    font-weight: 500;
-    color: var(--primary);
-    min-width: 150px;
-}
-
-.report-item-status {
-    font-size: 14px;
-    color: var(--primary);
-    text-align: left;
-    flex: 1;
-}
-
-.report-item-status.positive {
-    color: var(--success);
-    font-weight: 500;
-}
-
-.report-item-status.normal {
-    color: var(--primary);
-}
-
-.report-item-status.warning {
-    color: var(--warning);
-    font-weight: 500;
-}
-
-.report-item-status.danger {
-    color: var(--danger);
     font-weight: 600;
 }
 
-.report-item.danger {
-    background: rgba(156, 41, 57, 0.05);
+/* The state, told by its title and by the dot beside it */
+.report-group__title::before {
+    content: '';
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--report-state);
 }
 
-.report-item.warning {
-    background: rgba(255, 193, 7, 0.05);
+.report-group--problem { --report-state: var(--danger); }
+.report-group--watch { --report-state: var(--warning); }
+.report-group--fine { --report-state: var(--success); }
+.report-group--idle { --report-state: rgba(29, 34, 40, 0.3); }
+
+.report-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
-.report-item.positive {
-    background: rgba(40, 167, 69, 0.05);
+.report-item + .report-item {
+    border-top: 1px solid rgba(29, 34, 40, 0.08);
 }
 
-.report-item.normal {
-    background: white;
+.report-item__button {
+    appearance: none;
+    display: grid;
+    gap: 2px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 0 8px 18px;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    line-height: 1.4;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
 }
 
-/* Mobile Responsive */
-@media screen and (max-width: 1024px) {
-    .report-board {
-        padding: 15px;
-        text-align: left;
-    }
-
-    .report-header-title {
-        font-size: 20px;
-        text-align: left;
-    }
-
-    .report-period-info {
-        text-align: left;
-    }
-
-    .report-item-content {
-        flex-direction: column;
-        gap: 8px;
-        align-items: flex-start;
-    }
-
-    .report-item-label {
-        min-width: auto;
-        text-align: left;
-    }
-
-    .report-item-status {
-        width: 100%;
-        text-align: left;
-    }
+.report-item__button:hover {
+    background: rgba(29, 34, 40, 0.04);
 }
 
-@media screen and (max-width: 768px) {
-    .report-board {
-        padding: 12px;
-        text-align: left;
-    }
-
-    .report-item {
-        padding: 10px;
-        box-shadow: 0 1px 2px rgba(29, 34, 40, 0.08);
-    }
-
-    .report-item-label,
-    .report-item-status {
-        text-align: left;
-    }
+.report-item__button:focus-visible {
+    outline: 2px solid var(--cta);
+    outline-offset: -2px;
 }
 
+.report-item__theme {
+    font-weight: 600;
+}
+
+.report-group--fine .report-item__theme,
+.report-group--idle .report-item__theme {
+    font-weight: 500;
+}
+
+@media screen and (min-width: 769px) {
+    .report-item__button {
+        grid-template-columns: 200px 1fr;
+        gap: 16px;
+        align-items: center;
+    }
+}

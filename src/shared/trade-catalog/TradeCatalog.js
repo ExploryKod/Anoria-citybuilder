@@ -176,6 +176,7 @@ export const TRADE_CATALOG = Object.freeze([
     wants: Object.freeze([
       { good: 'wheat',  merchantGood: 'dealWheatExport', baseMultiplier: 1.65 },
       { good: 'carrot', merchantGood: 'dealCarrotExport', baseMultiplier: 1.65 },
+      { good: 'pumpkin', merchantGood: 'dealPumpkin', baseMultiplier: 1.65 },
     ]),
     offers: Object.freeze([{ good: 'coal', merchantGood: 'dealCoal', baseMultiplier: 1.4, quantityPerOrder: 40 }]),
     relation: Object.freeze({ durationMonths: 6, renewalThreshold: 50, breakThreshold: -60 }),
@@ -231,6 +232,7 @@ export const TRADE_CATALOG = Object.freeze([
     wants: Object.freeze([
       { good: 'wheat',  merchantGood: 'dealWheatExport', baseMultiplier: 1.2 },
       { good: 'carrot', merchantGood: 'dealCarrotExport', baseMultiplier: 1.2 },
+      { good: 'pumpkin', merchantGood: 'dealPumpkin', baseMultiplier: 1.2 },
       { good: 'oil',    merchantGood: null, baseMultiplier: 1.5 },
       { good: 'pot',    merchantGood: null, baseMultiplier: 1.3 },
       { good: 'bread', merchantGood: 'dealBread', baseMultiplier: 1.2 },

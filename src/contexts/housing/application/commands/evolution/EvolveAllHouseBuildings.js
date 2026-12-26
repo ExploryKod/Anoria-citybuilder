@@ -38,7 +38,7 @@ export class EvolveAllHouseBuildings {
 
   /**
    * @param {object} [params]
-   * @param {number} [params.periodKey] Current month index, forwarded to
+   * @param {number} [params.periodKey] Number of the current month (`monthNumberOf`), forwarded to
    *   every house — only needed by tiers with a `serviceCoverage`
    *   requirement (see HouseLevelPolicy.js).
    * @returns {Promise<{

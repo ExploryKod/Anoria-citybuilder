@@ -33,7 +33,7 @@ fn business_of(category: &Value) -> Result<Option<(&str, &str, f64)>, String> {
     Ok(Some((id, label, share.ok_or_else(|| format!("the business \"{id}\" declares no premisesShare"))?)))
 }
 
-/// The houses the owner asks a rent of, its costs shared among them by their rental value (`rentQuoteOf`): none when no inhabited house holds
+/// The houses the owner asks a rent of, its own apart: a share of their rental value, by which its costs are shared among them too (`rentQuoteOf`): none when no inhabited house holds
 /// the owner skill. `cap_rate`: the rent control's ceiling of a year's rent, a fraction of the rental value, when it is on.
 pub fn rentals(
     catalog: &PriceCatalog,
@@ -81,7 +81,7 @@ pub fn rentals(
     for (_, kind, _, business) in &houses {
         upkeep += upkeep_of(kind)? * (1.0 - business.map_or(0.0, |business| business.2));
     }
-    let tenants: Vec<_> = houses.iter().filter(|house| house.2.inhabitants >= 1).collect();
+    let tenants: Vec<_> = houses.iter().filter(|house| house.2.inhabitants >= 1 && house.0 != owner_id).collect();
     let to_cover = upkeep * (1.0 - subsidy_rate);
     let value_of = |kind: &str, level: i64| rental_value(catalog, kind, level).map_err(|error| format!("{error:?}"));
     let mut total_value = 0;
@@ -91,8 +91,9 @@ pub fn rentals(
     let rent_of = |value: i64| {
         let value = value as f64;
         let break_even = (to_cover * (1.0 + owner.rent_margin) * value / total_value as f64 * 100.0 - 1e-9).ceil().max(0.0);
+        let uncapped = break_even + (value * owner.rent_yield * 100.0 / f64::from(MONTHS_PER_YEAR)).round();
         let cap = cap_rate.map(|rate| (value * rate / f64::from(MONTHS_PER_YEAR) * 100.0 + 1e-9).floor());
-        cap.map_or(break_even, |cap| cap.min(break_even)) as i64
+        cap.map_or(uncapped, |cap| cap.min(uncapped)) as i64
     };
 
     let tenants = tenants
@@ -202,7 +203,7 @@ pub fn holdings(catalog: &PriceCatalog, rows: &[Value], journal: &Journal, owner
                     built.len() - 1
                 });
                 built[at].2 += kept.cost;
-                built[at].3 = Some(built[at].3.map_or(kept.built_key, |key| key.min(kept.built_key)));
+                built[at].3 = Some(built[at].3.map_or(kept.built_key, |key| key.max(kept.built_key)));
                 if built[at].1.is_none() {
                     built[at].1.clone_from(&kept.building_type);
                 }
@@ -210,7 +211,9 @@ pub fn holdings(catalog: &PriceCatalog, rows: &[Value], journal: &Journal, owner
             continue;
         }
         let sign = match line.kind.as_str() {
-            "construction" => 1,
+            "construction" | "od_site_materials" => 1,
+            // The delivery of a site costs nothing: it says the month its building stood.
+            "od_site_delivered" => 0,
             "construction_refund" => -1,
             _ => continue,
         };
@@ -220,9 +223,10 @@ pub fn holdings(catalog: &PriceCatalog, rows: &[Value], journal: &Journal, owner
             built.len() - 1
         });
         built[at].2 += sign * line.amount;
-        if sign == 1 && built[at].3.is_none() {
+        if sign >= 0 {
             let month = line.month.ok_or_else(|| format!("the construction line of {id} has no month"))?;
-            built[at].3 = Some(line.year() * MONTHS_PER_YEAR + u32::from(month) - 1);
+            let key = line.year() * MONTHS_PER_YEAR + u32::from(month) - 1;
+            built[at].3 = Some(built[at].3.map_or(key, |known| known.max(key)));
             if built[at].1.is_none() {
                 built[at].1 = line.description.strip_prefix(CONSTRUCTION_MARKER).map(|kind| kind.trim().to_owned());
             }

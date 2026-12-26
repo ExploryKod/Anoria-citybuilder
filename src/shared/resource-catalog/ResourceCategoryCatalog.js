@@ -13,6 +13,8 @@
  * supply traceability logs each transfer at this price, and a city export sells
  * at baseValue × the sale ratio the trade cycle draws (see shared/trade-catalog). Every good that moves between buildings
  * must declare one (0 for a free service); getResourceBaseValue throws otherwise.
+ * `marketPrice` (€/unit) — what the fields sell a crop at: the price of the world's market, a figure of its own and not what the field's work costs it (a year is good or bad
+ * for the farmer, the market does not know). It is the world's reference price too (createWorldReferencePrices). A good without one is sold at its cost and a margin.
  * `standsFor` — a merchant's deal good is the same unit as the raw good it was
  * made from, so it is priced as that good and declares no baseValue of its own.
  * `kind: 'importDeal'` — a deal waiting for a real import: an agreement, not a good. It costs nothing to make (the
@@ -24,9 +26,14 @@
 const BASKET = Object.freeze({ one: 'panier', many: 'paniers' });
 const unitOf = (one, many) => Object.freeze({ one, many });
 export const RESOURCE_CATEGORY_PRESENTATION = Object.freeze({
-  wheat:  Object.freeze({ vatCategory: 'essential', emoji: '🌾', label: 'Blé',     unit: BASKET, baseValue: 0.8, climateSensitivity: 1, transportWeight: 2,  colors: Object.freeze({ dark: '#F9A825', pale: '#FFF59D' }) }),
-  cabbage: Object.freeze({ vatCategory: 'essential', emoji: '🥬', label: 'Chou',   unit: BASKET, baseValue: 0.5, climateSensitivity: 0.5, transportWeight: 2,  colors: Object.freeze({ dark: '#388E3C', pale: '#A5D6A7' }) }),
-  carrot: Object.freeze({ vatCategory: 'essential', emoji: '🥕', label: 'Carotte', unit: BASKET, baseValue: 0.6, climateSensitivity: 0.6, transportWeight: 2,  colors: Object.freeze({ dark: '#EF6C00', pale: '#FFCC80' }) }),
+  wheat:  Object.freeze({ vatCategory: 'essential', emoji: '🌾', label: 'Blé',     unit: BASKET, baseValue: 0.8, marketPrice: 1.5, climateSensitivity: 1, transportWeight: 2,  colors: Object.freeze({ dark: '#F9A825', pale: '#FFF59D' }) }),
+  cabbage: Object.freeze({ vatCategory: 'essential', emoji: '🥬', label: 'Chou',   unit: BASKET, baseValue: 0.5, marketPrice: 1.5, climateSensitivity: 0.5, transportWeight: 2,  colors: Object.freeze({ dark: '#388E3C', pale: '#A5D6A7' }) }),
+  carrot: Object.freeze({ vatCategory: 'essential', emoji: '🥕', label: 'Carotte', unit: BASKET, baseValue: 0.6, marketPrice: 1.5, climateSensitivity: 0.6, transportWeight: 2,  colors: Object.freeze({ dark: '#EF6C00', pale: '#FFCC80' }) }),
+  turnip: Object.freeze({ vatCategory: 'essential', emoji: '🌱', label: 'Navet', unit: BASKET, baseValue: 0.6, marketPrice: 1.5, climateSensitivity: 0.5, transportWeight: 2, colors: Object.freeze({ dark: '#8E5B9E', pale: '#E1C8E8' }) }),
+  melon: Object.freeze({ vatCategory: 'essential', emoji: '🍈', label: 'Melon', unit: BASKET, baseValue: 0.6, marketPrice: 1.5, climateSensitivity: 0.8, transportWeight: 2, colors: Object.freeze({ dark: '#7CB342', pale: '#DCEDC8' }) }),
+  pumpkin: Object.freeze({ vatCategory: 'essential', emoji: '🎃', label: 'Courge', unit: BASKET, baseValue: 0.6, marketPrice: 1.5, climateSensitivity: 0.6, transportWeight: 2, colors: Object.freeze({ dark: '#D84315', pale: '#FFAB91' }) }),
+  egg: Object.freeze({ vatCategory: 'essential', emoji: '🥚', label: 'Œufs', unit: BASKET, baseValue: 1.4, marketPrice: 2.8, transportWeight: 2, colors: Object.freeze({ dark: '#C9A66B', pale: '#F6E7CB' }) }),
+  milk: Object.freeze({ vatCategory: 'essential', emoji: '🥛', label: 'Lait', unit: BASKET, baseValue: 1.3, marketPrice: 2.5, transportWeight: 2, colors: Object.freeze({ dark: '#78909C', pale: '#ECEFF1' }) }),
   // Imported goods: bought from a trade city (see TradeCatalog `offers`), never made here.
   coal:   Object.freeze({ vatCategory: 'other', emoji: '⛏️', label: 'Charbon', unit: unitOf('tonne', 'tonnes'), baseValue: 1.2, transportWeight: 3, colors: Object.freeze({ dark: '#37474F', pale: '#B0BEC5' }) }),
   petrol: Object.freeze({ vatCategory: 'other', emoji: '🛢️', label: 'Pétrole', unit: unitOf('baril', 'barils'), baseValue: 3.0, transportWeight: 1, colors: Object.freeze({ dark: '#4E342E', pale: '#BCAAA4' }) }),
@@ -42,7 +49,7 @@ export const RESOURCE_CATEGORY_PRESENTATION = Object.freeze({
   food: Object.freeze({ emoji: '🍽️', label: 'Nourriture', unit: BASKET }),
   heat: Object.freeze({ emoji: '🔥', label: 'Chauffage', unit: unitOf('unité', 'unités') }),
   // Lighting: olive green for oil, beeswax for candles.
-  olive: Object.freeze({ vatCategory: 'essential', emoji: '🫒', label: 'Olive', unit: unitOf('olive', 'olives'), baseValue: 0.4, climateSensitivity: 0.7, colors: Object.freeze({ dark: '#556B2F', pale: '#C5D19A' }) }),
+  olive: Object.freeze({ vatCategory: 'essential', emoji: '🫒', label: 'Olive', unit: unitOf('olive', 'olives'), baseValue: 0.4, marketPrice: 1.5, climateSensitivity: 0.7, colors: Object.freeze({ dark: '#556B2F', pale: '#C5D19A' }) }),
   oil:    Object.freeze({ vatCategory: 'essential', emoji: '🪔', label: 'Huile',  unit: unitOf('jarre', 'jarres'),   baseValue: 2.0, colors: Object.freeze({ dark: '#B59B2E', pale: '#EBDDA0' }) }),
   candle: Object.freeze({ vatCategory: 'essential', emoji: '🕯️', label: 'Bougie', unit: unitOf('bougie', 'bougies'), baseValue: 1.5, colors: Object.freeze({ dark: '#D9B84A', pale: '#F6EDC4' }) }),
   light: Object.freeze({ emoji: '💡', label: 'Éclairage', unit: unitOf('unité', 'unités') }),
@@ -72,6 +79,7 @@ export const RESOURCE_CATEGORY_PRESENTATION = Object.freeze({
   dealCabbageSoup: Object.freeze({ emoji: '🤝', label: 'Export soupe au chou', unit: unitOf('vente', 'ventes'), standsFor: 'cabbageSoup', colors: Object.freeze({ dark: '#2E7D32', pale: '#C8E6C9' }) }),
   dealWheatExport: Object.freeze({ emoji: '🤝', label: 'Export blé', unit: unitOf('vente', 'ventes'), standsFor: 'wheat', colors: Object.freeze({ dark: '#F9A825', pale: '#FFF59D' }) }),
   dealCarrotExport: Object.freeze({ emoji: '🤝', label: 'Export carotte', unit: unitOf('vente', 'ventes'), standsFor: 'carrot', colors: Object.freeze({ dark: '#EF6C00', pale: '#FFCC80' }) }),
+  dealPumpkin: Object.freeze({ emoji: '🤝', label: 'Export courge', unit: unitOf('vente', 'ventes'), standsFor: 'pumpkin', colors: Object.freeze({ dark: '#D84315', pale: '#FFAB91' }) }),
   // Deals waiting for an import: made by the merchants' business, turned into the real good when the city delivers.
   dealCoal:        Object.freeze({ kind: 'importDeal', importGood: 'coal', emoji: '🤝', label: 'Import charbon', unit: unitOf('accord', 'accords'), baseValue: 0, colors: Object.freeze({ dark: '#37474F', pale: '#B0BEC5' }) }),
   dealPetrol:      Object.freeze({ kind: 'importDeal', importGood: 'petrol', emoji: '🤝', label: 'Import pétrole', unit: unitOf('accord', 'accords'), baseValue: 0, colors: Object.freeze({ dark: '#4E342E', pale: '#BCAAA4' }) }),
@@ -119,7 +127,7 @@ export const RESOURCE_CATEGORY_PRESENTATION = Object.freeze({
  * buys (a good at a market, a service on its bill). A category a house buys must be in one, or `householdConsumptionGroupOf` throws.
  */
 export const HOUSEHOLD_CONSUMPTION_GROUPS = Object.freeze([
-  Object.freeze({ id: 'food', coicop: '01', label: 'Alimentation', categories: Object.freeze(['wheat', 'cabbage', 'carrot', 'dattes', 'bread', 'cabbageSoup']) }),
+  Object.freeze({ id: 'food', coicop: '01', label: 'Alimentation', categories: Object.freeze(['wheat', 'cabbage', 'carrot', 'turnip', 'melon', 'pumpkin', 'egg', 'milk', 'dattes', 'bread', 'cabbageSoup']) }),
   Object.freeze({ id: 'housing', coicop: '04', label: 'Logement, eau et énergie', categories: Object.freeze(['water', 'energy', 'wood', 'oil', 'candle']) }),
   Object.freeze({ id: 'equipment', coicop: '05', label: 'Équipement du ménage', categories: Object.freeze(['furniture', 'plate', 'pot', 'amphora']) }),
   Object.freeze({ id: 'health', coicop: '06', label: 'Santé', categories: Object.freeze(['doctor', 'hospital']) }),
@@ -189,6 +197,12 @@ export function getClimateSensitivity(category) {
   return RESOURCE_CATEGORY_PRESENTATION[category].climateSensitivity ?? null;
 }
 
+/** @param {string} category @returns {number | null} the price the market gives a good, null for one sold at its cost and a margin */
+export function marketPriceOf(category) {
+  if (!hasResourceCategoryPresentation(category)) throw new Error(`[resource-catalog] "${category}" is not declared in ResourceCategoryCatalog`);
+  return RESOURCE_CATEGORY_PRESENTATION[category].marketPrice ?? null;
+}
+
 export function getResourceBaseValue(category) {
   if (!hasResourceCategoryPresentation(category)) {
     throw new Error(`[resource-catalog] "${category}" is not declared in ResourceCategoryCatalog: it has no price`);
@@ -209,7 +223,7 @@ export function getResourceBaseValue(category) {
  * food has to keep from one harvest to the next in a granary, so the crops that feed the citizens live a quarter of that unprotected.
  */
 export const SHELF_LIFE_MONTHS = Object.freeze({
-  wheat: 6, carrot: 3, cabbage: 2, dattes: 6, olive: 1, oil: 18, carrotCake: 1, bread: 1, cabbageSoup: 1, wood: 36,
+  wheat: 6, carrot: 3, cabbage: 2, turnip: 3, melon: 1, pumpkin: 6, egg: 1, milk: 1, dattes: 6, olive: 1, oil: 18, carrotCake: 1, bread: 1, cabbageSoup: 1, wood: 36,
   coal: Infinity, petrol: Infinity, uranium: Infinity, exoticWood: Infinity, candle: Infinity,
   decoratedPot: Infinity, decoratedPlate: Infinity, gildedPot: Infinity, gildedPlate: Infinity, book: Infinity, furniture: Infinity, plate: Infinity, pot: Infinity, amphora: Infinity,
   rock: Infinity, clay: Infinity, iron: Infinity, gold: Infinity, bandwidth: Infinity,
@@ -275,7 +289,7 @@ export function getShelfLifeMonths(category) {
  * tune with a play-through.
  */
 const DELIVERY_CYCLE_MONTHS = Object.freeze({
-  wheat: 12, carrot: 12, cabbage: 12, dattes: 12, olive: 12, oil: 12, carrotCake: 1, bread: 1, cabbageSoup: 1, wood: 12,
+  wheat: 12, carrot: 12, cabbage: 12, turnip: 12, melon: 12, pumpkin: 12, egg: 1, milk: 1, dattes: 12, olive: 12, oil: 12, carrotCake: 1, bread: 1, cabbageSoup: 1, wood: 12,
 });
 
 /**

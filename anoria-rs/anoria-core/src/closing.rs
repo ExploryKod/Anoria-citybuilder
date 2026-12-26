@@ -91,20 +91,25 @@ fn closing_line(lines: &[&Line]) -> Line {
                 }
             }
         }
+        // The delivery of a site costs nothing: it says the month its building stood.
         let sign = match line.kind.as_str() {
-            "construction" => 1,
-            "construction_refund" => -1,
-            _ => 0,
+            "construction" | "od_site_materials" => Some(1),
+            "od_site_delivered" => Some(0),
+            "construction_refund" => Some(-1),
+            _ => None,
         };
-        if sign != 0
-            && let Some(id) = building
+        if let (Some(sign), Some(id)) = (sign, building)
         {
             let (cost, origin) = built.entry(id).or_default();
             *cost += sign * line.amount;
-            if sign == 1 && origin.is_none() {
+            if sign >= 0 {
                 let month = line.month.expect("a construction line is stamped with its month");
-                let building_type = line.description.strip_prefix(CONSTRUCTION_MARKER).map(|rest| rest.trim().to_owned());
-                *origin = Some((line.year() * MONTHS_PER_YEAR + u32::from(month) - 1, building_type));
+                let key = line.year() * MONTHS_PER_YEAR + u32::from(month) - 1;
+                let named = || line.description.strip_prefix(CONSTRUCTION_MARKER).map(|rest| rest.trim().to_owned());
+                *origin = Some(match origin.take() {
+                    Some((known, building_type)) => (known.max(key), building_type.or_else(named)),
+                    None => (key, named()),
+                });
             }
         }
         months.extend(line.month);

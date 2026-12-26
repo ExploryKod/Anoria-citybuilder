@@ -123,8 +123,8 @@ export const HEALTH_FACTORS = Object.freeze([
     label: 'Variété de nourriture',
     requirement: Object.freeze({ kind: 'goodsVariety', outcomeField: 'lastConsumption', min: 3 }),
     measure: 'current',
-    // Each kind of food the house ate this month, up to five: the three crops and the two the cooperative makes of them (bread, cabbage soup). 5 × 6 keeps the best house at
-    // the top of the scale (the guard below): the three crops alone give 18, the whole variety 30.
+    // Each kind of food the house ate this month, up to five, whichever they are (crops, eggs, milk, bread, soup, wild food). 5 × 6 keeps the best house at
+    // the top of the scale (the guard below): three kinds give 18, five or more 30.
     pointsPerUnit: 6,
     maxUnits: 5,
   }),

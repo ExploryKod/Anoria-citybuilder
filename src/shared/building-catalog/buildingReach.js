@@ -76,15 +76,11 @@ function entriesFor(type, role, categories) {
   return getResourceRoles(type).filter((entry) => entry.role === role && sharesCategory(entry.categories, categories));
 }
 
-/** The `from` clauses of a producer's cycle inputs: where a recipe draws what it consumes. */
-function cycleInputSources(entry) {
-  const sources = [];
-  for (const step of entry.cycle ?? []) {
-    for (const input of step.inputs ?? []) {
-      if (input.from) sources.push({ category: input.category, ...input.from });
-    }
-  }
-  return sources;
+/** The `from` clauses of a producer's inputs: where a recipe draws what it consumes. */
+function inputSourcesOf(entry) {
+  return [...(entry.inputs ?? []), ...(entry.cycle ?? []).flatMap((step) => step.inputs ?? [])]
+    .filter((input) => input.from)
+    .map((input) => ({ category: input.category, ...input.from }));
 }
 
 /**
@@ -148,7 +144,7 @@ export function computeBuildingReach(origin, buildings, roadTiles) {
         );
         if (linkedByOther) reach(other, 'out');
         const requirements = getBuildingDefinition(other.type)?.placementRequires ?? [];
-        const inputs = getResourceRoles(other.type).flatMap(cycleInputSources)
+        const inputs = getResourceRoles(other.type).flatMap(inputSourcesOf)
           .filter((from) => from.category == null || entry.categories.includes(from.category));
         if (requirements.some(drawsOnHub) || inputs.some(drawsOnHub)) reach(other, 'out');
       }
@@ -164,7 +160,7 @@ export function computeBuildingReach(origin, buildings, roadTiles) {
         }
         if (Number.isFinite(entry.source.range)) widestFiniteRange = Math.max(widestFiniteRange, entry.source.range);
       }
-      for (const from of cycleInputSources(entry)) {
+      for (const from of inputSourcesOf(entry)) {
         const fromRange = from.range ?? Infinity;
         if (Number.isFinite(fromRange)) widestFiniteRange = Math.max(widestFiniteRange, fromRange);
         for (const other of others) {

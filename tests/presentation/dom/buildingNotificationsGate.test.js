@@ -8,6 +8,9 @@ jest.unstable_mockModule('../../../src/presentation/dom/shell/ToastNotifier.js',
   showErrorToast: jest.fn(),
 }));
 
+const showFlashToast = jest.fn();
+jest.unstable_mockModule('../../../src/presentation/dom/shell/flashToast.js', () => ({ showFlashToast }));
+
 const { showPlacementNeedsNotification, showClientPriorityNotification } = await import(
   '../../../src/presentation/dom/shell/BuildingNotifications.js'
 );
@@ -21,12 +24,12 @@ describe('the on-pick toasts only fire for a building type that declares placeme
 
   test('an industry that declares placementNotice gets its needs toast', () => {
     showPlacementNeedsNotification('Factory-Furniture');
-    expect(showInfoToast).toHaveBeenCalledTimes(1);
+    expect(showFlashToast).toHaveBeenCalledTimes(1);
   });
 
   test('a house has needs too (its own business), but stays silent: it never declared placementNotice', () => {
     showPlacementNeedsNotification('House-Blue');
-    expect(showInfoToast).not.toHaveBeenCalled();
+    expect(showFlashToast).not.toHaveBeenCalled();
   });
 
   test('a house that has clients too (House-Red sells to House-Blue) stays silent on that as well', () => {

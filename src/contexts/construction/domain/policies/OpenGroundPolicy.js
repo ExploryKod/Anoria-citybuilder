@@ -1,4 +1,4 @@
-import { canPlaceBuildingAtTile, groundRefusal, isAreaAvailableForBuilding, resolveFootprintDimensions } from './FootprintAvailabilityPolicy.js';
+import { canPlaceBuildingAtTile, groundRefusal, isAreaAvailableForBuilding, isRoadBuildingType, resolveFootprintDimensions } from './FootprintAvailabilityPolicy.js';
 
 /** How far from a building its people stand, in tiles. */
 export const STANDING_RADIUS = 3;
@@ -26,6 +26,17 @@ export function openTilesAround({ city, x, y, width, height }) {
   }
   const distance = (tile) => Math.hypot(tile.x - centerX, tile.y - centerY);
   return tiles.sort((a, b) => distance(a) - distance(b));
+}
+
+/**
+ * Whether someone on foot can cross a tile: a road, or free ground, for sale or not.
+ * @param {{ city: { size: number, tiles: object[][] }, x: number, y: number }} params
+ */
+export function isWalkable({ city, x, y }) {
+  const tile = city.tiles[x]?.[y];
+  if (!tile) return false;
+  if (isRoadBuildingType(tile.buildingId)) return true;
+  return isAreaAvailableForBuilding(city, x, y, 1) && [null, 'ground_plot'].includes(groundRefusal(city, x, y, 1));
 }
 
 /**

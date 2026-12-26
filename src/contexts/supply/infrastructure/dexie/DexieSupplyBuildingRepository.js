@@ -139,7 +139,6 @@ export class DexieSupplyBuildingRepository {
       absentWorkers: absent,
       workerNeed: staffFigureOf(house, 'worker_need'),
       lastProductionYear: house.lastProductionYear ?? null,
-      lastConsumptionMonth: house.lastConsumptionMonth ?? null,
       lastConsumption: house.lastConsumption ?? null,
       pop: residentsCountOf(house),
       level: levelOfRow(house),

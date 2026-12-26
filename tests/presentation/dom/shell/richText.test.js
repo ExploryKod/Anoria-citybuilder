@@ -20,4 +20,22 @@ describe('richText', () => {
     expect(container.querySelector('strong').textContent).toBe('mot');
     expect(container.querySelectorAll('li')).toHaveLength(2);
   });
+
+  test('a path line shows the real buttons, their icon and their name; an unknown button throws', () => {
+    document.body.innerHTML = '<button id="administrator-btn" title="Panneau"><svg></svg></button><button id="admin-nav-work" title="Travail"><svg></svg></button>';
+    const container = document.createElement('div');
+    renderRichText(container, 'Répartissez-les.\n> administrator > work');
+    const steps = [...container.querySelectorAll('.interface-path li')];
+    expect(steps.map((step) => step.textContent)).toEqual(['Panneau', 'Travail']);
+    expect(steps.every((step) => step.querySelector('svg'))).toBe(true);
+    expect(() => renderRichText(container, '> nowhere')).toThrow('nowhere');
+  });
+
+  test('the emoji a list line starts with is its icon, apart from its text; a digit is not one', () => {
+    const container = document.createElement('div');
+    renderRichText(container, '- 🛣️ une **route**\n- 12 paniers');
+    const [road, baskets] = container.querySelectorAll('li');
+    expect([...road.children].map((node) => node.textContent)).toEqual(['🛣️', 'une route']);
+    expect([...baskets.children].map((node) => node.textContent)).toEqual(['12 paniers']);
+  });
 });

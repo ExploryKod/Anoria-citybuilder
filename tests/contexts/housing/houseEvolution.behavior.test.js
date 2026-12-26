@@ -19,7 +19,7 @@ import {
 import { SOCIAL_CATEGORY } from '../../../src/shared/population/socialCategoryCatalog.js';
 import { EvolveHouseBuilding } from '../../../src/contexts/housing/application/commands/evolution/EvolveHouseBuilding.js';
 import { EvolveAllHouseBuildings } from '../../../src/contexts/housing/application/commands/evolution/EvolveAllHouseBuildings.js';
-import { GrowHousePopulation } from '../../../src/contexts/housing/application/commands/growth/GrowHousePopulation.js';
+import { WelcomeHouseGroups } from '../../../src/contexts/housing/application/commands/growth/WelcomeHouseGroups.js';
 
 class InMemoryHousingEvolutionRepository {
   constructor(buildings = []) {
@@ -41,8 +41,8 @@ class InMemoryHousingEvolutionRepository {
     house.pop = targetPop;
   }
 
-  async savePopulation(houseId, { pop }) {
-    this.raw.get(houseId).pop = pop;
+  async saveArrivals(houseId, fields) {
+    Object.assign(this.raw.get(houseId), fields);
   }
 }
 
@@ -270,15 +270,14 @@ describe('Housing — house progression', () => {
         const make = () => new InMemoryHousingEvolutionRepository([house('House-Red-2-3', HOUSE_TYPE_RED, { level: 1, pop: 1 })]);
 
         repo = make();
-        const normal = new GrowHousePopulation(repo);
-        await normal.execute({ houseId: 'House-Red-2-3', monthIndex: PERIOD });
+        const normal = new WelcomeHouseGroups(repo);
+        await normal.execute({ turn: 1 });
         expect((await repo.findById('House-Red-2-3')).pop).toBeLessThan(FILLED);
 
         repo = make();
-        const cheating = new GrowHousePopulation(repo);
+        const cheating = new WelcomeHouseGroups(repo);
         cheating.setPopulationOverrideCheck(async () => FILLED);
-        const result = await cheating.execute({ houseId: 'House-Red-2-3', monthIndex: PERIOD });
-        expect(result.pop).toBe(FILLED);
+        await cheating.execute({ turn: 1 });
         expect((await repo.findById('House-Red-2-3')).pop).toBe(FILLED);
       });
 

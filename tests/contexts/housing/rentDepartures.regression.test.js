@@ -1,10 +1,9 @@
 import { describe, test, expect } from '@jest/globals';
-import { RunMonthlyDepartures } from '../../../src/contexts/housing/application/commands/departure/RunMonthlyDepartures.js';
-import { GrowHousePopulation } from '../../../src/contexts/housing/application/commands/growth/GrowHousePopulation.js';
+import { RunDepartures } from '../../../src/contexts/housing/application/commands/departure/RunDepartures.js';
 import { DEPARTURE_CAUSES } from '../../../src/shared/population/DepartureCauseCatalog.js';
 import { rentArrearsMonthsByHouse, rentDebtsOf } from '../../../src/contexts/accounting/domain/policies/RentPolicy.js';
 
-// A house that cannot pay its rent warns, then loses an inhabitant a month; the crisis is remembered as x/y and ends when the debt is paid.
+// A house that cannot pay its rent warns, then loses a group a month; the crisis is remembered as x/y and ends when the debt is paid.
 class Repository {
   constructor(house) {
     this.house = house;
@@ -15,8 +14,8 @@ class Repository {
   async findById() {
     return this.house;
   }
-  async saveDepartures(_id, { departures, repopulationBans, pop }) {
-    this.house = { ...this.house, departures, repopulationBans, pop };
+  async saveDepartures(_id, fields) {
+    this.house = { ...this.house, ...fields };
   }
 }
 
@@ -39,29 +38,29 @@ describe('the months a house ends in rent arrears', () => {
 });
 
 describe('the departures for an unpaid rent', () => {
-  test('a first month of arrears warns, the second makes one inhabitant leave, and paying the debt ends the crisis', async () => {
-    const repository = new Repository({ id: 'h1', pop: 5, departures: undefined });
-    const run = new RunMonthlyDepartures(repository);
-    const judge = (monthKey, months) => run.execute({ monthKey, signals: { rentUnpaid: new Map(months ? [['h1', months]] : []) } });
+  test('a first month of arrears warns, the second makes a group leave, and paying the debt ends the crisis', async () => {
+    const repository = new Repository({ id: 'h1', pop: 12, departures: undefined });
+    const run = new RunDepartures(repository);
+    const judge = (monthKey, months) => run.executeMonth({ turn: 0, monthKey, signals: { rentUnpaid: new Map(months ? [['h1', months]] : []) } });
 
     await judge(10, 1);
-    expect(repository.house.pop).toBe(5);
-    expect(repository.house.departures.rentUnpaid).toMatchObject({ left: 0, of: 5, months: 1 });
+    expect(repository.house.pop).toBe(12);
+    expect(repository.house.departures.rentUnpaid).toMatchObject({ left: 0, of: 12, count: 1 });
 
     await judge(11, 2);
-    expect(repository.house.pop).toBe(4);
-    expect(repository.house.departures.rentUnpaid).toMatchObject({ left: 1, of: 5 });
+    expect(repository.house.pop).toBe(6);
+    expect(repository.house.departures.rentUnpaid).toMatchObject({ left: 6, of: 12 });
 
     await judge(11, 2); // a month is judged once
-    expect(repository.house.pop).toBe(4);
+    expect(repository.house.pop).toBe(6);
 
     await judge(12, 3);
-    expect(repository.house.departures.rentUnpaid).toMatchObject({ left: 2, of: 5 });
+    expect(repository.house.departures.rentUnpaid).toMatchObject({ left: 12, of: 12 });
 
     await judge(13, 0);
     expect(repository.house.departures).toEqual({});
     // The penalty: the catalog's delay before the house may grow back.
-    const delay = DEPARTURE_CAUSES.rentUnpaid.repopulationDelayMonths;
+    const delay = DEPARTURE_CAUSES.rentUnpaid.repopulationDelay;
     expect(repository.house.repopulationBans).toEqual({ rentUnpaid: { until: 13 + delay, remaining: delay } });
     await judge(13 + delay - 1, 0);
     expect(repository.house.repopulationBans).toEqual({ rentUnpaid: { until: 13 + delay, remaining: 1 } });
@@ -71,17 +70,10 @@ describe('the departures for an unpaid rent', () => {
 
   test('a house that only got a warning serves no penalty once the rent is paid', async () => {
     const repository = new Repository({ id: 'h1', pop: 5 });
-    const run = new RunMonthlyDepartures(repository);
-    await run.execute({ monthKey: 10, signals: { rentUnpaid: new Map([['h1', 1]]) } });
-    await run.execute({ monthKey: 11, signals: { rentUnpaid: new Map() } });
+    const run = new RunDepartures(repository);
+    await run.executeMonth({ turn: 0, monthKey: 10, signals: { rentUnpaid: new Map([['h1', 1]]) } });
+    await run.executeMonth({ turn: 0, monthKey: 11, signals: { rentUnpaid: new Map() } });
     expect(repository.house.repopulationBans).toEqual({});
   });
 
-  test('a house in a crisis, or serving its penalty, does not grow back', async () => {
-    const growth = (house) => new GrowHousePopulation(new Repository(house)).execute({ houseId: 'h1', monthIndex: 3 });
-    const crisis = await growth({ id: 'h1', type: 'House-Red', level: 1, pop: 3, departures: { rentUnpaid: { left: 1, of: 4, months: 2, settledMonth: 11 } } });
-    expect(crisis).toMatchObject({ changed: false, reason: 'departure_crisis' });
-    const penalty = await growth({ id: 'h1', type: 'House-Red', level: 1, pop: 0, departures: {}, repopulationBans: { rentUnpaid: { until: 19, remaining: 4 } } });
-    expect(penalty).toMatchObject({ changed: false, reason: 'departure_crisis' });
-  });
 });

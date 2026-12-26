@@ -1,6 +1,6 @@
 # Plan — les chantiers, les fondateurs et la terre
 
-Décidé le 2026-12-20. Construit : le campement des fondateurs au premier jour (2026-12-25), la nourriture sauvage de la carte (2026-12-25), le chemin de terre gratuit (2026-12-25). Rien d'autre. Règle de méthode (`CLAUDE.md`, « Go straight to the target design ») : on construit sur la cible, sans chemin provisoire,
+Décidé le 2026-12-20. Construit : le campement des fondateurs au premier jour (2026-12-25), la nourriture sauvage de la carte (2026-12-25), le chemin de terre gratuit (2026-12-25), les chantiers des bâtiments (2026-12-25 : règles et chiffres dans `CONSTRUCTION_SITES.md`). Règle de méthode (`CLAUDE.md`, « Go straight to the target design ») : on construit sur la cible, sans chemin provisoire,
 et on suit l'ordre des dépendances ci-dessous sans s'arrêter à chaque étape.
 
 ## Les postes des fondateurs (2026-12-25, construit)
@@ -10,19 +10,18 @@ et on suit l'ordre des dépendances ci-dessous sans s'arrêter à chaque étape.
   les prendre tous les 6. Une partie commence avec les 6 chasseurs-cueilleurs, et la première dépêche invite à les répartir.
 - Qui est où se **déduit** (`FounderPostPolicy.js`, `founders.rs`) : jamais écrit. Les nommés à la banque centrale sont pris d'abord. Un poste vide n'est pas un poste à pourvoir.
 - **Percepteur** : sans un fondateur à ce poste, aucun impôt n'est levé (JS et serveur Rust). La ville de départ en a un.
-- **Chasseur-cueilleur** : nourrit les fondateurs (section suivante). **Bâtisseur-amateur** : pas encore d'effet, il attend les chantiers ci-dessous.
+- **Chasseur-cueilleur** : nourrit les fondateurs (section suivante). **Bâtisseur-amateur** : bâtit les maisons des artisans (`CONSTRUCTION_SITES.md`).
 
 ## Trois bâtisseurs, une compétence chacun (décidé le 2026-12-25)
 
 | Nom | Compétence | Qui | Ce qu'il bâtit |
 |---|---|---|---|
-| **Bâtisseur-amateur** | `construction-amateur` | les fondateurs | les maisons des artisans, et rien d'autre |
-| **Bâtisseur-artisan** | `construction-simple` | les artisans, niveau 1 | les bâtiments simples (bois, pierre) et la route de pierre |
+| **Bâtisseur-amateur** | `construction-amateur` | les fondateurs | les maisons des artisans et les dépôts de chantier, et rien d'autre |
+| **Bâtisseur-artisan** | `construction-simple` | les artisans, niveau 1 | les maisons des artisans (avec les fondateurs), les bâtiments simples (bois, pierre) et la route de pierre |
 | **Bâtisseur du BTP** | `btp` | les artisans, niveau 2 | les gros chantiers et le macadam ; tous les métiers du BTP |
 
-C'est ce qui répond à « qui bâtit la première maison ? » : les fondateurs bâtissent les maisons des artisans, qui bâtissent le reste. Si les artisans partent, les fondateurs peuvent
-recommencer. Les noms et les compétences sont en place ; ce que chacun a le droit de bâtir se construit avec les chantiers.
-À dire au joueur à ce moment-là : dans la barre de construction (« Bâtie par vos fondateurs » ; « Il faut des artisans : bâtissez d'abord leur maison ») et dans la première dépêche.
+C'est ce qui répond à « qui bâtit la première maison ? » : les fondateurs bâtissent les premières maisons des artisans, qui bâtissent ensuite les suivantes avec eux et tout le reste. Si les artisans partent, les fondateurs peuvent
+recommencer. C'est construit : `SITE_KINDS` dit les compétences de chaque genre de chantier, et la fiche du chantier dit au joueur qui peut le bâtir.
 
 ## La faim des fondateurs (2026-12-25, construit)
 
@@ -37,6 +36,8 @@ Règles (`FounderHungerPolicy.js`, `FeedFounders.js`, `founders.rs`), chiffres d
   taux est levée). C'est la moyenne des fondateurs qui compte, pas celle de chaque poste.
 - **30 jours** sans manger : il meurt, les autres perdent la foi et abandonnent la ville, **la partie est perdue**. Seulement si le réglage « On peut perdre la partie » est activé (page Paramètres, avant la partie, puis figé). Ils ne meurent de rien d'autre.
 - Pas de spirale sans issue : six cueilleurs à 25 % rapportent encore plus que six repas, tant qu'il reste de la nourriture sauvage à portée.
+
+- **Chaque aliment est compté à part** (réserve, rapporté, mangé) : la fiche du campement, onglet Ressources, dit ce qui a été mangé au dernier jour et ce qu'il reste. Un repas est fait de ce dont il y a le plus.
 
 Non fait, connu : la nourriture de la réserve ne se gâte pas.
 
@@ -64,7 +65,7 @@ Non fait, connu : la nourriture de la réserve ne se gâte pas.
    Le bois et la pierre pris sur la carte sont valorisés à un prix de référence (production immobilisée) — *à confirmer, voir plus bas*.
 7. **La terre** : le propriétaire est lu du journal et des bâtiments (registre dérivé). Le loyer foncier des fondateurs est un cas du système unifié de dividendes
    (`project_unified_dividends_owner_system`), pas un correctif du loyer actuel.
-8. **Constructeur, métier futur** : une compétence appartient à une seule catégorie sociale (règle du projet).
+8. **Trois métiers de bâtisseur**, un par compétence, chacune à une seule catégorie sociale (tableau plus haut). Reste à faire : l'entreprise de construction (postes fixes et manœuvres).
 
 ## Ordre des dépendances
 
@@ -99,6 +100,8 @@ Non fait, connu : la nourriture de la réserve ne se gâte pas.
    s'ils sont nourris**. Les 6 fondateurs mangent aussi (décidé le 2026-12-25, à la place de la dispense d'abord prévue) : la faim les ralentit sans les arrêter ; ils restent **identifiables** dans le jeu (statut propre, lisible sur leur fiche).
 5. **Le départ à zéro vaut pour toutes les parties** : une seule règle, toute construction passe par un chantier. La ville de départ actuelle garde ses bâtiments finis
    et reçoit ses fondateurs ; les missions aussi.
+
+**Les points 6 à 8 sont remplacés (2026-12-25)** par le dépôt de chantier, construit : un bâtiment dès le premier niveau d'artisans, des artisans seulement, 2 organisateurs fixes. Voir `CONSTRUCTION_SITES.md`.
 
 6. **L'entreprise de chantier** (maison d'artisans de niveau 2) : elle **recrute automatiquement des chômeurs** quand il y a des chantiers, puis les **libère** (retour au
    chômage) quand ils sont finis. Avant elle, seuls les 6 fondateurs construisent ; après elle, le travail est celui d'une entreprise, avec ses salaires au journal (PA) payés

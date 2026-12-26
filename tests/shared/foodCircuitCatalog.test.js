@@ -22,13 +22,14 @@ describe('the food chain with the cooperative\'s bread and soup', () => {
     }
   });
 
-  test('the variety of food counts up to every kind the citizens can eat', () => {
+  test('the variety of food counts up to five kinds, fewer than the citizens can eat', () => {
     const variety = HEALTH_FACTORS.find((factor) => factor.id === 'foodVariety');
-    expect(variety.maxUnits).toBe(getSuppliedCategories().length);
+    expect(variety.maxUnits).toBe(5);
+    expect(getSuppliedCategories().length).toBeGreaterThan(5);
     expect(maxPointsOfFactor(variety)).toBe(30);
   });
 
-  test('the granary collects the cooperative\'s goods in the months they are sold in', () => {
-    expect(getCollectionSchedule('Windmill-001').values).toEqual(expect.arrayContaining(['february', 'december']));
+  test('the granary collects all year, so the cooperative\'s goods whenever they are sold', () => {
+    expect(getCollectionSchedule('Windmill-001')).toEqual({ unit: 'always' });
   });
 });

@@ -175,9 +175,9 @@ impl PriceCatalog {
         self.health[name].as_array().map(Vec::as_slice).ok_or_else(|| missing(format_args!("the health factors {name}")))
     }
 
-    pub fn departure_cause(&self, cause_id: &str) -> Result<&Value, PriceError> {
-        let found = &self.departure_causes[cause_id];
-        if found.is_null() { Err(missing(format_args!("the departure cause \"{cause_id}\""))) } else { Ok(found) }
+    /// Every cause of departure, by its id.
+    pub fn departure_causes(&self) -> Result<&serde_json::Map<String, Value>, PriceError> {
+        self.departure_causes.as_object().ok_or_else(|| missing(format_args!("the causes of departure")))
     }
 
     pub fn land_use(&self, use_id: &str) -> Result<&Value, PriceError> {
@@ -356,7 +356,11 @@ impl PriceCatalog {
     pub fn workforce(&self, building_type: &str) -> Result<Option<Workforce<'_>>, PriceError> {
         let building = self.buildings.get(building_type).ok_or_else(|| missing(format_args!("the building \"{building_type}\"")))?;
         let employment = &building["employment"];
-        let workers = employment["workerNeed"].as_f64().filter(|workers| *workers != 0.0);
+        if employment["workerNeed"].as_f64().unwrap_or(0.0) == 0.0 {
+            return Ok(None);
+        }
+        // The posts a month is costed on: a field's average over the year, the first ones of a workplace that grows.
+        let workers = Some(number(&self.export["derived"]["costedPosts"][building_type], format_args!("the costed posts of \"{building_type}\""))?);
         let skill = employment["requiredSkill"].as_str();
         Ok(workers.zip(skill).map(|(workers, skill)| Workforce { workers, skill }))
     }
@@ -391,7 +395,10 @@ impl PriceCatalog {
             }
         }
         for input in role["inputs"].as_array().into_iter().flatten() {
-            inputs.push(input_of(input)?);
+            let (name, amount) = input_of(input)?;
+            // One only some months ask for is spread over the year.
+            let share = input["when"]["values"].as_array().map_or(1.0, |months| months.len() as f64 / 12.0);
+            inputs.push((name, amount * share));
         }
         if !(units > 0.0) {
             return Err(PriceError(format!("\"{building_type}\" makes no unit of \"{category}\" a month")));
@@ -440,6 +447,11 @@ impl PriceCatalog {
 
     fn good(&self, category: &str) -> Result<&Value, PriceError> {
         self.goods.get(category).ok_or_else(|| missing(format_args!("\"{category}\"")))
+    }
+
+    /// The price the market gives a good; `None` for one sold at its cost and a margin.
+    pub fn market_price(&self, category: &str) -> Result<Option<i64>, PriceError> {
+        Ok(self.good(category)?["marketPrice"].as_f64().map(to_centimes))
     }
 
     /// The base value, that of the good a deal stands for.

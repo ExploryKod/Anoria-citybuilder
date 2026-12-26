@@ -119,7 +119,7 @@ export function renderHubOrdersBoard(container, { ranked, others, idle, blockers
   const first = el('section', 'hub-orders__zone');
   first.dataset.zone = 'ranked';
   first.append(el('h3', 'hub-orders__title', 'Prioritaires'));
-  first.append(...(ranked.length > 0 ? rows(ranked) : [el('p', 'hub-orders__drop', 'Glissez un bien ici : sa place est gardée')]));
+  first.append(...(ranked.length > 0 ? rows(ranked) : [el('p', 'hub-orders__drop', 'Un bien prioritaire a sa place gardée')]));
   if (blockers.length > 0) {
     const holding = el('p', 'hub-orders__blockers', '⏳ Places encore prises par ');
     holding.append(...blockers.map(({ icon, name, units }) => {

@@ -1,16 +1,19 @@
 import { describe, test, expect } from '@jest/globals';
 import { casualtiesAmong, collapseChanceOf, kindHasSolidity, solidityAfterMonth, solidityOf, solidityStatusOf } from '../../src/shared/solidity/SolidityPolicy.js';
-import { MAX_MONTHLY_COLLAPSE_CHANCE, MONTHLY_WEAR, RISK_BELOW, WARNING_BELOW } from '../../src/shared/solidity/SolidityCatalog.js';
+import { MAX_MONTHLY_COLLAPSE_CHANCE, MONTHLY_REPAIR, RISK_BELOW, WARNING_BELOW } from '../../src/shared/solidity/SolidityCatalog.js';
 import { loadPrefab } from '../../src/shared/prefabs/prefabCatalog.js';
 
 const prefab = await loadPrefab('anoria-tour-107');
 
 // The solidity of a building (docs/gameplay/PLAN_COLLAPSE.md): paid upkeep keeps it, an unpaid one wears it, the risk comes only when it is low.
 describe('the solidity of a building', () => {
-  test('a paid upkeep cancels the month\'s wear, an unpaid one lets it down to 0', () => {
-    expect(solidityAfterMonth({ solidity: 80, upkeepPaid: true })).toBe(80);
-    expect(solidityAfterMonth({ solidity: 80, upkeepPaid: false })).toBe(80 - MONTHLY_WEAR);
-    expect(solidityAfterMonth({ solidity: 2, upkeepPaid: false })).toBe(0);
+  test('a paid upkeep repairs a little, an unpaid one wears as the type does, down to 0', () => {
+    expect(solidityAfterMonth({ type: 'Pub', solidity: 80, upkeepPaid: true })).toBe(80 + MONTHLY_REPAIR);
+    expect(solidityAfterMonth({ type: 'Pub', solidity: 100, upkeepPaid: true })).toBe(100);
+    expect(solidityAfterMonth({ type: 'Pub', solidity: 80, upkeepPaid: false })).toBe(76);
+    expect(solidityAfterMonth({ type: 'Farm-Wheat', solidity: 80, upkeepPaid: false })).toBe(79);
+    expect(() => solidityAfterMonth({ type: 'Unknown', solidity: 80, upkeepPaid: false })).toThrow(/wear/);
+    expect(solidityAfterMonth({ type: 'Pub', solidity: 2, upkeepPaid: false })).toBe(0);
   });
 
   test('the alert shows before the risk begins, and the chance of collapse grows as the bar falls', () => {

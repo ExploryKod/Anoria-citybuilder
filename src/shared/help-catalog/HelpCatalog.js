@@ -315,7 +315,7 @@ export const HELP = Object.freeze({
     about: 'l’impôt sur le revenu',
     title: 'L’impôt sur le revenu (IR)',
     message: {
-      collected: 'L’impôt sur le revenu est **progressif**, par tranches, sur le revenu **du mois** :\n\n- **Rien** jusqu’à {threshold1}\n- {rate1} sur la part entre {threshold1} et {threshold2}\n- {rate2} sur la part au-delà de {threshold2}',
+      collected: 'L’impôt sur le revenu est **progressif**, par tranches, sur le revenu **du mois** :\n\n- 🟢 **Rien** jusqu’à {threshold1}\n- 🟡 {rate1} sur la part entre {threshold1} et {threshold2}\n- 🟠 {rate2} sur la part au-delà de {threshold2}',
       uncollected: 'Personne ne perçoit l’impôt sur le revenu : il **n’est pas levé**.\n\nL’avis au-dessus de la ligne dit qui peut le percevoir.',
     },
     figures: { threshold1: 'euro', rate1: 'percent', threshold2: 'euro', rate2: 'percent' },
@@ -401,7 +401,7 @@ export const HELP = Object.freeze({
   'trade.balance.levers': {
     about: 'ce qu’on peut faire',
     title: 'Ce qu’on peut faire',
-    message: 'Les **droits de douane** (section Commerce du panneau administrateur) renchérissent les achats à l’étranger et rapportent à la ville : c’est le levier d’aujourd’hui contre un déficit.',
+    message: 'Les **droits de douane** renchérissent les achats à l’étranger et rapportent à la ville : c’est le levier d’aujourd’hui contre un déficit.\n> administrator > customs',
   },
   'trade.dependence.exportPartner': {
     about: 'la dépendance à un client',
@@ -455,15 +455,15 @@ export const HELP = Object.freeze({
       warning: 'Le bâtiment est **fragilisé** ({percent}).\n\nSans entretien, il **risque de s’effondrer** dans les mois qui viennent.',
       'at-risk': 'Le bâtiment est **en danger** ({percent}).\n\nIl peut **s’effondrer à tout moment**.',
     },
-    figures: { percent: 'percent', wear: 'percent', warningBelow: 'percent', riskBelow: 'percent', chance: 'percent', casualty: 'percent' },
+    figures: { percent: 'percent', wear: 'percent', repair: 'percent', warningBelow: 'percent', riskBelow: 'percent', chance: 'percent', casualty: 'percent' },
     states: ['sound', 'warning', 'at-risk'],
     items: [
-      { label: 'Comment elle baisse', text: 'Chaque mois, un bâtiment perd {wear} de solidité. Si son entretien est payé ce mois-là, la perte est annulée ; s’il ne l’est pas, elle reste. L’entretien d’un bâtiment public est payé par la ville : un Trésor vide laisse tout s’user.' },
+      { label: 'Comment elle baisse', text: 'Chaque mois **sans entretien payé**, il perd {wear} de solidité. Seul l’entretien compte : une entreprise en retard sur ses salaires garde ses murs. L’entretien d’un bâtiment public est payé par la ville : un Trésor vide laisse tout s’user.' },
       { label: 'Les seuils', text: 'Sous {warningBelow}, le bâtiment porte une alerte. Sous {riskBelow}, il peut s’effondrer chaque mois, avec un risque qui monte jusqu’à {chance} à zéro.' },
       { label: 'Un effondrement', text: 'Le bâtiment est démoli comme si vous l’aviez fait, et {casualty} des personnes qui s’y trouvent meurent.' },
       { when: 'sound', label: 'Rien à faire', text: 'Tant que l’entretien est payé, la barre reste pleine.' },
-      { when: 'warning', label: 'À faire maintenant', text: 'Payer l’entretien : la barre cesse de baisser. Elle ne remonte pas : il n’existe pas encore de réparation.' },
-      { when: 'at-risk', label: 'À faire maintenant', text: 'Payer l’entretien arrête l’usure mais ne répare pas : le risque d’effondrement reste. Il faut démolir et reconstruire avant qu’il ne s’effondre de lui-même.' },
+      { when: 'warning', label: 'À faire maintenant', text: 'Payer l’entretien : la barre remonte de {repair} par mois.' },
+      { when: 'at-risk', label: 'À faire maintenant', text: 'Payer l’entretien : la barre remonte de {repair} par mois, et le risque disparaît au-dessus de {riskBelow}.' },
     ],
   },
   // The same bar on a farm, said as land that is kept (solidityFormat.js).
@@ -475,15 +475,15 @@ export const HELP = Object.freeze({
       warning: 'L’exploitation est **négligée** ({percent}).\n\nSans entretien, elle **risque d’être perdue** dans les mois qui viennent.',
       'at-risk': 'L’exploitation est **à l’abandon** ({percent}).\n\nElle peut **être perdue à tout moment**.',
     },
-    figures: { percent: 'percent', wear: 'percent', warningBelow: 'percent', riskBelow: 'percent', chance: 'percent', casualty: 'percent' },
+    figures: { percent: 'percent', wear: 'percent', repair: 'percent', warningBelow: 'percent', riskBelow: 'percent', chance: 'percent', casualty: 'percent' },
     states: ['sound', 'warning', 'at-risk'],
     items: [
-      { label: 'Comment il baisse', text: 'Chaque mois, une ferme perd {wear} d’entretien. Si sa charge est payée ce mois-là, la perte est annulée ; sinon elle reste.' },
+      { label: 'Comment il baisse', text: 'Chaque mois **sans entretien payé**, elle perd {wear}. Seul l’entretien compte : une ferme en retard sur ses salaires n’est pas perdue pour autant.' },
       { label: 'Les seuils', text: 'Sous {warningBelow}, la ferme porte une alerte. Sous {riskBelow}, elle peut être perdue chaque mois, avec un risque qui monte jusqu’à {chance} à zéro.' },
       { label: 'Une ferme perdue', text: 'Elle est démolie comme si vous l’aviez fait, et {casualty} des personnes qui s’y trouvent meurent.' },
       { when: 'sound', label: 'Rien à faire', text: 'Tant que l’entretien est payé, la barre reste pleine.' },
-      { when: 'warning', label: 'À faire maintenant', text: 'Payer l’entretien : la barre cesse de baisser. Elle ne remonte pas : il n’existe pas encore de remise en état.' },
-      { when: 'at-risk', label: 'À faire maintenant', text: 'Payer l’entretien arrête la perte mais ne répare pas : le risque reste. Il faut démolir et reconstruire avant de la perdre.' },
+      { when: 'warning', label: 'À faire maintenant', text: 'Payer l’entretien : la barre remonte de {repair} par mois.' },
+      { when: 'at-risk', label: 'À faire maintenant', text: 'Payer l’entretien : la barre remonte de {repair} par mois, et le risque disparaît au-dessus de {riskBelow}.' },
     ],
   },
   // The Patrimoine section.

@@ -27,13 +27,13 @@ function fund(journal, needs, held = 1e9) {
   return service.execute({ time: 70 });
 }
 
-const NEEDS = [{ buildingId: 'farm', accountKind: null, monthlyNeed: 50, stockValue: 0, name: 'Ferme' }];
+const NEEDS = [{ buildingId: 'farm', accountKind: null, monthlyNeed: 50, months: 2, stockValue: 0, name: 'Ferme' }];
 
 describe('the founding capital of a company', () => {
   test('the city pays the months of the company\'s charges once: the city\'s holding, the company\'s capital', async () => {
     const journal = [];
     await fund(journal, NEEDS);
-    expect(foundingCapitalOf(50)).toBe(10000);
+    expect(foundingCapitalOf(50, 2)).toBe(10000);
     const paid = journal.find((line) => line.type === 'company_capital_paid');
     const received = journal.find((line) => line.type === 'company_capital_received');
     expect([paid.amount, paid.accountBuildingId]).toEqual([100, null]);
@@ -45,10 +45,10 @@ describe('the founding capital of a company', () => {
   // The State may not spend more than its Treasury holds: a company the Treasury cannot fund whole waits (it is never funded by halves), and is funded once it can.
   test('a company the Treasury cannot fund whole waits for its capital, and is funded the month the Treasury can', async () => {
     const journal = [];
-    expect(await fund(journal, NEEDS, 9999)).toEqual({ waiting: 100 });
+    expect(await fund(journal, NEEDS, 9999)).toMatchObject({ waiting: 100 });
     expect(journal).toHaveLength(0);
 
-    expect(await fund(journal, NEEDS, 10000)).toEqual({ waiting: 0 });
+    expect(await fund(journal, NEEDS, 10000)).toMatchObject({ waiting: 0 });
     expect(journal.filter((line) => line.type === 'company_capital_received')).toHaveLength(1);
   });
 
@@ -58,7 +58,7 @@ describe('the founding capital of a company', () => {
     const service = new FundNewCompanies({
     requireActiveHamletId,
       getTimeInfo: () => ({ year: 1, monthIndex: 2, month: 'Mars' }),
-      listFoundingNeeds: async () => [{ buildingId: 'mill', accountKind: null, monthlyNeed: 50, stockValue: 1000, name: 'Moulin' }],
+      listFoundingNeeds: async () => [{ buildingId: 'mill', accountKind: null, monthlyNeed: 50, months: 2, stockValue: 1000, name: 'Moulin' }],
       getJournalEntries: async () => journal,
       getCompanyAidPolicy: async () => ({ workingCapitalShare: 0.5, loanShare: 0.2, shareholderShare: 0.3 }),
       treasuryHeld: async () => 1e9,

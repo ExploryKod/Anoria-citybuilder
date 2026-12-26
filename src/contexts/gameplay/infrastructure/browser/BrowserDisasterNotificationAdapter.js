@@ -2,7 +2,7 @@
  * Browser toast for disaster events (via js-toast-notifier).
  */
 
-import { showErrorToast } from '../../../../presentation/dom/shell/ToastNotifier.js';
+import { showFlashToast } from '../../../../presentation/dom/shell/flashToast.js';
 
 export class BrowserDisasterNotificationAdapter {
   /**
@@ -17,9 +17,9 @@ export class BrowserDisasterNotificationAdapter {
       return;
     }
 
-    showErrorToast(
-      `⚠️ ${event.name} — ${event.description} Maison détruite à (${house.x}, ${house.y}). Coût de réparation : ${event.cost}€`,
-      { timeout: 6000 }
-    );
+    showFlashToast('error', `⚠️ ${event.name} : une maison détruite.`, {
+      title: event.name,
+      message: `${event.description}\n\n- 🏚️ Maison détruite : case (${house.x}, ${house.y})\n- 🧾 Réparation : **${event.cost} €**`,
+    });
   }
 }

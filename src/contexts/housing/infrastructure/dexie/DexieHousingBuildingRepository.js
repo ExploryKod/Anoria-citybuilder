@@ -37,8 +37,6 @@ export class DexieHousingBuildingRepository {
       roadCount: house.roads ?? 0,
       pop: house.pop,
       level: levelOfRow(house),
-      lastPopulationGrowthMonth: house.lastPopulationGrowthMonth ?? null,
-      lastFamineDeathMonth: house.lastFamineDeathMonth ?? null,
       lastConsumption: house.lastConsumption ?? null,
       stocks: house.stocks || createEmptyStocks(),
       price: house.price ?? 0,
@@ -123,15 +121,8 @@ export class DexieHousingBuildingRepository {
     return this.findResidentialHouses();
   }
 
-  async savePopulation(instanceId, payload) {
-    if (!instanceId) return;
-    const fields = { pop: payload.pop };
-    if (payload.lastPopulationGrowthMonth !== undefined) {
-      fields.lastPopulationGrowthMonth = payload.lastPopulationGrowthMonth;
-    }
-    if (payload.lastFamineDeathMonth !== undefined) {
-      fields.lastFamineDeathMonth = payload.lastFamineDeathMonth;
-    }
+  /** Persist a house's population and the groups that move in (see WelcomeHouseGroups.js). @param {string} instanceId @param {{ pop?: number, arrivalDue?: number | null, movedIn?: { turn: number, count: number } }} fields */
+  async saveArrivals(instanceId, fields) {
     await this.#putFields(instanceId, fields);
   }
 
@@ -230,10 +221,9 @@ export class DexieHousingBuildingRepository {
     });
   }
 
-  /** Persist the crises of a house (what made inhabitants leave, see RunMonthlyDepartures.js) with its population after the departures. */
-  async saveDepartures(instanceId, { departures, repopulationBans, pop }) {
-    if (!instanceId) return;
-    await this.#putFields(instanceId, { departures, repopulationBans, pop });
+  /** Persist the crises of a house and who left (what made people leave, see RunDepartures.js). */
+  async saveDepartures(instanceId, fields) {
+    await this.#putFields(instanceId, fields);
   }
 
   /**

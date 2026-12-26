@@ -2,6 +2,14 @@ import { BUILDING_ASSETS } from '../../three/assets/buildingAssets.js';
 import { NATURE_ASSETS } from '../../three/assets/natureAssets.js';
 import { TERRAIN_ASSETS } from '../../three/assets/terrainAssets.js';
 import { buildingPlacementCatalog } from '../../../shared/building-catalog/index.js';
+import { siteKindOf, siteQuoteOf } from '../../../shared/construction-catalog/constructionSiteQueries.js';
+import { harvestMonthOf } from '../../../shared/building-catalog/openPosts.js';
+import { resolveFootprint } from '../../../shared/asset-footprint/resolveFootprint.js';
+import { getDaysPerMonth } from '../../../config/events.js';
+import { getSessionGameTime } from '../../../composition/sessionRuntime.js';
+import { TimeManager } from '../../../shared/time/TimeManager.js';
+import { firstHarvestLabel } from '../shell/CatalogVocabulary.js';
+import { capitalNote, freeWorkNote, priceLabelOf } from '../construction/siteCost.js';
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
 
 /**
@@ -20,15 +28,22 @@ let imageEl = null;
 /** @type {HTMLElement | null} */
 let priceEl = null;
 
+/** What the player must know before placing it (a field's first harvest, who builds it for nothing, the capital the city leaves in it). @type {HTMLElement | null} */
+let noteEl = null;
+
 /** @type {string | null} */
 let visibleToolId = null;
 
 /**
+ * What a building costs: its price, and for one that takes time to build the days of its builders too (the construction company's quote).
  * @param {string} toolId
  * @returns {number | null}
  */
 function catalogPrice(toolId) {
-  return buildingPlacementCatalog[toolId]?.price ?? null;
+  const price = buildingPlacementCatalog[toolId]?.price ?? null;
+  if (price === null || siteKindOf(toolId) === null) return price;
+  const { width, depth } = resolveFootprint(toolId);
+  return siteQuoteOf(toolId, { tiles: width * depth, price, daysPerMonth: getDaysPerMonth() });
 }
 
 /**
@@ -103,11 +118,16 @@ export function initBuildToolHoverPreview() {
     priceEl.className = 'build-tool-hover-preview__price';
     frame.appendChild(priceEl);
 
+    noteEl = document.createElement('div');
+    noteEl.className = 'build-tool-hover-preview__note';
+    frame.appendChild(noteEl);
+
     overlayEl.appendChild(frame);
     document.body.appendChild(overlayEl);
   } else {
     imageEl = overlayEl.querySelector('.build-tool-hover-preview__img');
     priceEl = overlayEl.querySelector('.build-tool-hover-preview__price');
+    noteEl = overlayEl.querySelector('.build-tool-hover-preview__note');
   }
 
   window.addEventListener('anoria:mobile-build-bar-change', (event) => {
@@ -125,7 +145,7 @@ export function initBuildToolHoverPreview() {
 
 /**
  * @param {string} toolId
- * @param {string} previewUrl
+ * @param {string | null} previewUrl null for a tool drawn as an emoji: the card then only holds its texts
  */
 function showBuildToolHoverPreview(toolId, previewUrl) {
   if (!overlayEl || !imageEl) return;
@@ -133,15 +153,28 @@ function showBuildToolHoverPreview(toolId, previewUrl) {
   applyPreviewProfile(toolId);
 
   const price = catalogPrice(toolId);
+  const onSite = price !== null && siteKindOf(toolId) !== null;
   if (priceEl) {
     if (price === null) {
       priceEl.hidden = true;
       priceEl.textContent = '';
     } else {
       priceEl.hidden = false;
-      priceEl.textContent = formatEuro(price);
+      priceEl.textContent = onSite ? priceLabelOf(toolId, price) : formatEuro(price);
     }
   }
+
+  const notes = [
+    firstHarvestLabel(toolId, TimeManager.getTimeInfo(getSessionGameTime()).monthIndex),
+    ...(onSite ? [freeWorkNote(toolId, price), capitalNote(toolId)] : []),
+  ].filter((note) => note !== null);
+  noteEl.hidden = notes.length === 0;
+  noteEl.replaceChildren(...notes.map((note) => {
+    const line = document.createElement('p');
+    line.textContent = note;
+    return line;
+  }));
+  imageEl.hidden = previewUrl === null;
 
   if (visibleToolId === toolId && imageEl.getAttribute('src') === previewUrl) {
     overlayEl.hidden = false;
@@ -151,7 +184,8 @@ function showBuildToolHoverPreview(toolId, previewUrl) {
   }
 
   visibleToolId = toolId;
-  imageEl.src = previewUrl;
+  if (previewUrl === null) imageEl.removeAttribute('src');
+  else imageEl.src = previewUrl;
   overlayEl.hidden = false;
   overlayEl.classList.add('build-tool-hover-preview--visible');
   overlayEl.setAttribute('aria-hidden', 'false');
@@ -178,7 +212,7 @@ export function hideBuildToolHoverPreview() {
  */
 export function attachBuildToolHoverPreview(button, toolId) {
   const previewUrl = resolveToolPreviewUrl(toolId);
-  if (!previewUrl) return;
+  if (!previewUrl && harvestMonthOf(toolId) === null) return;
 
   const show = () => {
     showBuildToolHoverPreview(toolId, previewUrl);

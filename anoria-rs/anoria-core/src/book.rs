@@ -179,6 +179,9 @@ impl PriceBook {
             Ok(scale(price, &[1.0 - catalog.unsold_risk_discount(building_type, category)?]))
         };
         if stage == Stage::Producer || makes {
+            if let Some(market) = catalog.market_price(category)? {
+                return Ok(market);
+            }
             let cost = if catalog.base_value(category)? > 0 { Self::standard_cost(catalog, month, building_type, category)? } else { None };
             return match cost {
                 Some(cost) => with_risk(catalog.price_from_cost(Stage::Producer, cost)?),

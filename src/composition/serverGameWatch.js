@@ -6,7 +6,7 @@
 /** The tables the server's game is read from (`rustGameInputs.js`). */
 const TABLES = [
   'houses', 'citizens', 'journal', 'supplyTraceability', 'cityRelations', 'relationEvents', 'tradeVolumeLimits', 'tradePolicyEvents',
-  'wageRates', 'gameSettings', 'hamlets',
+  'wageRates', 'gameSettings', 'hamlets', 'constructionSites',
 ];
 
 /** @param {import('dexie').Dexie} db */

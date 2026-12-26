@@ -7,11 +7,13 @@ import { BankRefinancing } from '../../src/contexts/accounting/application/servi
 import { InjectCompanyAid } from '../../src/contexts/accounting/application/services/InjectCompanyAid.js';
 import { LiquidateDemolishedBuilding } from '../../src/contexts/accounting/application/services/LiquidateDemolishedBuilding.js';
 import { SellCityStake } from '../../src/contexts/accounting/application/services/SellCityStake.js';
+import { RecordHouseholdWithdrawal } from '../../src/contexts/accounting/application/services/RecordHouseholdWithdrawal.js';
 import { SettleStateArrears } from '../../src/contexts/accounting/application/services/SettleStateArrears.js';
 import { buildingFinanceFigures, incomeStatementOf } from '../../src/contexts/accounting/domain/policies/BuildingFinancePolicy.js';
 import { sharesHeldIn, aidEntriesOf } from '../../src/contexts/accounting/domain/policies/CompanyAidLedgerPolicy.js';
 import { entryLegsOf, isEcriture, cashChangeOfLegs } from '../../src/contexts/accounting/domain/policies/EntryLegsPolicy.js';
 import { accountKeyOf, centralBankAccountOf } from '../../src/contexts/accounting/domain/policies/AccountKeyPolicy.js';
+import { depositBalanceOf } from '../../src/contexts/accounting/domain/policies/DepositBalancePolicy.js';
 import { deriveLoanPortfolio } from '../../src/contexts/accounting/domain/policies/TreasuryFromJournalPolicy.js';
 import { LegsFold } from '../../src/contexts/accounting/domain/policies/LegsFold.js';
 import { getBuildingDefinition } from '../../src/shared/building-catalog/buildingCatalog.js';
@@ -171,8 +173,8 @@ const ACCOUNTS = {
         await send('loan_capital', { amount, loanId: `loan-${loan}`, loan: { id: `loan-${loan}`, lenderBuildingId: pick(['bk', 'bk', null]) ?? undefined, remainingTurns: 10 } });
         if (draw.below(2) === 0) await send('od_loan_interest_due', { amount: draw.below(20) + 1, loanId: `loan-${loan}` });
       }
-      for (const kind of ['salary', 'unemployment_benefit', 'sickness_benefit', 'service_subsidy']) {
-        const creditor = kind === 'service_subsidy' ? pick(['c01', 'c02', 'gone']) : pick(['h01', 'h02', 'gone']);
+      for (const kind of ['salary', 'unemployment_benefit', 'sickness_benefit', 'service_subsidy', 'housing_aid']) {
+        const creditor = kind === 'housing_aid' ? 'own' : kind === 'service_subsidy' ? pick(['c01', 'c02', 'gone']) : pick(['h01', 'h02', 'gone']);
         await sometimes(3, `od_state_arrears_${kind}`, { counterpartyBuildingId: creditor, amount: cents(150) });
       }
 
@@ -209,11 +211,15 @@ const ACCOUNTS = {
       const sold = pick(COMPANIES);
       const held = Math.max(0, sharesHeldIn(aidEntriesOf(lines), sold).city);
       const shares = held > 0 && draw.below(4) !== 0 ? Math.max(0.01, Math.floor(held * draw.next() * 100) / 100) : cents(200);
-      const buyer = draw.below(5) === 0 ? null : { id: 'own', businessAccount: 'entreprise:rental' };
-      if (buyer && draw.below(3) !== 0) await send('producer_revenue', { accountBuildingId: 'own', accountKind: 'entreprise:rental', amount: cents(3000) });
+      const savings = bank ? depositBalanceOf(lines, 'h02', bank) : 0;
+      const buyer = draw.below(5) === 0 ? null : savings > 0 && draw.below(2) === 0 ? { id: 'h02', accountKind: 'particulier', bankId: bank } : { id: 'own', accountKind: 'entreprise:rental' };
+      if (buyer?.id === 'own' && draw.below(3) !== 0) await send('producer_revenue', { accountBuildingId: 'own', accountKind: 'entreprise:rental', amount: cents(3000) });
       const sale = await new SellCityStake({
-        ...common, getBuyer: async () => buyer, cashOf: async (id, accountKind) => cashOf(`${id}/${accountKind}`) / 100, isCompany: async () => true,
-      }).execute({ buildingId: sold, shares, time: turn });
+        ...common, getLegsFold: async () => fold, isCompany: async () => true,
+        listBuyers: async () => (buyer ? [{ ...buyer, money: buyer.bankId ? savings : cashOf(`${buyer.id}/${buyer.accountKind}`) / 100 }] : []),
+        // The flow's id is drawn at random in the game: the core's own is written instead.
+        recordWithdrawal: (params, flow = `${turn}#${lines.length}`) => new RecordHouseholdWithdrawal({ recordLedgerEntry: (line) => recordLedgerEntry({ ...line, transactionId: flow }), depositBalanceOf: async (house, at) => depositBalanceOf(lines, house, at) }).execute(params),
+      }).execute({ buildingId: sold, shares, buyerId: buyer?.id, time: turn });
       // The revenue that gave the buyer its money comes after the aid: it is replayed at that place.
       ops.push({ op: 'sale', companyId: sold, shares, buyer, funded: events.at(-1)?.accountBuildingId === 'own' ? events.at(-1) : null, result: sale.sold ? 'sold' : sale.reason, lineCount: lines.length });
 
@@ -263,7 +269,7 @@ const ACCOUNTS = {
       'stake_bought', 'od_abandoned_wage', 'wage_guarantee', 'od_bad_debt_premises_rent', 'wage_debt_paid', 'premises_rent_debt_received', 'liquidation_stock_sale',
       'od_stock_down_merchandise', 'loan_repayment', 'od_bank_credit_abandoned', 'bank_credit_repaid', 'od_sight_deposits_released', 'withdrawal', 'deposit_guarantee',
       'od_deposit_lost', 'marginal_repaid', 'od_marginal_abandoned', 'od_refinancing_abandoned', 'aid_loan_repayment_received', 'od_aid_loan_loss',
-      'liquidation_surplus_received', 'od_holding_written_off', 'od_reserves_overdraft_abandoned',
+      'state_arrears_paid_housing_aid', 'od_stake_gain', 'od_stake_loss', 'od_stake_left', 'od_stake_returned', 'liquidation_surplus_received', 'od_holding_written_off', 'od_reserves_overdraft_abandoned',
     ]) {
       expect([type, reached.has(type)]).toEqual([type, true]);
     }

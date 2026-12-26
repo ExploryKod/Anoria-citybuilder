@@ -40,6 +40,8 @@ pub struct MonthSettings {
     vat_rates: BTreeMap<String, f64>,
     corporate_tax_rate: f64,
     house_subsidy_rate: f64,
+    /// The share of every rent the city pays, a fraction.
+    housing_aid_rate: f64,
     payout_rate: f64,
     /// The rent control's ceiling of a year's rent, a fraction of the rental value, when it is on.
     rent_cap_rate: Option<f64>,
@@ -78,6 +80,7 @@ impl MonthSettings {
             employer_rate: number(salary, "employerContributionRate")?,
             employee_rate: number(salary, "employeeContributionRate")?,
             stipend: number(salary, "administratorStipend")?,
+            paid_founders: recorded["paidFounders"].as_i64().ok_or("the month's settings do not say how many founders the hamlet pays")?,
             social_security_covers: recorded["sicknessCover"].as_str().ok_or("the month's settings give no sickness cover")? == "secu",
             insurance_mandatory: flag(recorded, "insuranceMandatory")?,
             bands: Bands {
@@ -93,6 +96,7 @@ impl MonthSettings {
             vat_rates: table("vatRates")?,
             corporate_tax_rate: number(recorded, "corporateTaxRate")?,
             house_subsidy_rate: number(recorded, "houseSubsidyRate")?,
+            housing_aid_rate: number(recorded, "housingAidRate")?,
             payout_rate: number(recorded, "payoutRate")?,
             rent_cap_rate: if flag(control, "enabled")? { Some(number(control, "capRate")?) } else { None },
             policy_rate: number(bank, "rate")?,
@@ -123,6 +127,7 @@ impl MonthSettings {
         self.deposit_rate = force.deposit_rate;
         self.pay.income_tax_percent = force.tax_collection["income"];
         self.housing_tax_percent = force.tax_collection["housing"];
+        self.pay.paid_founders = force.paid_founders;
     }
 
     /// The wages the month's labour market moves, once the month is paid at the wages in force. A wage the market has moved is kept here.
@@ -254,7 +259,7 @@ pub fn play_month(
         .filter(|workplace| workplace.nature == Nature::Company)
         .map(|workplace| Company { id: workplace.id.clone(), name: workplace.name.clone() })
         .collect();
-    let savers: Vec<String> = pay.households.iter().filter(|house| house.pop + house.salaried >= 1).map(|house| house.id.clone()).collect();
+    let savers: Vec<String> = pay.households.iter().filter(|house| world.buildings[&house.id].inhabitants >= 1).map(|house| house.id.clone()).collect();
     let banks: Vec<&str> = rows.iter().filter(|row| row["type"] == "Bank").filter_map(|row| row["instanceId"].as_str()).collect();
     if banks.len() > 1 {
         return Err(format!("the hamlet holds {} banks: the catalog allows one", banks.len()));
@@ -284,6 +289,7 @@ pub fn play_month(
             sick_absent: workplace.absent.clone(),
             assigned: workplace.assigned,
             absent: workplace.absent,
+            crews: workplace.crews,
             premium_rate: workplace.premium_rate,
             enterprises: workplace.enterprises,
         })
@@ -319,12 +325,15 @@ pub fn play_month(
     };
     let statement = IncomeStatement::from_json(catalogs).map_err(ledger)?;
     let mut treasurer = Books { banking: &banking, chart: &chart, date, statement: &statement, monthly_needs: &needs };
-    let settlement =
+    let mut settlement =
         settle_producer_charges(journal, &chart, &payables, &rates, month.hamlet_id, &producers, &mut treasurer).map_err(|error| format!("{error:?}"))?;
 
     if let Some(rentals) = &owner_rentals {
         let settled = Settled { year: delivered.year, month_index: delivered.month_index, label: month.delivered_label.to_owned() };
-        settle_house_rents(journal, &chart, &payables, month.hamlet_id, date, &settled, rentals).map_err(ledger)?;
+        let unpaid = settle_house_rents(journal, &chart, &payables, month.hamlet_id, date, &settled, rentals, settings.housing_aid_rate).map_err(ledger)?;
+        if unpaid > 0 {
+            *settlement.state_unpaid.entry("housing_aid".to_owned()).or_default() += unpaid;
+        }
     }
     let nominal = nominal_share_value(catalogs).map_err(ledger)?;
     settle_company_aid(journal, &chart, month.hamlet_id, date, month.month_name, &companies, settings.payout_rate, nominal).map_err(ledger)?;

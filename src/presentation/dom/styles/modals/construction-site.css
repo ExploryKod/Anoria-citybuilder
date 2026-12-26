@@ -1,0 +1,32 @@
+/* The sheet of a construction site (constructionSiteModal.js), under its text. */
+
+.construction-site {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.construction-site-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.construction-site-progress progress {
+  flex: 1;
+  min-width: 0;
+  height: 12px;
+  accent-color: var(--cta);
+}
+
+.construction-site-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.construction-site-actions .modal-btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+}

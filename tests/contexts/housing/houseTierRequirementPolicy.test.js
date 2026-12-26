@@ -51,6 +51,12 @@ describe('Housing — HouseTierRequirementPolicy', () => {
       expect(meetsTierRequirements(requirements, { periodKey: 7 })).toBe(false);
     });
 
+    test('the window runs over the new year (December, month 12, still covers January), and a service a year old counts no more', () => {
+      const requirements = [{ kind: 'serviceCoverage', category: 'fire', coveragePeriods: 2 }];
+      const metIn = (periodKey) => meetsTierRequirements(requirements, { servedFlags: { fire: 12 }, periodKey });
+      expect([12, 13, 14, 24, 25].map(metIn)).toEqual([true, true, false, false, false]);
+    });
+
     test('two different categories are independent — one served does not satisfy the other', () => {
       const requirements = [{ kind: 'serviceCoverage', category: 'doctor', coveragePeriods: 2 }];
       expect(

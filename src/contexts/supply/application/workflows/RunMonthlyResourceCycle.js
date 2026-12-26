@@ -77,7 +77,7 @@ export class RunMonthlyResourceCycle {
       season,
       month,
       monthIndex: timeInfo.monthIndex,
-      year: timeInfo.year ?? 0,
+      year: timeInfo.year,
       dayInMonth: timeInfo.dayInMonth ?? 1,
       // The tick itself: what a hub remembers of its clients is told per tick.
       turn: timeInfo.turn ?? timeInfo.days ?? 0,
@@ -141,7 +141,7 @@ export class RunMonthlyResourceCycle {
         categories: need.categories,
         buildParams: (house) => ({
           buildingId: house.id,
-          period: { monthIndex: timeInfo.monthIndex },
+          period: { year: timeInfo.year, monthIndex: timeInfo.monthIndex },
           category: need.categories[0],
         }),
         successKey: 'consumed',

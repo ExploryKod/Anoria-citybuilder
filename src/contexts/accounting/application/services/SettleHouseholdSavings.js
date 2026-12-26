@@ -4,8 +4,8 @@ import { payablesOf } from '../../domain/policies/DebtPolicy.js';
 import { householdSavingsMoveOf } from '../../domain/policies/LoanRatePolicy.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 
-/** The account a household's savings sit on, the claim on its bank: what moves its cash against it is saving or drawing, not income or spending. */
-const SAVINGS_ACCOUNT = '275';
+/** What a household's savings are: its claim on its bank (275) and the shares it bought (261). What moves its cash against them is saving or drawing, not income or spending. */
+const SAVINGS_ACCOUNTS = Object.freeze(['275', '261']);
 
 /**
  * Application service — what the households do with their money each month, once the month's pay, bills and rents are settled (see BankCatalog.js): each keeps a cash
@@ -51,7 +51,7 @@ export class SettleHouseholdSavings {
       const accountKey = accountKeyOf({ accountBuildingId: houseId, accountKind: PERSONAL_ACCOUNT });
       // What came in this month (its pay, its benefit) and what went out the month before (its purchases, bills, rent), the savings moves left out.
       const flowsOf = (period) => (period.year < 0 ? new Map() : fold.cashFlowsOf({ hamletId, accountKey, ...period }));
-      const sumOf = (flows, side) => [...flows].reduce((total, [account, flow]) => (account === SAVINGS_ACCOUNT ? total : total + flow[side]), 0);
+      const sumOf = (flows, side) => [...flows].reduce((total, [account, flow]) => (SAVINGS_ACCOUNTS.includes(account) ? total : total + flow[side]), 0);
       const move = householdSavingsMoveOf({
         cash: Math.round((await this.deps.cashOf(houseId)) * 100),
         income: sumOf(flowsOf({ year: timeInfo.year, month }), 'in'),

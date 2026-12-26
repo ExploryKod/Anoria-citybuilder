@@ -20,7 +20,7 @@ const building = (id, name) => Object.freeze({ kind: 'building', id, name });
  * @param {Array<{ id: string, name: string, kind: 'house' | 'company' | 'public' }>} input.buildings the buildings that can be owned (not the roads, not the nature)
  * @param {string | null} input.propertyOwnerId the house whose property company owns the houses, null when none stands
  * @param {Array<{ id: string, capital: number, cityShares: number, totalShares: number, privateHolders: Array<{ holderId: string, capital: number, shares: number }>, aidOutstanding: number, bankCredit: number }>} input.companies
- *   `cityShares`: the shares the city holds now; `privateHolders`: those it sold shares to (`capital`: what they paid)
+ *   `cityShares`: the shares the city holds now; `privateHolders`: those it sold shares to (`capital`: what the shares had cost the city)
  * @param {Array<{ id: string, name: string, residents: number }>} input.cooperatives the houses whose own business belongs to their residents
  * @param {string | null} input.bankId
  * @param {Array<{ id: string, type: string, amount: number, lenderBuildingId: string | null, lenderCityId?: string, lenderCityName?: string }>} input.cityLoans

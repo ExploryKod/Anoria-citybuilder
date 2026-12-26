@@ -539,23 +539,6 @@ export class SupplyTraceability {
     );
   }
 
-  /**
-   * Inhabitants lost to famine this month.
-   * @param {object} timeInfo
-   * @param {number} deaths
-   */
-  async recordFamineDeaths(timeInfo, deaths) {
-    if (!(deaths > 0)) return;
-    await this.traceabilityRepository.recordGameEvent(
-      turnOf(timeInfo),
-      timeInfo.monthIndex || 0,
-      timeInfo.year || 0,
-      'famine_deaths',
-      null,
-      deaths
-    );
-  }
-
   /** All merchant_sale rows for a city partner, newest first. */
   async getMerchantSalesForCity(cityId) {
     return this.traceabilityRepository.getMerchantSalesForCity(cityId);

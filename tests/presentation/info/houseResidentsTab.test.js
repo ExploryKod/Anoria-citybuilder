@@ -12,6 +12,7 @@ function model(residents) {
     buildingId: 'house-1',
     buildingType: 'House-Blue',
     accounting: { getHouseResidents: async () => residents },
+    meals: { table: { fresh: { game: [600, 0, 0, 0] }, reserve: { wheat: 600 }, onTheWay: {}, brought: { game: 440 }, eaten: {}, lastEaten: {}, hunger: { [residents[0].id]: 4, [residents[1].id]: 0 } }, foragers: 1, inReach: { game: 12 } },
     health: {
       average: 60,
       mentalAverage: 65,
@@ -83,8 +84,7 @@ describe('the Habitants tab', () => {
   // The founders have no health: their cards say who goes hungry in place of the scores, and their sheets what they have to eat, with no histogram.
   test('the founders\' house: its cards say who goes hungry, with no meter, and its sheets what there is to eat', async () => {
     const container = document.createElement('div');
-    const administrators = { ...model(RESIDENTS), health: { outsideHealth: true },
-      foundersFood: { table: { reserve: 1250, onTheWay: 0, marketMeals: 0, brought: 440, hunger: { [RESIDENTS[0].id]: 4, [RESIDENTS[1].id]: 0 } }, inReach: { game: 12 } } };
+    const administrators = { ...model(RESIDENTS), health: { outsideHealth: true } };
     administrators.accounting = { getHouseResidents: async () => RESIDENTS.map((resident) => ({ ...resident, status: 'administrator', health: 5, mentalHealth: 5 })) };
     await renderHouseResidentsTab(container, administrators);
 
@@ -99,7 +99,7 @@ describe('the Habitants tab', () => {
     expect(container.querySelector('.health-histogram')).toBeNull();
     container.querySelector('.house-sheet__back').click();
     container.querySelector('button.house-card--house').click();
-    expect(container.querySelector('.house-resident-card__facts').textContent).toContain('12 repas');
+    expect(container.querySelector('.house-resident-card__facts').textContent).toContain('réserve6 repas · 3 jours');
     expect(container.querySelector('.house-resident-card__facts').textContent).toContain('🦌 12');
   });
 

@@ -7,7 +7,10 @@
  */
 
 import { accountKeyOf } from './AccountKeyPolicy.js';
+import { buildingMaintenanceCost } from './BuildingMaintenanceBreakdownPolicy.js';
 import { FOUNDING_CAPITAL_MONTHS } from '../catalogs/PayableCatalog.js';
+import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../../../../shared/building-identity/index.js';
+import { premisesShareOf } from '../../../../shared/population/workforceQueries.js';
 import { rateOfCentimes, toCentimes } from '../../../../shared/money/fixedPoint.js';
 
 /**
@@ -24,13 +27,24 @@ export function foundedAccountsOf(entries) {
 }
 
 /**
- * The capital the city pays a company when it is created, for its charges: the months of them at full staffing the catalog sets.
- * @param {number} monthlyNeed what the company's month costs at full staffing, in euros
+ * The capital the city pays a company when it is created, for its charges: the months of them it has to hold without a sale.
+ * @param {number} monthlyNeed what the company's month costs, in euros
+ * @param {number} months
  * @returns {number} in centimes
  */
-export function foundingCapitalOf(monthlyNeed) {
+export function foundingCapitalOf(monthlyNeed, months) {
+  if (!(months > 0)) throw new Error(`[founding] the months the capital must hold are a number above 0, got ${months}`);
   if (!(monthlyNeed >= 0)) throw new Error(`[founding] the monthly need of a company is an amount of at least 0, got ${monthlyNeed}`);
-  return Math.round(monthlyNeed * FOUNDING_CAPITAL_MONTHS * 100);
+  return Math.round(monthlyNeed * months * 100);
+}
+
+/** What a month costs the business of a house, in euros: the rent of the share of the house it works in (0 for a house with no business). @param {string} houseType */
+export const houseBusinessMonthlyNeedOf = (houseType) => buildingMaintenanceCost(houseType) * premisesShareOf(houseType);
+
+/** The capital the city leaves in a house for its business, in euros; 0 for a building that is no house. @param {string} buildingType */
+export function houseFoundingCapitalOf(buildingType) {
+  if (resolveBuildingKind(buildingType) !== BUILDING_KIND_HOUSE) return 0;
+  return foundingCapitalOf(houseBusinessMonthlyNeedOf(buildingType), FOUNDING_CAPITAL_MONTHS) / 100;
 }
 
 /**

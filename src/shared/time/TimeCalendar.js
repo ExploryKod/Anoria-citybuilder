@@ -105,6 +105,23 @@ export const MONTH_ABBREVS = Object.freeze([
 ]);
 
 /**
+ * The number of a month since the game began, the first one being 1: what a record of a month is dated with (a service given, a need met), so that a month never reads as the same one
+ * of another year. It is `getTimeInfo(...).monthNumber`, from a date that names its year and its month.
+ * @param {{ year: number, monthIndex: number }} date
+ * @returns {number}
+ */
+export function monthNumberOf({ year, monthIndex }) {
+  if (!Number.isInteger(year) || !Number.isInteger(monthIndex)) throw new Error(`[calendar] a month is numbered from its year and its index, got year ${year}, month ${monthIndex}`);
+  return year * MONTHS_PER_YEAR + monthIndex + 1;
+}
+
+/** The month a stored record is dated with, as `monthNumberOf` gives it. @param {unknown} month @returns {number} */
+export function requireMonthNumber(month) {
+  if (!Number.isInteger(month) || month < 1) throw new Error(`[calendar] a record is dated with the number of its month, got ${month}`);
+  return month;
+}
+
+/**
  * Calcule les informations de temps à partir du nombre de jours.
  *
  * @param {number} days

@@ -90,6 +90,7 @@ pub fn household_year(journal: &Journal, house: &str, year: u32) -> (i64, i64) {
         "household_insurance_benefit",
         "household_participation",
         "household_dividend",
+        "private_dividend_received",
     ]
     .into_iter()
     .map(of)

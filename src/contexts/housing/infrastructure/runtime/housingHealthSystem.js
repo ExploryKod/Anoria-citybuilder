@@ -24,7 +24,7 @@ export function createHousingHealthSystem({ housing, getTimeInfo, getDaysPerMont
     if (timeInfo.dayInMonth !== getDaysPerMonth()) return;
     const { deaths, suicides } = await housing.evolveHealthOfHouses({
       monthKey: timeInfo.monthNumber,
-      periodKey: timeInfo.monthIndex,
+      periodKey: timeInfo.monthNumber,
       deathsEnabled: areHealthDeathsEnabled(),
     });
     if (deaths > 0) onHealthDeaths(deaths, timeInfo);

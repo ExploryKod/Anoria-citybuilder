@@ -47,6 +47,26 @@ function build(buildings) {
   return { repo, produce, purchases };
 }
 
+describe('Supply — livestock', () => {
+  test('the cows graze in summer; in winter they eat the wheat of a granary, give nothing without it, and it is told', async () => {
+    const id = ids('granary', 'cows');
+    const { repo, produce, purchases } = build([
+      { id: id.granary, type: 'Windmill-001', x: 30, y: 0, stocks: { wheat: 6, food: 6 } },
+      { id: id.cows, type: 'Farm-Cows', x: 0, y: 0, roadCount: 0, worker: 1, workerNeed: 1, stocks: {} },
+    ]);
+    const at = async (name, monthIndex) => {
+      await produce.execute({ buildingId: id.cows, period: { ...month(monthIndex), month: name } });
+      const { stocks, activityShortfall } = repo.raw.get(id.cows);
+      return [stocks.milk, repo.raw.get(id.granary).stocks.wheat, activityShortfall?.milk === true];
+    };
+    expect(await at('july', 6)).toEqual([8, 6, false]);
+    expect(await at('november', 10)).toEqual([16, 2, false]);
+    expect(await at('december', 11)).toEqual([16, 2, true]);
+    expect(purchases).toHaveLength(1);
+    expect(await at('april', 3)).toEqual([24, 2, false]);
+  });
+});
+
 describe('Supply — power plants', () => {
   test('a coal plant burns the coal of a trade warehouse into a month of energy (120 MWh), and pays the warehouse for it', async () => {
     const id = ids('trade', 'plant');

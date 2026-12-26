@@ -84,9 +84,9 @@ export function createCampResidentsController({ citizenManager, addToScene, getG
     }
   }
 
-  /** @param {number} deltaTime seconds */
-  function update(deltaTime) {
-    for (const people of standing.values()) for (const { citizen } of people) citizen.mixer?.update(deltaTime);
+  /** @param {number} deltaTime seconds @param {{ isSeen: (x: number, y: number) => boolean }} around */
+  function update(deltaTime, { isSeen }) {
+    for (const people of standing.values()) for (const { citizen, tile } of people) if (isSeen(tile.x, tile.y)) citizen.mixer?.update(deltaTime);
   }
 
   return { sync, update };

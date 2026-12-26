@@ -1,5 +1,4 @@
 import { buildProducerLineBusinessKey } from '../../domain/policies/LedgerBusinessKeys.js';
-import { PERSONAL_ACCOUNT } from '../../domain/policies/AccountKeyPolicy.js';
 import { payByRank } from '../../domain/policies/DebtPolicy.js';
 import { stateArrearsOf } from '../../domain/policies/StateArrearsPolicy.js';
 import { STATE_ARREARS_KINDS, stateArrearsTypesOf } from '../../../../shared/accounting-catalog/StateArrearsCatalog.js';
@@ -69,7 +68,7 @@ export class SettleStateArrears {
       const stateSide = await write({ kind: stateArrearsTypesOf(debt.kind).settlement, amount: centimes / 100, holder: null, counterparty: debt.creditorId, flow }, `${debt.kind}:paid`, description);
       if (!stateSide) continue;
       await write(
-        { kind: facts.creditorKind, amount: centimes / 100, holder: debt.creditorId, counterparty: null, accountKind: facts.household ? PERSONAL_ACCOUNT : null, flow },
+        { kind: facts.creditorKind, amount: centimes / 100, holder: debt.creditorId, counterparty: null, accountKind: facts.creditorAccount, flow },
         `${debt.kind}:received`,
         description,
       );

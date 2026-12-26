@@ -128,7 +128,7 @@ const BY_TYPE = Object.freeze({
   aid_loan_repayment_received: entry(inflow('274'), 'Prêts', 'loan-repayment', false, undefined, publicVariant(inflow('274'), 'Prêts', 'Prêt à une entreprise remboursé')),
   aid_interest_paid: entry(outflow('6611'), 'Intérêts des emprunts et dettes', 'financial', false, 'Intérêts d’un prêt de la ville'),
   aid_interest_received: entry(inflow('7626'), 'Revenus des prêts', 'sales', false, undefined, publicVariant(inflow('7626'), 'Revenus des prêts', 'Intérêts d’un prêt à une entreprise')),
-  // The city sells shares it holds in a company to a private holder (the property company), at what they cost it: cash in against its holding (261); the buyer's cash out against its own.
+  // The city sells shares it holds in a company to a private holder (the property company, a household), at what they are worth: cash in against its holding (261); the buyer's cash out against its own.
   stake_sold: publicEntry(inflow('261'), 'Titres de participation', 'capital', 'Parts d’une entreprise cédées par la ville'),
   stake_bought: entry(outflow('261'), 'Titres de participation', 'capital', false, 'Parts d’une entreprise achetées à la ville'),
   // The dividend of a company to a private shareholder (the city's has its own types above).
@@ -203,6 +203,7 @@ const BY_TYPE = Object.freeze({
   // Le loyer d'une maison à la maison du maire (le propriétaire) : une charge de logement du ménage, un produit locatif de la maison du maire.
   rent_paid: entry(outflow('6132'), 'Locations immobilières', 'purchase', true, 'Loyer versé au propriétaire'),
   rent_received: entry(inflow('752'), 'Revenus des immeubles', 'sales', false, 'Loyers des maisons'),
+  housing_aid_received: entry(inflow('752'), 'Revenus des immeubles', 'sales', false, 'Part des loyers payée par la ville'),
   // What a business pays the owner for the premises it works in (a cooperative's share of its house, a company's building): a charge of the
   // business, a rental income of the owner, apart from a household's rent. A building with no operator is rented by the hamlet (613 in M57).
   premises_rent_paid: entry(outflow('6132'), 'Locations immobilières', 'purchase', false, 'Loyer du local d’activité', publicVariant(outflow('613'), 'Locations', 'Loyer du local d’activité')),
@@ -259,11 +260,14 @@ const BY_TYPE = Object.freeze({
   // The sickness allowance is paid out of the health fund (431), the unemployment benefit out of the unemployment fund (4378): see SocialFundsCatalog.js.
   sickness_benefit: publicEntry(outflow('431'), 'Sécurité sociale', 'personnel', 'Indemnités journalières et pensions d’invalidité'),
   loan_interest: entry(outflow('6611'), 'Intérêts des emprunts et dettes', 'financial', false, undefined, publicVariant(outflow('66111'), 'Intérêts réglés à l’échéance')),
-  subsidy_housing: publicEntry(outflow('65741'), 'Subventions de fonctionnement aux ménages', 'subsidy-given', 'Aide au logement'),
+  subsidy_housing: publicEntry(outflow('65741'), 'Subventions de fonctionnement aux ménages', 'subsidy-given', 'Aide à l’entretien des maisons'),
   subsidy_companies: publicEntry(outflow('65742'), 'Subventions de fonctionnement aux entreprises', 'subsidy-given', 'Aide aux entreprises'),
+  // The share of the rents the city pays the owner in the households' place (SettleHouseRents.js).
+  housing_aid: publicEntry(outflow('65741'), 'Subventions de fonctionnement aux ménages', 'subsidy-given', 'Aide au logement : part des loyers payée par la ville'),
   service_subsidy: publicEntry(outflow('65738'), 'Subventions de fonctionnement aux autres établissements publics', 'subsidy-given', 'Aide aux services publics'),
   // Classe 7 — produits
   producer_revenue: entry(inflow('707'), 'Ventes de marchandises', 'sales', false, 'Ventes du bâtiment'),
+  works_revenue: entry(inflow('704'), 'Travaux', 'sales', false, 'Travaux facturés à la ville'),
   service_sales: entry(inflow('706'), 'Prestations de services', 'sales'),
   subsidy_companies_received: entry(inflow('741'), 'Subventions d’exploitation', 'subsidy-received', false, 'Aide à l’entretien reçue de la ville'),
   // The share of the upkeep of the houses the hamlet pays their owner (the property company that bears it).
@@ -333,6 +337,12 @@ export const OPERATIONS_DIVERSES = Object.freeze({
   od_aid_loan_abandoned: Object.freeze({ debit: '164', credit: '7718', label: 'Abandons de créances obtenus', tone: 'sales', detail: 'Le prêt de la ville ne sera jamais remboursé : la dette est abandonnée' }),
   od_aid_loan_loss: Object.freeze({ debit: '654', credit: '274', label: 'Pertes sur créances irrécouvrables', tone: 'external', detail: 'Un prêt de la ville à une entreprise liquidée ne sera jamais remboursé' }),
   // What the city held in a company that is liquidated and did not give back: its holding (261) leaves the books at a loss (675).
+  // Shares the city sold leave its books at what they cost it: the difference with the price is its gain (775) or its loss (675). See SellCityStake.js.
+  od_stake_gain: Object.freeze({ debit: '261', credit: '775', label: 'Produits des cessions d’éléments d’actif', tone: 'sales', detail: 'Gain sur des parts vendues plus cher qu’elles n’avaient coûté' }),
+  od_stake_loss: Object.freeze({ debit: '675', credit: '261', label: 'Valeurs comptables des éléments d’actif cédés', tone: 'external', detail: 'Perte sur des parts vendues moins cher qu’elles n’avaient coûté' }),
+  // The shares of a house that is demolished go back to the city (LiquidateDemolishedBuilding.js).
+  od_stake_left: Object.freeze({ debit: '675', credit: '261', label: 'Valeurs comptables des éléments d’actif cédés', tone: 'external', detail: 'Parts laissées à la ville par une maison démolie', household: true }),
+  od_stake_returned: Object.freeze({ debit: '261', credit: '7718', label: 'Autres produits exceptionnels', tone: 'sales', detail: 'Parts d’une maison démolie revenues à la ville' }),
   od_holding_written_off: Object.freeze({ debit: '675', credit: '261', label: 'Valeurs comptables des éléments d’actif cédés', tone: 'external', detail: 'Le capital que la ville avait mis dans une entreprise liquidée est perdu' }),
   od_receivable_premises_rent: Object.freeze({ debit: '411', credit: '752', label: 'Revenus des immeubles', tone: 'sales', detail: 'Loyer du local dû à la SCI, pas encore encaissé' }),
   // The city's side of what a company owes it (M57 chart): the tax is a product of the year it falls due, against a receivable (411, redevables); the contributions are
@@ -341,6 +351,11 @@ export const OPERATIONS_DIVERSES = Object.freeze({
   od_receivable_contribution: Object.freeze({ debit: '4387', credit: '431', label: 'Sécurité sociale', tone: 'tax-received', detail: 'Cotisations dues à la sécurité sociale, pas encore encaissées' }),
   // The city's social security passes the unemployment fund its share of the contributions received that month (see SocialFundsCatalog.js): it moves no money.
   od_social_allocation: Object.freeze({ debit: '431', credit: '4378', label: 'Répartition des cotisations', tone: 'personnel', detail: 'Une part des cotisations reçues revient à la caisse chômage' }),
+  // The construction sites: what is taken from the map is the city's own production (722); the building delivered leaves the works in progress (231) for its own
+  // account (261 when the property company holds it, which the writer says); a site given up is a loss (675). See RecordSiteCosts.js.
+  od_site_materials: Object.freeze({ debit: '231', credit: '722', label: 'Production immobilisée', tone: 'fixed-asset', detail: 'Bois et pierre pris sur la carte pour un chantier : rien n’est payé, le bâtiment en prend la valeur' }),
+  od_site_delivered: Object.freeze({ debit: '2131', credit: '231', label: 'Chantiers livrés', tone: 'fixed-asset', detail: 'Le bâtiment est debout : ce que le chantier a coûté devient sa valeur' }),
+  od_site_abandoned: Object.freeze({ debit: '675', credit: '231', label: 'Chantiers abandonnés', tone: 'external', detail: 'Le travail payé et les matériaux d’un chantier annulé sont perdus' }),
   // The owner holds the buildings the city paid for: they enter its books as fixed assets (213) against the city's contribution in kind (capital, 101).
   od_asset_contribution: Object.freeze({ debit: '213', credit: '101', label: 'Constructions apportées par la ville', tone: 'fixed-asset', detail: 'Un bâtiment payé par la ville entre dans le patrimoine de la SCI' }),
   // A building that is gone leaves the owner's books: its depreciation so far is released, and what it was still worth is a loss (675).
@@ -535,6 +550,8 @@ const EXTRA_ACCOUNT_LABELS = Object.freeze({
   '2768': 'Dotation monétaire de la fondation de l’État',
   '2761': 'Avoirs en devises (réserves de change)',
   '768': 'Autres produits financiers',
+  '231': 'Immobilisations corporelles en cours',
+  '722': 'Production immobilisée',
   '35': 'Stocks de produits',
   '37': 'Stocks de marchandises',
   '281': 'Amortissements des immobilisations corporelles',

@@ -44,9 +44,9 @@ export class HealthSectionPresenter {
     }
 
     async load() {
-        const { monthIndex } = TimeManager.getTimeInfo(getSessionGameTime());
+        const { monthNumber } = TimeManager.getTimeInfo(getSessionGameTime());
         const [health, cover, statements, law] = await Promise.all([
-            this.housing.getCityHealth({ periodKey: monthIndex }),
+            this.housing.getCityHealth({ periodKey: monthNumber }),
             this.accounting.getSicknessCover(),
             this.accounting.getCityStatements(),
             this.accounting.getInsuranceLaw(),

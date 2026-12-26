@@ -1,6 +1,7 @@
 import { PERSONAL_ACCOUNT } from './AccountKeyPolicy.js';
 import { isRoadType } from '../../../../shared/building-catalog/roadQueries.js';
 import { getResourceRoles } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { crewFactsOf } from '../../../../shared/building-catalog/siteCrewQueries.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { resolveBuildingKind, BUILDING_KIND_HOUSE } from '../../../../shared/building-identity/index.js';
 import { MONEY_SKILLS } from '../../../../shared/population/skillCatalog.js';
@@ -19,8 +20,8 @@ function financeSkillOf(type) {
 }
 
 /**
- * A lucrative building is a private company: it produces, is a hub, sells goods or services to the houses, or holds
- * and lends money (the bank). A house is never lucrative, whatever it produces: its upkeep is the city's. A service
+ * A lucrative building is a private company: it produces, is a hub, sells goods or services to the houses, holds
+ * and lends money (the bank), or builds for the city (the construction company). A house is never lucrative, whatever it produces: its upkeep is the city's. A service
  * is a company like the others, its sales are the houses' share of the price (see serviceSaleLines).
  * @param {string} type
  * @returns {boolean}
@@ -28,7 +29,7 @@ function financeSkillOf(type) {
 export function isLucrativeBuilding(type) {
   if (resolveBuildingKind(type) === BUILDING_KIND_HOUSE) return false;
   if (getResourceRoles(type).some((entry) => entry.role === 'producer' || entry.role === 'hub' || entry.role === 'distributor')) return true;
-  return financeSkillOf(type);
+  return financeSkillOf(type) || crewFactsOf(type) !== null;
 }
 
 /**
@@ -126,21 +127,46 @@ export function serviceSubsidyLines({ sellerId, citySubsidy }) {
 }
 
 /**
- * The wages of one workplace split between the houses its workers come from: each worker is paid the same, so a house
+ * The crews of a company's payroll: the workers paid the same wage. A company has one, a construction company one for each trade it employs.
+ * @param {{ type: string, workerSources: Record<string, number>, crews: ReadonlyArray<{ skill: string, sources: Record<string, number> }> | null }} building its workers who work, by house
+ * @param {(skill: string, level: number) => number} wageRateOf
+ * @returns {Array<{ workers: number, wage: number, wagesHT: number, sources: Record<string, number> }>}
+ */
+export function payrollCrewsOf({ type, workerSources, crews }, wageRateOf) {
+  if (!isLucrativeBuilding(type)) return [];
+  const paid = (sources, wageOf) => {
+    const workers = Object.values(sources).reduce((sum, count) => sum + count, 0);
+    if (workers <= 0) return [];
+    const wage = wageOf();
+    return [{ workers, wage, wagesHT: centimes(workers * wage), sources }];
+  };
+  if (crews === null) return paid(workerSources, () => wagePerWorkerOf({ type, wageRateOf }));
+  return crews.flatMap(({ skill, sources }) => paid(sources, () => centimes(wageRateOf(skill, 1))));
+}
+
+/**
+ * The wages of one workplace split between the houses its workers come from: each worker of a crew is paid the same, so a house
  * receives its workers' share. The company pays it (a producer_wage on its account) and the house receives it (a
- * household_wage on the house's account). The last house takes the centime left over.
- * @param {{ workplaceId: string, wagesHT: number, sources: Record<string, number> }} workplace
+ * household_wage on the house's account). The last house of a crew takes the centime left over.
+ * @param {{ workplaceId: string, crews: ReadonlyArray<{ wagesHT: number, sources: Record<string, number> }> }} workplace
  * @returns {ChargeLine[]}
  */
-export function wageSplitLines({ workplaceId, wagesHT, sources }) {
-  const houses = Object.entries(sources).filter(([, workers]) => workers > 0);
-  const totalWorkers = houses.reduce((sum, [, workers]) => sum + workers, 0);
-  if (wagesHT <= 0 || totalWorkers === 0) return [];
+export function wageSplitLines({ workplaceId, crews }) {
+  /** @type {Map<string, number>} */
+  const byHouse = new Map();
+  for (const { wagesHT, sources } of crews) {
+    const houses = Object.entries(sources).filter(([, workers]) => workers > 0);
+    const totalWorkers = houses.reduce((sum, [, workers]) => sum + workers, 0);
+    if (wagesHT <= 0 || totalWorkers === 0) continue;
+    let paid = 0;
+    houses.forEach(([houseId, workers], index) => {
+      const amount = index === houses.length - 1 ? centimes(wagesHT - paid) : centimes((wagesHT * workers) / totalWorkers);
+      paid = centimes(paid + amount);
+      byHouse.set(houseId, centimes((byHouse.get(houseId) ?? 0) + amount));
+    });
+  }
   const lines = [];
-  let paid = 0;
-  houses.forEach(([houseId, workers], index) => {
-    const amount = index === houses.length - 1 ? centimes(wagesHT - paid) : centimes((wagesHT * workers) / totalWorkers);
-    paid = centimes(paid + amount);
+  byHouse.forEach((amount, houseId) => {
     if (amount <= 0) return;
     const flow = `wage:${workplaceId}:${houseId}`;
     lines.push({ kind: 'producer_wage', amount, holder: workplaceId, counterparty: houseId, flow });

@@ -6,7 +6,7 @@ import { describe, test, expect, beforeEach } from '@jest/globals';
 import { createSupplyBuildingSnapshot } from '../../../src/contexts/supply/domain/SupplyBuildingSnapshot.js';
 import { createSupplyStock } from '../../../src/contexts/supply/domain/value-objects/SupplyStock.js';
 import { matchesSchedule } from '../../../src/contexts/supply/domain/policies/ResourceSchedulePolicy.js';
-import { getCollectionSchedule } from '../../../src/contexts/supply/domain/policies/ResourceRolePolicy.js';
+import { getCollectionSchedule, harvestSaleScheduleOf } from '../../../src/contexts/supply/domain/policies/ResourceRolePolicy.js';
 import { CollectResourceToHub } from '../../../src/contexts/supply/application/commands/surplus/CollectResourceToHub.js';
 import { toSupplyMonth } from '../../../src/composition/supplyOps.js';
 import { createBuildingInstanceId } from '../../../src/shared/building-identity/index.js';
@@ -60,13 +60,13 @@ function farm(id, type, stocks, roadCount = 1) {
 
 describe('Supply — windmill collection', () => {
   describe('domain policies', () => {
-    test('the granary collects in the months its goods are sold in: the crops (october for the cabbage, which keeps two months, and december) and every second month for what the cooperative makes of them', () => {
-      const schedule = getCollectionSchedule('Windmill-001');
+    test('the granary collects all year (the animals give every month), and its harvests come in the month each crop is sold in', () => {
+      expect(getCollectionSchedule('Windmill-001')).toEqual({ unit: 'always' });
+      const schedule = harvestSaleScheduleOf('Windmill-001');
       // Declared once, on each farm's sale window: the granary only follows them.
-      expect(schedule).toEqual({ unit: 'month', values: ['february', 'april', 'june', 'august', 'october', 'december'] });
-      expect(matchesSchedule(schedule, { month: 'december' })).toBe(true);
-      expect(matchesSchedule(schedule, { month: 'october' })).toBe(true);
-      expect(matchesSchedule(schedule, { month: 'november' })).toBe(false);
+      expect(schedule).toEqual({ unit: 'month', values: ['january', 'june', 'august', 'september', 'october', 'november'] });
+      expect(matchesSchedule(schedule, { month: 'august' })).toBe(true);
+      expect(matchesSchedule(schedule, { month: 'march' })).toBe(false);
       expect(toSupplyMonth('Décembre')).toBe('december');
       expect(toSupplyMonth('Octobre')).toBe('october');
     });
@@ -94,54 +94,30 @@ describe('Supply — windmill collection', () => {
       useCase = new CollectResourceToHub(repo, null, { priceBook: referencePriceBook, purchasingPower: async () => Infinity });
     });
 
-    test('collects the wheat and carrot farms in december: the cabbage was sold in october', async () => {
+    test.each([['august', 'wheat', 10], ['october', 'carrot', 5], ['january', 'cabbage', 3]])('in %s it collects the %s alone: each crop is sold the month after its harvest', async (month, crop, units) => {
+      const farms = { wheat: wheatFarmId, carrot: carrotFarmId, cabbage: cabbageFarmId };
+      const before = { wheat: 10, carrot: 5, cabbage: 3 };
       const outcome = await useCase.execute({
         hubId: windmillId,
-        period: { month: 'december', turn: 1 },
-        sourceRefs: [
-          { instanceId: wheatFarmId },
-          { instanceId: carrotFarmId },
-          { instanceId: cabbageFarmId },
-        ],
+        period: { month, turn: 1 },
+        sourceRefs: Object.values(farms).map((instanceId) => ({ instanceId })),
       });
 
-      expect(outcome.collected).toBe(true);
-      expect(outcome.totalUnits).toBe(15);
-      expect(outcome.transfers).toHaveLength(2);
-
+      expect([outcome.collected, outcome.totalUnits, outcome.transfers.length]).toEqual([true, units, 1]);
       const mill = await repo.findById(windmillId);
-      expect(mill.stocks.wheat).toBe(10);
-      expect(mill.stocks.carrot).toBe(5);
-      expect(mill.stocks.cabbage).toBe(0);
-      expect(mill.stocks.food).toBe(15);
-      expect((await repo.findById(cabbageFarmId)).stocks.cabbage).toBe(3);
-
-      expect((await repo.findById(wheatFarmId)).stocks.wheat).toBe(0);
-      expect((await repo.findById(carrotFarmId)).stocks.carrot).toBe(0);
+      expect([mill.stocks[crop], mill.stocks.food]).toEqual([units, units]);
+      for (const [good, id] of Object.entries(farms)) expect((await repo.findById(id)).stocks[good]).toBe(good === crop ? 0 : before[good]);
     });
 
-    test('collects the cabbage in october, before it spoils, and leaves the other crops for december', async () => {
+    test('takes no crop outside the month it is sold in', async () => {
       const outcome = await useCase.execute({
         hubId: windmillId,
-        period: { month: 'october', turn: 1 },
-        sourceRefs: [{ instanceId: wheatFarmId }, { instanceId: carrotFarmId }, { instanceId: cabbageFarmId }],
-      });
-
-      expect(outcome.totalUnits).toBe(3);
-      expect(outcome.transfers).toHaveLength(1);
-      expect((await repo.findById(windmillId)).stocks.cabbage).toBe(3);
-      expect((await repo.findById(wheatFarmId)).stocks.wheat).toBe(10);
-    });
-
-    test('refuses outside the collecting months', async () => {
-      const outcome = await useCase.execute({
-        hubId: windmillId,
-        period: { month: 'november' },
+        period: { month: 'march' },
         sourceRefs: [{ instanceId: wheatFarmId }],
       });
 
       expect(outcome.collected).toBe(false);
-      expect(outcome.reason).toBe('not_collection_period');
+      expect(outcome.reason).toBe('nothing_to_collect');
       expect((await repo.findById(wheatFarmId)).stocks.wheat).toBe(10);
     });
 
@@ -154,7 +130,7 @@ describe('Supply — windmill collection', () => {
 
       const outcome = await useCase.execute({
         hubId: windmillId,
-        period: { month: 'december', turn: 1 },
+        period: { month: 'august', turn: 1 },
         sourceRefs: [{ instanceId: wheatFarmId }],
       });
 
@@ -172,7 +148,7 @@ describe('Supply — windmill collection', () => {
 
       const outcome = await useCase.execute({
         hubId: windmillId,
-        period: { month: 'december', turn: 1 },
+        period: { month: 'august', turn: 1 },
         sourceRefs: [{ instanceId: wheatFarmId }],
       });
 
@@ -184,13 +160,13 @@ describe('Supply — windmill collection', () => {
       repo = new InMemorySupplyBuildingRepository([
         windmill(windmillId, { wheat: 0, food: 0 }, { maxStock: 4, hubStorageOrders: { wheat: { mode: 'accept', maxPercent: 100 } } }),
         farm(wheatFarmId, 'Farm-Wheat', { wheat: 10, food: 10 }),
-        farm(carrotFarmId, 'Farm-Carrot', { carrot: 5, food: 5 }),
+        farm(carrotFarmId, 'Farm-Wheat', { wheat: 5, food: 5 }),
       ]);
       useCase = new CollectResourceToHub(repo, null, { priceBook: referencePriceBook, purchasingPower: async () => Infinity });
 
       const outcome = await useCase.execute({
         hubId: windmillId,
-        period: { month: 'december', turn: 1 },
+        period: { month: 'august', turn: 1 },
         sourceRefs: [{ instanceId: wheatFarmId }, { instanceId: carrotFarmId }],
       });
 
@@ -198,7 +174,7 @@ describe('Supply — windmill collection', () => {
       expect(outcome.totalUnits).toBe(4);
       expect((await repo.findById(windmillId)).stocks.food).toBe(4);
       expect((await repo.findById(wheatFarmId)).stocks.wheat).toBe(6);
-      expect((await repo.findById(carrotFarmId)).stocks.carrot).toBe(5);
+      expect((await repo.findById(carrotFarmId)).stocks.wheat).toBe(5);
     });
   });
 });

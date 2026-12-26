@@ -17,7 +17,7 @@ export function harvestToCome({ producers, good, year }) {
     const entry = getResourceRoles(producer.type).find((role) => role.role === 'producer' && role.categories.includes(good) && role.periodLock?.unit === 'year');
     if (!entry) continue;
     if (!isOperational({ type: producer.type, roadCount: producer.roadCount, worker: producer.worker, workerNeed: producer.workerNeed })) continue;
-    if (producer[entry.periodLock.field] !== year) toCome += entry.amount * staffingShare({ worker: producer.worker, workerNeed: producer.workerNeed });
+    if (producer[entry.periodLock.field] !== year && !(producer.firstHarvestYear > year)) toCome += entry.amount * staffingShare({ worker: producer.worker, workerNeed: producer.workerNeed });
   }
   return toCome;
 }

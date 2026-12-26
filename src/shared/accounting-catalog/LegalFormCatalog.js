@@ -8,7 +8,7 @@
  * - `regime.taxed`: whether the enterprise pays the corporate tax on what is left after the participation. A transparent form (a property company
  *   on the income tax) does not: its associates are taxed on their share instead.
  * - `regime.minimumShares`: the least the rules of the form ask of a part, when they ask anything (a cooperative's).
- * - `regime.rentMargin`: for a form that lets houses (`rental`), the margin it adds to the upkeep it bears when it fixes its rent.
+ * - `regime.rentMargin`: for a form that lets houses (`rental`), the margin it adds to the upkeep it bears when it fixes its rent, and `regime.rentYield`, what it asks on top for itself.
  * - `terms`: its jargon. `allocation`: the heading of the sharing in the statement; `retained`: what stays in the business; `participation`:
  *   the residents' part before the tax, or null for a form that has none; `dividend`: what the associates are paid (`name` in the household's
  *   account, `paid` and `received` on the lines of the journal, `toAssociates` in the statement).
@@ -40,6 +40,8 @@ export const LEGAL_FORMS = Object.freeze({
       shares: Object.freeze({ workers: 0, associates: 1, enterprise: 0 }),
       // The margin the owner adds to the upkeep it has to cover when it fixes its rent (a fraction): it aims at breaking even, nothing more.
       rentMargin: 0,
+      // What it asks for itself, a share of the rental value of each house a year: the founders live on it. A first value, to tune by playing.
+      rentYield: 0.08,
     }),
     terms: Object.freeze({
       allocation: 'Résultat distribué',

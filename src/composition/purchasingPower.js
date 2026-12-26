@@ -57,7 +57,7 @@ export function economyOf({ economy, baskets }) {
  * income per inhabitant in purchasing power parity. Nothing is guessed: an index that cannot be read yet is null.
  * @param {{ ready: boolean, gdpPpp?: number | null, population?: number }} economy the economy joined with the markets (`economyOf`)
  * @param {{ population: number, famished: number, unemploymentPercentage: number, houses: Array<{ pop: number, servedFlags: Record<string, number> }> }} reading
- * @param {number} periodKey the month index now
+ * @param {number} periodKey the number of the month now (`monthNumberOf`)
  * @returns {object} the index with its parts, and the figures it is read from
  */
 export function developmentOf({ economy, reading, periodKey }) {

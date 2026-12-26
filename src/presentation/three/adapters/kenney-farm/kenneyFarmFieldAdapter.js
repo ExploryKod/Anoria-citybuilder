@@ -2,8 +2,8 @@
 // GLBs the catalog entry declares: a ground piece (`geometry.glb`, tiled once
 // per footprint tile) and one crop model PER GROWTH STAGE (`crop.stages`)
 // planted on it as InstancedMesh grids. What is planted depends on the crop STAGE, driven by the
-// season through the catalog's own `crop.stageBySeason` table — fallow means
-// no crop at all. The game only ever calls `mesh.userData.applySeason(season)`;
+// month through the catalog's own `crop.stageByMonth` table — fallow means
+// no crop at all. The game only ever calls `mesh.userData.applyMonth(monthIndex)`;
 // nothing here names a crop, a season or an id.
 //
 // Catalog shape (see buildingAssets.js 'Farm-Wheat'):
@@ -12,15 +12,14 @@
 //   crop.perTile          plants per tile side (perTile × perTile per tile)
 //   crop.stages           { [stage]: { glb?, scale? } | null }  — null = nothing planted;
 //                         each stage may use its own GLB (e.g. wheat stage A → B)
-//   crop.stageBySeason    { [season]: stage }            — season names as in TimeManager
-//   crop.defaultStage     stage used when the season is unknown
+//   crop.stageByMonth     [stage, …]                     — one per month of the calendar
 //   crop.requiresStaff    true → the crop only exists while the building has workers:
 //                         a field without staff stays at `crop.idleStage` (default 'fallow'),
 //                         and a freshly placed field starts unstaffed
 //   crop.previewStage     stage shown on the placement ghost (default: defaultStage)
 //
 // The game drives the assembled mesh through two hooks on `mesh.userData`:
-//   applySeason(season)     from the season / time update
+//   applyMonth(monthIndex)  from the time update
 //   applyStaffing(staffed)  from the employment read model
 
 import { createEmptyStocks } from '../../../../shared/building-catalog/resourceRoleQueries.js';
@@ -247,18 +246,20 @@ registerBuildingSourceAdapter('kenneyFarmField', {
       const field = createCropField(stageModels, cropConfig, footprintWidth, footprintDepth, (x * 73856093) ^ (y * 19349663));
       group.add(field.root);
 
-      // Stage = f(season, staffing): no workers means nothing is planted at all.
-      let season = null;
+      // Stage = f(month, staffing): no workers means nothing is planted at all.
+      let month = null;
       let staffed = false;
       const refresh = () => {
-        if (cropConfig.requiresStaff && !staffed) {
+        if (month === null || (cropConfig.requiresStaff && !staffed)) {
           field.setStage(cropConfig.idleStage ?? 'fallow');
           return;
         }
-        field.setStage(cropConfig.stageBySeason?.[season] ?? cropConfig.defaultStage);
+        const stage = cropConfig.stageByMonth[month];
+        if (!stage) throw new Error(`[field] the crop has no stage for the month ${month}`);
+        field.setStage(stage);
       };
-      group.userData.applySeason = (nextSeason) => {
-        season = nextSeason;
+      group.userData.applyMonth = (nextMonth) => {
+        month = nextMonth;
         refresh();
       };
       group.userData.applyStaffing = (isStaffed) => {
@@ -268,7 +269,7 @@ registerBuildingSourceAdapter('kenneyFarmField', {
       };
       // Placement ghost: show the crop so the player sees what they are placing.
       group.userData.showPreview = () => {
-        field.setStage(cropConfig.previewStage ?? cropConfig.defaultStage);
+        field.setStage(cropConfig.previewStage);
       };
       refresh();
     }

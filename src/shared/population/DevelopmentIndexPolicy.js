@@ -4,18 +4,17 @@
 
 import { DEVELOPMENT_DIMENSIONS, INCOME_GOALPOSTS } from './DevelopmentCatalog.js';
 import { SERVICE_COVERAGE_PERIODS } from './socialCategoryCatalog.js';
-import { MONTHS_PER_YEAR } from '../time/TimeCalendar.js';
 
 /**
- * Whether a service reaches a house now: its flag holds the month it last served the house, and counts for `SERVICE_COVERAGE_PERIODS` months (the year turning included).
- * @param {number | undefined} servedAt the month index the service last served the house
- * @param {number} periodKey the month index now
+ * Whether a service reaches a house now: its flag holds the month it last served the house, and counts for `SERVICE_COVERAGE_PERIODS` months.
+ * @param {number | undefined} servedAt the number of the month (`monthNumberOf`) the service last served the house
+ * @param {number} periodKey the number of the month now
  * @returns {boolean}
  */
 export function isServedNow(servedAt, periodKey) {
   if (!Number.isFinite(periodKey)) throw new Error(`[development] the month now is needed to tell whether a service is served, got ${periodKey}`);
   if (!Number.isFinite(servedAt)) return false;
-  return (periodKey - servedAt + MONTHS_PER_YEAR) % MONTHS_PER_YEAR < SERVICE_COVERAGE_PERIODS;
+  return periodKey - servedAt < SERVICE_COVERAGE_PERIODS;
 }
 
 /** @param {number} value @returns {number} the value kept between 0 and 1 */

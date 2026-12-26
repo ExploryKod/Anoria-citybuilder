@@ -152,7 +152,7 @@ describe('monthly judgement of the houses', () => {
     const record = makeHouseRecord({ type: 'House-Blue', x: 8, y: 10, extra: wellServed });
     houseId = record.instanceId;
     await seedBuilding(record);
-    await repository.savePopulation(houseId, { pop: 3 });
+    await repository.saveArrivals(houseId, { pop: 3 });
   });
 
   test('each citizen moves towards the level of its house, and the month is judged once', async () => {
@@ -186,7 +186,7 @@ describe('monthly judgement of the houses', () => {
     const seedHouse = async (type, x, y) => {
       const record = makeHouseRecord({ type, x, y });
       await seedBuilding(record);
-      await repository.savePopulation(record.instanceId, { pop: 3 });
+      await repository.saveArrivals(record.instanceId, { pop: 3 });
       return record.instanceId;
     };
 
@@ -248,7 +248,7 @@ describe('monthly judgement of the houses', () => {
     const seedHouse = async (type, x, y, pop = 3) => {
       const record = makeHouseRecord({ type, x, y });
       await seedBuilding(record);
-      await repository.savePopulation(record.instanceId, { pop });
+      await repository.saveArrivals(record.instanceId, { pop });
       return record.instanceId;
     };
 
@@ -362,8 +362,8 @@ describe('monthly judgement of the houses', () => {
     const far = makeHouseRecord({ type: 'House-Red', x: 60, y: 60, extra: { sickCount: 3 } });
     await seedBuilding(near);
     await seedBuilding(far);
-    await repository.savePopulation(near.instanceId, { pop: 4 });
-    await repository.savePopulation(far.instanceId, { pop: 5 });
+    await repository.saveArrivals(near.instanceId, { pop: 4 });
+    await repository.saveArrivals(far.instanceId, { pop: 5 });
 
     const neighbours = await repository.neighbourSickByHouse(CONTAGION_RADIUS);
 
@@ -424,7 +424,7 @@ describe('monthly judgement of the houses', () => {
     test('the administrators\' house is outside health: it is not judged, nobody there dies, and no figure counts them', async () => {
       const mayor = makeHouseRecord({ type: 'House-Mayor', x: 12, y: 12, extra: wellServed });
       await seedBuilding(mayor);
-      await repository.savePopulation(mayor.instanceId, { pop: 3 });
+      await repository.saveArrivals(mayor.instanceId, { pop: 3 });
       const hamletId = (await repository.findById(mayor.instanceId)).hamletId;
       const inhabitants = await registry.forHouse({ houseId: mayor.instanceId, hamletId, pop: 3 });
       await db.transaction('rw', db.houses, db.citizens, () => registry.updateHealth(inhabitants.map((citizen) => withHealth(citizen, 5))));

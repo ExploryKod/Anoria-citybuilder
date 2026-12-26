@@ -3,7 +3,7 @@
 //!
 //! - in first: `{"version":1,"type":"resume"}`; who it is was said by the session cookie the socket was opened with (`api.rs`)
 //! - out, once logged in: `{"version":1,"type":"ready"}`
-//! - in: `{"version":1,"type":"open","hamletId":…,"city":…,"transactions":[…],"entries":[…],"conditions":…,"settings":…,"choices":…,"trade":…}`, the client's own game
+//! - in: `{"version":1,"type":"open","hamletId":…,"city":…,"transactions":[…],"entries":[…],"conditions":…,"settings":…,"choices":…,"trade":…,"sites":…}`, the client's own game
 //! - out: `{"version":1,"type":"snapshot","turn":…}`, the game is open
 //! - in: `{"version":1,"type":"advance"}`
 //! - out: `{"version":1,"type":"day","turn":…,…}`, everything the day changed (`export.rs`); a later `open` replaces the game
@@ -48,7 +48,7 @@ pub fn answer(game: &mut Game, message: &str) -> Value {
 
 /// Plays a day and tells everything it changed.
 fn advance(game: &mut Game) -> Value {
-    let (world, citizens) = (game.world.clone(), game.citizens.clone());
+    let (world, citizens, sites) = (game.world.clone(), game.citizens.clone(), game.sites.clone());
     let (lines, rows) = (game.journal.lines().len(), game.transactions().len());
     let (relations, events) = game.trade().map_or_else(Default::default, |trade| (trade.relations.clone(), trade.events.len()));
     let drawn = game.drawn();
@@ -71,12 +71,14 @@ fn advance(game: &mut Game) -> Value {
                 row
             })
             .collect::<Vec<_>>(),
+        "sites": game.sites.iter().zip(&sites).filter(|(now, before)| now != before)
+            .map(|(site, _)| (site.id.clone(), site.progress())).collect::<serde_json::Map<_, _>>(),
         "deliveries": &game.transactions()[rows..],
         "wages": wages(&game.wage_moves, &game.wage_market),
         "neglected": game.neglected,
         "stateUnpaid": game.state_unpaid.iter().map(|(kind, amount)| (kind.clone(), json!(*amount as f64 / 100.0))).collect::<serde_json::Map<_, _>>(),
         "taxUncollectedYear": game.tax_uncollected,
-        "deaths": { "famine": game.famine_deaths, "health": game.health_deaths, "suicide": game.suicides },
+        "deaths": { "health": game.health_deaths, "suicide": game.suicides },
     });
     if let Some(trade) = game.trade() {
         if trade.relations != relations {
@@ -119,5 +121,6 @@ fn build(catalogs: &Value, command: &mut Value, seed: u64) -> Result<Game, Strin
     settings["choices"] = command["choices"].take();
     Game::new(catalogs.clone(), command["city"].take(), command["transactions"].take(), journal, month, Box::new(Seeded::new(seed)))?
         .with_choices(&settings)?
-        .with_trade(&command["trade"])
+        .with_trade(&command["trade"])?
+        .with_sites(&command["sites"])
 }

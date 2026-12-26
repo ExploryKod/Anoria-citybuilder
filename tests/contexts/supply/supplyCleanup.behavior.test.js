@@ -162,7 +162,7 @@ describe('Supply — cleanup queries and flag commands', () => {
     expect(list[0].isCollecting).toBe(true);
   });
 
-  test('MarkHubCollectingSchedule sets isCollecting in december only', async () => {
+  test('MarkHubCollectingSchedule sets isCollecting in the collecting months', async () => {
     const mill = createSupplyBuildingSnapshot({
       id: 'Windmill-001-5-5',
       type: 'Windmill-001',
@@ -182,11 +182,12 @@ describe('Supply — cleanup queries and flag commands', () => {
     });
 
     const cmd = new MarkHubCollectingSchedule(repo);
-    await cmd.execute('december');
+    await cmd.execute('august');
     expect(repo.flags.get('Windmill-001-5-5').isCollecting).toBe(true);
 
-    await cmd.execute('january');
-    expect(repo.flags.get('Windmill-001-5-5').isCollecting).toBe(false);
+    // The animals give all year: so does the granary.
+    await cmd.execute('march');
+    expect(repo.flags.get('Windmill-001-5-5').isCollecting).toBe(true);
   });
 
   test('ResetSourcesCollectedFlag clears flags', async () => {

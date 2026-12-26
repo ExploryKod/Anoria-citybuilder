@@ -32,7 +32,7 @@ fn opening(catalogs: &Value) -> Value {
     json!({
         "version": 1, "type": "open", "hamletId": hamlet, "city": city, "transactions": prefab("transactions"), "entries": entries,
         "conditions": file("tests/parity/reference/prefab-day.json"), "settings": recorded.clone(), "choices": recorded["choices"].clone(),
-        "trade": recorded["trade"].clone(),
+        "trade": recorded["trade"].clone(), "sites": [],
     })
 }
 

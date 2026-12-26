@@ -67,7 +67,7 @@ fn needs_road(catalog: &PriceCatalog, building: &Building) -> Result<bool, Price
 fn period_key(unit: &Value, calendar: &Calendar) -> Result<i64, PriceError> {
     match unit.as_str() {
         Some("year") => Ok(calendar.year),
-        Some("month") => Ok(calendar.month_index),
+        Some("month") => Ok(calendar.month_number()),
         _ => Err(error(format!("unknown period unit {unit}"))),
     }
 }
@@ -209,7 +209,8 @@ pub fn distribute(
     for (index, taker) in takers.iter().enumerate() {
         let mut units = shares[index];
         let mut funds = taker.funds;
-        let mut cursor = index;
+        // From a good that changes each day, so that a house that takes a basket now and then does not always get the same one.
+        let mut cursor = index + calendar.turn as usize;
         let mut misses = 0;
         let mut taken = 0;
         let mut blocked_by_money = false;
@@ -422,7 +423,7 @@ pub fn consume(
     building.outcomes.insert(
         outcome_field.to_owned(),
         Outcome {
-            month: calendar.month_index,
+            month: calendar.month_number(),
             demand,
             taken,
             total_unfed: (demand - taken as f64).ceil().max(0.0) as i64,

@@ -96,7 +96,7 @@ describe('Supply — RunMonthlyResourceCycle', () => {
         type,
         x,
         y: 1,
-        extra: { roads: 1, employees },
+        extra: { roads: 1, employees, firstHarvestYear: 0 },
       });
     await seedBuilding(build(staffedId, 'Farm-Wheat', 1, { worker: 3, worker_need: 3 }));
     await seedBuilding(build(idleId, 'Farm-Wheat', 3, { worker: 0, worker_need: 3 }));
@@ -110,7 +110,7 @@ describe('Supply — RunMonthlyResourceCycle', () => {
     const rows = async (type) =>
       (await supply.getAllSupplyTraceabilityTransactions()).filter((t) => t.transactionType === type);
 
-    await runAtTime(firstDayOf((info) => info.season === 'Automne'));
+    await runAtTime(firstDayOf((info) => info.month === 'Juillet'));
 
     const states = Object.fromEntries((await rows('chain_state')).map((t) => [t.fromId, t.quantity]));
     expect(states[staffedId]).toBe(1);
@@ -118,7 +118,7 @@ describe('Supply — RunMonthlyResourceCycle', () => {
     expect(states[hubId]).toBe(1);
     expect(await rows('source_to_hub')).toHaveLength(0);
 
-    await runAtTime(firstDayOf((info) => info.month === 'Décembre'));
+    await runAtTime(firstDayOf((info) => info.month === 'Août'));
 
     const sales = await rows('source_to_hub');
     expect(sales.map((t) => t.fromId)).toEqual([staffedId]);
@@ -155,9 +155,9 @@ describe('Supply — RunMonthlyResourceCycle', () => {
       })
     );
 
-    let december = 0;
-    while (TimeManager.getTimeInfo(december).month !== 'Décembre') december += 1;
-    await runAtTime(december);
+    let august = 0;
+    while (TimeManager.getTimeInfo(august).month !== 'Août') august += 1;
+    await runAtTime(august);
 
     const rows = await supply.getAllSupplyTraceabilityTransactions();
     const population = rows.filter((t) => t.transactionType === 'population_state');
@@ -182,14 +182,14 @@ describe('Supply — RunMonthlyResourceCycle', () => {
         .filter((t) => t.transactionType === 'population_state' && t.fromId === houseId)
         .map((t) => t.quantity);
 
-    let december = 0;
-    while (TimeManager.getTimeInfo(december).month !== 'Décembre') december += 1;
-    await runAtTime(december);
-    await runAtTime(december + 1);
+    let august = 0;
+    while (TimeManager.getTimeInfo(august).month !== 'Août') august += 1;
+    await runAtTime(august);
+    await runAtTime(august + 1);
     expect(await populationRows()).toEqual([12]);
 
     // The next month starts its own log, even for a house that did not change
-    await runAtTime(december + 3);
+    await runAtTime(august + 3);
     expect(await populationRows()).toEqual([12, 12]);
   });
 
@@ -213,9 +213,9 @@ describe('Supply — RunMonthlyResourceCycle', () => {
     );
     await seedBuilding(row(hubId, 'Windmill-001', 5, { employees: { worker: 4, worker_need: 4 } }));
 
-    let december = 0;
-    while (TimeManager.getTimeInfo(december).month !== 'Décembre') december += 1;
-    await runAtTime(december);
+    let august = 0;
+    while (TimeManager.getTimeInfo(august).month !== 'Août') august += 1;
+    await runAtTime(august);
 
     const sales = (await supply.getAllSupplyTraceabilityTransactions()).filter(
       (t) => t.transactionType === 'source_to_hub' && t.fromId === roadlessId
@@ -254,14 +254,10 @@ describe('Supply — RunMonthlyResourceCycle', () => {
 
       await runAtTime(0);
 
-      const { stocks, lastConsumption } = await getBuildingRow(houseId);
+      const { stocks } = await getBuildingRow(houseId);
       const sum = CATEGORIES.reduce((total, category) => total + (stocks[category] || 0), 0);
-      // The house asked for exactly this month's meal, so it holds nothing after eating: what it
-      // ate says what reached it. The delivery came in, and the carrot and cabbage it had were not wiped.
-      expect(lastConsumption.totalUnfed).toBe(0);
-      expect(lastConsumption.takenByCategory.wheat).toBeGreaterThan(0);
-      expect(lastConsumption.takenByCategory.carrot).toBeGreaterThanOrEqual(3);
-      expect(lastConsumption.takenByCategory.cabbage).toBeGreaterThanOrEqual(3);
+      // The delivery came in up to a month of meals, and the carrot and cabbage it had were not wiped.
+      expect(stocks).toMatchObject({ wheat: 4, carrot: 3, cabbage: 3 });
       expect(stocks.food).toBe(sum);
     });
 
@@ -347,7 +343,7 @@ describe('Supply — RunMonthlyResourceCycle', () => {
       expect(demolition.details).toEqual({ category: 'nature' });
     });
 
-    test('house level changes, famine deaths and building placements are kept as events', async () => {
+    test('house level changes and building placements are kept as events', async () => {
       const houseId = createBuildingInstanceId();
       await seedBuilding(row(houseId, 'House-Red', 1, { pop: 12, level: 2 }));
       const timeInfo = TimeManager.getTimeInfo(5);
@@ -356,8 +352,6 @@ describe('Supply — RunMonthlyResourceCycle', () => {
         { houseId, previousLevel: 2, targetLevel: 3, previousPop: 12, targetPop: 18, reason: 'level2_to_level3' },
         { houseId, previousLevel: 3, targetLevel: 2, previousPop: 18, targetPop: 12, reason: 'level3_to_level2' },
       ]);
-      await supply.recordFamineDeaths(timeInfo, 4);
-      await supply.recordFamineDeaths(timeInfo, 0);
       await supply.recordBuildingEvent({
         timeInfo,
         event: 'demolished',
@@ -366,15 +360,13 @@ describe('Supply — RunMonthlyResourceCycle', () => {
 
       // The table also holds the events of the other tests: keep this test's own
       const events = (await supply.getAllSupplyTraceabilityTransactions()).filter(
-        (t) => t.transactionType === 'game_event' && (t.fromId === houseId || t.event === 'famine_deaths')
+        (t) => t.transactionType === 'game_event' && t.fromId === houseId
       );
       expect(events.map((t) => t.event).sort()).toEqual([
         'building_demolished',
-        'famine_deaths',
         'house_level_down',
         'house_level_up',
       ]);
-      expect(events.find((t) => t.event === 'famine_deaths').quantity).toBe(4);
       expect(events.find((t) => t.event === 'house_level_up').details).toMatchObject({
         previousLevel: 2,
         targetLevel: 3,

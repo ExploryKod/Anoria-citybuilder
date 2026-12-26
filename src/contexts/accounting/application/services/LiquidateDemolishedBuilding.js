@@ -1,6 +1,6 @@
 import { payablesOf } from '../../domain/policies/DebtPolicy.js';
 import { planLiquidation } from '../../domain/policies/LiquidationPlanPolicy.js';
-import { companyAidOf } from '../../domain/policies/CompanyAidLedgerPolicy.js';
+import { companyAidOf, stakesOf } from '../../domain/policies/CompanyAidLedgerPolicy.js';
 import { DEPOSIT_GUARANTEE_CAP } from '../../domain/catalogs/BankCatalog.js';
 import { PAYABLE_KINDS, LIQUIDATION_RECOVERY_RATE } from '../../domain/catalogs/PayableCatalog.js';
 import { accountKeyOf, isCentralBankAccount, PERSONAL_ACCOUNT } from '../../domain/policies/AccountKeyPolicy.js';
@@ -127,7 +127,8 @@ export class LiquidateDemolishedBuilding {
     }
     // What the building, a house, has saved at the bank (the bank's own liquidation gives its depositors theirs, above).
     const savings = bankId && bankId !== buildingId ? toCentimes(depositBalanceOf(entries, buildingId, bankId)) : 0;
-    return { done: false, owedToIt, accounts, savings, entries, bankId };
+    // The shares of companies it bought from the city go back to it.
+    return { done: false, owedToIt, accounts, savings, stakes: stakesOf(entries, buildingId), entries, bankId };
   }
 
   /**
@@ -200,7 +201,7 @@ export class LiquidateDemolishedBuilding {
    * @returns {Promise<{ abandoned: Array<{ debtorId: string, kind: string, amount: number }> }>} the debts owed to it that were released, in euros
    */
   async execute({ buildingId, turn }) {
-    const { done, owedToIt, accounts, savings, bankId } = await this.#plan(buildingId, turn);
+    const { done, owedToIt, accounts, savings, stakes, bankId } = await this.#plan(buildingId, turn);
     if (done) return { abandoned: [] };
     const centralBankId = await this.deps.findCentralBankId();
 
@@ -250,6 +251,17 @@ export class LiquidateDemolishedBuilding {
         const flow = `liquidation:savings:${buildingId}`;
         await write({ kind: 'withdrawal', amount: savings / 100, holder: buildingId, counterparty: bankId, accountKind: PERSONAL_ACCOUNT, flow }, 'savings-returned', `Épargne rendue à ${nameOf(buildingId)} à la démolition - ${monthLabel}`);
         await write({ kind: 'withdrawal_paid', amount: savings / 100, holder: bankId, counterparty: buildingId, flow }, 'savings-paid', `Épargne rendue à ${nameOf(buildingId)} à la démolition - ${monthLabel}`);
+      }
+
+      for (const { companyId, accountKind, shares, capital, cityCost } of stakes) {
+        const stake = (type, centimes, holder, kind) => write(
+          { kind: type, amount: centimes / 100, holder, counterparty: companyId, accountKind: kind, flow: null, shares },
+          `${type}:${companyId}`,
+          `[OD] Parts d’entreprise revenues à la ville à la démolition - ${monthLabel}`,
+        );
+        await stake('od_stake_left', capital, buildingId, accountKind);
+        // Shares of a company that is gone are worth nothing to the city.
+        if (names.has(companyId)) await stake('od_stake_returned', cityCost, null, null);
       }
 
       // 2. Each account the building holds is liquidated.

@@ -93,7 +93,7 @@ export function commentaryText(paragraphs) {
   return paragraphs
     .map(({ id, reading }) => {
       const { message, items } = resolveHelp(id, reading);
-      return [message, ...items.map((item) => `- **${item.label}** : ${item.text}`)].join('\n');
+      return [message, ...items.map((item) => `- 💡 **${item.label}** : ${item.text}`)].join('\n');
     })
     .join('\n\n');
 }

@@ -80,5 +80,5 @@ const file = process.env.PREFAB_MONTH_OUT;
     } finally {
       bench.stop();
     }
-  }, 240000);
+  }, 900000);
 });

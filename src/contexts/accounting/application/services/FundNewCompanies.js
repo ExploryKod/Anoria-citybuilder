@@ -5,7 +5,7 @@ import { splitWorkingCapital } from '../../domain/policies/CompanyAidPolicy.js';
 /**
  * Application service — the founding capital of the companies. Before a month is settled, every company (and every house's business) that has not received
  * its capital yet gets it from the city: a payment of the city's (a holding of its own, 261) and the company's capital (101), once and never repaid. The
- * amount is what its month costs at full staffing, for the months the catalog sets. A company that carries a stock also gets a working capital, the share of the stock the
+ * amount is what its month costs, for the months the catalog sets, or until the first sale of a field. A company that carries a stock also gets a working capital, the share of the stock the
  * player's policy sets (see CompanyAidCatalog.js), in the forms it sets: participation (added to the capital above), a loan, or capital as a shareholder (it gives the city a stake).
  * Whether a company has been funded is read from the journal.
  */
@@ -13,8 +13,8 @@ export class FundNewCompanies {
   /**
    * @param {object} deps
    * @param {(turn: number) => { year: number, monthIndex: number, month?: string }} deps.getTimeInfo
-   * @param {() => Promise<Array<{ buildingId: string, accountKind: string | null, monthlyNeed: number, stockValue: number, name: string }>>} deps.listFoundingNeeds the companies and the businesses of
-   *   the houses, with what their month costs at full staffing and what their stock is worth when full (euros) and the name the journal calls them by
+   * @param {(turn: number) => Promise<Array<{ buildingId: string, accountKind: string | null, monthlyNeed: number, months: number, stockValue: number, name: string, houseType?: string }>>} deps.listFoundingNeeds the companies and the businesses of
+   *   the houses, with what their month costs, the months it must hold (a field: until its first sale) and what their stock is worth when full (euros) and the name the journal calls them by; `houseType`: the house, for the business of one
    * @param {() => Promise<Array<object>>} deps.getJournalEntries
    * @param {(params: object) => Promise<{ recorded: boolean, reason?: string }>} deps.recordLedgerEntry
    * @param {() => Promise<{ workingCapitalShare: number, loanShare: number, shareholderShare: number, loanInterestRate: number, interestStartsAfterMonths: number }>} deps.getCompanyAidPolicy the player's policy now
@@ -30,7 +30,8 @@ export class FundNewCompanies {
    * Treasury cannot fund whole waits for a month when it can (it is not funded by halves, or the rest would never come: a company counts as funded as soon as it has
    * any of its capital).
    * @param {{ time: number }} params the turn the lines are dated by
-   * @returns {Promise<{ waiting: number }>} what the companies still waiting for their capital are owed, in euros
+   * @returns {Promise<{ waiting: number, cooperative: { houseType: string, capital: number } | null }>} what the companies still waiting for their capital are owed, and the first business of a
+   *   house that received its own this month, in euros
    */
   async execute({ time }) {
     const timeInfo = this.deps.getTimeInfo(time);
@@ -39,11 +40,12 @@ export class FundNewCompanies {
     const founded = foundedAccountsOf(await this.deps.getJournalEntries());
     const policy = await this.deps.getCompanyAidPolicy();
     let waiting = 0;
-    for (const { buildingId, accountKind, monthlyNeed, stockValue, name } of await this.deps.listFoundingNeeds()) {
+    let cooperative = null;
+    for (const { buildingId, accountKind, monthlyNeed, months, stockValue, name, houseType } of await this.deps.listFoundingNeeds(time)) {
       const accountKey = accountKeyOf({ accountBuildingId: buildingId, accountKind });
       if (founded.has(accountKey)) continue;
       const working = splitWorkingCapital(workingCapitalOf(stockValue, policy.workingCapitalShare), policy);
-      const capital = foundingCapitalOf(monthlyNeed) + working.participation;
+      const capital = foundingCapitalOf(monthlyNeed, months) + working.participation;
       // All of it or nothing: the Treasury is read again for each company, since each one funded lowers it.
       const owed = capital + working.shareholder + working.loan;
       if (owed > (await this.deps.treasuryHeld())) {
@@ -55,6 +57,7 @@ export class FundNewCompanies {
         await this.#record({ ...given('company_capital_paid', capital, 'Fonds propres versés à', 'company_capital_paid'), accountBuildingId: null, counterpartyBuildingId: buildingId });
         await this.#record({ ...given('company_capital_received', capital, 'Fonds propres reçus de la ville par', 'company_capital_received'), accountBuildingId: buildingId, accountKind });
       }
+      if (houseType) cooperative ??= { houseType, capital: owed / 100 };
       if (working.shareholder > 0) {
         await this.#record({ ...given('shareholder_capital_paid', working.shareholder, 'Fonds propres versés en tant qu’actionnaire à', 'shareholder_capital_paid'), accountBuildingId: null, counterpartyBuildingId: buildingId });
         await this.#record({ ...given('shareholder_capital_received', working.shareholder, 'Fonds propres reçus de la ville actionnaire par', 'shareholder_capital_received'), accountBuildingId: buildingId, accountKind });
@@ -66,7 +69,7 @@ export class FundNewCompanies {
         await this.#record({ ...given('aid_loan_received', working.loan, 'Fonds de roulement prêté par la ville à', 'aid_loan_received'), accountBuildingId: buildingId, accountKind, loan });
       }
     }
-    return { waiting: waiting / 100 };
+    return { waiting: waiting / 100, cooperative };
   }
 
   /** A company already funded is not funded again; any other refusal is a defect, not a skipped line. */

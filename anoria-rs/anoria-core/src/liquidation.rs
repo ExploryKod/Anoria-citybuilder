@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-use crate::aid::company_aid_of;
+use crate::aid::{company_aid_of, stakes_of};
 use crate::bank::Banking;
 use crate::debts::{Claim, Debt, Payables, plan_company_payments, pay_by_rank};
 use crate::journal::{Journal, Line, newest_first};
@@ -634,6 +634,8 @@ pub fn liquidate(
     let savings = bank
         .filter(|bank| *bank != building)
         .map(|bank| (bank, crate::savings::deposit_balances(journal.lines(), bank).get(building).copied().unwrap_or(0)));
+    // The shares of companies it bought from the city go back to it.
+    let stakes = stakes_of(journal.lines(), building, nominal_share)?;
     let owed_to_it: Vec<Debt> = open.into_iter().filter(|debt| debt.creditor_id.as_deref() == Some(building)).collect();
 
     let stamp = format!(" - {} {}", banking.month_name, date.year);
@@ -657,6 +659,22 @@ pub fn liquidate(
             let words = format!("Épargne rendue à {} à la démolition", writer.name(building)?);
             writer.write("withdrawal", savings, Some(building), Some(bank), Some(PERSONAL_ACCOUNT), flow.clone(), "savings-returned", &words)?;
             writer.write("withdrawal_paid", savings, Some(bank), Some(building), None, flow, "savings-paid", &words)?;
+        }
+        for stake in &stakes {
+            let company = stake.company.as_str();
+            let line = |writer: &Writer<'_>, kind: &str, amount: i64, holder: Option<&str>, account_kind: Option<String>| Request {
+                account_kind,
+                shares: Some(stake.shares),
+                description: format!("[OD] Parts d’entreprise revenues à la ville à la démolition{}", writer.stamp),
+                ..writer.line(kind, amount, holder, Some(company), None, &format!("{kind}:{company}"))
+            };
+            let left = line(&writer, "od_stake_left", stake.capital, Some(building), stake.account_kind.clone());
+            writer.put(left)?;
+            // Shares of a company that is gone are worth nothing to the city.
+            if demolition.names.contains_key(company) {
+                let returned = line(&writer, "od_stake_returned", stake.city_cost, None, None);
+                writer.put(returned)?;
+            }
         }
         // 2. Each account the building holds is liquidated.
         for account in &accounts {

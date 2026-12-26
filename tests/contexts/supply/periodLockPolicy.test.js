@@ -34,34 +34,34 @@ describe('PeriodLockPolicy', () => {
     const periodLock = { unit: 'month' };
 
     test('not locked when servedFlags has no entry for this category', () => {
-      expect(isLockedForPeriod({}, periodLock, { monthIndex: 3 }, 'faith')).toBe(false);
-      expect(isLockedForPeriod({ servedFlags: { education: 3 } }, periodLock, { monthIndex: 3 }, 'faith')).toBe(
+      expect(isLockedForPeriod({}, periodLock, { year: 0, monthIndex: 2 }, 'faith')).toBe(false);
+      expect(isLockedForPeriod({ servedFlags: { education: 3 } }, periodLock, { year: 0, monthIndex: 2 }, 'faith')).toBe(
         false
       );
     });
 
     test('locked once this category matches the resolved period key', () => {
       const building = { servedFlags: { faith: 3 } };
-      expect(isLockedForPeriod(building, periodLock, { monthIndex: 3 }, 'faith')).toBe(true);
-      expect(isLockedForPeriod(building, periodLock, { monthIndex: 4 }, 'faith')).toBe(false);
+      expect(isLockedForPeriod(building, periodLock, { year: 0, monthIndex: 2 }, 'faith')).toBe(true);
+      expect(isLockedForPeriod(building, periodLock, { year: 0, monthIndex: 3 }, 'faith')).toBe(false);
     });
 
     test('buildLockUpdate on an empty building creates the shared field with just this category', () => {
-      expect(buildLockUpdate({}, periodLock, { monthIndex: 3 }, 'faith')).toEqual({
+      expect(buildLockUpdate({}, periodLock, { year: 0, monthIndex: 2 }, 'faith')).toEqual({
         [SHARED_FLAG_FIELD]: { faith: 3 },
       });
     });
 
     test('buildLockUpdate merges into existing servedFlags — never clobbers another service', () => {
       const building = { servedFlags: { education: 5 } };
-      expect(buildLockUpdate(building, periodLock, { monthIndex: 3 }, 'faith')).toEqual({
+      expect(buildLockUpdate(building, periodLock, { year: 0, monthIndex: 2 }, 'faith')).toEqual({
         servedFlags: { education: 5, faith: 3 },
       });
     });
 
     test('buildLockUpdate overwrites only this category on re-service', () => {
       const building = { servedFlags: { faith: 2, education: 5 } };
-      expect(buildLockUpdate(building, periodLock, { monthIndex: 3 }, 'faith')).toEqual({
+      expect(buildLockUpdate(building, periodLock, { year: 0, monthIndex: 2 }, 'faith')).toEqual({
         servedFlags: { faith: 3, education: 5 },
       });
     });

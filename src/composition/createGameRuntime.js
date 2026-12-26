@@ -2,7 +2,6 @@ import { World } from '../engine/ecs/World.js';
 import { Pipeline } from '../engine/loop/Pipeline.js';
 import { createParcelsRoadAccessSystem } from '../contexts/parcels/infrastructure/runtime/parcelsRoadAccessSystem.js';
 import { createSupplyMonthlyResourceSystem } from '../contexts/supply/infrastructure/runtime/supplyMonthlyResourceSystem.js';
-import { createHousingPopulationGrowthSystem } from '../contexts/housing/infrastructure/runtime/housingPopulationGrowthSystem.js';
 import { createHousingEvolutionSystem } from '../contexts/housing/infrastructure/runtime/housingEvolutionSystem.js';
 import { createHousingHealthSystem } from '../contexts/housing/infrastructure/runtime/housingHealthSystem.js';
 import { getDaysPerMonth } from '../config/events.js';
@@ -21,11 +20,15 @@ import { recordDeaths } from './gameplayMortalityState.js';
 import { getSharedEventBus } from './sharedEventBus.js';
 import { tickPerfEnabled } from '../core/diagnostics/tickPerf.js';
 
+/** A construction site is finished and its building stands: `{ instanceId, buildingType, x, y }`. */
+export const SITE_DELIVERED_EVENT = 'construction.siteDelivered';
+
 /**
  * Composition root du runtime ECS (engine + systèmes minces).
  * Les BC restent owners métier ; le pipeline orchestre quand ils tournent.
  *
  * @param {object} deps
+ * @param {ReturnType<import('./createConstructionContext.js').createConstructionContext>} deps.construction
  * @param {ReturnType<import('./createParcelsContext.js').createParcelsContext>} deps.parcels
  * @param {ReturnType<import('./createSupplyContext.js').createSupplyContext>} deps.supply
  * @param {ReturnType<import('./createHousingContext.js').createHousingContext>} deps.housing
@@ -38,6 +41,7 @@ import { tickPerfEnabled } from '../core/diagnostics/tickPerf.js';
  * @param {Function} deps.toSupplyMonth
  */
 export function createGameRuntime({
+  construction,
   parcels,
   supply,
   housing,
@@ -74,6 +78,9 @@ export function createGameRuntime({
   if (!land) {
     throw new Error('createGameRuntime: land context required');
   }
+  if (!construction) {
+    throw new Error('createGameRuntime: construction context required');
+  }
 
   const getTimeInfo = getTimeInfoDep ?? resolveGetTimeInfo();
 
@@ -85,15 +92,6 @@ export function createGameRuntime({
     getTimeInfo,
     toSupplySeason,
     toSupplyMonth,
-  });
-  const housingPopulationGrowth = createHousingPopulationGrowthSystem({
-    housing,
-    getTimeInfo,
-    areFamineLimitsEnabled: isLoseMode,
-    onFamineDeaths: (deaths, timeInfo) => {
-      recordDeaths(deaths, 'famine');
-      void supply.recordFamineDeaths(timeInfo, deaths);
-    },
   });
   const housingEvolution = createHousingEvolutionSystem({
     housing,
@@ -112,8 +110,9 @@ export function createGameRuntime({
     .group('simulation')
     .register('parcels.roadAccess', createParcelsRoadAccessSystem(parcels))
     .register('supply.monthlyResourceCycle', ownDay(supplyMonthlyResourceCycle))
-    .register('supply.foundersMeal', ownDay((_world, context) => supply.feedFounders(getTimeInfo(context.time))))
-    .register('housing.populationGrowth', ownDay(housingPopulationGrowth))
+    .register('supply.meals', ownDay((_world, context) => supply.feedHouses(getTimeInfo(context.time), context.time)))
+    .register('construction.sites', ownDay((_world, context) => construction.workSites({ turn: context.time })))
+    .register('housing.moves', ownDay((_world, context) => housing.moveHouseGroups({ turn: context.time })))
     .register('housing.evolution', ownDay(housingEvolution))
     .register('housing.health', ownDay(createHousingHealthSystem({
       housing,
@@ -152,7 +151,13 @@ export function createGameRuntime({
         },
       }))
     )
-    .register('land.monthlyPurchases', createLandMonthlySystem({ land, getTimeInfo }));
+    .register('land.monthlyPurchases', createLandMonthlySystem({ land, getTimeInfo }))
+    // Whoever played the day, the browser puts the finished buildings on its map.
+    .register('construction.deliveries', async (_world, context) => {
+      for (const building of await construction.deliverFinishedSites({ city: context.city, turn: context.time })) {
+        getSharedEventBus().publish({ type: SITE_DELIVERED_EVENT, ...building });
+      }
+    });
 
   return {
     world,

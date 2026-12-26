@@ -6,9 +6,10 @@ mod common;
 
 use std::collections::{BTreeMap, VecDeque};
 
-use anoria_core::employment::{SkillMarket, distribute_workers, staffing_plan};
+use anoria_core::depots::SiteDemand;
+use anoria_core::employment::{SkillMarket, distribute_workers, free_time_plan, staffing_plan};
 use anoria_core::health::{Month, evolve_health};
-use anoria_core::housing::{Evolution, Growth, LevelChange, Unmet, evolve_houses, grow_population, run_departures};
+use anoria_core::housing::{Evolution, LevelChange, Unmet, evolve_houses, run_daily_departures, run_monthly_departures, welcome_groups};
 use anoria_core::people::{Citizen, Citizens};
 use anoria_core::price::{PriceCatalog, PriceError};
 use anoria_core::world::{Building, World};
@@ -32,6 +33,10 @@ fn citizen_of(value: &Value) -> Citizen {
         severe_months: whole(&value["severeMonths"]),
         invalid: value["invalid"].as_bool().expect("invalid or not"),
     }
+}
+
+fn residents_of(value: &Value) -> Citizens {
+    object(value).iter().map(|(house, people)| (house.clone(), list(people).iter().map(citizen_of).collect())).collect()
 }
 
 fn buildings_of(rows: &Value) -> BTreeMap<String, Building> {
@@ -80,12 +85,11 @@ fn the_town_does_what_the_js_does() {
     let scenario = read(&format!("{ROOT}/tests/parity/reference/town.json"));
     let catalog = PriceCatalog::from_export(&catalogs()).expect("a complete catalog");
     let mut world = World { buildings: buildings_of(&scenario["start"]) };
-    let mut citizens = Citizens::new();
-    let causes: Vec<String> = list(&scenario["causes"]).iter().map(|id| id.as_str().expect("an id").to_owned()).collect();
+    let mut citizens = residents_of(&scenario["citizens"]);
 
     for step in list(&scenario["steps"]) {
         let month_key = whole(&step["monthKey"]);
-        let month_index = whole(&step["monthIndex"]);
+        let month_number = whole(&step["monthNumber"]);
         let at = format!("month {month_key}");
         for patch in list(&step["patches"]) {
             let building = world.buildings.get_mut(text(patch, "id")).expect("a building");
@@ -100,6 +104,7 @@ fn the_town_does_what_the_js_does() {
                 }
                 row["stocks"] = Value::Object(Default::default());
                 let (_, read) = building_of(&row);
+                building.meal_table = read.meal_table;
                 building.served_flags = read.served_flags;
                 building.outcomes = read.outcomes;
             }
@@ -109,16 +114,16 @@ fn the_town_does_what_the_js_does() {
         let mut arrive = |house: &str| arrivals.give(house);
         let run = |result: Result<(), PriceError>| result.unwrap_or_else(|error| panic!("{at}: {error}"));
 
-        let growth = Growth { month_index, famine_limits: step["famineLimits"] == true, held_at: None };
-        let famine = grow_population(&catalog, &mut world, &mut citizens, &growth, &mut arrive);
-        assert_eq!(famine, Ok(whole(&expected["famineDeaths"])), "{at}: famine");
+        let impatient = run_daily_departures(&catalog, &mut world, &mut citizens, month_key, &mut arrive);
+        assert_eq!(impatient, Ok((whole(&expected["impatient"][0]), whole(&expected["impatient"][1]))), "{at}: those who lost patience");
+        run(welcome_groups(&catalog, &mut world, &mut citizens, month_key, None, &mut arrive));
 
-        let evolution = Evolution { month_index, levels_unlocked: false, held_at: None };
+        let evolution = Evolution { month_number, levels_unlocked: false, held_at: None };
         let changes = evolve_houses(&catalog, &mut world, &mut citizens, &evolution, &mut arrive);
         assert_eq!(changes, Ok(list(&expected["changes"]).iter().map(change_of).collect()), "{at}: tiers");
 
         let mut draws: VecDeque<f64> = list(&step["draws"]).iter().map(exact).collect();
-        let month = Month { month_key, period: month_index, deaths_enabled: true };
+        let month = Month { month_key, period: month_number, deaths_enabled: true };
         let judged = evolve_health(&catalog, &mut world, &mut citizens, &month, &mut || Ok(draws.pop_front().expect("drawn too")))
             .unwrap_or_else(|error| panic!("{at}: {error}"));
         let by_js = &expected["judged"];
@@ -130,8 +135,16 @@ fn the_town_does_what_the_js_does() {
         run(if draws.is_empty() { Ok(()) } else { panic!("{at}: draws left") });
 
         let plan = staffing_plan(&step["staffing"]).expect("a staffing plan");
+        let free = free_time_plan(&step["freeTime"]).expect("the free activities");
+        let demands: Vec<SiteDemand> = list(&step["sites"])
+            .iter()
+            .map(|site| SiteDemand {
+                skills: list(&site["skills"]).iter().map(|skill| skill.as_str().expect("a skill").to_owned()).collect(),
+                max_builders: whole(&site["maxBuilders"]),
+            })
+            .collect();
         let distribution =
-            distribute_workers(&catalog, &mut world, &mut citizens, &plan).unwrap_or_else(|error| panic!("{at}: {error}"));
+            distribute_workers(&catalog, &mut world, &mut citizens, &plan, &free, &demands, text(step, "month"), step["monthOpens"] == true).unwrap_or_else(|error| panic!("{at}: {error}"));
         assert_eq!(distribution.available_workers, whole(&expected["available"]), "{at}: available");
         let market: Vec<SkillMarket> = list(&expected["labourMarket"])
             .iter()
@@ -147,17 +160,17 @@ fn the_town_does_what_the_js_does() {
         assert_eq!(distribution.labour_market, market, "{at}: labour market");
 
         let signals = BTreeMap::from([("rentUnpaid".to_owned(), map_of(&step["signals"], whole))]);
-        let departed = run_departures(&catalog, &mut world, &mut citizens, month_key, &causes, &signals, &mut arrive);
+        let departed = run_monthly_departures(&catalog, &mut world, &mut citizens, month_key, month_key, &signals, &mut arrive);
         assert_eq!(departed, Ok((whole(&expected["departed"][0]), whole(&expected["departed"][1]))), "{at}: departures");
+        if whole(&expected["departed"][0]) > 0 {
+            distribute_workers(&catalog, &mut world, &mut citizens, &plan, &free, &demands, text(step, "month"), step["monthOpens"] == true).unwrap_or_else(|error| panic!("{at}: {error}"));
+        }
 
         let rows = buildings_of(&expected["rows"]);
         for (id, building) in &rows {
             assert_eq!(&world.buildings[id], building, "{at}: {id}");
         }
-        let residents: Citizens = object(&expected["citizens"])
-            .iter()
-            .map(|(house, people)| (house.clone(), list(people).iter().map(citizen_of).collect()))
-            .collect();
+        let residents = residents_of(&expected["citizens"]);
         let mine: Citizens = citizens.iter().filter(|(_, people)| !people.is_empty()).map(|(k, v)| (k.clone(), v.clone())).collect();
         assert_eq!(mine, residents, "{at}: citizens");
     }

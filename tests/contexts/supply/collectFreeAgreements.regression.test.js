@@ -58,7 +58,7 @@ describe('a hub that cannot pay still collects what costs nothing', () => {
     // A unit costs 1 and the hub can pay 4.
     const collect = new CollectResourceToHub(repo, null, { priceBook: { ensure: async () => {}, sellingPrice: () => 1 }, purchasingPower: async () => 4 });
 
-    const outcome = await collect.execute({ hubId, sourceRefs: [{ instanceId: farmId }], period: { month: 'december', turn: 1 } });
+    const outcome = await collect.execute({ hubId, sourceRefs: [{ instanceId: farmId }], period: { month: 'august', turn: 1 } });
 
     expect(outcome.totalUnits).toBe(4);
     expect(repo.raw.get(farmId).unpaidByHub).toBe(true);
@@ -73,7 +73,7 @@ describe('a hub that cannot pay still collects what costs nothing', () => {
     ]);
     const collect = new CollectResourceToHub(repo, null, { priceBook: { ensure: async () => {}, sellingPrice: () => 1 }, purchasingPower: async () => 4 });
 
-    const { refusals } = await collect.execute({ hubId, sourceRefs: [{ instanceId: farmId }], period: { month: 'december', turn: 1 } });
+    const { refusals } = await collect.execute({ hubId, sourceRefs: [{ instanceId: farmId }], period: { month: 'august', turn: 1 } });
 
     expect(refusals.wheat).toEqual({ waiting: 10, limits: { no_budget: 6 } });
   });

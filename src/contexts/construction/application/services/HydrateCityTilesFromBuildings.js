@@ -11,6 +11,7 @@ function resetTiles(city) {
       if (!tile) continue;
       tile.terrainId = 'grass';
       delete tile.relief;
+      delete tile.site;
       tile.buildingId = undefined;
       tile.instanceId = undefined;
       tile.buildingCoord = undefined;

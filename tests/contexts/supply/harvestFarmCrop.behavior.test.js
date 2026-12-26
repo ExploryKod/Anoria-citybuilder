@@ -9,6 +9,7 @@ import { matchesSchedule } from '../../../src/contexts/supply/domain/policies/Re
 import { getAmountForRole, getScheduleForRole, hasResourceRole } from '../../../src/contexts/supply/domain/policies/ResourceRolePolicy.js';
 import { isOperational } from '../../../src/contexts/supply/domain/policies/OperationalGatePolicy.js';
 import { ProduceResource } from '../../../src/contexts/supply/application/commands/harvest/ProduceResource.js';
+import { getDaysPerMonth, useDaysPerMonthForTests } from '../../../src/config/events.js';
 import { RunResourceCommandForRole } from '../../../src/contexts/supply/application/commands/RunResourceCommandForRole.js';
 
 /** The catalog's annual yield of a farm — never a literal here, so retuning the catalog leaves the tests alone. */
@@ -67,20 +68,23 @@ function farm(id, type, extras = {}) {
     id,
     type,
     roadCount: 1,
-    worker: 1,
-    workerNeed: 1,
+    worker: 3,
+    workerNeed: 3,
+    firstHarvestYear: 0,
     stocks: { wheat: 0, carrot: 0, cabbage: 0, food: 0 },
     maxStock: 100,
     ...extras,
   });
 }
 
+const july = (year, day = 0) => ({ season: 'summer', month: 'july', monthIndex: 6, year, turn: year * 12 * getDaysPerMonth() + 6 * getDaysPerMonth() + day });
+
 describe('Supply — farm harvest', () => {
   describe('domain policies', () => {
-    test('harvest season is autumn only', () => {
+    test('a field is harvested in one month of the year', () => {
       const schedule = getScheduleForRole('Farm-Wheat', 'producer');
-      expect(matchesSchedule(schedule, { season: 'autumn' })).toBe(true);
-      expect(matchesSchedule(schedule, { season: 'summer' })).toBe(false);
+      expect(matchesSchedule(schedule, { month: 'july' })).toBe(true);
+      expect(matchesSchedule(schedule, { month: 'june' })).toBe(false);
     });
 
     test('annual yield is what its citizens eat over a year, one unit each per month', () => {
@@ -97,15 +101,15 @@ describe('Supply — farm harvest', () => {
     beforeEach(() => {
       repo = new InMemorySupplyBuildingRepository([
         farm('Farm-Wheat-2-3', 'Farm-Wheat'),
-        farm('Farm-Carrot-4-5', 'Farm-Carrot'),
+        farm('Farm-Wheat-4-5', 'Farm-Wheat'),
       ]);
       useCase = new ProduceResource(repo, { yieldFactors: { climate: async () => 1 } });
     });
 
-    test('adds the annual yield of crop in autumn once per year', async () => {
+    test('adds the annual yield of crop in its month once per year', async () => {
       const outcome = await useCase.execute({
         buildingId: 'Farm-Wheat-2-3',
-        period: { season: 'autumn', year: 3, monthIndex: 9 },
+        period: july(3),
       });
 
       expect(outcome).toEqual({
@@ -124,12 +128,12 @@ describe('Supply — farm harvest', () => {
     test('refuses second harvest in same year', async () => {
       await useCase.execute({
         buildingId: 'Farm-Wheat-2-3',
-        period: { season: 'autumn', year: 3 },
+        period: july(3),
       });
 
       const second = await useCase.execute({
         buildingId: 'Farm-Wheat-2-3',
-        period: { season: 'autumn', year: 3 },
+        period: july(3),
       });
 
       expect(second.produced).toBe(false);
@@ -141,20 +145,20 @@ describe('Supply — farm harvest', () => {
     test('allows harvest again next year', async () => {
       await useCase.execute({
         buildingId: 'Farm-Wheat-2-3',
-        period: { season: 'autumn', year: 3 },
+        period: july(3),
       });
       const second = await useCase.execute({
         buildingId: 'Farm-Wheat-2-3',
-        period: { season: 'autumn', year: 4 },
+        period: july(4),
       });
 
       expect(second.produced).toBe(true);
     });
 
-    test('refuses outside autumn', async () => {
+    test('refuses outside its month', async () => {
       const outcome = await useCase.execute({
         buildingId: 'Farm-Wheat-2-3',
-        period: { season: 'summer', year: 3 },
+        period: { ...july(3), month: 'june', monthIndex: 5 },
       });
       expect(outcome.produced).toBe(false);
       expect(outcome.reason).toBe('not_production_period');
@@ -163,21 +167,39 @@ describe('Supply — farm harvest', () => {
     test('a farm needs its workers, not a road (the catalog says fields need none)', async () => {
       repo = new InMemorySupplyBuildingRepository([
         farm('Farm-Wheat-2-3', 'Farm-Wheat', { roadCount: 0 }),
-        farm('Farm-Carrot-4-5', 'Farm-Carrot', { worker: 0, workerNeed: 1 }),
+        farm('Farm-Wheat-4-5', 'Farm-Wheat', { worker: 0 }),
       ]);
       useCase = new ProduceResource(repo, { yieldFactors: { climate: async () => 1 } });
 
       const roadless = await useCase.execute({
         buildingId: 'Farm-Wheat-2-3',
-        period: { season: 'autumn', year: 1 },
+        period: july(1),
       });
       expect(roadless.produced).toBe(true);
 
       const unstaffed = await useCase.execute({
-        buildingId: 'Farm-Carrot-4-5',
-        period: { season: 'autumn', year: 1 },
+        buildingId: 'Farm-Wheat-4-5',
+        period: july(1),
       });
       expect(unstaffed.reason).toBe('not_operational');
+    });
+
+    test('the hands of each day of the month count, and the harvest is in on the last one', async () => {
+      useDaysPerMonthForTests(5);
+      const worked = [3, 3, 0, 1, 0];
+      for (const [day, worker] of worked.entries()) {
+        await repo.updateBuildingFields('Farm-Wheat-2-3', { worker });
+        const outcome = await useCase.execute({ buildingId: 'Farm-Wheat-2-3', period: july(3, day) });
+        expect(outcome.produced).toBe(day === 4);
+      }
+      // 7 days of work out of 3 posts over 5 days.
+      expect((await repo.findById('Farm-Wheat-2-3')).stocks.wheat).toBe(Math.round((YIELD * 7) / 15));
+    });
+
+    test('a field first seen less than three months before its harvest waits for the next one', async () => {
+      await repo.updateBuildingFields('Farm-Wheat-2-3', { firstHarvestYear: null });
+      expect((await useCase.execute({ buildingId: 'Farm-Wheat-2-3', period: july(3) })).reason).toBe('not_production_period');
+      expect((await useCase.execute({ buildingId: 'Farm-Wheat-2-3', period: july(4) })).produced).toBe(true);
     });
 
     test('the road need is the catalog\'s call, whatever the building', () => {
@@ -189,11 +211,11 @@ describe('Supply — farm harvest', () => {
   });
 
   describe('RunResourceCommandForRole (producer)', () => {
-    test('harvests every operational farm in autumn', async () => {
+    test('harvests every farm with hands in its month', async () => {
       const repo = new InMemorySupplyBuildingRepository([
         farm('Farm-Wheat-2-3', 'Farm-Wheat'),
-        farm('Farm-Carrot-4-5', 'Farm-Carrot'),
-        farm('Farm-Cabbage-6-7', 'Farm-Cabbage', { worker: 0, workerNeed: 1 }),
+        farm('Farm-Wheat-4-5', 'Farm-Wheat'),
+        farm('Farm-Wheat-6-7', 'Farm-Wheat', { worker: 0 }),
       ]);
       const produceResource = new ProduceResource(repo, { yieldFactors: { climate: async () => 1 } });
       const runProducerCommand = new RunResourceCommandForRole(repo, produceResource);
@@ -202,7 +224,7 @@ describe('Supply — farm harvest', () => {
         role: 'producer',
         buildParams: (farm) => ({
           buildingId: farm.id,
-          period: { season: 'autumn', year: 2, monthIndex: 9 },
+          period: july(2),
         }),
         successKey: 'produced',
       });
@@ -212,7 +234,7 @@ describe('Supply — farm harvest', () => {
       expect(harvests).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ farmId: 'Farm-Wheat-2-3', crop: 'wheat', amount: YIELD }),
-          expect.objectContaining({ farmId: 'Farm-Carrot-4-5', crop: 'carrot', amount: YIELD }),
+          expect.objectContaining({ farmId: 'Farm-Wheat-4-5', crop: 'wheat', amount: YIELD }),
         ])
       );
     });

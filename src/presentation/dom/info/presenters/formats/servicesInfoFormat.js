@@ -21,6 +21,7 @@ import {
 } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { formatEuro } from '../../../../../contexts/accounting/presentation/formatMoney.js';
 import { nextRentalValueOf, rentalValueOf } from '../../../../../shared/population/rentalValue.js';
+import { monthNumberOf } from '../../../../../shared/time/TimeCalendar.js';
 import { goodIcon, goodLabel, namesOfBuildings } from '../../../shell/CatalogVocabulary.js';
 
 /** What the evolution changes for the residents: the rental value, so the rent and the housing tax (docs/gameplay/RENTAL_VALUE_AND_HOUSING_TAX.md). */
@@ -65,7 +66,7 @@ function evolutionRequirementItem(requirement, vm) {
   if (requirement.kind === 'serviceCoverage' || requirement.kind === 'serviceDemandMet') {
     // A service the house could not pay for this month is cut off, not absent: the chip says which it is.
     const cutOff = vm.buildingRow?.serviceCutOff;
-    const insolvable = !requirement.met && vm.periodKey != null && cutOff?.monthIndex === vm.periodKey && cutOff?.categories?.includes(requirement.category);
+    const insolvable = !requirement.met && vm.periodKey != null && cutOff && monthNumberOf(cutOff) === vm.periodKey && cutOff.categories.includes(requirement.category);
     const reason = insolvable ? 'insolvable' : 'inexistant';
     return {
       emoji,

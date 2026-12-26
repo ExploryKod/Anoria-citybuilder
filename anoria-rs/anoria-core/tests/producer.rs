@@ -64,6 +64,10 @@ fn building(value: &Value) -> Building {
         assigned: sources(&value["assigned"]),
         absent: sources(&value["absent"]),
         sick_absent: sources(&value["sickAbsent"]),
+        crews: list(&value["crews"])
+            .iter()
+            .map(|crew| PaidCrew { wage: number(&crew["wage"]), assigned: sources(&crew["assigned"]), absent: sources(&crew["absent"]) })
+            .collect(),
         premium_rate: value["premiumRate"].as_f64(),
         enterprises: list(&value["enterprises"]).iter().map(enterprise).collect(),
     }
@@ -96,6 +100,8 @@ fn month_of(value: &Value) -> Month {
             id: owned(&value["owner"], "id"),
             business_account: owned(&value["owner"], "businessAccount"),
             rent_margin: number(&value["owner"]["rentMargin"]),
+            // The rents are not this scenario's.
+            rent_yield: 0.0,
         }),
         pairs: list(&value["pairs"])
             .iter()

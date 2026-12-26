@@ -2,7 +2,7 @@ import { describe, expect, test, beforeEach } from '@jest/globals';
 import 'fake-indexeddb/auto';
 import db from '../../src/core/persistence/dexie/db.js';
 import { setActiveHamletId } from '../../src/core/persistence/hamlet/hamletSession.js';
-import { getHudPopulationScopeSnapshot } from '../../src/composition/hudPopulationAggregates.js';
+import { getHousesReading, getHudPopulationScopeSnapshot } from '../../src/composition/hudPopulationAggregates.js';
 import { H, setupHamlets } from '../helpers/hamletIds.js';
 import { seedResidents } from '../helpers/buildingDb.js';
 
@@ -125,5 +125,18 @@ describe('getHudPopulationScopeSnapshot', () => {
     });
     expect(laborSlotFromStats({ lack: 3, unemployed: 0, unemploymentPercentage: 0 })).toMatchObject({ mode: 'lack', display: '3' });
     expect(laborSlotFromStats({ lack: 0, unemployed: 2, unemploymentPercentage: 40 })).toMatchObject({ mode: 'unemployment', display: '40%', count: 2 });
+  });
+
+  test('the chief advisor reads who is left without a service, and who loses his house level for it', async () => {
+    const house = (instanceId, level, x, servedFlags) => ({ instanceId, hamletId: H['eraanurbs'], type: 'House-Blue', level, x, y: 1, roads: 1, stocks: {}, servedFlags });
+    // December's visit still counts in January; June's does not.
+    await db.houses.bulkPut([house('11111111-1111-4111-8111-111111111111', 1, 1, { doctor: 12 }), house('22222222-2222-4222-8222-222222222222', 2, 2, { doctor: 6 })]);
+    await seedResidents('11111111-1111-4111-8111-111111111111', H['eraanurbs'], 5);
+    await seedResidents('22222222-2222-4222-8222-222222222222', H['eraanurbs'], 7);
+
+    const reading = await getHousesReading({ periodKey: 13 });
+    expect(reading).toMatchObject({ count: 2, inhabitants: 12, free: 6, calling: 1, leaving: [] });
+    expect(reading.services.doctor).toEqual({ asked: 12, lacking: 7, losing: 7 });
+    expect(reading.services.fire).toEqual({ asked: 7, lacking: 7, losing: 0 });
   });
 });

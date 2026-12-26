@@ -13,7 +13,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { AnimationMixer } from 'three';
 import {applyHoverColor, resetHoveredObject, resetObjectColor} from './meshs/meshUtils.js';
 import { instanceIdFromHouseRow } from '../../shared/building-identity/index.js';
-import { foundersWorkPercent } from '../../shared/population/FounderHungerPolicy.js';
+import { workPercentOf } from '../../shared/population/HouseMealPolicy.js';
+import { houseIsOutsideHealth } from '../../shared/population/workforceQueries.js';
 import { solidityOf, solidityStatusOf } from '../../shared/solidity/SolidityPolicy.js';
 import { resolveIconAppearance, STATUS_ICON_DEFAULTS } from './meshs/statusIconAnchors.js';
 import { textures, whenTexturesLoaded } from './meshs/data.js'
@@ -41,6 +42,9 @@ import { CitizenManager } from './managers/CitizenManager.js';
 import { CitizenPathfinding } from './managers/CitizenPathfinding.js';
 import { createWalkerEventController } from './walkers/WalkerEventController.js';
 import { createWildlifeController } from './walkers/WildlifeController.js';
+import { LIVESTOCK } from './assets/walkerAssets.js';
+import { resolveFootprint } from '../../shared/asset-footprint/resolveFootprint.js';
+import { createTaskPeopleController } from './walkers/TaskPeopleController.js';
 import { createCampResidentsController } from './walkers/CampResidentsController.js';
 import { getSharedEventBus } from '../../composition/sharedEventBus.js';
 import { TileGridOverlay } from './managers/TileGridOverlay.js';
@@ -57,6 +61,8 @@ import {
 import { createPlacementGhostController } from './placement/placementGhost.js';
 import { createReachOverlay } from './overlays/reachOverlay.js';
 import { createRoadPaintPreview } from './overlays/roadPaintPreview.js';
+import { createSiteWorks } from './overlays/siteWorks.js';
+import { loadKenneyGlbTemplate } from './adapters/kenney-glb/kenneyGlbBuildingAdapter.js';
 import { pickTileFromRaycast } from './scene-board/tileRaycast.js';
 import { pickEditorTileOnGroundPlane } from './scene-board/editorTileGroundPick.js';
 import loaderManager from '../dom/shell/LoaderManager.js';
@@ -97,6 +103,7 @@ import { applyGroundShear } from './placement/groundShear.js';
 import { plotFencePieces } from '../../shared/land-catalog/plotLayout.js';
 import { WORLD_PLATFORM_Y } from '../../shared/terrain-catalog/terrainWorldContract.js';
 import { EDITOR_SEA_TERRAIN_ID, isEditorSeaTerrain } from '../../shared/terrain-catalog/editorSeaTerrain.js';
+import { crewFactsOf } from '../../shared/building-catalog/siteCrewQueries.js';
 import { HamletResourceRegistry } from './hamlet/HamletResourceRegistry.js';
 import { tickPerfEnabled } from '../../core/diagnostics/tickPerf.js';
 
@@ -159,6 +166,10 @@ export function createScene(_gameStore, assetManager, deps) {
     // The land of the plots a company has bought, in dark green: it stands out from the plots still for sale (the fences alone)
     const OWNED_PLOT_COLOR = 0x1b5e20;
     const ownedPlotTint = createRoadPaintPreview({ scene, getGroundPose: groundPoseAt, validColor: OWNED_PLOT_COLOR });
+    // The ground of the construction sites: ochre where the builders are at work, amber (the tint's `area`) where the work waits for something
+    const SITE_COLOR = 0xc77d3b;
+    const siteTint = createRoadPaintPreview({ scene, getGroundPose: groundPoseAt, validColor: SITE_COLOR });
+    const siteWorks = createSiteWorks({ scene, host: gameWindow, getGroundElevation: groundElevationAt });
     // The roads laid and paid whose surroundings (icons, access) are still being brought up to date: amber, until the sweep that covers them is done
     const ROAD_PENDING_COLOR = 0xf0b429;
     const roadPendingTint = createRoadPaintPreview({ scene, getGroundPose: groundPoseAt, validColor: ROAD_PENDING_COLOR });
@@ -212,6 +223,8 @@ export function createScene(_gameStore, assetManager, deps) {
     let campResidentsController = null;
     /** The animals of the map, fewer as they are hunted or fished. */
     let wildlifeController = null;
+    /** The founders who gather and the builders on their sites. */
+    let taskPeopleController = null;
 
     const camera = createCamera(gameWindow);
     const runningOnMobile = isMobileDevice();
@@ -511,6 +524,8 @@ export function createScene(_gameStore, assetManager, deps) {
         reachOverlay.clear();
         roadPaintPreview.clear();
         ownedPlotTint.clear();
+        siteTint.clear();
+        siteWorks.clear();
         decorativeVillageManager.dispose();
         scene.clear();
         zoneGroups.length = 0;
@@ -728,6 +743,13 @@ export function createScene(_gameStore, assetManager, deps) {
             getGroundElevation: groundElevationAt,
             openTilesAround: (params) => construction.openTilesAround(params),
         });
+        taskPeopleController = createTaskPeopleController({
+            citizenManager,
+            addToScene: (character) => scene.add(hamletRegistry.track(character)),
+            getGroundElevation: groundElevationAt,
+            isWalkable: (params) => construction.isWalkable(params),
+            loadModel: (glb) => loadKenneyGlbTemplate(glb, true),
+        });
         wildlifeController = createWildlifeController({
             citizenManager,
             addToScene: (character) => scene.add(hamletRegistry.track(character)),
@@ -745,14 +767,20 @@ export function createScene(_gameStore, assetManager, deps) {
         });
     }
 
-    /** The animals follow what is left of the wild food on the pieces of nature. */
+    /** The animals follow what is left of the wild food on the pieces of nature, and the livestock farms that stand. */
     async function syncWildlife(city) {
         if (!wildlifeController || isEditorMode()) return;
-        const pieces = (await listAllBuildingRows()).filter((row) => row.piece);
+        const rows = await listAllBuildingRows();
+        const pieces = rows.filter((row) => row.piece);
         await wildlifeController.sync(city, pieces.map((row) => ({ id: row.instanceId, x: row.x, y: row.y, stocks: row.stocks })));
+        await wildlifeController.syncPens(rows.filter((row) => LIVESTOCK[row.type]).map((row) => {
+            // The pens are square: a turned one covers the same tiles
+            const { width, depth } = resolveFootprint(row.type);
+            return { id: row.instanceId, type: row.type, x: row.x, y: row.y, width, height: depth };
+        }));
     }
 
-    /** The people standing by their camp follow the houses' residents and the free ground around them. */
+    /** The people seen: those at a task on the map, then those who stand by their camp, who follow the houses' residents and the free ground around them. */
     async function syncCampResidents(city) {
         if (!campResidentsController || isEditorMode()) return;
         const byHouse = new Map();
@@ -762,13 +790,24 @@ export function createScene(_gameStore, assetManager, deps) {
             if (known) known.tiles.push({ x, y });
             else byHouse.set(house.id, { house, tiles: [{ x, y }] });
         }
-        await campResidentsController.sync(city, [...byHouse.values()].map(({ house, tiles }) => {
+        const houses = [...byHouse.values()].map(({ house, tiles }) => {
             const xs = tiles.map((tile) => tile.x);
             const ys = tiles.map((tile) => tile.y);
             const x = Math.min(...xs);
             const y = Math.min(...ys);
             return { id: house.id, type: house.type, level: house.level, pop: house.pop, x, y, width: Math.max(...xs) - x + 1, height: Math.max(...ys) - y + 1 };
-        }));
+        });
+        // Who moved in or out: a month's departures are known after the day was drawn, so the day before counts too.
+        const recent = (move) => move && move.turn >= lastSceneUpdateTime - 1;
+        const movers = houses.flatMap((home) => {
+            const { movedIn, movedOut } = byHouse.get(home.id).house;
+            return [
+                ...(recent(movedIn) ? [{ id: `in:${home.id}:${movedIn.turn}`, home, count: movedIn.count, arriving: true }] : []),
+                ...(recent(movedOut) ? [{ id: `out:${home.id}:${movedOut.turn}`, home, count: movedOut.count, arriving: false }] : []),
+            ];
+        });
+        await taskPeopleController.sync(city, await construction.listVisibleTasks({ houses }), movers);
+        await campResidentsController.sync(city, houses.map((house) => ({ ...house, pop: Math.max(0, house.pop - taskPeopleController.countOut(house.id)) })));
     }
 
     /** @type {Promise<void>} */
@@ -821,7 +860,7 @@ export function createScene(_gameStore, assetManager, deps) {
          */
         let residentialTileIndex = null;
         async function residentialHouseAt(x, y) {
-            residentialTileIndex ??= await housing.getResidentialHouseTileIndex();
+            residentialTileIndex ??= new Map([...await housing.getResidentialHouseTileIndex(), ...await employment.getSiteCompanyTileIndex()]);
             return residentialTileIndex.get(`${x},${y}`) ?? null;
         }
 
@@ -829,11 +868,9 @@ export function createScene(_gameStore, assetManager, deps) {
          * Housing ECS may rename persisted id/type (Blue→Red, etc.) while the mesh
          * still carries the old userData. Resolve by tile before existence checks.
          */
+        const changesWithLevel = (buildingId) => houses.includes(buildingId) || crewFactsOf(buildingId) !== null;
         async function syncResidentialHouseMeshFromDb(x, y, meshBuildingId) {
-            if (
-                !meshBuildingId ||
-                !houses.includes(meshBuildingId)
-            ) {
+            if (!meshBuildingId || !changesWithLevel(meshBuildingId)) {
                 return { buildingId: meshBuildingId, instanceId: null, synced: false };
             }
 
@@ -1182,7 +1219,7 @@ export function createScene(_gameStore, assetManager, deps) {
                 // Never sync residential FROM Dexie onto a cleared tile (bulldoze / orphan)
                 if (
                     tileBuildingId &&
-                    houses.includes(currentBuildingId)
+                    changesWithLevel(currentBuildingId)
                 ) {
                     const residentialSync = await timed('syncHouseMesh', () => syncResidentialHouseMeshFromDb(
                         x,
@@ -1492,7 +1529,7 @@ export function createScene(_gameStore, assetManager, deps) {
         const wornBuildingIds = new Set();
         const hungryFoundersIds = new Set();
         for (const row of await listAllBuildingRows()) {
-            if (foundersWorkPercent(row.foundersTable) < 100) hungryFoundersIds.add(instanceIdFromHouseRow(row));
+            if (houseIsOutsideHealth(row.type) && workPercentOf(row.mealTable) < 100) hungryFoundersIds.add(instanceIdFromHouseRow(row));
             const solidity = solidityOf(row);
             if (solidity !== null && solidityStatusOf(solidity) !== 'sound') wornBuildingIds.add(instanceIdFromHouseRow(row));
         }
@@ -2344,12 +2381,15 @@ export function createScene(_gameStore, assetManager, deps) {
         // Legacy border-bounce citizen spawn/update (CitizenManager.updateCitizens /
         // updateAllCitizens) retired — superseded by walkerEventController below.
 
+        const isSeen = seenBy(camera.camera);
         if (walkerEventController && !gameUI.isPaused) {
-            walkerEventController.update(deltaTime);
+            walkerEventController.update(deltaTime, { isSeen });
+            taskPeopleController.update(deltaTime, { isSeen });
         }
-        // Standing still is no act of the game: they breathe during a pause too
-        campResidentsController?.update(deltaTime);
-        wildlifeController?.update(deltaTime);
+        // Standing still is no act of the game: they breathe during a pause too, and the animals live on
+        campResidentsController?.update(deltaTime, { isSeen });
+        wildlifeController?.update(deltaTime, { isSeen, people: taskPeopleController.places() });
+        siteWorks.update(gameUI.isPaused ? 0 : deltaTime, camera.camera);
         frameLap('walkers');
 
         updateFocusedObject(); // Update focused object every frame
@@ -2373,6 +2413,19 @@ export function createScene(_gameStore, assetManager, deps) {
 
         // `info.render.drawCalls` is this frame's draw calls; `info.render.calls` of the WebGPU renderer is the number of `render()` calls since the app started (it only grows).
         stats.end({ drawCalls: renderer.info.render.drawCalls });
+    }
+
+    const seenFrustum = new THREE.Frustum();
+    const seenMatrix = new THREE.Matrix4();
+    const seenSphere = new THREE.Sphere(new THREE.Vector3(), 1);
+    /** What the camera shows: whether someone standing at a point of the map is on screen, for the animations not to be worked out for whom nobody sees. */
+    function seenBy(viewer) {
+        seenMatrix.multiplyMatrices(viewer.projectionMatrix, viewer.matrixWorldInverse);
+        seenFrustum.setFromProjectionMatrix(seenMatrix, viewer.coordinateSystem, viewer.reversedDepth);
+        return (x, y) => {
+            seenSphere.center.set(x, WORLD_PLATFORM_Y + groundElevationAt(Math.round(x), Math.round(y)), y);
+            return seenFrustum.intersectsSphere(seenSphere);
+        };
     }
 
     function start() {
@@ -3010,6 +3063,8 @@ function onTouchEnd(event) {
         reachOverlay,
         roadPaintPreview,
         roadPendingTint,
+        siteTint,
+        siteWorks,
         /** Live mesh grid for turn-budget maintenance input. */
         get buildings() { return buildings; },
         setTileGridVisible(visible) {

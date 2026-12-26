@@ -19,6 +19,8 @@
  * docs/period-lock-catalog-refactor.md.
  */
 
+import { monthNumberOf } from '../../../../shared/time/TimeCalendar.js';
+
 export const SHARED_FLAG_FIELD = 'servedFlags';
 
 /**
@@ -29,9 +31,11 @@ export const SHARED_FLAG_FIELD = 'servedFlags';
 function resolvePeriodKey(unit, period) {
   switch (unit) {
     case 'year':
-      return Number.isFinite(period.year) ? Math.floor(period.year) : 0;
+      if (!Number.isInteger(period.year)) throw new Error(`[PeriodLockPolicy] the period names no year, got ${period.year}`);
+      return period.year;
     case 'month':
-      return Number.isFinite(period.monthIndex) ? Math.floor(period.monthIndex) : 0;
+      // Numbered since the game began: a service that stopped a year ago is not one given this month.
+      return monthNumberOf(period);
     default:
       throw new Error(`[PeriodLockPolicy] unknown period unit "${unit}"`);
   }

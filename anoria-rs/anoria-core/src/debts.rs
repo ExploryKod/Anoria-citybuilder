@@ -25,7 +25,6 @@ pub struct PayableKind {
 #[derive(Debug, Clone)]
 pub struct Payables {
     pub kinds: BTreeMap<String, PayableKind>,
-    pub founding_capital_months: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,9 +73,7 @@ impl Payables {
                 Ok((name.clone(), PayableKind { rank, payable, settlement, abandonment, creditor_loss, label }))
             })
             .collect::<Result<BTreeMap<_, _>, LedgerError>>()?;
-        let founding_capital_months =
-            catalogs["payables"]["FOUNDING_CAPITAL_MONTHS"].as_f64().ok_or_else(|| missing("FOUNDING_CAPITAL_MONTHS"))?;
-        Ok(Self { kinds, founding_capital_months })
+        Ok(Self { kinds })
     }
 
     /// The kind of debt a line of this type raises (`true`), pays or abandons (`false`).

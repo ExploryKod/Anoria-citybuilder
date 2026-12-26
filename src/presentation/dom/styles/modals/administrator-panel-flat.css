@@ -38,8 +38,7 @@
   .taxes-board,
   .finances-board,
   .health-board,
-  .storage-board,
-  .report-board
+  .storage-board
 ) {
   box-shadow: none;
 }
@@ -48,7 +47,6 @@
 .administrator-panel :is(
   .health-header,
   .storage-header,
-  .report-header,
   .commerce-header
 ) {
   border-bottom: none;
@@ -83,8 +81,6 @@
   .finances-warning-box,
   .finances-alert-box,
   .finances-summary-box,
-  .report-period-info,
-  .report-item,
   .health-item,
   .health-alert-box,
   .health-summary-box,
@@ -113,11 +109,6 @@
 
 /* Semantic status — background tint only, no accent borders */
 .administrator-panel :is(
-  .report-item,
-  .report-item.critical,
-  .report-item.warning,
-  .report-item.success,
-  .report-item.info,
   .health-item,
   .health-item.good,
   .health-item.warning,

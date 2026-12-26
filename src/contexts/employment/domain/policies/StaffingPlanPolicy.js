@@ -1,5 +1,6 @@
 import { buildingCatalog } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { founderPlanOf } from './FounderPostPolicy.js';
+import { freeTimePlanOf } from './FreeTimePolicy.js';
 import { getRequiredSkillForBuilding, isAppointedWorkplace } from './WorkplaceSkillRequirementPolicy.js';
 
 /**
@@ -10,7 +11,8 @@ import { getRequiredSkillForBuilding, isAppointedWorkplace } from './WorkplaceSk
  * - The limit is a number of posts for the whole type (all its buildings in the hamlet); null opens every post, those of the buildings built later
  *   included. A post beyond it is closed by the player: nobody is hired for it and it is not a vacancy (no shortage, no pressure on the wages).
  *
- * The founders' posts (FounderPostPolicy.js) are set in the same way, and kept in the same place, but the labour market never sees them.
+ * The founders' posts (FounderPostPolicy.js) are set in the same way, and kept in the same place, but the labour market never sees them. So are
+ * the free activities of each social category (FreeTimePolicy.js), which take whom the workplaces of the boxes before left without a job.
  *
  * Only what the player changed is stored (`employmentStaffing` on the hamlet's row); a type that is not there is in the default box with all its posts open.
  *
@@ -42,18 +44,18 @@ export function staffingPlanOf(choices) {
  */
 export function staffingRuleOf(plan, type) {
   const rule = plan.find((candidate) => candidate.type === type);
-  if (!rule) throw new Error(`[staffing] ${type} is neither a type of workplace the labour market staffs nor a founders' post: it has no rule in the plan`);
+  if (!rule) throw new Error(`[staffing] ${type} is neither a type of workplace the labour market staffs nor a founders' post nor a free activity: it has no rule in the plan`);
   return rule;
 }
 
 /**
- * The choices with one rule changed: a type of workplace's, or a founders' post's.
+ * The choices with one rule changed: a type of workplace's, a founders' post's or a free activity's.
  * @param {Record<string, { priority: number, limit: number | null }>} choices
  * @param {string} type
  * @param {{ priority?: number, limit?: number | null }} change
  */
 export function withStaffingRule(choices, type, change) {
-  const { priority, limit } = { ...staffingRuleOf([...staffingPlanOf(choices), ...founderPlanOf(choices)], type), ...change };
+  const { priority, limit } = { ...staffingRuleOf([...staffingPlanOf(choices), ...founderPlanOf(choices), ...freeTimePlanOf(choices)], type), ...change };
   if (!Number.isInteger(priority) || priority < 1 || priority > PRIORITY_BOXES) throw new Error(`[staffing] ${type}: there is no priority box ${priority}`);
   if (limit !== null && (!Number.isInteger(limit) || limit < 0)) throw new Error(`[staffing] ${type}: ${limit} is not a number of posts`);
   return { ...choices, [type]: { priority, limit } };

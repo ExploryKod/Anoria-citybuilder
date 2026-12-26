@@ -1,9 +1,9 @@
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
-import { FOUNDER_POSTS } from '../../../../shared/population/FounderPostCatalog.js';
+import { FOUNDER_POSTS, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
 
 /**
  * Who does what among the founders of a hamlet: derived from how many they are and from the player's plan, never stored. The server has the same rule
- * (anoria-rs/anoria-core/src/founders.rs). How well each works depends on what he ate: FounderHungerPolicy.js.
+ * (anoria-rs/anoria-core/src/founders.rs). How well each works depends on what he ate: HouseMealPolicy.js.
  */
 
 /** The founders' social category (its house is the founders' camp). */
@@ -28,6 +28,16 @@ export function foundersToShare(buildings) {
     for (const named of Object.values(appointedFrom)) founders -= named;
   }
   return Math.max(0, founders);
+}
+
+/**
+ * The founders who hold a public office: the tax collectors and those named to the central bank. They alone are paid by the hamlet; the others live on what they gather and on the rents.
+ * @param {Parameters<typeof foundersToShare>[0]} buildings the buildings of ONE hamlet
+ * @param {ReadonlyArray<import('./StaffingPlanPolicy.js').StaffingRule>} plan
+ */
+export function foundersInOffice(buildings, plan) {
+  const named = buildings.flatMap(({ appointedFrom }) => Object.values(appointedFrom)).reduce((sum, count) => sum + count, 0);
+  return named + foundersByPost(foundersToShare(buildings), plan)[TAX_COLLECTOR_POST];
 }
 
 /**

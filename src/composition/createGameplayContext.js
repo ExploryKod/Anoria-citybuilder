@@ -15,8 +15,8 @@ import { getOrCreateEmploymentContext } from './createEmploymentContext.js';
 import { getOrCreateIntelligenceContext } from './createIntelligenceContext.js';
 import { isTutorialMode } from '../shared/gameplay/gameMode.js';
 import { getTimeInfo } from '../shared/time/TimeCalendar.js';
-import { getAnnualHarvestSchedule, getConsumerEntries, getResourceStockShape } from '../shared/building-catalog/resourceRoleQueries.js';
-import { matchesSchedule, monthsUntilNextMatch } from '../contexts/supply/domain/policies/ResourceSchedulePolicy.js';
+import { getConsumerEntries, getResourceStockShape } from '../shared/building-catalog/resourceRoleQueries.js';
+import { monthsToHarvestAt } from './harvestTiming.js';
 import { RandomEventsSimulationService } from '../contexts/gameplay/application/services/RandomEventsSimulationService.js';
 import { BrowserDisasterNotificationAdapter } from '../contexts/gameplay/infrastructure/browser/BrowserDisasterNotificationAdapter.js';
 import { LiquidateInsolventCompanies } from '../contexts/gameplay/application/services/LiquidateInsolventCompanies.js';
@@ -30,7 +30,7 @@ import { residentsCountOf } from '../shared/population/residentsCount.js';
 import { staffFigureOf } from '../shared/building-catalog/staffingFigures.js';
 import { levelOfRow } from '../shared/building-identity/houseLevel.js';
 import { AdvanceTutorial } from '../contexts/gameplay/application/services/AdvanceTutorial.js';
-import { TUTORIAL_DISPATCHES, TUTORIAL_START_TOOLS, TUTORIAL_STEPS, TUTORIAL_TOASTS } from '../contexts/gameplay/domain/catalogs/TutorialCatalog.js';
+import { TUTORIAL_DISPATCHES, TUTORIAL_FIELD, TUTORIAL_START_TOOLS, TUTORIAL_STEPS, TUTORIAL_TOASTS } from '../contexts/gameplay/domain/catalogs/TutorialCatalog.js';
 
 /** @type {ReturnType<typeof createGameplayContext>|null} */
 let sharedGameplay = null;
@@ -76,19 +76,16 @@ function createTutorialPorts() {
         const turn = getSessionGameTime();
         const daysPerMonth = getDaysPerMonth();
         const time = getTimeInfo(turn, daysPerMonth);
-        const harvestSchedule = getAnnualHarvestSchedule();
-        const harvesting = matchesSchedule(harvestSchedule, time);
+        // The tutorial speaks of the first field it asks for.
+        const monthsToHarvest = monthsToHarvestAt(turn, [TUTORIAL_FIELD]);
         return {
           calendar: {
             turn,
             season: time.season,
             month: time.month,
-            // The harvest is when the catalog's annual-supply schedule names the current period, the same match the supply cycle makes.
-            harvesting,
-            // Months until it next comes (0 when it is on now), looking at the same day of the months ahead; null when it never does within a year.
-            monthsToHarvest: harvesting
-              ? 0
-              : monthsUntilNextMatch(harvestSchedule, (monthsAhead) => getTimeInfo(turn + monthsAhead * daysPerMonth, daysPerMonth)),
+            harvesting: monthsToHarvest === 0,
+            // Months until it next comes (0 when it is on now).
+            monthsToHarvest,
           },
           buildings: await Promise.all(rows.map(async (row) => ({
             type: row.type,

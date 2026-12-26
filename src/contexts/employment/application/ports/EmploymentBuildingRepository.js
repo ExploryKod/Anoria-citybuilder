@@ -36,6 +36,25 @@ export class EmploymentBuildingRepository {
     throw new Error('EmploymentBuildingRepository: port not implemented');
   }
 
+  /**
+   * The staff of a construction company, crew by crew (DepotStaffingPolicy.js).
+   * @param {string} buildingId
+   * @param {{ crews: ReadonlyArray<object>, crewFloor: Record<string, number>, crewLevel: number, workerNeed: number }} staff
+   */
+  async saveCrews(_buildingId, _staff) {
+    throw new Error('EmploymentBuildingRepository: port not implemented');
+  }
+
+  /** The posts a workplace has open today (its seasonal ones, those the population asks for). @param {string} buildingId @param {number} posts */
+  async saveOpenPosts(_buildingId, _posts) {
+    throw new Error('EmploymentBuildingRepository: port not implemented');
+  }
+
+  /** How many of a house's people do each free activity (FreeActivityCatalog.js). @param {string} houseId @param {Record<string, number>} freeTime */
+  async saveFreeTime(_houseId, _freeTime) {
+    throw new Error('EmploymentBuildingRepository: port not implemented');
+  }
+
   /** All buildings as employment snapshots (single IndexedDB read). */
   async listAllSnapshots() {
     throw new Error('EmploymentBuildingRepository: port not implemented');

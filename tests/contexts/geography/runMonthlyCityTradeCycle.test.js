@@ -452,7 +452,7 @@ describe('RunMonthlyCityTradeCycle — imports (the merchants import against the
   });
 
   test('a partner as cold as can be orders less but never ends the relation: the satisfaction cools, it does not cut', async () => {
-    const { cycle, row, merchantLines } = build({ relation: { goodSatisfaction: { export: { wheat: 0, carrot: 0 }, import: { coal: -100 } } } });
+    const { cycle, row, merchantLines } = build({ relation: { goodSatisfaction: { export: { wheat: 0, carrot: 0, pumpkin: 0 }, import: { coal: -100 } } } });
     await order(cycle);
 
     expect(row.status).toBe('active');

@@ -69,6 +69,10 @@ export const INFO_JOURNAL_TYPE_LABELS = {
   od_stock_up_production: 'Production stockée : le stock grandit (OD)',
   od_stock_down_production: 'Production stockée : le stock baisse (OD)',
   od_depreciation: 'Dotation aux amortissements (OD)',
+  // What a construction site does with what it holds, day after day (RecordSiteCosts.js).
+  od_site_materials: 'Matériaux trouvés pour un chantier (OD)',
+  od_site_delivered: 'Chantier terminé : le bâtiment entre dans le patrimoine (OD)',
+  od_site_abandoned: 'Chantier annulé : travail et matériaux perdus (OD)',
   od_payable_wage: 'Salaires dus non payés (OD)',
   od_payable_contribution: 'Cotisations dues non payées (OD)',
   od_payable_corporate_tax: 'Impôt dû non payé (OD)',

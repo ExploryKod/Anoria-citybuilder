@@ -4,6 +4,7 @@
  */
 
 import { getBuildingDefinition } from '../../../../../shared/building-catalog/buildingCatalog.js';
+import { crewFactsOf, crewsOfRow, hiredIn } from '../../../../../shared/building-catalog/siteCrewQueries.js';
 import { isRoadNeedMet } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { SOCIAL_CATEGORY } from '../../../../../shared/population/socialCategoryCatalog.js';
 import { getSkillDisplay } from '../../../../../shared/population/skillCatalog.js';
@@ -36,11 +37,16 @@ export function groupsGrantingSkill(skill, level) {
 export function shortageCause(vm) {
   const summary = vm.employmentSummary;
   const employment = getBuildingDefinition(vm.buildingType)?.employment;
-  const skill = employment?.requiredSkill;
-  if (!summary || !skill) return null;
+  if (!summary || !employment?.requiredSkill) return null;
+  // A construction company lacks the trades of the crews that are not full.
+  const vacant = crewFactsOf(vm.buildingType) ? crewsOfRow(vm.buildingRow).filter((crew) => hiredIn(crew) < crew.posts).map((crew) => crew.skill) : [];
+  const skills = vacant.length > 0 ? [...new Set(vacant)] : [employment.requiredSkill];
+  return skills.map((skill) => shortageOfSkill(skill, employment.requiredSkillLevel ?? 1, summary)).join(' ; ');
+}
 
+function shortageOfSkill(skill, level, summary) {
   const skillLabel = getSkillDisplay(skill).label;
-  const clauses = groupsGrantingSkill(skill, employment.requiredSkillLevel ?? 1).flatMap(({ group, minTier }) => {
+  const clauses = groupsGrantingSkill(skill, level).flatMap(({ group, minTier }) => {
     const label = getResidentialGroupLabel(group);
     const stats = summary.byGroup?.[group];
     if (!stats || !(stats.workerPool > 0)) {

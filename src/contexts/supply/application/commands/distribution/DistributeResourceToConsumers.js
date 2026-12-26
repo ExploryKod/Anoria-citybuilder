@@ -131,6 +131,7 @@ export class DistributeResourceToConsumers {
       categories,
       sourceStock,
       consumerIds,
+      startAt: period.turn,
       isEligible: (consumer) => isRoadNeedMet(consumer.type, consumer.roadCount),
       // What each house still needs OF THIS GOOD: its need for these goods, not its first need.
       getCap: (consumer) => computeConsumerDeficit(consumer, categories[0]),

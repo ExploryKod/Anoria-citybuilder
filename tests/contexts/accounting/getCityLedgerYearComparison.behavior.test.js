@@ -9,6 +9,7 @@ import { createEmptyCityLedgerYearLines } from '../../../src/contexts/accounting
 import { GetCityLedgerYearComparison } from '../../../src/contexts/accounting/application/queries/city-ledger/GetCityLedgerYearComparison.js';
 import { GetTreasuryBalance } from '../../../src/contexts/accounting/application/queries/treasury/GetTreasuryBalance.js';
 import { LegsFold } from '../../../src/contexts/accounting/domain/policies/LegsFold.js';
+import { buildYearClosingLine } from '../../../src/contexts/accounting/domain/policies/YearClosingPolicy.js';
 import { booked } from '../../helpers/booked.js';
 
 /** What moved the city's cash, by account, in centimes: the shape the fold gives. */
@@ -107,6 +108,18 @@ describe('Accounting — city ledger', () => {
       expect(result.lastYear.balance).toBe(485);
       expect(result.thisYear.carryForwardIncome).toBe(10);
       expect(result.debt).toBe(0);
+    });
+
+    // Regression: the capital of a cooperative (261) read as a construction, and the aid to the rents (65741) as the upkeep of the houses. Before and after a purge.
+    test('payments that share an account are shown under their own name, and still add up to the cash', async () => {
+      const paid = [['construction', 30], ['company_capital_paid', 4], ['subsidy_housing', 12], ['housing_aid', 7], ['wage_guarantee', 5]].map(([type, amount]) => line('h1', 0, type, amount));
+      paid.push(booked({ ...paid[0], amount: 10, legs: [{ account: '261', debit: 1000, credit: 0 }, { account: '515', debit: 0, credit: 1000 }] }));
+      const closed = buildYearClosingLine({ year: 0, hamletId: 'h1', accountBuildingId: null, accountKind: null, lines: paid, getTimeInfo: () => ({ monthIndex: 0 }) });
+      for (const lines of [paid, [closed]]) {
+        const { journal, treasury, time } = portsOf(lines, 0);
+        const { thisYear } = await new GetCityLedgerYearComparison(journal, treasury, time).execute();
+        expect(thisYear).toMatchObject({ construction: 40, companyFunding: 4, housingSubsidy: 12, housingAid: 7, guarantees: 5, totalExpenses: 68, balance: -68 });
+      }
     });
 
     test('debt on comparison when the cash is negative', async () => {

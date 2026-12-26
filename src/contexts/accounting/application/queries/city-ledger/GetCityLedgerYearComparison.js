@@ -1,5 +1,5 @@
 import { createCityLedgerComparison } from '../../../domain/read-models/CityLedgerComparison.js';
-import { cityLedgerYearLinesFromCashFlows } from '../../../domain/policies/CityLedgerLineMappingPolicy.js';
+import { cityFlowsOf, cityLedgerYearLinesFromCashFlows } from '../../../domain/policies/CityLedgerLineMappingPolicy.js';
 import { financialStatusMessageForCityLedger } from '../../../domain/policies/CityLedgerFinancialStatusPolicy.js';
 import { enrichCityLedgerYearLinesWithNetColumns } from '../../../domain/policies/CityLedgerNetColumnsPolicy.js';
 
@@ -37,7 +37,7 @@ export class GetCityLedgerYearComparison {
     const cashAtEndOf = (year) => this.getTreasurySnapshot.cashOf({ hamletId, untilYear: year });
     // Read after the cash: a brand-new game has no journal until its capital is written.
     const fold = await this.journalRepository.getLegsFold();
-    const flowsOf = (year) => fold.cashFlowsOf({ hamletId, accountKey: null, year });
+    const flowsOf = (year) => cityFlowsOf(fold, { hamletId, year });
     // A year without any line has no flow: its net is zero.
     const netOf = (year) => {
       let centimes = 0;

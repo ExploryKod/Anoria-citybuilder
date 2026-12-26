@@ -1,7 +1,6 @@
 import { DexieHousingBuildingRepository } from '../contexts/housing/infrastructure/dexie/DexieHousingBuildingRepository.js';
-import { GrowHousePopulation } from '../contexts/housing/application/commands/growth/GrowHousePopulation.js';
-import { GrowAllHousePopulation } from '../contexts/housing/application/commands/growth/GrowAllHousePopulation.js';
-import { RunMonthlyDepartures } from '../contexts/housing/application/commands/departure/RunMonthlyDepartures.js';
+import { WelcomeHouseGroups } from '../contexts/housing/application/commands/growth/WelcomeHouseGroups.js';
+import { RunDepartures } from '../contexts/housing/application/commands/departure/RunDepartures.js';
 import { EvolveHouseBuilding } from '../contexts/housing/application/commands/evolution/EvolveHouseBuilding.js';
 import { EvolveAllHouseBuildings } from '../contexts/housing/application/commands/evolution/EvolveAllHouseBuildings.js';
 import { GetCityPopulationSummary } from '../contexts/housing/application/queries/GetCityPopulationSummary.js';
@@ -36,12 +35,8 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
   // The deaths of poor health are drawn here, from the browser's random: the composition gives it, the command has none of its own.
   const evolveHealthOfHouses = new EvolveHealthOfHouses(housingBuildingRepositoryImpl, citizens, Math.random);
   const describeHouseHealth = new DescribeHouseHealth(housingBuildingRepositoryImpl, citizens);
-  const growHousePopulation = new GrowHousePopulation(housingBuildingRepositoryImpl);
-  const growAllHousePopulation = new GrowAllHousePopulation(
-    housingBuildingRepositoryImpl,
-    growHousePopulation
-  );
-  const runMonthlyDepartures = new RunMonthlyDepartures(housingBuildingRepositoryImpl);
+  const welcomeHouseGroups = new WelcomeHouseGroups(housingBuildingRepositoryImpl);
+  const runDepartures = new RunDepartures(housingBuildingRepositoryImpl, () => citizens.forHamlet(requireActiveHamletId()));
   const evolveHouseBuilding = new EvolveHouseBuilding(housingBuildingRepositoryImpl);
   const evolveAllHouseBuildings = new EvolveAllHouseBuildings(
     housingBuildingRepositoryImpl,
@@ -63,8 +58,6 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
 
   return {
     housingBuildingRepository: housingBuildingRepositoryImpl,
-    growHousePopulation,
-    growAllHousePopulation,
     evolveHouseBuilding,
     /** @param {(house: object) => Promise<boolean>} check whether a warehouse is within reach of the house's activity */
     setActivityAccessCheck: (check) => evolveHouseBuilding.setActivityAccessCheck(check),
@@ -72,11 +65,11 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
     setLevelsUnlockedCheck: (check) => evolveHouseBuilding.setLevelsUnlockedCheck(check),
     /** @param {() => Promise<number | null>} check the inhabitants every house is held at (cheat MaxPop<n>), or null */
     setPopulationOverrideCheck: (check) => {
-      growHousePopulation.setPopulationOverrideCheck(check);
+      welcomeHouseGroups.setPopulationOverrideCheck(check);
       evolveHouseBuilding.setPopulationOverrideCheck(check);
     },
     /** The inhabitants every house is held at (cheat MaxPop<n>, when allowed and on), or null: what the house panel shows as its ceiling. */
-    getPopulationOverride: () => growHousePopulation.populationOverrideCheck(),
+    getPopulationOverride: () => welcomeHouseGroups.populationOverrideCheck(),
     evolveAllHouseBuildings,
     getCityPopulationSummaryQuery,
     getResidentialHouseAtTileQuery,
@@ -119,26 +112,20 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
       return housingBuildingRepositoryImpl.removeDeadCitizens(dead);
     },
 
-    /** People move in all at once (the founders of a new game), instead of one a month. @param {{ houseId: string, count: number }} params */
+    /** People move in all at once (the founders of a new game), without waiting for a group. @param {{ houseId: string, count: number }} params */
     async settleResidents({ houseId, count }) {
-      return housingBuildingRepositoryImpl.savePopulation(houseId, { pop: count });
+      return housingBuildingRepositoryImpl.saveArrivals(houseId, { pop: count });
     },
 
-    async growHousePopulation(houseId, monthIndex, options = {}) {
-      return growHousePopulation.execute({
-        houseId,
-        monthIndex,
-        applyFamineLimits: options.applyFamineLimits === true,
-      });
+    /** The moves of a day: the groups that lost patience leave, those who were called arrive. @param {{ turn: number }} params */
+    async moveHouseGroups({ turn }) {
+      await runDepartures.executeDay({ turn });
+      return welcomeHouseGroups.execute({ turn });
     },
 
-    async growAllHousePopulation({ monthIndex, applyFamineLimits = false }) {
-      return growAllHousePopulation.execute({ monthIndex, applyFamineLimits });
-    },
-
-    /** @param {{ monthKey: number, signals: Record<string, Map<string, number>> }} params */
-    async runMonthlyDepartures({ monthKey, signals }) {
-      return runMonthlyDepartures.execute({ monthKey, signals });
+    /** @param {{ monthKey: number, turn: number, signals: Record<string, Map<string, number>> }} params */
+    async runMonthlyDepartures({ monthKey, turn, signals }) {
+      return runDepartures.executeMonth({ monthKey, turn, signals });
     },
 
     async evolveHouseBuilding(houseId) {

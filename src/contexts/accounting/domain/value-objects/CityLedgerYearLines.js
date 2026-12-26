@@ -10,6 +10,8 @@
  * @property {number} corporateTaxRevenue
  * @property {number} companySubsidy
  * @property {number} housingSubsidy
+ * @property {number} housingAid
+ * @property {number} guarantees
  * @property {number} exports
  * @property {number} customsImport
  * @property {number} socialContributions
@@ -20,6 +22,7 @@
  * @property {number} carryForwardIncome
  * @property {number} totalIncome
  * @property {number} construction
+ * @property {number} companyFunding
  * @property {number} maintenance
  * @property {number} salary
  * @property {number} unemploymentBenefit
@@ -59,6 +62,7 @@ export function createEmptyCityLedgerYearLines(year = 0) {
     carryForwardIncome: 0,
     totalIncome: 0,
     construction: 0,
+    companyFunding: 0,
     maintenance: 0,
     salary: 0,
     unemploymentBenefit: 0,
@@ -67,6 +71,8 @@ export function createEmptyCityLedgerYearLines(year = 0) {
     corporateTaxRevenue: 0,
     companySubsidy: 0,
     housingSubsidy: 0,
+    housingAid: 0,
+    guarantees: 0,
     repairs: 0,
     commercialRoutes: 0,
     contributions: 0,

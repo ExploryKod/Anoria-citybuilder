@@ -47,6 +47,13 @@ import { isEmploymentWorkplaceType } from './employmentOps.js';
 export function createConstructionSessionApi(construction) {
   return Object.freeze({
     placeBuildingAtTile: (params) => construction.placeBuildingAtTile(params),
+    listSites: () => construction.listSites(),
+    canWorkOnSite: (site) => construction.canWorkOnSite(site),
+    stampSites: (city) => construction.stampSites(city),
+    cancelSite: (params) => construction.cancelSite(params),
+    listOpenSites: () => construction.listOpenSites(),
+    setSitePriority: (params) => construction.setSitePriority(params),
+    setSiteCompany: (params) => construction.setSiteCompany(params),
     foundCamp: (params) => construction.foundCamp(params),
     bulldozeBuildingAtTile: (params) => construction.bulldozeBuildingAtTile(params),
     placeBuildingRecord: (data) => construction.placeBuildingRecord(data),
@@ -87,12 +94,17 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     exportJournalJson: (filters) => accounting.exportJournalJson(filters),
     exportJournalPdf: () => accounting.exportJournalPdf(),
 
+    getHousingAidRate: () => accounting.getHousingAidRate(),
+    setHousingAidRate: (rate) => accounting.setHousingAidRate(rate),
+    getHousingAffordability: () => accounting.getHousingAffordability(),
+    getCityAidBoard: () => accounting.getCityAidBoard(),
     getHouseMaintenanceSubsidyRate: () => accounting.getHouseMaintenanceSubsidyRate(),
     setHouseMaintenanceSubsidyRate: (rate) => accounting.setHouseMaintenanceSubsidyRate(rate),
     getCompanyAid: () => accounting.getCompanyAid(),
     setCompanyAid: (policy) => accounting.setCompanyAid(policy),
     describeAidCompanies: () => accounting.describeAidCompanies(),
     injectCompanyAid: (params) => accounting.injectCompanyAid(params),
+    listStakeBuyers: () => accounting.listStakeBuyers(),
     sellCityStake: (params) => accounting.sellCityStake(params),
     getCorporateTaxRate: () => accounting.getCorporateTaxRate(),
     setCorporateTaxRate: (rate) => accounting.setCorporateTaxRate(rate),
@@ -110,8 +122,10 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     businessAccountOf: (enterpriseId) => accounting.businessAccountOf(enterpriseId),
     businessAccountOfHouse: (houseId, activity) => accounting.businessAccountOfHouse(houseId, activity),
     getTaxCollection: () => accounting.getTaxCollection(),
+    getSocialRates: () => accounting.getSocialRates(),
     revalueMinimumWage: () => accounting.revalueMinimumWage(),
     getWagePerWorkerOf: (buildingType) => accounting.getWagePerWorkerOf(buildingType),
+    getWagesByTrade: (buildingType) => accounting.getWagesByTrade(buildingType),
     setSalarySettings: (partial) => accounting.setSalarySettings(partial),
     getInsuranceLaw: () => accounting.getInsuranceLaw(),
     setInsuranceMandatory: (mandatory) => accounting.setInsuranceMandatory(mandatory),
@@ -148,6 +162,7 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     getBuildingLedger: (buildingId, accountKind) => accounting.getBuildingLedger(buildingId, accountKind),
     getInsolvency: (buildingId) => accounting.getInsolvency(buildingId),
     listLiquidationThreats: () => accounting.listLiquidationThreats(),
+    listCompanyDebts: () => accounting.listCompanyDebts(),
     exportBuildingAccountJson: (buildingId, accountKind) => accounting.exportBuildingAccountJson(buildingId, accountKind),
     getHouseResidents: (houseId) => accounting.getHouseResidents(houseId),
     hasBuildingAccount: (buildingType) => accounting.hasBuildingAccount(buildingType),
@@ -230,7 +245,7 @@ export function createSupplySessionApi(supply) {
   return Object.freeze({
     getClimateOfYear: (year) => supply.getClimateOfYear(year),
     describeScarcity: () => supply.describeScarcity(),
-    describeFoundersTable: () => supply.describeFoundersTable(),
+    describeHouseMeals: (houseId) => supply.describeHouseMeals(houseId),
     listHubSupplyViews: () => supply.listHubSupplyViews(),
     listSupplyMapBuildings: () => supply.listSupplyMapBuildings(),
     listSupplyStockSnapshots: () => supply.listSupplyStockSnapshots(),
@@ -268,6 +283,7 @@ export function createSupplySessionApi(supply) {
 export function createEmploymentSessionApi(employment) {
   return Object.freeze({
     getStaffingBoard: () => employment.getStaffingBoard(),
+    getFoundersByPost: () => employment.getFoundersByPost(),
     getStaffingRule: (buildingType) => employment.getStaffingRule(buildingType),
     getStaffingTab: (buildingType) => employment.getStaffingTab(buildingType),
     getStaffingChoices: () => employment.getStaffingChoices(),
@@ -352,7 +368,7 @@ export function assembleSessionApi({
         describeEconomy: async () => {
           const [economy, baskets, reading] = await Promise.all([accounting.getHamletEconomy(), supply.describeResidentBasket(), getDevelopmentReading()]);
           const joined = economyOf({ economy, baskets });
-          return { ...joined, development: developmentOf({ economy: joined, reading, periodKey: gameTimeInfo().monthIndex }) };
+          return { ...joined, development: developmentOf({ economy: joined, reading, periodKey: gameTimeInfo().monthNumber }) };
         },
         describePurchasingPower: async () => {
           const [budgets, baskets] = await Promise.all([accounting.getHouseholdBudgets(), supply.describeResidentBasket()]);

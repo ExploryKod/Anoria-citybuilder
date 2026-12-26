@@ -64,6 +64,7 @@ export function journalEntryTypeLabel(entry) {
     subsidy_companies_received: 'Subvention entretien reçue',
     subsidy_housing_received: 'Subvention entretien des maisons reçue',
     employer_contribution: 'Cotisations patronales',
+    housing_aid: 'Aide au logement versée',    housing_aid_received: 'Aide au logement reçue de la ville',
     rent_paid: 'Loyer payé',    rent_received: 'Loyer perçu',
     premises_rent_paid: 'Loyer du local payé',    premises_rent_received: 'Loyer du local perçu',
     land_purchase: 'Terrain acheté',    land_sale: 'Terrain vendu',

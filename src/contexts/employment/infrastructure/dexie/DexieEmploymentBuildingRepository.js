@@ -4,6 +4,7 @@ import { isActiveHamletRow } from '../../../../core/persistence/hamlet/hamletSes
 import { residentsCountOf } from '../../../../shared/population/residentsCount.js';
 import { createEmploymentBuildingSnapshot } from '../../domain/EmploymentBuildingSnapshot.js';
 import { staffFigureOf } from '../../../../shared/building-catalog/staffingFigures.js';
+import { crewFactsOf, crewsOfRow } from '../../../../shared/building-catalog/siteCrewQueries.js';
 import { levelOfRow } from '../../../../shared/building-identity/houseLevel.js';
 import {
   isHouseType,
@@ -12,6 +13,7 @@ import {
 } from '../../domain/policies/BuildingRolePolicy.js';
 import {
   canonicalizeHouseRecord,
+  footprintFromRecord,
   instanceIdFromHouseRow,
 } from '../../../../shared/building-identity/index.js';
 
@@ -32,6 +34,8 @@ export class DexieEmploymentBuildingRepository {
       sector: employees.sector ?? 0,
       workerSources: employees.workerSources ?? {},
       appointedFrom: employees.appointedFrom ?? {},
+      freeTime: house.freeTime ?? null,
+      ...(crewFactsOf(house.type) ? { crews: crewsOfRow(house), crewFloor: employees.crewFloor } : {}),
     });
   }
 
@@ -64,6 +68,16 @@ export class DexieEmploymentBuildingRepository {
   async listWorkplaces() {
     const rows = await db.houses.toArray();
     return rows.filter(isActiveHamletRow).map((row) => this.#toSnapshot(row)).filter((snapshot) => isWorkplace(snapshot));
+  }
+
+  /** Every construction company by each tile of its footprint (keyed "x,y"), at the level that says how it looks. @returns {Promise<Map<string, { id: string, type: string, level: number }>>} */
+  async indexSiteCompaniesByTile() {
+    const index = new Map();
+    for (const row of (await db.houses.toArray()).filter((one) => isActiveHamletRow(one) && crewFactsOf(one.type))) {
+      const company = { id: instanceIdFromHouseRow(row), type: row.type, level: row.employees.crewLevel };
+      for (const tile of footprintFromRecord(row).tiles) index.set(`${tile.x},${tile.y}`, company);
+    }
+    return index;
   }
 
   async listAllSnapshots() {
@@ -118,6 +132,29 @@ export class DexieEmploymentBuildingRepository {
     await this.#putFields(buildingId, {
       employees: { ...this.#employeesOf(row), workerSources: sources, absentSources },
     });
+  }
+
+  /** How many of a house's people do each free activity. @param {string} houseId @param {Record<string, number>} freeTime */
+  async saveFreeTime(houseId, freeTime) {
+    await this.#putFields(houseId, { freeTime });
+  }
+
+  /** The posts a workplace has open today. @param {string} buildingId @param {number} posts */
+  async saveOpenPosts(buildingId, posts) {
+    const row = await db.houses.get(buildingId);
+    if (!row) return;
+    await this.#putFields(buildingId, { employees: { ...this.#employeesOf(row), worker_need: posts } });
+  }
+
+  /**
+   * What a day leaves of a construction company's staff: its crews, the posts it keeps until the month is paid, its level and its posts in all.
+   * @param {string} buildingId
+   * @param {{ crews: ReadonlyArray<object>, crewFloor: Record<string, number>, crewLevel: number, workerNeed: number }} staff
+   */
+  async saveCrews(buildingId, { crews, crewFloor, crewLevel, workerNeed }) {
+    const row = await db.houses.get(buildingId);
+    if (!row) return;
+    await this.#putFields(buildingId, { employees: { ...this.#employeesOf(row), crews, crewFloor, crewLevel, worker_need: workerNeed } });
   }
 
   /**
