@@ -4,6 +4,11 @@ import { dirname } from 'node:path';
 import { newestFirst } from '../helpers/journalOrder.js';
 import { RecordLedgerEntry } from '../../src/contexts/accounting/application/commands/journal/RecordLedgerEntry.js';
 import { SettleHouseRents } from '../../src/contexts/accounting/application/services/SettleHouseRents.js';
+import { SettleEmigration } from '../../src/contexts/accounting/application/services/SettleEmigration.js';
+import { PayExplorer } from '../../src/contexts/accounting/application/services/PayExplorer.js';
+import { getWorldCityById } from '../../src/contexts/geography/domain/catalogs/WorldCityCatalog.js';
+import { EXPLORER_DESTINATIONS } from '../../src/shared/population/ImmigrationCatalog.js';
+import { getBuildingDefinition } from '../../src/shared/building-catalog/buildingCatalog.js';
 import { FundNewCompanies } from '../../src/contexts/accounting/application/services/FundNewCompanies.js';
 import { entryLegsOf, isEcriture, cashChangeOfLegs } from '../../src/contexts/accounting/domain/policies/EntryLegsPolicy.js';
 import { accountKeyOf } from '../../src/contexts/accounting/domain/policies/AccountKeyPolicy.js';
@@ -28,7 +33,7 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
 
 (file ? describe : describe.skip)('the lines of a month', () => {
   test('writes what drawn months book', async () => {
-    const draw = seeded(11);
+    const draw = seeded(14);
     const lines = [];
     const keys = new Set();
     const getTimeInfo = (turn) => ({ year: Math.floor(turn / 360), monthIndex: Math.floor(turn / 30) % 12, month: `mois ${Math.floor(turn / 30) % 12}` });
@@ -53,6 +58,7 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
 
     const months = [];
     let refused = 0;
+    let unpaidJourneys = 0;
     for (let month = 0; month < 96; month += 1) {
       const time = (month + 1) * 30;
       const events = [];
@@ -68,6 +74,7 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
       if (draw.below(4) === 0) await send({ type: 'maintenance', amount: 1 });
       for (const house of houses) {
         if (draw.below(3) !== 0) await send({ type: 'household_wage', amount: (1 + draw.below(9000)) / 100, accountBuildingId: house.id, accountKind: 'particulier' });
+        if (draw.below(5) === 0) await send({ type: 'deposit', amount: (1 + draw.below(3000)) / 100, accountBuildingId: house.id, accountKind: 'particulier' });
         const business = businessOf(house.type);
         if (business && draw.below(3) === 0) await send({ type: 'producer_revenue', amount: (1 + draw.below(5000)) / 100, accountBuildingId: house.id, accountKind: `entreprise:${business.id}` });
       }
@@ -88,10 +95,12 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
 
       const rents = Object.fromEntries(houses.map((house) => [house.id, draw.below(10) === 0 ? 0 : (1 + draw.below(6000)) / 100]));
       const premisesRents = Object.fromEntries(HOUSE_TYPES.map((type) => [type, draw.below(8) === 0 ? 0 : (1 + draw.below(4000)) / 100]));
-      const tenants = houses.filter(() => draw.below(8) !== 0);
+      // Some moved in during the month: they owe nothing yet.
+      const tenants = houses.filter(() => draw.below(8) !== 0).map((house) => ({ ...house, livedInSince: draw.below(6) === 0 ? time - 30 + draw.below(30) : 0 }));
       const housingAidRate = [0, 0.35, 0.5, 1][draw.below(4)];
       await new SettleHouseRents({
         getTimeInfo,
+        getDaysPerMonth: () => 30,
         getRentalHouses: async () => ({ ...owner, tenants }),
         getRentQuote: async () => ({ rents }),
         getHousingAidRate: async () => housingAidRate,
@@ -102,20 +111,47 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
         recordLedgerEntry,
       }).execute({ time, deliveredTime: time - 1 });
 
+      // The journeys the city could pay, then those who leave with their share of the money of their house.
+      const journeys = [];
+      for (const house of houses.filter(() => draw.below(8) === 0)) {
+        const cityId = EXPLORER_DESTINATIONS[draw.below(EXPLORER_DESTINATIONS.length)];
+        const paid = await new PayExplorer(recordLedgerEntry).execute({ turn: time, houseId: house.id, cityName: getWorldCityById(cityId).name });
+        if (paid) journeys.push({ houseId: house.id, cityId });
+        else unpaidJourneys += 1;
+      }
+      const lived = houses.map((house) => {
+        const [before, left] = draw.below(10) === 0 ? [1 + draw.below(24), 6] : [12, 0];
+        return { id: house.id, name: getBuildingDefinition(house.type).displayName, pop: Math.max(0, before - left), left: Math.min(left, before), before };
+      });
+      const bankId = draw.below(6) === 0 ? null : 'the-bank';
+      await new SettleEmigration({
+        requireActiveHamletId: () => 'h1',
+        listHouses: async () => lived.map(({ id, name, pop }) => ({ id, name, pop })),
+        findBankBuildingId: async () => bankId,
+        getLegsFold: async () => ({
+          balanceOf: (account, { accountKey }) => lines.filter((line) => line.legs && accountKeyOf(line) === accountKey)
+            .flatMap((line) => line.legs).filter((leg) => leg.account === account).reduce((sum, leg) => sum + leg.debit - leg.credit, 0),
+        }),
+        recordLedgerEntry,
+      }).execute({ time, stage: 'month', leavers: lived.filter(({ left }) => left > 0).map(({ id, left, before }) => ({ houseId: id, left, before })) });
+
       months.push({
-        time, written: getTimeInfo(time), settled: getTimeInfo(time - 1), events, needs, policy, housingAidRate, waiting: founding.waiting,
+        journeys, lived: lived.map((house) => ({ ...house, type: houses.find(({ id }) => id === house.id).type })), bankId,
+        time, firstDay: time - 30, written: getTimeInfo(time), settled: getTimeInfo(time - 1), events, needs, policy, housingAidRate, waiting: founding.waiting,
         tenants: tenants.map((tenant) => {
           const business = businessOf(tenant.type);
-          return { id: tenant.id, name: tenant.name, rent: rents[tenant.id], premises: business ? { accountKind: `entreprise:${business.id}`, label: business.label, rent: premisesRents[tenant.type] } : null };
+          return { id: tenant.id, name: tenant.name, livedInSince: tenant.livedInSince, rent: rents[tenant.id], premises: business ? { accountKind: `entreprise:${business.id}`, label: business.label, rent: premisesRents[tenant.type] } : null };
         }),
         lineCount: lines.length,
       });
     }
     // The drawn months must reach every branch they are meant to compare.
-    for (const type of ['housing_aid_received', 'od_state_arrears_housing_aid', 'aid_loan_received', 'shareholder_capital_received', 'rent_paid', 'premises_rent_debt_paid', 'od_receivable_premises_rent']) {
-      expect(lines.some((line) => line.type === type)).toBe(true);
+    for (const type of ['housing_aid_received', 'od_state_arrears_housing_aid', 'aid_loan_received', 'shareholder_capital_received', 'rent_paid', 'premises_rent_debt_paid', 'od_receivable_premises_rent',
+      'household_exploration_pay', 'withdrawal_paid', 'emigration_transfer']) {
+      expect([type, lines.some((line) => line.type === type)]).toEqual([type, true]);
     }
     expect(refused).toBeGreaterThan(0);
+    expect(unpaidJourneys).toBeGreaterThan(0);
     expect(months.some((month) => month.waiting > 0)).toBe(true);
 
     mkdirSync(dirname(file), { recursive: true });

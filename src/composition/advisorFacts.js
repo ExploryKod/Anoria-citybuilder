@@ -11,8 +11,10 @@ import { getSessionGameTime } from './sessionRuntime.js';
  * @param {{ accounting: object, employment: object, housing: object, supply: object, construction: object, trade: object }} deps the session's contexts
  */
 export async function readAdvisorFacts({ accounting, employment, housing, supply, construction, trade }) {
-  const { monthNumber } = TimeManager.getTimeInfo(getSessionGameTime());
-  const [budget, jobs, hunger, scarcity, health, houses, rows, sites, companies, threats, bank, relations, tradeYear] = await Promise.all([
+  const turn = getSessionGameTime();
+  const { monthNumber } = TimeManager.getTimeInfo(turn);
+  const [prestige, budget, jobs, hunger, scarcity, health, houses, rows, sites, companies, threats, bank, relations, tradeYear] = await Promise.all([
+    housing.describePrestige({ turn }),
     accounting.getBudgetPulse(),
     employment.getCityEmploymentSummary(),
     housing.getHunger(),
@@ -41,6 +43,8 @@ export async function readAdvisorFacts({ accounting, employment, housing, supply
     .map(({ type, solidity }) => ({ type, status: solidityStatusOf(solidity) }));
 
   return {
+    turn,
+    prestige,
     budget,
     jobs,
     hunger,

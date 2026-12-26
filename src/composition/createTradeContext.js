@@ -265,6 +265,11 @@ export function createTradeContext({ supply, accounting }) {
   });
 
   return {
+    /** How many cities the hamlet trades with now. @returns {Promise<number>} */
+    async countPartners() {
+      return (await cityTradeRepository.getActiveRelations()).length;
+    },
+
     /** What one order takes of the good a deal is for: the deal is open while less than that waits. 0 when nothing would take it. @param {string} dealGood */
     getDealVolumePerOrder(dealGood) {
       return dealVolumePerOrder(dealGood, null);

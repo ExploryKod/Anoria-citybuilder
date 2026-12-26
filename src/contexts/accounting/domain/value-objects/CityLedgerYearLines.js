@@ -32,6 +32,7 @@
  * @property {number} commercialRoutes
  * @property {number} contributions
  * @property {number} diplomaticGifts
+ * @property {number} explorations
  * @property {number} imports
  * @property {number} loanInterest
  * @property {number} loanRepayment
@@ -77,6 +78,7 @@ export function createEmptyCityLedgerYearLines(year = 0) {
     commercialRoutes: 0,
     contributions: 0,
     diplomaticGifts: 0,
+    explorations: 0,
     imports: 0,
     loanInterest: 0,
     loanRepayment: 0,

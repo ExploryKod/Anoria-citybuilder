@@ -121,7 +121,7 @@ export class DexieHousingBuildingRepository {
     return this.findResidentialHouses();
   }
 
-  /** Persist a house's population and the groups that move in (see WelcomeHouseGroups.js). @param {string} instanceId @param {{ pop?: number, arrivalDue?: number | null, movedIn?: { turn: number, count: number } }} fields */
+  /** Persist a house's population, the groups that move in (WelcomeHouseGroups.js) and its explorer (SendExplorers.js). @param {string} instanceId @param {Record<string, unknown>} fields */
   async saveArrivals(instanceId, fields) {
     await this.#putFields(instanceId, fields);
   }

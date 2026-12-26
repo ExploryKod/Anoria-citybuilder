@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use crate::depots::{Crew, DepotStaff};
 use crate::serving::{ClientSetting, Demand};
 use crate::world::{Move, 
-    Ban, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, FailedSale, MealTable, HubLink, InputsTaken, Marks, Missed, Outcome, SaleToHub,
+    Ban, Booking, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, Expedition, FailedSale, MealTable, HubLink, InputsTaken, Marks, Missed, Outcome, SaleToHub,
     HubTransfer, ShortfallMonth, Shortfalls, StorageOrder,
 };
 
@@ -35,6 +35,10 @@ pub fn map_of<T>(value: &Value, read: impl Fn(&Value) -> T) -> BTreeMap<String, 
 fn move_of(value: &Value) -> Option<Move> {
     let count = value["count"].as_i64()?;
     Some(Move { turn: whole(&value["turn"]), count, cause: value["cause"].as_str().map(str::to_owned) })
+}
+
+fn named(value: &Value) -> String {
+    value.as_str().unwrap_or_else(|| panic!("not a name: {value}")).to_owned()
 }
 
 fn names(value: &Value) -> Vec<String> {
@@ -237,7 +241,24 @@ pub fn building_of(row: &Value) -> (String, Building) {
             settled_at: whole(&crisis["settledAt"]),
         }),
         repopulation_bans: map_of(&row["repopulationBans"], |ban| Ban { until: whole(&ban["until"]), remaining: whole(&ban["remaining"]) }),
-        arrival_due: row["arrivalDue"].as_i64(),
+        booking: row.get("booking").filter(|booking| !booking.is_null()).map(|booking| Booking {
+            due: whole(&booking["due"]),
+            count: whole(&booking["count"]),
+            by: named(&booking["by"]),
+            city_id: booking["cityId"].as_str().map(str::to_owned),
+            since: whole(&booking["since"]),
+        }),
+        expedition: row.get("expedition").filter(|trip| !trip.is_null()).map(|trip| Expedition {
+            citizen_id: named(&trip["citizenId"]),
+            city_id: named(&trip["cityId"]),
+            left: whole(&trip["left"]),
+            reaches: whole(&trip["reaches"]),
+            back: whole(&trip["back"]),
+            found: trip["found"].as_bool(),
+        }),
+        expedition_wait: row["expeditionWait"].as_str().map(str::to_owned),
+        applicants: map_of(&row["applicants"], whole),
+        lived_in_since: row["livedInSince"].as_i64(),
         jobless_since: row["joblessSince"].as_i64(),
         moved_in: move_of(&row["movedIn"]),
         moved_out: move_of(&row["movedOut"]),

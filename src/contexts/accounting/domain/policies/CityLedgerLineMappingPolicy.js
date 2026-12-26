@@ -85,6 +85,8 @@ const LINES = Object.freeze({
   contributions: { out: ['6281'] },
   // The gifts the city makes to a partner city to mend a relation (DIPLOMATIC_GESTURES).
   diplomaticGifts: { out: ['6568'] },
+  // The journeys of the explorers who look for new inhabitants.
+  explorations: { out: ['6251'] },
   imports: { out: ['607'] },
   loanInterest: { out: ['66111', '1688'] },
   loanRepayment: { out: ['1641'] },
@@ -95,7 +97,7 @@ const LINES = Object.freeze({
 export const INCOME_LINES = ['initialFunds', 'incomeTax', 'payrollTax', 'vat', 'corporateTaxRevenue', 'exports', 'customsImport', 'socialContributions', 'centralBankProfit', 'bankPremiums', 'benefactorGifts', 'loanCapital'];
 export const EXPENSE_LINES = [
   'construction', 'companyFunding', 'maintenance', 'salary', 'unemploymentBenefit', 'sicknessBenefit', 'serviceSubsidy', 'companySubsidy', 'housingSubsidy', 'housingAid', 'guarantees', 'repairs', 'commercialRoutes',
-  'contributions', 'diplomaticGifts', 'imports', 'loanInterest', 'loanRepayment', 'stateArrearsPaid',
+  'contributions', 'diplomaticGifts', 'explorations', 'imports', 'loanInterest', 'loanRepayment', 'stateArrearsPaid',
 ];
 
 /**
@@ -161,6 +163,7 @@ export function cityLedgerYearLinesFromCashFlows(year, flows, { balanceForYear, 
     commercialRoutes: euros('commercialRoutes'),
     contributions: euros('contributions'),
     diplomaticGifts: euros('diplomaticGifts'),
+    explorations: euros('explorations'),
     imports: euros('imports'),
     loanInterest: euros('loanInterest'),
     loanRepayment: euros('loanRepayment'),

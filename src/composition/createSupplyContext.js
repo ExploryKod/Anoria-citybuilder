@@ -410,6 +410,7 @@ export function createSupplyContext({
     buildings: supplyBuildingRepositoryImpl,
     citizensByHouse: () => getOrCreateCitizenRegistry().forHamlet(requireActiveHamletId()),
     foragersByHouse: (rows) => getOrCreateEmploymentContext().foragersByHouse(rows),
+    explorersByHouse: (rows) => getOrCreateEmploymentContext().explorersByHouse(rows),
     foundersCanDie: isLoseMode,
   });
   const describeSupplyBalanceQuery = new DescribeSupplyBalance(supplyBuildingRepositoryImpl, {
@@ -686,6 +687,11 @@ export function createSupplyContext({
       if ((turn + 1) % daysPerMonth === 0) {
         for (const { totalKey, ...house } of fed) await traceability.recordHouseConsumptions(timeInfo, [house], totalKey);
       }
+    },
+
+    /** What the row of an explorer's house becomes once he has taken his provisions; null when it holds too little. @param {string} houseId @param {number} turn */
+    async packExplorerProvisions(houseId, turn) {
+      return FeedHouses.provisionsOf({ house: await supplyBuildingRepositoryImpl.findRowById(houseId), turn, daysPerMonth: TimeManager.DAYS_PER_MONTH });
     },
 
     /** What a house keeps to eat, the hunger of its people, how many of them gather and the wild food around it. @param {string} houseId */

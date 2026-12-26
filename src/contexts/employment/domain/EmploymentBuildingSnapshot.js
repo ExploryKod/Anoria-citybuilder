@@ -17,6 +17,7 @@ export function createEmploymentBuildingSnapshot({
   crews = null,
   crewFloor = null,
   freeTime = null,
+  expedition = null,
 } = {}) {
   if (!id || typeof id !== 'string') {
     throw new Error('EmploymentBuildingSnapshot: id is required');
@@ -50,5 +51,7 @@ export function createEmploymentBuildingSnapshot({
     crewFloor,
     // What the residents who have no job do of their free time, by activity (FreeActivityCatalog.js); null until the first distribution, and for a building that is no house.
     freeTime,
+    // The explorer of the house who is on a journey (ExpeditionPolicy.js); null when everyone is home.
+    expedition,
   });
 }

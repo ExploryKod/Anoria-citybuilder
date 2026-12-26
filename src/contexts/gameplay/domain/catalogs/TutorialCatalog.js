@@ -254,8 +254,8 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
         + `Chaque bâtiment est relié à l'un des trois groupes d'habitants — « {building:House-Red} », « {building:House-Blue} » ou `
         + `« {building:House-Purple} » — et n'embauche que dans son groupe, selon leurs compétences.\n\n`
         + `Par exemple, « {building:Farm-Wheat} » demande des « {skill:fermier} », que seuls les « {building:House-Red} » ont.\n\n`
-        + `**Quand un bâtiment attend ses travailleurs, bâtissez plus de maisons du groupe qui a les compétences voulues, ou attendez que plus d'habitants `
-        + `n'arrivent dans une de ces maisons.**`,
+        + `**Quand un bâtiment attend ses travailleurs, bâtissez plus de maisons du groupe qui a les compétences voulues, et envoyez un explorateur `
+        + `chercher des habitants.**`,
       teaser: 'Des bâtiments restent sans bras…',
       blocking: false,
       // The two small pictures, then the example in the game itself (a screenshot, public/tuto/no-work-farms.png). The sprite is the one the game draws above

@@ -22,6 +22,7 @@ import { renderClientPriorityTab } from './clientPriorityInfoView.js';
 
 /**
  * @typedef {object} HouseSkillsViewModel
+ * @property {ReadonlyArray<{ icon: string, text: string }>} moves Who is about to come, and the explorer who left from here
  * @property {ReadonlyArray<HouseSkillsDisplayItem>} skills
  * @property {ReadonlyArray<HouseSkillsDisplayItem> | null} employers Where its people work, one per employer category; null when unknown
  * @property {number} anchorX
@@ -35,6 +36,22 @@ import { renderClientPriorityTab } from './clientPriorityInfoView.js';
 export function renderHouseSkillsView(container, model) {
   container.innerHTML = '';
 
+  if (model.moves.length > 0) {
+    const moves = document.createElement('ul');
+    moves.className = 'house-moves';
+    moves.setAttribute('aria-label', 'Arrivées et voyages');
+    moves.append(...model.moves.map(({ icon, text }) => {
+      const line = document.createElement('li');
+      const sign = document.createElement('span');
+      sign.setAttribute('aria-hidden', 'true');
+      sign.textContent = icon;
+      const words = document.createElement('span');
+      words.textContent = text;
+      line.append(sign, words);
+      return line;
+    }));
+    container.append(moves);
+  }
   appendHouseholdSkills(container, model.skills, model.upcomingSkills);
   appendHouseholdEmployers(container, model.employers);
   appendHouseholdProblems(container, model.problems);

@@ -8,7 +8,7 @@ import { workPercentOf } from '../../../../shared/population/HouseMealPolicy.js'
  * @returns {ReadonlyArray<FreeTimeRule>} in the catalog's order
  */
 export function freeTimePlanOf(choices) {
-  return FREE_ACTIVITY_TYPES.map(({ type, activity, group }) => ({ type, activity, group, priority: FREE_ACTIVITIES[activity].priority, limit: null, ...choices[type] }));
+  return FREE_ACTIVITY_TYPES.map(({ type, activity, group }) => ({ type, activity, group, priority: FREE_ACTIVITIES[activity].priority, limit: FREE_ACTIVITIES[activity].limit, ...choices[type] }));
 }
 
 /** Nobody does anything of his free time. */

@@ -1,6 +1,8 @@
 import { getResourceRoles } from '../../../../shared/building-catalog/resourceRoleQueries.js';
-import { FORAGING_RANGE } from '../../../../shared/population/MealCatalog.js';
-import { consumptionOfMeals, mealDay } from '../../../../shared/population/HouseMealPolicy.js';
+import { FORAGING_RANGE, PORTIONS_PER_MEAL } from '../../../../shared/population/MealCatalog.js';
+import { EXPEDITION_MEALS } from '../../../../shared/population/ImmigrationCatalog.js';
+import { travellerOf } from '../../../../shared/population/ExpeditionPolicy.js';
+import { consumptionOfMeals, mealDay, packProvisions } from '../../../../shared/population/HouseMealPolicy.js';
 import { houseIsOutsideHealth } from '../../../../shared/population/workforceQueries.js';
 import { WILD_FOODS } from '../../../../shared/resource-catalog/WildFoodCatalog.js';
 import { compareIds } from '../../../../shared/ordering/compareIds.js';
@@ -19,12 +21,14 @@ export class FeedHouses {
    * @param {import('../ports/SupplyBuildingRepository.js').SupplyBuildingRepository} deps.buildings
    * @param {() => Promise<Map<string, ReadonlyArray<{ id: string }>>>} deps.citizensByHouse in each house's own order
    * @param {(rows: ReadonlyArray<object>) => Promise<Map<string, number>>} deps.foragersByHouse the people of each house who gather; a house absent from it has none
+   * @param {(rows: ReadonlyArray<object>) => Promise<Map<string, number>>} deps.explorersByHouse the people of each house about to leave for an explorer's journey
    * @param {() => boolean} deps.foundersCanDie
    */
-  constructor({ buildings, citizensByHouse, foragersByHouse, foundersCanDie }) {
+  constructor({ buildings, citizensByHouse, foragersByHouse, explorersByHouse, foundersCanDie }) {
     this.buildings = buildings;
     this.citizensByHouse = citizensByHouse;
     this.foragersByHouse = foragersByHouse;
+    this.explorersByHouse = explorersByHouse;
     this.foundersCanDie = foundersCanDie;
   }
 
@@ -33,14 +37,15 @@ export class FeedHouses {
    * @returns {Promise<Array<{ houseId: string, pop: number, taken: number, totalKey: string }>>} who has eaten, house by house
    */
   async execute({ season, monthNumber, turn, daysPerMonth }) {
-    const { houses, foragers } = await this.#houses();
+    const { houses, foragers, rows } = await this.#houses();
+    const explorers = await this.explorersByHouse(rows);
     const people = await this.citizensByHouse();
     const nature = foragers.size > 0 ? await this.#natureInSeason(season) : [];
     const touched = new Set();
     const fed = [];
     for (const { row, need } of houses) {
       const id = row.instanceId;
-      const residents = (people.get(id) ?? []).map((citizen) => citizen.id);
+      const residents = (people.get(id) ?? []).map((citizen) => citizen.id).filter((citizenId) => citizenId !== travellerOf(row));
       if (residents.length === 0 && !row.mealTable) continue;
       const gatherers = Math.min(foragers.get(id) ?? 0, residents.length);
       const sources = gatherers > 0 ? wildFoodInReach(row, nature) : [];
@@ -48,6 +53,7 @@ export class FeedHouses {
         table: row.mealTable ?? null,
         people: residents,
         foragers: gatherers,
+        provisions: explorers.get(id) > 0 && travellerOf(row) === null ? EXPEDITION_MEALS * PORTIONS_PER_MEAL : 0,
         wild: sources,
         market: need.categories.map((kind) => ({ kind, held: row.stocks[kind] ?? 0 })),
         mealsPerBasket: daysPerMonth,
@@ -63,17 +69,27 @@ export class FeedHouses {
         touched.add(piece);
         left -= taken;
       }
-      if (Object.keys(opened).length > 0) {
-        let { stocks } = row;
-        for (const [kind, baskets] of Object.entries(opened)) stocks = takeCategoryAmount(stocks, kind, baskets, need.categories, need.totalKey);
-        await this.buildings.saveStocks(id, stocks);
-      }
+      if (Object.keys(opened).length > 0) await this.buildings.saveStocks(id, stocksAfter(row, need, opened));
       const consumption = consumptionOfMeals({ table, before: row[need.outcomeField] ?? null, goods: need.categories, opened, monthNumber, turn, daysPerMonth });
       await this.buildings.updateBuildingFields(id, { mealTable: table, [need.outcomeField]: consumption });
       fed.push({ houseId: id, pop: residents.length, taken: consumption.taken, totalKey: need.totalKey });
     }
     for (const { id, stocks } of touched) await this.buildings.updateBuildingFields(id, { stocks });
     return fed;
+  }
+
+  /**
+   * The meals an explorer would take along from his house, nothing written: what the house's row becomes; null when it does not hold enough.
+   * @param {{ house: { type: string, stocks: object, mealTable?: object }, turn: number, daysPerMonth: number }} params
+   */
+  static provisionsOf({ house, turn, daysPerMonth }) {
+    const need = needOf(house.type);
+    if (!need) throw new Error(`[meals] a "${house.type}" has no table: nobody can take provisions from it`);
+    const packed = packProvisions({
+      table: house.mealTable ?? null, meals: EXPEDITION_MEALS, mealsPerBasket: daysPerMonth, turn,
+      market: need.categories.map((kind) => ({ kind, held: house.stocks[kind] ?? 0 })),
+    });
+    return packed && { mealTable: packed.table, stocks: stocksAfter(house, need, packed.opened) };
   }
 
   /** What a house's sheet shows of its table. @param {{ houseId: string, season: string }} params */
@@ -107,7 +123,7 @@ export class FeedHouses {
     const rows = await this.buildings.listAllBuildingRows();
     const houses = rows.map((row) => ({ row, need: needOf(row.type) })).filter(({ need }) => need).sort((a, b) => compareIds(a.row.instanceId, b.row.instanceId));
     const foragers = new Map([...(await this.foragersByHouse(rows))].filter(([, count]) => count > 0));
-    return { houses, foragers };
+    return { houses, foragers, rows };
   }
 
   /** The pieces of nature that can give a food in this season, with the foods they hold then. */
@@ -118,6 +134,10 @@ export class FeedHouses {
       .filter((piece) => piece.kinds.length > 0);
   }
 }
+
+/** What is left of a house's stocks once it has opened these baskets. */
+const stocksAfter = ({ stocks }, need, opened) =>
+  Object.entries(opened).reduce((left, [kind, baskets]) => takeCategoryAmount(left, kind, baskets, need.categories, need.totalKey), stocks);
 
 /** The pieces of nature that hold wild food around a house, the nearest first: one entry per kind of food. */
 function wildFoodInReach(house, nature) {

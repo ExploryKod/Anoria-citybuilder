@@ -7,8 +7,9 @@ import { cityAidBoardOf } from '../../../src/contexts/accounting/domain/policies
 async function settle({ aidRate, funds, treasuryEmpty = false }) {
   const journal = [];
   const { stateUnpaid } = await new SettleHouseRents({
+    getDaysPerMonth: () => 5,
     getTimeInfo: () => ({ year: 1, monthIndex: 0, month: 'Janvier' }),
-    getRentalHouses: async () => ({ ownerId: 'mayor', ownerType: 'House-Mayor', ownerName: 'Fondateurs', tenants: [{ id: 'tenant', type: 'House-Red', name: 'Artisans' }] }),
+    getRentalHouses: async () => ({ ownerId: 'mayor', ownerType: 'House-Mayor', ownerName: 'Fondateurs', tenants: [{ id: 'tenant', type: 'House-Red', name: 'Artisans', livedInSince: 0 }] }),
     getRentQuote: async () => ({ rents: { tenant: 2 } }),
     getHousingAidRate: async () => aidRate,
     getPremisesRent: async () => 0,

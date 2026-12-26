@@ -16,7 +16,8 @@ use crate::city_trade::{Duties, TradeLine, TradeState, Traded, Trading};
 use crate::city_prices::{Prices, calendar_of, open_prices, stock_value};
 use crate::health::{Month as HealthMonth, evolve_health};
 use crate::meals::{MealsDay, feed_houses};
-use crate::housing::{Evolution, evolve_houses, run_daily_departures, run_monthly_departures, welcome_groups};
+use crate::housing::{Evolution, evolve_houses, run_daily_departures, run_monthly_departures};
+use crate::immigration::{Emigration, ExplorersDay, pay_explorers, populations, send_explorers, settle_emigration, welcome_groups};
 use crate::month_play::write_off_vacant_rents;
 use crate::price::PriceError;
 use crate::rents::rent_arrears_months;
@@ -29,7 +30,7 @@ use crate::journal::Journal;
 use crate::ledger::{Chart, Date, Outcome, Request, cash_of, record, state_cash};
 use crate::month_play::{Closing, MonthPrices, MonthSettings, play_month};
 use crate::price::PriceCatalog;
-use crate::sites::{Site, SiteDay, site_demands, work_sites};
+use crate::sites::{Site, SiteDay, site_demands, treasury_spent, work_sites};
 use crate::turn::{Event, Turn, run};
 use crate::world::World;
 
@@ -319,6 +320,8 @@ impl Game {
         feed_houses(&prices.catalog, &mut world, &citizens, &meal).map_err(failed)?;
         // The free builders work on the sites, before the day's people arrive.
         let mut sites = self.sites.clone();
+        // The day's sales are booked by then, and the State has their VAT.
+        let state_holds = state_cash(&self.journal, &self.hamlet_id) + sales_vat(&prices.catalog, &month.given.vat_rates, &events)?;
         let site_lines = {
             let files = CityFiles { catalogs: &self.catalogs, city: &self.city, transactions: &self.transactions };
             let economy = CityEconomy::new(&files, &world, &self.journal, month.given.clone(), prices)?;
@@ -327,16 +330,21 @@ impl Game {
                 price: &|world: &World, hub: &str, good: &str| economy.selling_price(world, hub, good),
                 founder_plan,
                 date: stamp,
-                // The day's sales are booked by then, and the State has their VAT.
-                cash: state_cash(&self.journal, &self.hamlet_id) + sales_vat(&prices.catalog, &month.given.vat_rates, &events)?,
+                cash: state_holds,
                 company_cash: &|id: &str| cash_of(&self.journal, &self.hamlet_id, id),
             };
             work_sites(&prices.catalog, &mut world, &mut sites, &site_day).map_err(failed)?
         };
         let mut arrive = |house: &str| chance.borrow_mut().newcomer(&prices.catalog, house, turn);
-        // Those who lost patience leave, those who were called arrive.
-        run_daily_departures(&prices.catalog, &mut world, &mut citizens, turn, &mut arrive).map_err(failed)?;
-        welcome_groups(&prices.catalog, &mut world, &mut citizens, turn, None, &mut arrive).map_err(failed)?;
+        // Those who lost patience leave with their money, those who had booked arrive, the explorers go and come.
+        let leavers = run_daily_departures(&prices.catalog, &mut world, &mut citizens, turn, &mut arrive).map_err(failed)?;
+        let lived_in = populations(&prices.catalog, &world).map_err(failed)?;
+        // What the houses they emptied still owe is read on the city as they left it.
+        let left_behind = (!leavers.is_empty()).then(|| world.clone());
+        let commercial_partners = self.trade.iter().flat_map(|trade| &trade.relations).filter(|relation| relation["status"] == "active").count() as i64;
+        welcome_groups(&prices.catalog, &mut world, &mut citizens, turn, commercial_partners, None, &mut arrive).map_err(failed)?;
+        let explorers = ExplorersDay { plan: founder_plan, turn, days_per_month: self.days_per_month, cash: state_holds - treasury_spent(&site_lines) };
+        let journeys = send_explorers(&prices.catalog, &mut world, &citizens, &explorers).map_err(failed)?;
         let evolution = Evolution { month_number, levels_unlocked: false, held_at: None };
         evolve_houses(&prices.catalog, &mut world, &mut citizens, &evolution, &mut arrive)
             .map_err(failed)?;
@@ -394,8 +402,6 @@ impl Game {
                     refused => return Err(format!("the site's line {key} was not written: {refused:?}")),
                 }
             }
-            partners = self.book_trade(journal, &traded.lines, stamp)?;
-            let (true, Some(standing), Some(choices)) = (opens, &self.standing, &choices) else { return Ok::<_, String>(None) };
             let left = calendar_of(&self.catalogs, turn - 1, self.days_per_month)?;
             let closing = Closing {
                 hamlet_id: &self.hamlet_id,
@@ -403,8 +409,17 @@ impl Game {
                 delivered: Date { turn: stamp.turn - 1, year: left.year as u32, month_index: left.month_index as u8 },
                 month_name: self.month_name(date.month_index)?,
                 delivered_label: &format!("{} {}", self.month_name(left.month_index)?, left.year),
+                days_per_month: self.days_per_month,
             };
             let rows = self.city["buildings"].as_array().ok_or("the city's buildings are not a list")?;
+            let gone = Emigration { stage: "day", leavers: &leavers, populations: &lived_in };
+            settle_emigration(journal, &prices.catalog, &self.chart, &self.hamlet_id, stamp, &world, &gone)?;
+            if let (Some(left_behind), Some(standing)) = (&left_behind, &self.standing) {
+                write_off_vacant_rents(journal, &self.catalogs, &closing, rows, left_behind, &standing.settings)?;
+            }
+            pay_explorers(journal, &self.catalogs, &self.chart, &self.hamlet_id, stamp, &journeys)?;
+            partners = self.book_trade(journal, &traded.lines, stamp)?;
+            let (true, Some(standing), Some(choices)) = (opens, &self.standing, &choices) else { return Ok::<_, String>(None) };
             let deliveries = self.transactions.as_array().ok_or("the deliveries are not a list")?;
             let mut settings = standing.settings.clone();
             settings.apply(&choices.in_force(&prices.catalog, &world, journal).map_err(failed)?);
@@ -417,9 +432,12 @@ impl Game {
             let signals = BTreeMap::from([("rentUnpaid".to_owned(), rent_arrears_months(journal.lines(), turns_per_year))]);
             let month_key = date.year * 12 + date.month_index;
             let mut arrive = |house: &str| chance.borrow_mut().newcomer(&prices.catalog, house, turn);
-            let (departed, _) = run_monthly_departures(&prices.catalog, &mut world, &mut citizens, month_key, turn, &signals, &mut arrive).map_err(failed)?;
+            let leavers = run_monthly_departures(&prices.catalog, &mut world, &mut citizens, month_key, turn, &signals, &mut arrive).map_err(failed)?;
+            let lived_in = populations(&prices.catalog, &world).map_err(failed)?;
+            let gone = Emigration { stage: "month", leavers: &leavers, populations: &lived_in };
+            settle_emigration(journal, &prices.catalog, &self.chart, &self.hamlet_id, stamp, &world, &gone)?;
             // Those who left leave their posts: a house never counts more workers than residents.
-            if departed > 0 {
+            if !leavers.is_empty() {
                 share_out(&mut world, &mut citizens)?;
             }
             write_off_vacant_rents(journal, &self.catalogs, &closing, rows, &world, &settings)?;

@@ -11,10 +11,10 @@ use crate::world::World;
 /// The founders' social category.
 const FOUNDERS_GROUP: &str = "administrators";
 
-/// Box after box (1 first); in a box each post takes one founder in turn, up to its open posts.
-pub fn founders_by_post(founders: i64, plan: &[StaffingRule]) -> BTreeMap<&str, i64> {
-    let mut at: BTreeMap<&str, i64> = plan.iter().map(|rule| (rule.kind.as_str(), 0)).collect();
-    let mut left = founders;
+/// Box after box (1 first); in a box each post takes one founder in turn, up to its open posts. `away`: those on a journey, who hold the `explorer` post until they are back.
+pub fn founders_by_post<'a>(founders: i64, plan: &'a [StaffingRule], explorer: &str, away: i64) -> BTreeMap<&'a str, i64> {
+    let mut at: BTreeMap<&str, i64> = plan.iter().map(|rule| (rule.kind.as_str(), if rule.kind == explorer { away } else { 0 })).collect();
+    let mut left = (founders - away).max(0);
     let boxes: BTreeSet<i64> = plan.iter().map(|rule| rule.priority).collect();
     for priority in boxes {
         let mut open: Vec<&StaffingRule> = plan.iter().filter(|rule| rule.priority == priority).collect();
@@ -32,10 +32,23 @@ pub fn founders_by_post(founders: i64, plan: &[StaffingRule]) -> BTreeMap<&str, 
     at
 }
 
+/// The name the catalog gives a post.
+fn post_of<'c>(catalog: &'c PriceCatalog, name: &str) -> Result<&'c str, PriceError> {
+    catalog.figure("founderPosts", name)?.as_str().ok_or_else(|| PriceError::new(format!("{name} is no name of a post")))
+}
+
+/// How many founders are on an explorer's journey.
+fn founders_away(catalog: &PriceCatalog, world: &World) -> Result<i64, PriceError> {
+    let mut away = 0;
+    for building in world.buildings.values().filter(|building| building.expedition.is_some()) {
+        away += i64::from(catalog.definition(&building.kind)?["residentialGroup"] == FOUNDERS_GROUP);
+    }
+    Ok(away)
+}
+
 /// The founders at the post the catalog names: the residents of the founders' house are shared out, less those named to the central bank.
 fn founders_at(catalog: &PriceCatalog, world: &World, plan: &[StaffingRule], name: &str) -> Result<i64, PriceError> {
-    let post = catalog.figure("founderPosts", name)?;
-    let post = post.as_str().ok_or_else(|| PriceError::new(format!("{name} is no name of a post")))?;
+    let post = post_of(catalog, name)?;
     let mut founders = 0;
     for building in world.buildings.values() {
         if catalog.definition(&building.kind)?["residentialGroup"] == FOUNDERS_GROUP {
@@ -43,7 +56,7 @@ fn founders_at(catalog: &PriceCatalog, world: &World, plan: &[StaffingRule], nam
         }
         founders -= building.appointed_from.values().sum::<i64>();
     }
-    let at = founders_by_post(founders.max(0), plan);
+    let at = founders_by_post(founders.max(0), plan, post_of(catalog, "EXPLORER_POST")?, founders_away(catalog, world)?);
     at.get(post).copied().ok_or_else(|| PriceError::new(format!("the founders' plan has no rule for \"{post}\"")))
 }
 
@@ -56,6 +69,11 @@ pub fn founders_in_office(catalog: &PriceCatalog, world: &World, plan: &[Staffin
 /// The founders at the foragers' post.
 pub fn foragers_among_founders(catalog: &PriceCatalog, world: &World, plan: &[StaffingRule]) -> Result<i64, PriceError> {
     founders_at(catalog, world, plan, "FORAGER_POST")
+}
+
+/// The founders ready to leave for an explorer's journey, those already away left out.
+pub fn explorers_among_founders(catalog: &PriceCatalog, world: &World, plan: &[StaffingRule]) -> Result<i64, PriceError> {
+    Ok(founders_at(catalog, world, plan, "EXPLORER_POST")? - founders_away(catalog, world)?)
 }
 
 /// What hunger leaves of the founders' work, on average and in percent.
@@ -97,7 +115,10 @@ mod tests {
     #[test]
     fn the_founders_fill_the_boxes_in_order_and_in_turn() {
         let rule = |kind: &str, priority, limit| StaffingRule { kind: kind.to_owned(), priority, limit };
-        let shared = |plan: &[StaffingRule]| founders_by_post(6, plan).into_values().collect::<Vec<_>>();
+        let with_away = |plan: &[StaffingRule], away| founders_by_post(6, plan, "c", away).into_values().collect::<Vec<_>>();
+        let shared = |plan: &[StaffingRule]| with_away(plan, 0);
+        // The one on a journey holds the explorers' only post: nobody else is asked to leave.
+        assert_eq!(with_away(&[rule("a", 1, None), rule("b", 3, None), rule("c", 1, Some(1))], 1), [5, 0, 1]);
         assert_eq!(shared(&[rule("a", 1, None), rule("b", 3, None), rule("c", 3, None)]), [6, 0, 0]);
         assert_eq!(shared(&[rule("a", 2, None), rule("b", 3, None), rule("c", 1, Some(1))]), [5, 0, 1]);
         assert_eq!(shared(&[rule("a", 1, None), rule("b", 1, None), rule("c", 1, Some(1))]), [3, 2, 1]);

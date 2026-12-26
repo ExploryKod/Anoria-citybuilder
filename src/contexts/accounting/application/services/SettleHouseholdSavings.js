@@ -4,8 +4,11 @@ import { payablesOf } from '../../domain/policies/DebtPolicy.js';
 import { householdSavingsMoveOf } from '../../domain/policies/LoanRatePolicy.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 
-/** What a household's savings are: its claim on its bank (275) and the shares it bought (261). What moves its cash against them is saving or drawing, not income or spending. */
-const SAVINGS_ACCOUNTS = Object.freeze(['275', '261']);
+/**
+ * What moves a household's cash and is neither income nor spending: its savings, that is its claim on its bank (275) and the shares it bought (261), and what those who left the city
+ * took along (467).
+ */
+const SAVINGS_ACCOUNTS = Object.freeze(['275', '261', '467']);
 
 /**
  * Application service — what the households do with their money each month, once the month's pay, bills and rents are settled (see BankCatalog.js): each keeps a cash

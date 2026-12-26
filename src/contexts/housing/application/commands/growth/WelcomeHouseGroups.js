@@ -1,15 +1,29 @@
 import { maxPopulationForLevel, residentialGroupOfType } from '../../../domain/policies/HouseCapacityPolicy.js';
-import { ARRIVAL_DELAY_DAYS, ARRIVAL_MIN_ROOM, HOUSE_GROUP } from '../../../../../shared/population/HouseMovesCatalog.js';
-import { houseIsOutsideHealth } from '../../../../../shared/population/workforceQueries.js';
+import { canTakeGroup, isOnOffer, roomOf } from '../../../domain/policies/HouseCallPolicy.js';
+import { ARRIVAL_DELAY_DAYS, HOUSE_GROUP } from '../../../../../shared/population/HouseMovesCatalog.js';
+import { prestigeFacts, prestigeOf } from '../../../../../shared/population/PrestigePolicy.js';
+import { foundersHouseOf } from '../../../../../shared/population/workforceQueries.js';
+import { compareIds } from '../../../../../shared/ordering/compareIds.js';
+import { appealOfHouses } from '../../queries/DescribePrestige.js';
+
+const waitingIn = (applicants) => Object.values(applicants).reduce((sum, groups) => sum + groups, 0);
 
 /**
- * Command: once a day, the groups that move in (HouseMovesCatalog.js). A house with room for one calls it, and the whole group arrives some days later, road or not: a new house first,
- * then the one that has just climbed a level. `house.arrivalDue` is the day they arrive, `house.movedIn = { turn, count }` who came last, for the map and the messages.
+ * Command: once a day, the groups that move in (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md). A house fills because somebody heard of the city: a group books a place, and arrives some days
+ * later. An explorer brings one (SendExplorers.js); from the first level of prestige groups also decide by themselves, and from the fourth those who find every house taken wait for one to be
+ * built, by social category: a house that stands is then filled at once.
+ *
+ * `house.booking = { due, count, by, cityId, since }`: the group that will come, and who told it (`BOOKING_ORIGINS`); `house.movedIn = { turn, count }`: who came last, for the map and the
+ * messages; `house.livedInSince`: the day the household that lives there began (its accounts and its rent start there). The founders' house keeps `applicants`: the groups waiting, by category.
  */
 export class WelcomeHouseGroups {
-  /** @param {import('../../ports/HousingBuildingRepository.js').HousingBuildingRepository} housingBuildingRepository */
-  constructor(housingBuildingRepository) {
+  /**
+   * @param {import('../../ports/HousingBuildingRepository.js').HousingBuildingRepository} housingBuildingRepository
+   * @param {() => Promise<Map<string, ReadonlyArray<object>>>} citizensByHouse
+   */
+  constructor(housingBuildingRepository, citizensByHouse) {
     this.repository = housingBuildingRepository;
+    this.citizensByHouse = citizensByHouse;
     /**
      * The inhabitants every house is held at while the cheat MaxPop<n> is in force, or null (the real state of a game without it) —
      * the composition's to say, it knows the player's permission and the game's flags.
@@ -23,38 +37,69 @@ export class WelcomeHouseGroups {
     this.populationOverrideCheck = check;
   }
 
-  /** @param {{ turn: number }} params @returns {Promise<{ arrived: number, houses: number }>} */
-  async execute({ turn }) {
+  /** @param {{ turn: number, partners: number }} params `partners`: the cities the hamlet trades with now @returns {Promise<{ arrived: number, houses: number }>} */
+  async execute({ turn, partners }) {
     const heldAt = await this.populationOverrideCheck();
-    let arrived = 0;
-    let houses = 0;
-    for (const house of await this.repository.findResidentialHouses()) {
-      // Cheat MaxPop<n>: the house holds exactly n inhabitants, at once, whatever its level allows and whatever a crisis would do.
-      if (heldAt !== null) {
-        if (house.pop !== heldAt) await this.repository.saveArrivals(house.id, { pop: heldAt, arrivalDue: null });
-        continue;
-      }
-      const ceiling = maxPopulationForLevel(house.level, residentialGroupOfType(house.type));
-      if (house.pop > ceiling) {
-        await this.repository.saveArrivals(house.id, { pop: ceiling, arrivalDue: null });
-        continue;
-      }
-      if (houseIsOutsideHealth(house.type)) continue;
-      const due = house.arrivalDue ?? null;
-      const room = ceiling - house.pop;
-      // Nobody moves into a house in distress (a rent it cannot pay, ...), nor into one serving the penalty that follows (see RunDepartures.js).
-      const calls = room >= ARRIVAL_MIN_ROOM && Object.keys(house.departures ?? {}).length === 0 && Object.keys(house.repopulationBans ?? {}).length === 0;
-      if (!calls) {
-        if (due !== null) await this.repository.saveArrivals(house.id, { arrivalDue: null });
-      } else if (due === null) {
-        await this.repository.saveArrivals(house.id, { arrivalDue: turn + ARRIVAL_DELAY_DAYS });
-      } else if (turn >= due) {
-        const count = Math.min(HOUSE_GROUP, room);
-        await this.repository.saveArrivals(house.id, { pop: house.pop + count, arrivalDue: null, movedIn: { turn, count } });
-        arrived += count;
-        houses += 1;
-      }
+    const houses = (await this.repository.findResidentialHouses()).map((house) => ({ ...house })).sort((a, b) => compareIds(a.id, b.id));
+    const patches = new Map();
+    const change = (house, fields) => {
+      Object.assign(house, fields);
+      patches.set(house.id, { ...patches.get(house.id), ...fields });
+    };
+    const save = async () => { for (const [id, fields] of patches) await this.repository.saveArrivals(id, fields); };
+    const settle = (house, pop) => change(house, { pop, booking: null, ...(house.pop === 0 && pop > 0 ? { livedInSince: turn } : {}) });
+
+    // Cheat MaxPop<n>: every house holds exactly n inhabitants, at once, whatever its level allows and whatever a crisis would do.
+    if (heldAt !== null) {
+      for (const house of houses) if (house.pop !== heldAt) settle(house, heldAt);
+      await save();
+      return { arrived: 0, houses: 0 };
     }
-    return { arrived, houses };
+
+    const { average } = appealOfHouses(houses, await this.citizensByHouse());
+    const { level } = prestigeOf({ inhabitants: houses.reduce((sum, { pop }) => sum + pop, 0), partners, appeal: average });
+    const prestige = prestigeFacts(level);
+
+    const moved = { arrived: 0, houses: 0 };
+    const arrive = (house) => {
+      const count = Math.min(HOUSE_GROUP, roomOf(house));
+      settle(house, house.pop + count);
+      change(house, { movedIn: { turn, count } });
+      moved.arrived += count;
+      moved.houses += 1;
+    };
+    for (const house of houses) {
+      const ceiling = maxPopulationForLevel(house.level, residentialGroupOfType(house.type));
+      if (house.pop > ceiling) settle(house, ceiling);
+      const booking = house.booking ?? null;
+      if (booking === null) continue;
+      if (!canTakeGroup(house)) change(house, { booking: null });
+      else if (turn >= booking.due) arrive(house);
+    }
+
+    // The list is kept on the founders' house: a hamlet they do not live in has none.
+    const camp = foundersHouseOf(houses);
+    const before = camp?.applicants ?? {};
+    const applicants = { ...before };
+    const places = camp ? prestige?.waitingGroups ?? 0 : 0;
+    const byWaiting = (sign) => (a, b) => sign * ((applicants[a] ?? 0) - (applicants[b] ?? 0)) || compareIds(a, b);
+    // A city that attracts less loses the last of the longest list.
+    while (waitingIn(applicants) > places) applicants[Object.keys(applicants).sort(byWaiting(-1))[0]] -= 1;
+    for (const house of houses) {
+      const group = residentialGroupOfType(house.type);
+      if (!(applicants[group] > 0) || !isOnOffer(house, turn)) continue;
+      applicants[group] -= 1;
+      arrive(house);
+    }
+    if (prestige && turn % prestige.everyDays === 0) {
+      const free = houses.find((house) => isOnOffer(house, turn));
+      const standing = [...new Set(houses.filter((house) => house !== camp).map(({ type }) => residentialGroupOfType(type)))].sort(byWaiting(1));
+      if (free) change(free, { booking: { due: turn + ARRIVAL_DELAY_DAYS, count: Math.min(HOUSE_GROUP, roomOf(free)), by: 'renown', cityId: null, since: turn } });
+      else if (standing.length > 0 && waitingIn(applicants) < places) applicants[standing[0]] = (applicants[standing[0]] ?? 0) + 1;
+    }
+    const waiting = Object.fromEntries(Object.entries(applicants).filter(([, groups]) => groups > 0).sort(([a], [b]) => compareIds(a, b)));
+    if (camp && JSON.stringify(waiting) !== JSON.stringify(before)) change(camp, { applicants: waiting });
+    await save();
+    return moved;
   }
 }

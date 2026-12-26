@@ -150,8 +150,9 @@ const RATIO_ROWS = (() => {
 /** The personal account of a house: what it earns and what it pays for its own needs. */
 /** @type {ReadonlyArray<StatementRow>} */
 /** A household's disposable income: what it earned less the levies it owes (taxes and social contributions). */
-const disposableIncomeOf = (f) =>
-  f.wagesReceived + f.publicWageReceived + f.benefitReceived + f.participationReceived + f.dividendReceived + f.incomeTaxRefunded
+const incomeOf = (f) =>
+  f.wagesReceived + f.publicWageReceived + f.benefitReceived + f.participationReceived + f.dividendReceived + f.incomeTaxRefunded + f.explorationReceived;
+const disposableIncomeOf = (f) => incomeOf(f)
   - (f.incomeTax + f.housingTax + f.employeeContributionPaid);
 
 /**
@@ -183,7 +184,8 @@ const personalRowsOf = (enterprises) => {
   { label: dividend, kind: 'line', flow: 'income', amount: (f) => f.dividendReceived },
   // An advance of income tax that went beyond the tax of the year, given back at its close.
   { label: 'Impôt sur le revenu remboursé', kind: 'line', flow: 'income', optional: true, amount: (f) => f.incomeTaxRefunded },
-  { label: 'Total revenus', kind: 'subtotal', amount: (f) => f.wagesReceived + f.publicWageReceived + f.benefitReceived + f.participationReceived + f.dividendReceived + f.incomeTaxRefunded },
+  { label: 'Voyages d’explorateur payés par la ville', kind: 'line', flow: 'income', optional: true, amount: (f) => f.explorationReceived },
+  { label: 'Total revenus', kind: 'subtotal', amount: incomeOf },
 
   { label: 'Prélèvements obligatoires', kind: 'section', flow: 'charge' },
   { label: 'Impôt sur le revenu', kind: 'line', flow: 'charge', amount: (f) => f.incomeTax },
@@ -308,6 +310,10 @@ async function renderAccount(container, model, accountKind, rows, stillCurrent =
     return;
   }
   if (!stillCurrent()) return;
+  if (finance.vacant) {
+    container.replaceChildren(el('p', 'building-finance-note', 'Personne n’habite ici : pas de compte, pas de loyer.'));
+    return;
+  }
   const rerender = () => renderAccount(container, model, accountKind, rows, stillCurrent, financing);
   const figures = withCarryForward(finance);
   // A company's account reads as its statement or as its ratios (a pill each); the JSON of the account is one click away.

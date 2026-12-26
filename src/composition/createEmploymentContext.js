@@ -9,7 +9,7 @@ import { DistributeCityWorkers } from '../contexts/employment/application/comman
 import { GetCityEmploymentSummary } from '../contexts/employment/application/queries/GetCityEmploymentSummary.js';
 import { DexieHamletStaffingRepository } from '../contexts/employment/infrastructure/dexie/DexieHamletStaffingRepository.js';
 import { PRIORITY_BOXES, staffedTypes, staffingPlanOf, staffingRuleOf, withStaffingRule } from '../contexts/employment/domain/policies/StaffingPlanPolicy.js';
-import { FOUNDERS_GROUP, founderPlanOf, foundersByPost, foundersToShare } from '../contexts/employment/domain/policies/FounderPostPolicy.js';
+import { FOUNDERS_GROUP, founderPlanOf, foundersAway, foundersByPost, foundersToShare } from '../contexts/employment/domain/policies/FounderPostPolicy.js';
 import { amateurBuilders, freeTimePlanOf } from '../contexts/employment/domain/policies/FreeTimePolicy.js';
 import { foundersHouseOf } from '../shared/population/workforceQueries.js';
 import { depotsAtWork } from '../contexts/employment/domain/policies/SiteWorkforcePolicy.js';
@@ -19,7 +19,8 @@ import { DexieConstructionSiteRepository } from '../contexts/construction/infras
 import { isSiteFinished, needsOfSite } from '../contexts/construction/domain/policies/SiteWorkPolicy.js';
 import { getSessionGameTime } from './sessionRuntime.js';
 import { getDaysPerMonth } from '../config/events.js';
-import { BUILDER_POST, FORAGER_POST, FOUNDER_POST_SEATS } from '../shared/population/FounderPostCatalog.js';
+import { awayFrom } from '../shared/population/ExpeditionPolicy.js';
+import { BUILDER_POST, EXPLORER_POST, FORAGER_POST, FOUNDER_POST_SEATS } from '../shared/population/FounderPostCatalog.js';
 import { getEmploymentSectorName } from '../contexts/employment/domain/catalogs/EmploymentSectorCatalog.js';
 import {
   allPriorityTabs,
@@ -56,7 +57,7 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
   /** The founders the plan shares out, and how many are at each post. */
   const foundersAtWork = (buildings) => {
     const founders = foundersToShare(buildings);
-    return { founders, at: foundersByPost(founders, founderPlan()) };
+    return { founders, at: foundersByPost(founders, founderPlan(), foundersAway(buildings)) };
   };
   /**
    * The founders' tab of the board; none in a hamlet without their house. Their posts can hold more founders than there are: an empty one lacks nobody, so
@@ -124,7 +125,7 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
         buildings: null,
         workerNeed: seeking,
         open: Math.min(rule.limit ?? seeking, seeking),
-        workers: houses.filter(({ type }) => residentialGroupForType(type) === group).reduce((sum, { freeTime }) => sum + freeTime[rule.activity], 0),
+        workers: houses.filter(({ type }) => residentialGroupForType(type) === group).reduce((sum, house) => sum + house.freeTime[rule.activity] + (rule.activity === 'explore' ? awayFrom(house) : 0), 0),
       }));
       const tabs = allPriorityTabs()
         .filter((tabId) => plan.some((rule) => tabForSkill(getRequiredSkillForBuilding(rule.type)) === tabId))
@@ -169,6 +170,9 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
     /** The active hamlet's free activities: one rule per activity and social category (what the distribution, and the Rust server, go by). */
     getFreeTimePlan: freeTimePlan,
 
+    /** Whether a citizen can do a day's work: neither sick nor invalid. @param {object} citizen @param {string} houseType */
+    isFit: (citizen, houseType) => citizens.statusOf(citizen, houseType) === 'fit',
+
     /** @returns {Promise<Record<string, number>>} how many founders of the active hamlet are at each of their posts */
     async getFoundersByPost() {
       return foundersAtWork(await employmentBuildingRepositoryImpl.listAllSnapshots()).at;
@@ -201,6 +205,18 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
       const camp = foundersHouseOf(rows);
       if (camp) foragers.set(camp.instanceId, (await this.getFoundersByPost())[FORAGER_POST]);
       return foragers;
+    },
+
+    /**
+     * The people of each house who are ready to leave for an explorer's journey, those already away left out: the founders at that post, the citizens without a job who were asked to.
+     * @param {ReadonlyArray<object>} rows the hamlet's buildings
+     * @returns {Promise<Map<string, number>>} by house
+     */
+    async explorersByHouse(rows) {
+      const ready = new Map(rows.filter(({ freeTime }) => freeTime?.explore > 0).map(({ instanceId, freeTime }) => [instanceId, freeTime.explore]));
+      const camp = foundersHouseOf(rows);
+      if (camp) ready.set(camp.instanceId, (await this.getFoundersByPost())[EXPLORER_POST] - awayFrom(camp));
+      return ready;
     },
 
     /** Every construction company by each tile of its footprint (keyed "x,y"), with the level that says how it looks. */

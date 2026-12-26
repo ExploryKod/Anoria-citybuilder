@@ -6,6 +6,7 @@
 /** The buttons a path can name. */
 const PATH_BUTTONS = Object.freeze({
   administrator: '#administrator-btn',
+  report: '#admin-nav-report',
   work: '#admin-nav-work',
   commerce: '#admin-nav-commerce',
   customs: '#admin-nav-customs',

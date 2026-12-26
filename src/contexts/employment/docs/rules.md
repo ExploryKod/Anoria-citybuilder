@@ -100,7 +100,7 @@ Pourquoi :
 
 ### 4.1 Les activités libres
 
-Celui qui n'a pas d'emploi payé **cueille** ou **bâtit en amateur** (`FreeTimePolicy.js`), dans l'ordre que le joueur règle par catégorie sociale. Les emplois payés passent toujours avant. Une activité
+Celui qui n'a pas d'emploi payé **cueille**, **bâtit en amateur** ou **part en explorateur** (`FreeTimePolicy.js`, §7.1), dans l'ordre que le joueur règle par catégorie sociale. Les emplois payés passent toujours avant. Une activité
 libre n'est pas un emploi : elle ne compte ni dans le chômage évité, ni pour garder une maison habitée.
 
 Le serveur Rust fait la même chose (`anoria-core/src/employment.rs`) ; les deux sont comparés par `tests/parity/town.test.js`.
@@ -231,15 +231,14 @@ attribués, avant de toucher au catalogue. Aucune compétence n'est partagée au
 
 ## 7. Immigration
 
-Construit : les habitants arrivent et partent par groupe de 6 (`src/contexts/housing/README.md`). Une maison où personne n'a d'emploi payé pendant 15 jours se vide, et reste vide 15 jours. Le **taux
-d’attractivité** ci-dessous reste *à faire*.
+Construit : les habitants arrivent et partent par groupe de 6 (`src/contexts/housing/README.md`). Une maison où personne n'a d'emploi payé pendant 15 jours se vide, et reste vide 15 jours. Qui vient, et
+pourquoi : [`IMMIGRATION_AND_PRESTIGE.md`](../../../../docs/gameplay/IMMIGRATION_AND_PRESTIGE.md).
 
-### 7.1 Taux d’attractivité *(à faire)*
+### 7.1 L'explorateur et le prestige
 
-- Valeur normalisée (ex. 0–100 %).
-- Immigration mensuelle = fonction du taux ; à 0, pas d’immigration par attractivité seule.
-- Facteurs hors Employment (qualité de vie, services, etc.) — **à préciser**.
-- Entrée Employment : `unemploymentPercentage` (chômage **ouvrier** uniquement).
+- Un fondateur (son poste) ou un citoyen sans emploi (activité libre) part chercher des habitants, payé par la ville. Pendant le voyage il ne tient aucun poste, et compte dans la limite d'explorateurs
+  demandée par le joueur.
+- Le prestige fait venir des groupes tout seuls dès le niveau 1. À partir du niveau 4 il dépend aussi des atouts de la ville, dont la part de ses citoyens qui ont un emploi.
 
 ### 7.2 Blocage si chômage ouvrier > 10 % *(à faire)*
 

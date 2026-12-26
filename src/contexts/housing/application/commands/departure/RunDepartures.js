@@ -1,7 +1,13 @@
 import { departureCauses } from '../../../../../shared/population/DepartureCauseCatalog.js';
 import { HOUSE_GROUP } from '../../../../../shared/population/HouseMovesCatalog.js';
 import { longestHunger } from '../../../../../shared/population/HouseMealPolicy.js';
+import { awayFrom } from '../../../../../shared/population/ExpeditionPolicy.js';
 import { houseIsOutsideHealth, residentsSeekingWork } from '../../../../../shared/population/workforceQueries.js';
+
+/**
+ * Who left: how many, from how many houses, and from each house (`before`: how many lived there), for the money they take along (SettleEmigration.js).
+ * @typedef {{ departed: number, houses: number, leavers: Array<{ houseId: string, left: number, before: number }> }} Departures
+ */
 
 /**
  * Command: judge every house against the causes of departure the catalog declares (see DepartureCauseCatalog.js), those counted in days every day and those counted in months once a
@@ -25,9 +31,9 @@ export class RunDepartures {
   }
 
   /**
-   * The causes counted in days: nobody of the house has a paid job (`house.joblessSince`, the day it began), somebody has gone without a meal. They are read on how the day before ended.
+   * The causes counted in days: nobody of the house has a paid job, nor is on an explorer's journey (`house.joblessSince`, the day it began), somebody has gone without a meal. They are read on how the day before ended.
    * @param {{ turn: number }} params
-   * @returns {Promise<{ departed: number, houses: number }>}
+   * @returns {Promise<Departures>}
    */
   async executeDay({ turn }) {
     const residents = await this.citizensByHouse();
@@ -35,7 +41,7 @@ export class RunDepartures {
     const joblessSince = new Map();
     const houses = (await this.repository.findResidentialHouses()).filter((house) => !houseIsOutsideHealth(house.type));
     for (const house of houses) {
-      const jobless = residentsSeekingWork(house.type, house.pop) > 0 && !(residents.get(house.id) ?? []).some((citizen) => citizen.workplaceId !== null);
+      const jobless = residentsSeekingWork(house.type, house.pop) > 0 && awayFrom(house) === 0 && !(residents.get(house.id) ?? []).some((citizen) => citizen.workplaceId !== null);
       joblessSince.set(house.id, jobless ? house.joblessSince ?? turn : null);
       signals.jobless.set(house.id, jobless ? turn - joblessSince.get(house.id) : 0);
       signals.hungry.set(house.id, house.pop > 0 && house.mealTable ? longestHunger(house.mealTable) : 0);
@@ -49,7 +55,7 @@ export class RunDepartures {
    * @param {number} params.monthKey the month being judged, counted from the first year
    * @param {number} params.turn
    * @param {Record<string, Map<string, number>>} params.signals each signal's months of distress by house id; a house absent from it is fine
-   * @returns {Promise<{ departed: number, houses: number }>}
+   * @returns {Promise<Departures>}
    */
   async executeMonth({ monthKey, turn, signals }) {
     return this.#judge({ houses: await this.repository.findResidentialHouses(), unit: 'month', now: monthKey, turn, signals, joblessSince: null });
@@ -59,6 +65,7 @@ export class RunDepartures {
     const causes = departureCauses().filter(([, cause]) => cause.unit === unit);
     let departed = 0;
     let housesAffected = 0;
+    const leavers = [];
 
     for (const house of houses) {
       const before = house.departures ?? {};
@@ -118,8 +125,9 @@ export class RunDepartures {
       if (left > 0) {
         departed += left;
         housesAffected += 1;
+        leavers.push({ houseId: house.id, left, before: house.pop });
       }
     }
-    return { departed, houses: housesAffected };
+    return { departed, houses: housesAffected, leavers };
   }
 }

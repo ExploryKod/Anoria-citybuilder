@@ -21,7 +21,8 @@ export class SettleHouseRents {
   /**
    * @param {object} deps
    * @param {(turn: number) => { year: number, monthIndex: number, month?: string }} deps.getTimeInfo
-   * @param {() => Promise<{ ownerId: string, ownerType: string, ownerName: string, tenants: Array<{ id: string, name: string }> } | null>} deps.getRentalHouses the house of the owner and the houses
+   * @param {() => number} deps.getDaysPerMonth
+   * @param {() => Promise<{ ownerId: string, ownerType: string, ownerName: string, tenants: Array<{ id: string, name: string, livedInSince: number }> } | null>} deps.getRentalHouses the house of the owner and the houses
    *   that pay it (named as the catalog names them, for the journal lines), or null when no house is an owner
    * @param {(rentals: object) => Promise<{ rents: Record<string, number> }>} deps.getRentQuote the monthly rent the owner asks each house, by its id: it shares the upkeep it bears by their rental value,
    *   within the hamlet's rent control (see rentQuoteOf)
@@ -62,7 +63,10 @@ export class SettleHouseRents {
       throw new Error(`[rent] the housing aid is owed to "${STATE_ARREARS_KINDS.housing_aid.creditorAccount}" (StateArrearsCatalog), but the owner's account is "${ownerBusinessAccount}"`);
     }
 
-    for (const { id: tenantId, type, name } of rentals.tenants) {
+    for (const { id: tenantId, type, name, livedInSince } of rentals.tenants) {
+      // A household that moved in during the month owes nothing for it: its first rent is the next month's, which it lived in whole.
+      if (!Number.isInteger(livedInSince)) throw new Error(`[rent] house ${tenantId} does not say since when it is lived in, got ${livedInSince}`);
+      if (livedInSince > deliveredTime - (deliveredTime % this.deps.getDaysPerMonth())) continue;
       const aid = Math.round(scaleEuros(rents[tenantId], aidRate) * 100);
       const month = rentOfMonth({
         rent: (Math.round(rents[tenantId] * 100) - aid) / 100,

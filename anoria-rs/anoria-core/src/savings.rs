@@ -11,8 +11,8 @@ use crate::ledger::{Chart, Date, LedgerError, Outcome, Request, cash_of, holder_
 use crate::money::{rate_of, round_half_up};
 use crate::rates::{BankRules, MONTHS_PER_YEAR};
 
-/// The claim of a household on its bank and the shares it bought: what moves its cash against them is neither income nor spending.
-const SAVINGS_ACCOUNTS: [&str; 2] = ["275", "261"];
+/// The claim of a household on its bank, the shares it bought and what those who left took along: what moves its cash against them is neither income nor spending.
+const SAVINGS_ACCOUNTS: [&str; 3] = ["275", "261", "467"];
 const PERSONAL_ACCOUNT: &str = "particulier";
 
 /// `1` for a line that adds to the savings, `-1` for one that takes from them, `0` otherwise.

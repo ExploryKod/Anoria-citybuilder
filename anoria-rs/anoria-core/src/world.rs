@@ -96,8 +96,15 @@ pub struct Building {
     /// A house's crises of departure and the penalties that follow them, by cause.
     pub departures: BTreeMap<String, Crisis>,
     pub repopulation_bans: BTreeMap<String, Ban>,
-    /// The day the group a house called arrives, the day nobody there had a paid job any more, and who moved last.
-    pub arrival_due: Option<i64>,
+    /// The group that will come to live in a house, the journey one of its people is on, and why somebody who is ready to leave does not.
+    pub booking: Option<Booking>,
+    pub expedition: Option<Expedition>,
+    pub expedition_wait: Option<String>,
+    /// The groups that wait for a house to be built, by social category: kept on the founders' house.
+    pub applicants: BTreeMap<String, i64>,
+    /// The day the household that lives there began.
+    pub lived_in_since: Option<i64>,
+    /// The day nobody there had a paid job any more, and who moved last.
     pub jobless_since: Option<i64>,
     pub moved_in: Option<Move>,
     pub moved_out: Option<Move>,
@@ -140,6 +147,27 @@ pub struct Crisis {
     /// How long it has lasted, in days or in months as its cause is counted, and the day or month judged last.
     pub count: i64,
     pub settled_at: i64,
+}
+
+/// The group that has decided to come: when, how many, who told it of the city (`BOOKING_ORIGINS`), and where it comes from when an explorer did.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Booking {
+    pub due: i64,
+    pub count: i64,
+    pub by: String,
+    pub city_id: Option<String>,
+    pub since: i64,
+}
+
+/// An explorer's journey: `found` is not known until a city is reached, then whether a group will come.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Expedition {
+    pub citizen_id: String,
+    pub city_id: String,
+    pub left: i64,
+    pub reaches: i64,
+    pub back: i64,
+    pub found: Option<bool>,
 }
 
 /// A group that came to live in a house, or left it (with the cause).

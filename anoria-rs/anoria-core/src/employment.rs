@@ -100,6 +100,11 @@ fn error(message: String) -> PriceError {
     PriceError::new(message)
 }
 
+/// An explorer on his journey is paid by the city: he holds no post, as the invalid.
+fn is_away(house: &Building, citizen: &Citizen) -> bool {
+    house.expedition.as_ref().is_some_and(|trip| trip.citizen_id == citizen.id)
+}
+
 /// Shares the workers out over the workplaces, under the player's staffing plan.
 pub fn distribute_workers(
     catalog: &PriceCatalog,
@@ -168,7 +173,7 @@ pub fn distribute_workers(
     for (id, house) in &sources {
         let category = catalog.category_of(&house.kind)?.expect("a house");
         let invalid = citizens.get(id).map_or(0, |residents| {
-            residents.iter().filter(|citizen| is_invalid(category, citizen, invalid_after)).count() as i64
+            residents.iter().filter(|citizen| is_away(house, citizen) || is_invalid(category, citizen, invalid_after)).count() as i64
         });
         pool.push((seeking_work(category, house.inhabitants) - invalid).max(0));
         appointable.push(house.inhabitants);
@@ -263,15 +268,18 @@ pub fn distribute_workers(
             }
             hiring.push(Hires::Posts(Hiring { posts, houses }));
         }
-        for (at, FreeRule { group, rule, .. }) in free.iter().enumerate().filter(|(_, free)| free.rule.priority == priority) {
+        for (at, FreeRule { group, rule, activity }) in free.iter().enumerate().filter(|(_, free)| free.rule.priority == priority) {
             let mut able = Vec::new();
+            // Those on a journey already count among the explorers the player asked for.
+            let mut away = 0;
             for (index, (_, house)) in sources.iter().enumerate() {
                 if catalog.definition(&house.kind)?["residentialGroup"] == group.as_str() {
                     able.push(index);
+                    away += i64::from(activity == "explore" && house.expedition.is_some());
                 }
             }
             able.sort_by_key(|&index| sources[index].1.level);
-            hiring.push(Hires::Free { at, left: rule.limit, houses: able.into() });
+            hiring.push(Hires::Free { at, left: rule.limit.map(|limit| (limit - away).max(0)), houses: able.into() });
         }
         while !hiring.is_empty() {
             hiring.retain_mut(|hires| {
@@ -375,7 +383,7 @@ pub fn distribute_workers(
         let category = catalog.category_of(&house.kind)?.expect("a house");
         let sick = |citizen: &Citizen| citizen.health < sick_below || citizen.mental_health < sick_below;
         let mut order: Vec<usize> =
-            (0..residents.len()).filter(|&index| !is_invalid(category, &residents[index], invalid_after)).collect();
+            (0..residents.len()).filter(|&index| !is_away(house, &residents[index]) && !is_invalid(category, &residents[index], invalid_after)).collect();
         order.sort_by(|&a, &b| {
             let (first, second) = (&residents[a], &residents[b]);
             sick(first)

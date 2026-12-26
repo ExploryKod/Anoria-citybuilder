@@ -1,6 +1,7 @@
 import { readAdvisorFacts } from '../../../../composition/advisorFacts.js';
 import { showAdministratorSection } from '../AdministratorPanel.js';
 import { advisorReportOf } from './advisorThemes.js';
+import { prestigeBoard } from './prestigeBoard.js';
 
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -29,10 +30,13 @@ export class ReportSectionPresenter {
     const reading = this.#reading;
     this.#element('report-headline').textContent = '…';
     this.#element('report-groups').replaceChildren();
-    const { headline, groups } = advisorReportOf(await readAdvisorFacts(this.deps));
+    this.#element('report-prestige').replaceChildren();
+    const facts = await readAdvisorFacts(this.deps);
+    const { headline, groups } = advisorReportOf(facts);
     // Opened again meanwhile: the later reading is the one to show.
     if (reading !== this.#reading) return;
     this.#element('report-headline').textContent = headline;
+    this.#element('report-prestige').replaceChildren(prestigeBoard(facts.prestige, facts.turn));
     this.#element('report-groups').replaceChildren(...groups.map((group) => this.#group(group)));
   }
 

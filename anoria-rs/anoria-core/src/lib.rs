@@ -20,6 +20,7 @@ pub mod distribute;
 pub mod employment;
 pub mod health;
 pub mod housing;
+pub mod immigration;
 pub mod import;
 pub mod city;
 pub mod city_economy;

@@ -59,11 +59,12 @@ describe('the rent of a month', () => {
   });
 });
 
-function settleMonths(months) {
+function settleMonths(months, livedInSince = 0) {
   const journal = [];
   const service = new SettleHouseRents({
+    getDaysPerMonth: () => 5,
     getTimeInfo: () => ({ year: 1, monthIndex: 0, month: 'Janvier' }),
-    getRentalHouses: async () => ({ ownerId: 'mayor', ownerType: 'House-Mayor', ownerName: 'Fondateurs', tenants: [{ id: 'tenant', type: 'House-Red', name: 'Artisans' }] }),
+    getRentalHouses: async () => ({ ownerId: 'mayor', ownerType: 'House-Mayor', ownerName: 'Fondateurs', tenants: [{ id: 'tenant', type: 'House-Red', name: 'Artisans', livedInSince }] }),
     getRentQuote: async () => ({ rents: { tenant: 2 } }),
     getHousingAidRate: async () => 0,
     // The business of the house rents its premises apart; it holds nothing here, so what it owes is only reported.
@@ -93,6 +94,14 @@ describe('the settlement of the rents', () => {
     expect(paid).toMatchObject({ amount: 4, accountBuildingId: 'tenant', accountKind: 'particulier', counterpartyBuildingId: 'mayor' });
     expect(received).toMatchObject({ amount: 4, accountBuildingId: 'mayor', accountKind: 'entreprise:sci', counterpartyBuildingId: 'tenant' });
     expect(rentDebtsOf(journal).get('tenant')).toBe(0);
+  });
+
+  test('a household that moved in during the month owes its first rent for the next one', async () => {
+    const { service, journal } = settleMonths([10], 3);
+    await service.execute({ time: 5, deliveredTime: 4 });
+    expect(journal).toEqual([]);
+    await service.execute({ time: 10, deliveredTime: 9 });
+    expect(journal.find((line) => line.type === 'rent_paid')).toMatchObject({ amount: 2 });
   });
 
   test('with no owner, no rent falls due', async () => {

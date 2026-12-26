@@ -117,6 +117,7 @@ export function renderCityLedgerTable(comparison) {
     { key: 'guarantees', thisYear: 'guaranteesThisYear', lastYear: 'guaranteesLastYear' },
     { key: 'repairs', thisYear: 'repairsThisYear', lastYear: 'repairsLastYear' },
     { key: 'diplomaticGifts', thisYear: 'diplomaticGiftsThisYear', lastYear: 'diplomaticGiftsLastYear' },
+    { key: 'explorations', thisYear: 'explorationsThisYear', lastYear: 'explorationsLastYear' },
     { key: 'imports', thisYear: 'importsThisYear', lastYear: 'importsLastYear' },
     { key: 'loanInterest', thisYear: 'loanInterestThisYear', lastYear: 'loanInterestLastYear' },
     { key: 'loanRepayment', thisYear: 'loanRepaymentThisYear', lastYear: 'loanRepaymentLastYear' },

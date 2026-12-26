@@ -3,10 +3,16 @@
 
 mod common;
 
+use std::collections::BTreeMap;
+
 use anoria_core::debts::Payables;
 use anoria_core::founding::{AidPolicy, Need, fund_new_companies};
+use anoria_core::housing::Leaver;
+use anoria_core::immigration::{Emigration, Journey, pay_explorers, settle_emigration};
 use anoria_core::journal::{Journal, Line};
 use anoria_core::ledger::{Chart, Date, Outcome, Request, record};
+use anoria_core::price::PriceCatalog;
+use anoria_core::world::{Building, World};
 use anoria_core::rents::{Premises, Rentals, Settled, Tenant, settle_house_rents};
 use common::*;
 use serde_json::Value;
@@ -27,6 +33,7 @@ fn expected_line(value: &Value) -> Line {
 fn a_month_books_what_the_js_books() {
     let scenario = read(&format!("{ROOT}/tests/parity/reference/ledger.json"));
     let catalogs = catalogs();
+    let catalog = PriceCatalog::from_export(&catalogs).expect("a catalog");
     let chart = Chart::from_json(&catalogs).expect("a chart");
     let payables = Payables::from_json(&catalogs).expect("payables");
     let lines = list(&scenario["lines"]);
@@ -84,6 +91,7 @@ fn a_month_books_what_the_js_books() {
             year: count(&settled["year"]),
             month_index: count(&settled["monthIndex"]) as u8,
             label: format!("{} {}", text(settled, "month"), count(&settled["year"])),
+            first_day: whole(&month["firstDay"]),
         };
         let rentals = Rentals {
             owner_id: text(owner, "ownerId").to_owned(),
@@ -95,6 +103,7 @@ fn a_month_books_what_the_js_books() {
                     id: text(tenant, "id").to_owned(),
                     name: text(tenant, "name").to_owned(),
                     rent: centimes(&tenant["rent"]),
+                    lived_in_since: tenant["livedInSince"].as_i64(),
                     premises: tenant["premises"].as_object().map(|_| Premises {
                         account_kind: text(&tenant["premises"], "accountKind").to_owned(),
                         label: text(&tenant["premises"], "label").to_owned(),
@@ -104,6 +113,25 @@ fn a_month_books_what_the_js_books() {
                 .collect(),
         };
         settle_house_rents(&mut journal, &chart, &payables, "h1", date, &settled, &rentals, number(&month["housingAidRate"])).expect("rents");
+
+        let journeys: Vec<Journey> =
+            list(&month["journeys"]).iter().map(|one| Journey { house_id: text(one, "houseId").to_owned(), city_id: text(one, "cityId").to_owned() }).collect();
+        pay_explorers(&mut journal, &catalogs, &chart, "h1", date, &journeys).expect("the journeys");
+        let mut world = World::default();
+        let (mut leavers, mut populations) = (Vec::new(), BTreeMap::new());
+        for house in list(&month["lived"]) {
+            let (id, left) = (text(house, "id").to_owned(), whole(&house["left"]));
+            if left > 0 {
+                leavers.push(Leaver { house_id: id.clone(), left, before: whole(&house["before"]) });
+            }
+            populations.insert(id.clone(), whole(&house["pop"]));
+            world.buildings.insert(id, Building { kind: text(house, "type").to_owned(), ..Building::default() });
+        }
+        if let Some(bank) = optional_text(month, "bankId") {
+            world.buildings.insert(bank.to_owned(), Building { kind: "Bank".to_owned(), ..Building::default() });
+        }
+        let gone = Emigration { stage: "month", leavers: &leavers, populations: &populations };
+        settle_emigration(&mut journal, &catalog, &chart, "h1", date, &world, &gone).expect("the money of those who leave");
 
         let total = count(&month["lineCount"]) as usize;
         assert_eq!(journal.lines().len(), total, "lines at the end of month {turn}");

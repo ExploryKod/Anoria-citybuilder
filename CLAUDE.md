@@ -118,6 +118,13 @@ come (`HouseMovesCatalog`, `DepartureCauseCatalog`). Whoever has no paid job gat
 while a founder collects the taxes. The city pays a share of every rent, the **housing aid** (`housingAidRate`, 100 % at first, `SettleHouseRents`): the house owes the rest only, and an empty Treasury makes the city
 the debtor, never the house. Design and reasons: `docs/gameplay/PLAN_SETTLERS.plan.md`.
 
+## Nobody comes to a city nobody knows, and who leaves takes the money along
+
+A group settles only once it has heard of the city: an **explorer** (a founders' post, or a free activity of the citizens without a job) goes and tells it, with provisions and a pay from the city (`SendExplorers`), or
+the city's **prestige** does (`PrestigePolicy`: levels 0 to 6, always derived and never stored, all of it can fall; from level 4 its assets count, and groups wait for a house to be built). A group first *books* a house
+(`booking`), then arrives. Those who leave take their share of their household's account and savings out of the city (`SettleEmigration`): an empty house keeps only its walls and its business's capital, and a household's
+first rent is for the first whole month it lives there (`livedInSince`, on every inhabited house). Figures: `ImmigrationCatalog`; server: `immigration.rs`. Doc: `docs/gameplay/IMMIGRATION_AND_PRESTIGE.md`.
+
 ## Who owns what is derived, and a loan names its lender
 
 No row says who owns it: ownership is read (`OwnershipRegisterPolicy`, `getOwnershipRegister`, the admin "Patrimoine" section) from the journal and the buildings, never stored. A city loan

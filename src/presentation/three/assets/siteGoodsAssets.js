@@ -21,6 +21,12 @@ export const SITE_GOOD_LOOKS = Object.freeze({
   }),
 });
 
+/** The provisions an explorer leaves with, in his hands: a pot (`carried` as above). */
+export const PROVISIONS_LOOK = Object.freeze({
+  glb: `${NATURE_KIT}pot_small.glb`,
+  carried: Object.freeze({ x: 0, y: 0.3, z: 0.28, scale: 0.8, yawDeg: 0 }),
+});
+
 /** The length of a pile's lowest row; the rows above lose one each, so a pile shows 10 units at the most. */
 export const PILE_BASE = 4;
 

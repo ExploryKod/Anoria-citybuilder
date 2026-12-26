@@ -255,6 +255,11 @@ const BY_TYPE = Object.freeze({
   enterprise_dividend: entry(outflow('457'), 'Associés — dividendes à payer', 'financial', false, 'Part des associés dans le résultat'),
   household_participation: entry(inflow('421'), 'Personnel — participation aux résultats', 'household', true),
   household_dividend: entry(inflow('457'), 'Associés — dividendes reçus', 'household', true),
+  // An explorer's journey (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md): the city pays it when he leaves, his household receives it.
+  exploration_pay: publicEntry(outflow('6251'), 'Voyages, déplacements et missions', 'personnel', 'Voyage d’un explorateur'),
+  household_exploration_pay: entry(inflow('421'), 'Personnel - Rémunérations dues', 'household', true, 'Paie d’un voyage d’explorateur', undefined, 'PA'),
+  // The people who leave the city take their money along (SettleEmigration.js): it goes abroad, and the central bank converts it with the rest (centraliseExternal).
+  emigration_transfer: entry(outflow('467'), 'Autres comptes débiteurs ou créditeurs', 'household', true, 'Argent emporté par ceux qui ont quitté la ville'),
   // The benefit is paid out of what the city holds for the social body (431): it does not touch the city's result.
   unemployment_benefit: publicEntry(outflow('4378'), 'Autres organismes sociaux', 'personnel', 'Allocation chômage'),
   // The sickness allowance is paid out of the health fund (431), the unemployment benefit out of the unemployment fund (4378): see SocialFundsCatalog.js.
@@ -497,7 +502,7 @@ export function legsOfType(type, plan) {
  * upkeep (the repairer is not an actor of the game), what a merchant buys and sells abroad. Every other type is one side of a flow between accounts: its
  * écriture carries the `transactionId` of the flow, so the other side can be found.
  */
-const NO_COUNTERPART_TYPES = Object.freeze(new Set(['capital_funds', 'construction', 'construction_refund', 'maintenance', 'exceptional_expenses', 'commercial_route', 'contribution', 'liquidation_stock_sale']));
+const NO_COUNTERPART_TYPES = Object.freeze(new Set(['capital_funds', 'construction', 'construction_refund', 'maintenance', 'exceptional_expenses', 'commercial_route', 'contribution', 'liquidation_stock_sale', 'emigration_transfer']));
 const NO_COUNTERPART_PREFIXES = Object.freeze(['import_', 'freight_', 'abroad_sale_']);
 /** The opérations diverses that are one side of a flow: the rent a company owes its owner is the owner's receivable. */
 const PAIRED_OPERATIONS = Object.freeze(new Set([

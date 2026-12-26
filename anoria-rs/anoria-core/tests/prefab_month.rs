@@ -57,6 +57,7 @@ fn the_month_is_written_as_in_js() {
         delivered: Date { turn: turn - 1, year: previous.0, month_index: previous.1 },
         month_name: text(&month, "monthName"),
         delivered_label: text(&month, "deliveredLabel"),
+        days_per_month: whole(&month["daysPerMonth"]),
     };
     // Sharing the workers out again on the real city gives the posts and the market the game had.
     let mut shared = world.clone();

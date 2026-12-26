@@ -3431,6 +3431,24 @@ button.building-info-metric-card[aria-pressed="true"] {
     margin-top: 8px;
 }
 
+/* Who is about to come to a house, and its explorer: the first thing its panel says */
+.house-moves {
+    display: grid;
+    gap: 6px;
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+}
+
+.house-moves li {
+    display: grid;
+    grid-template-columns: 24px 1fr;
+    align-items: baseline;
+    font-size: 14px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
 /* Hub storage panel (barn / windmill): the panel has the same height as any other (see .info-building-panel) */
 .hub-info-panel {
     display: flex;

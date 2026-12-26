@@ -1,5 +1,5 @@
 import { TASK_PEOPLE } from '../assets/walkerAssets.js';
-import { siteGoodLook } from '../assets/siteGoodsAssets.js';
+import { PROVISIONS_LOOK, siteGoodLook } from '../assets/siteGoodsAssets.js';
 import { findOpenGroundPath } from '../../../shared/gameplay/openGroundPath.js';
 
 const FADE_SECONDS = 0.2;
@@ -33,7 +33,7 @@ export function createTaskPeopleController({ citizenManager, addToScene, getGrou
   /** The movers already shown: a day is drawn more than once. @type {Set<string>} */
   const shownMovers = new Set();
   let currentCity = null;
-  /** @type {Map<string, import('three').Object3D>} by good */
+  /** @type {Map<string, import('three').Object3D>} by file */
   const loadModels = new Map();
 
   const canWalk = (x, y) => isWalkable({ city: currentCity, x, y });
@@ -75,9 +75,12 @@ export function createTaskPeopleController({ citizenManager, addToScene, getGrou
   }
 
   /** The unit is in the hands, in front. */
-  function pickUp(person) {
-    const { x, y, z, scale, yawDeg } = siteGoodLook(person.load.good).carried;
-    const carried = loadModels.get(person.load.good).clone(true);
+  const pickUp = (person) => hold(person, siteGoodLook(person.load.good));
+
+  /** @param {{ glb: string, carried: { x: number, y: number, z: number, scale: number, yawDeg: number } }} look its model is ready */
+  function hold(person, look) {
+    const { x, y, z, scale, yawDeg } = look.carried;
+    const carried = loadModels.get(look.glb).clone(true);
     carried.position.set(x, y, z);
     carried.scale.setScalar(scale);
     carried.rotation.y = (yawDeg * Math.PI) / 180;
@@ -95,11 +98,13 @@ export function createTaskPeopleController({ citizenManager, addToScene, getGrou
     return false;
   }
 
+  async function readyModel(glb) {
+    if (!loadModels.has(glb)) loadModels.set(glb, await loadModel(glb));
+  }
+
   /** The models of the goods about to be carried. */
   async function readyLoads(tasks) {
-    for (const good of new Set(tasks.flatMap(({ loads = [] }) => loads.map((load) => load.good)))) {
-      if (!loadModels.has(good)) loadModels.set(good, await loadModel(siteGoodLook(good).glb));
-    }
+    for (const good of new Set(tasks.flatMap(({ loads = [] }) => loads.map((load) => load.good)))) await readyModel(siteGoodLook(good).glb);
   }
 
   /** Someone whose task is over goes home, and is gone if there is no way. */
@@ -114,8 +119,8 @@ export function createTaskPeopleController({ citizenManager, addToScene, getGrou
   /** The way out of a house: the free tile by its door. */
   const doorOf = (home) => findOpenGroundPath({ from: home, isGoal: (x, y) => isBeside(home, x, y) && canWalk(x, y), isWalkable: (x, y) => canWalk(x, y) || isInside(home, x, y) })?.at(-1) ?? null;
 
-  /** @param {{ id: string, home: object, count: number, arriving: boolean }} group */
-  async function showMovers({ id: groupId, home, count, arriving }) {
+  /** @param {{ id: string, home: object, count: number, arriving: boolean, explorer: boolean }} group an explorer lives in the house whichever way he walks: it counts him away by itself */
+  async function showMovers({ id: groupId, home, count, arriving, explorer }) {
     if (shownMovers.has(groupId)) return;
     shownMovers.add(groupId);
     const last = currentCity.size - 1;
@@ -123,13 +128,15 @@ export function createTaskPeopleController({ citizenManager, addToScene, getGrou
     const way = door && findOpenGroundPath({ from: door, isGoal: (x, y) => x === 0 || y === 0 || x === last || y === last, isWalkable: canWalk });
     if (!way) return;
     const path = arriving ? [...way].reverse() : way;
+    if (explorer) await readyModel(PROVISIONS_LOOK.glb);
     for (let at = 0; at < count && people.size < TASK_PEOPLE.maxVisible; at += 1) {
       const citizen = await citizenManager.createCitizenInstance('citizen');
       if (!citizen) return;
       const person = {
-        citizen, task: null, homeId: arriving ? home.id : null, home, path, step: 0, bound: 'home', wait: 0, role: 'idle', delay: at * TASK_PEOPLE.moversApartSeconds,
+        citizen, task: null, homeId: arriving && !explorer ? home.id : null, home, path, step: 0, bound: 'home', wait: 0, role: 'idle', delay: at * TASK_PEOPLE.moversApartSeconds,
         day: undefined, loads: [], load: null, carried: null,
       };
+      if (explorer && !arriving) hold(person, PROVISIONS_LOOK);
       people.set(`${groupId}:${at}`, person);
       stand(person, path[0].x, path[0].y);
       addToScene(citizen.character);
@@ -139,7 +146,7 @@ export function createTaskPeopleController({ citizenManager, addToScene, getGrou
   /**
    * @param {object} city
    * @param {ReadonlyArray<import('../../../composition/visibleTasks.js').VisibleTask>} tasks
-   * @param {ReadonlyArray<{ id: string, home: { id: string, x: number, y: number, width: number, height: number }, count: number, arriving: boolean }>} movers the groups of the day
+   * @param {ReadonlyArray<{ id: string, home: { id: string, x: number, y: number, width: number, height: number }, count: number, arriving: boolean, explorer: boolean }>} movers the groups of the day, and the explorers who leave or come back
    */
   async function sync(city, tasks, movers) {
     currentCity = city;

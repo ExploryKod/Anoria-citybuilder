@@ -79,6 +79,7 @@
  * @property {object} accounting
  * @property {object} construction
  * @property {number} [currentYear]
+ * @property {number} [currentTurn] House group only — the day it is, for those who are about to come.
  * @property {'hub' | null} [hubKind]
  * @property {object | null} [hubView]
  * @property {((monthsAhead: number) => object) | null} [hubTimeContextAhead] Calendar from now (Supply time context per month), to date the hub's next harvest

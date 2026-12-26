@@ -459,6 +459,11 @@ fn described(site: &Site) -> String {
     format!("Building: {}", site.kind)
 }
 
+/// What the lines of the sites take from the city's Treasury, in centimes.
+pub fn treasury_spent(lines: &[Request]) -> i64 {
+    lines.iter().filter(|line| line.account_building_id.is_none()).flat_map(|line| line.legs.iter().flatten()).filter(|leg| leg.account == TREASURY).map(|leg| leg.credit - leg.debit).sum()
+}
+
 /// Money the city puts in a site.
 fn spent(site: &Site, amount: i64, resource: &str, key: &str) -> Request {
     Request {

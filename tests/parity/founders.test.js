@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { FeedHouses } from '../../src/contexts/supply/application/commands/FeedHouses.js';
 import { getResourceRoles } from '../../src/shared/building-catalog/resourceRoleQueries.js';
-import { FORAGER_POST, FOUNDER_POSTS } from '../../src/shared/population/FounderPostCatalog.js';
+import { EXPLORER_POST, FORAGER_POST, FOUNDER_POSTS } from '../../src/shared/population/FounderPostCatalog.js';
 import { workPercentOf, portionsIn } from '../../src/shared/population/HouseMealPolicy.js';
 import { SEASON_IDS } from '../../src/shared/time/TimeCalendar.js';
 import { getFoundingCamp } from '../../src/shared/gameplay/foundingCamp.js';
@@ -39,6 +39,7 @@ function seeded(seed) {
       const rows = new Map([...homes, ...nature].map((row) => [row.instanceId, row]));
       const start = structuredClone([...rows.values()]);
       let foragers = [0, 0, 0];
+      let explorers = [0, 0, 0];
       const canDie = below(2) === 0;
       const feed = new FeedHouses({
         buildings: {
@@ -49,12 +50,23 @@ function seeded(seed) {
         },
         citizensByHouse: async () => new Map(HOUSES.map((house) => [house, people[house].map((id) => ({ id }))])),
         foragersByHouse: async () => new Map(HOUSES.map((house, at) => [house, foragers[at]])),
+        // Those ready to leave: the founder on a journey holds the only post of the camp.
+        explorersByHouse: async () => new Map(HOUSES.map((house, at) => [house, at === 0 && rows.get(house).expedition ? 0 : explorers[at]])),
         foundersCanDie: () => canDie,
       });
       const daysPerMonth = [5, 10, 30][below(3)];
       const days = [];
       for (let day = 0; day < 60; day += 1) {
-        if (day % 7 === 0) foragers = HOUSES.map(() => below(founders + 1));
+        if (day % 7 === 0) {
+          foragers = HOUSES.map(() => below(founders + 1));
+          explorers = HOUSES.map(() => below(2));
+          HOUSES.forEach((house) => {
+            const away = below(3) === 0 ? people[house][below(founders)] : null;
+            rows.get(house).expedition = away && { citizenId: away, cityId: 'somewhere', left: day, reaches: day + 3, back: day + 6, found: null };
+          });
+          // The founders' plan fills both posts: together they are no more than the founders.
+          if (explorers[0] > 0 || rows.get('camp').expedition) foragers[0] = Math.min(foragers[0], founders - 1);
+        }
         const [season, monthNumber] = [SEASON_IDS[Math.floor(day / 15)], Math.floor(day / daysPerMonth) + 1];
         // A market delivers now and then.
         const delivered = HOUSES.map(() => (below(9) === 0 ? { [goods[below(goods.length)]]: 1 + below(3) } : {}));
@@ -66,10 +78,14 @@ function seeded(seed) {
         });
         await feed.execute({ season, monthNumber, turn: day, daysPerMonth });
         days.push({
-          season, monthNumber, turn: day, foragers, delivered,
+          season, monthNumber, turn: day, foragers, explorers, delivered,
           houses: HOUSES.map((house) => {
             const after = rows.get(house);
-            return { table: after.mealTable, consumption: after.lastConsumption, workPercent: workPercentOf(after.mealTable), food: after.stocks.food };
+            return {
+              expedition: after.expedition,
+              // What an explorer leaving that day would take along.
+              provisions: FeedHouses.provisionsOf({ house: after, turn: day, daysPerMonth }),
+ table: after.mealTable, consumption: after.lastConsumption, workPercent: workPercentOf(after.mealTable), food: after.stocks.food };
           }),
           wild: nature.map(({ instanceId }) => rows.get(instanceId).stocks),
         });
@@ -80,8 +96,10 @@ function seeded(seed) {
     expect(all.some((house) => Object.values(house.table.hunger).includes(30))).toBe(true);
     expect(all.some((house) => portionsIn(house.table.brought) > 0 && house.workPercent < 100)).toBe(true);
     expect(all.some((house) => house.consumption.categoriesTaken.length > 1)).toBe(true);
+    expect(all.some((house) => house.provisions === null)).toBe(true);
+    expect(all.some((house) => house.provisions !== null && house.provisions.stocks.food < house.food)).toBe(true);
 
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify({ people, forager: FORAGER_POST, posts: Object.keys(FOUNDER_POSTS), games }));
+    writeFileSync(file, JSON.stringify({ people, forager: FORAGER_POST, explorer: EXPLORER_POST, posts: Object.keys(FOUNDER_POSTS), games }));
   });
 });

@@ -35,6 +35,7 @@ export class DexieEmploymentBuildingRepository {
       workerSources: employees.workerSources ?? {},
       appointedFrom: employees.appointedFrom ?? {},
       freeTime: house.freeTime ?? null,
+      expedition: house.expedition ?? null,
       ...(crewFactsOf(house.type) ? { crews: crewsOfRow(house), crewFloor: employees.crewFloor } : {}),
     });
   }

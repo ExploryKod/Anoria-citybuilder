@@ -1,5 +1,5 @@
-//! The month of the houses: the groups that move in (`WelcomeHouseGroups.js`), the ladder of tiers (`HouseLevelPolicy.js`,
-//! `HouseTierRequirementPolicy.js`, `DescribeActivitySupplyAccess.js`) and the departures (`RunDepartures.js`).
+//! The month of the houses: the ladder of tiers (`HouseLevelPolicy.js`, `HouseTierRequirementPolicy.js`, `DescribeActivitySupplyAccess.js`) and the departures
+//! (`RunDepartures.js`). Who comes is in `immigration.rs`.
 
 use std::collections::BTreeMap;
 
@@ -21,58 +21,15 @@ fn whole(value: &Value, what: &str) -> Result<i64, PriceError> {
 }
 
 /// The ceiling of a house at its level (its category's first tier for a level it does not declare).
-fn max_population(category: &Value, level: i64) -> Result<i64, PriceError> {
+pub(crate) fn max_population(category: &Value, level: i64) -> Result<i64, PriceError> {
     let tiers = &category["tiers"];
     let ceiling = tiers[level.to_string()]["maxPopulation"].as_i64().or_else(|| tiers["1"]["maxPopulation"].as_i64());
     ceiling.ok_or_else(|| error("a category declares no population ceiling".to_owned()))
 }
 
 /// A figure of `HouseMovesCatalog.js`.
-fn moves(catalog: &PriceCatalog, name: &str) -> Result<i64, PriceError> {
+pub(crate) fn moves(catalog: &PriceCatalog, name: &str) -> Result<i64, PriceError> {
     whole(catalog.figure("houseMoves", name)?, name)
-}
-
-/// The groups that move in (`WelcomeHouseGroups.js`): a house with room for one calls it, and the whole group arrives some days later. `held_at`: the inhabitants every house is
-/// held at (cheat).
-pub fn welcome_groups(
-    catalog: &PriceCatalog,
-    world: &mut World,
-    citizens: &mut Citizens,
-    turn: i64,
-    held_at: Option<i64>,
-    arrival: &mut impl FnMut(&str) -> Result<Citizen, PriceError>,
-) -> Result<(), PriceError> {
-    let (group, delay, min_room) = (moves(catalog, "HOUSE_GROUP")?, moves(catalog, "ARRIVAL_DELAY_DAYS")?, moves(catalog, "ARRIVAL_MIN_ROOM")?);
-    for id in house_ids(catalog, world)? {
-        let house = world.buildings.get_mut(&id).expect("a house");
-        let category = catalog.category_of(&house.kind)?.expect("a house");
-        let ceiling = max_population(category, house.level)?;
-        let cut = if held_at.is_some() { held_at } else { Some(ceiling).filter(|ceiling| house.inhabitants > *ceiling) };
-        if let Some(target) = cut {
-            if house.inhabitants != target {
-                set_population(house, citizens, &id, target, arrival)?;
-                house.arrival_due = None;
-            }
-            continue;
-        }
-        if category["outsideHealth"] == true {
-            continue;
-        }
-        let room = ceiling - house.inhabitants;
-        let calls = room >= min_room && house.departures.is_empty() && house.repopulation_bans.is_empty();
-        match house.arrival_due {
-            _ if !calls => house.arrival_due = None,
-            None => house.arrival_due = Some(turn + delay),
-            Some(due) if turn >= due => {
-                let count = group.min(room);
-                set_population(house, citizens, &id, house.inhabitants + count, arrival)?;
-                house.arrival_due = None;
-                house.moved_in = Some(Move { turn, count, cause: None });
-            }
-            Some(_) => {}
-        }
-    }
-    Ok(())
 }
 
 /// Whether a requirement of a tier holds, with the count it reads and the count it asks.
@@ -244,14 +201,22 @@ struct Judgement<'a> {
     turn: i64,
 }
 
-/// The causes counted in days, read on how the day before ended: nobody of the house has a paid job, somebody has gone without a meal.
+/// Those who left a house, out of how many who lived there: they take their share of its money along (`immigration.rs`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Leaver {
+    pub house_id: String,
+    pub left: i64,
+    pub before: i64,
+}
+
+/// The causes counted in days, read on how the day before ended: nobody of the house has a paid job nor is on an explorer's journey, somebody has gone without a meal.
 pub fn run_daily_departures(
     catalog: &PriceCatalog,
     world: &mut World,
     citizens: &mut Citizens,
     turn: i64,
     arrival: &mut impl FnMut(&str) -> Result<Citizen, PriceError>,
-) -> Result<(i64, i64), PriceError> {
+) -> Result<Vec<Leaver>, PriceError> {
     let mut signals = Signals::from([("jobless".to_owned(), BTreeMap::new()), ("hungry".to_owned(), BTreeMap::new())]);
     let mut houses = Vec::new();
     for id in house_ids(catalog, world)? {
@@ -261,7 +226,7 @@ pub fn run_daily_departures(
             continue;
         }
         let works = citizens.get(&id).is_some_and(|residents| residents.iter().any(|citizen| citizen.workplace_id.is_some()));
-        let jobless = seeking_work(category, house.inhabitants) > 0 && !works;
+        let jobless = seeking_work(category, house.inhabitants) > 0 && house.expedition.is_none() && !works;
         house.jobless_since = jobless.then(|| house.jobless_since.unwrap_or(turn));
         let hungry = if house.inhabitants > 0 { longest_hunger(house.meal_table.as_ref()) } else { 0 };
         signals.get_mut("jobless").expect("given").insert(id.clone(), house.jobless_since.map_or(0, |since| turn - since));
@@ -280,12 +245,12 @@ pub fn run_monthly_departures(
     turn: i64,
     signals: &Signals,
     arrival: &mut impl FnMut(&str) -> Result<Citizen, PriceError>,
-) -> Result<(i64, i64), PriceError> {
+) -> Result<Vec<Leaver>, PriceError> {
     let houses = house_ids(catalog, world)?;
     judge(catalog, world, citizens, &houses, &Judgement { unit: "month", now: month_key, turn }, signals, arrival)
 }
 
-/// Judges the houses against each cause of the unit, in the order of their ids. Returns how many left, and from how many houses.
+/// Judges the houses against each cause of the unit, in the order of their ids. Returns who left.
 fn judge(
     catalog: &PriceCatalog,
     world: &mut World,
@@ -294,13 +259,14 @@ fn judge(
     judgement: &Judgement,
     signals: &Signals,
     arrival: &mut impl FnMut(&str) -> Result<Citizen, PriceError>,
-) -> Result<(i64, i64), PriceError> {
+) -> Result<Vec<Leaver>, PriceError> {
     let now = judgement.now;
     let group = moves(catalog, "HOUSE_GROUP")?;
-    let (mut departed, mut emptied) = (0, 0);
+    let mut leavers = Vec::new();
     for id in houses {
         let house = world.buildings.get_mut(id).expect("a house");
-        let mut pop = house.inhabitants;
+        let before = house.inhabitants;
+        let mut pop = before;
         let (mut left, mut why) = (0, None);
         for (cause_id, cause) in catalog.departure_causes()? {
             if cause["unit"] != judgement.unit {
@@ -351,9 +317,8 @@ fn judge(
             if judgement.unit == "day" && house.jobless_since.is_some() {
                 house.jobless_since = (pop > 0).then_some(judgement.turn);
             }
-            departed += left;
-            emptied += 1;
+            leavers.push(Leaver { house_id: id.clone(), left, before });
         }
     }
-    Ok((departed, emptied))
+    Ok(leavers)
 }

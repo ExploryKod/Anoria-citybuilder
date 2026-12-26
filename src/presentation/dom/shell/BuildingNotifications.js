@@ -27,6 +27,7 @@ import {
 } from './CatalogVocabulary.js';
 import { confirmModal } from './ConfirmModal.js';
 import { showFlashToast } from './flashToast.js';
+import { originOf } from '../info/presenters/formats/houseMovesFormat.js';
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
 
 /**
@@ -414,7 +415,13 @@ export function showPopulationArrivalNotification({ count }) {
   showInfoToast(`${count} habitant${count > 1 ? 's s’installent' : ' s’installe'} en ville`, { timeout: 4000 });
 }
 
-/** @param {{ count: number, reason?: string, unmet?: Array<{ kind: string, category?: string }> }} departure */
+/** An explorer has convinced a group: the house they chose says when they come. @param {{ count: number, houseType: string, cityId: string }} booking */
+export function showPlaceBookedNotification({ count, houseType, cityId }) {
+  const { emoji, words } = originOf({ by: 'explorer', cityId });
+  showInfoToast(`${emoji} ${count} habitants, ${words}, réservent une maison « ${buildingName(houseType)} »`, { timeout: 5000 });
+}
+
+/** @param {{ count: number, reason?: string, unmet?:Array<{ kind: string, category?: string }> }} departure */
 export function showPopulationDepartureNotification(departure) {
   showWarningToast(buildPopulationDepartureMessage(departure), { timeout: 6000 });
 }

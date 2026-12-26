@@ -105,7 +105,7 @@ pub fn rentals(
                     Ok::<_, String>(Premises { account_kind: format!("entreprise:{business}"), label: label.to_owned(), rent: due.max(0.0) as i64 })
                 })
                 .transpose()?;
-            Ok(Tenant { id: (*id).to_owned(), name: name_of(kind)?, rent: rent_of(value_of(kind, building.level)?), premises })
+            Ok(Tenant { id: (*id).to_owned(), name: name_of(kind)?, rent: rent_of(value_of(kind, building.level)?), premises, lived_in_since: building.lived_in_since })
         })
         .collect::<Result<Vec<_>, String>>()?;
     Ok(Some(Rentals {

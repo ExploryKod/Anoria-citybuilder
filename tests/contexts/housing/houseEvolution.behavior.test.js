@@ -270,14 +270,15 @@ describe('Housing — house progression', () => {
         const make = () => new InMemoryHousingEvolutionRepository([house('House-Red-2-3', HOUSE_TYPE_RED, { level: 1, pop: 1 })]);
 
         repo = make();
-        const normal = new WelcomeHouseGroups(repo);
-        await normal.execute({ turn: 1 });
+        const citizens = async () => new Map();
+        const normal = new WelcomeHouseGroups(repo, citizens);
+        await normal.execute({ turn: 1, partners: 0 });
         expect((await repo.findById('House-Red-2-3')).pop).toBeLessThan(FILLED);
 
         repo = make();
-        const cheating = new WelcomeHouseGroups(repo);
+        const cheating = new WelcomeHouseGroups(repo, citizens);
         cheating.setPopulationOverrideCheck(async () => FILLED);
-        await cheating.execute({ turn: 1 });
+        await cheating.execute({ turn: 1, partners: 0 });
         expect((await repo.findById('House-Red-2-3')).pop).toBe(FILLED);
       });
 

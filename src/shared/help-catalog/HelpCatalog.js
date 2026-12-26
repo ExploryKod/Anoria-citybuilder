@@ -1,3 +1,5 @@
+import { APPEAL_ASSETS, FAME_PER_PARTNER, PRESTIGE_LEVELS } from '../population/ImmigrationCatalog.js';
+
 /**
  * The help behind the "?" of the screens (HelpButton.js): one catalog, hand-written, in the code. Nothing is stored in IndexedDB and nothing is generated: what
  * the player reads is chosen here, ahead of the events, and only the figures of the moment are filled in.
@@ -507,6 +509,18 @@ export const HELP = Object.freeze({
       { label: 'Pourquoi un choix', text: 'Le serveur demande d’être lancé et de se connecter. Certains joueurs veulent jouer simplement et tout de suite ; d’autres veulent une grande ville et des sauvegardes.' },
       { label: 'Les voyants', text: '**Vert** : le serveur répond. **Orange** : il est activé mais ne répond pas (lancez-le, puis « Réessayer »). **Rond barré** : vous l’avez désactivé.' },
       { label: 'Quand le changer', text: 'Le choix compte pour la **prochaine partie** ouverte. Il ne se change pas en pleine partie.' },
+    ],
+  },
+  // The "?" of the prestige, at the top of the chief advisor's report.
+  'city.prestige': {
+    about: 'le prestige de la ville',
+    title: 'Le prestige de la ville',
+    message: `Plus la ville est **connue**, plus on vient y vivre.\n\nLe prestige suit ce que la ville est **aujourd’hui** : il monte et il peut **baisser**.`,
+    items: [
+      { label: 'Ville inconnue', text: `Personne ne vient tout seul. Seul un **explorateur** amène des habitants, un groupe par voyage.` },
+      { label: `Prestige 1 à ${PRESTIGE_LEVELS.findIndex(({ appeal }) => appeal > 0)}`, text: `La **notoriété** suffit : le nombre d’habitants, plus ${FAME_PER_PARTNER} par partenaire commercial. Les groupes viennent d’eux-mêmes, de plus en plus souvent.` },
+      { label: `À partir du prestige ${PRESTIGE_LEVELS.findIndex(({ appeal }) => appeal > 0) + 1}`, text: `Il faut aussi de l’**attrait** : la moyenne de ${Object.values(APPEAL_ASSETS).map(({ label }) => label.toLowerCase()).join(', ')}.` },
+      { label: 'La liste d’attente', text: `Une ville attirante a des demandeurs même quand ses maisons sont pleines : ils occupent une maison neuve **dès qu’elle est construite**.` },
     ],
   },
   // The "?" beside the profile's name, on the missions page and on the profile's page.

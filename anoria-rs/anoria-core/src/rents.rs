@@ -27,6 +27,8 @@ pub struct Tenant {
     /// What the owner asks for the home this month.
     pub rent: i64,
     pub premises: Option<Premises>,
+    /// The day the household that lives there began.
+    pub lived_in_since: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +47,8 @@ pub struct Settled {
     pub month_index: u8,
     /// As the calendar names it, with its year.
     pub label: String,
+    /// The turn it began on.
+    pub first_day: i64,
 }
 
 /// What each house owes: what fell due less what it paid or was written off.
@@ -137,6 +141,11 @@ pub fn settle_house_rents(
 
     for tenant in &rentals.tenants {
         let id = &tenant.id;
+        // A household that moved in during the month owes nothing for it: its first rent is the next month's, which it lived in whole.
+        let since = tenant.lived_in_since.ok_or_else(|| LedgerError::Catalog { what: format!("day since when the house {id} is lived in") })?;
+        if since > settled.first_day {
+            continue;
+        }
         let aid = scale(tenant.rent, &[aid_rate]);
         let rent = tenant.rent - aid;
         let owed = debts.get(id).copied().unwrap_or(0) + rent;

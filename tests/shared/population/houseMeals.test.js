@@ -1,11 +1,11 @@
 import { describe, expect, test } from '@jest/globals';
 import { FORAGER_DAILY_PORTIONS, FORAGING_MIN_WORK_PERCENT, PORTIONS_PER_MEAL, STARVATION_DAYS } from '../../../src/shared/population/MealCatalog.js';
-import { consumptionOfMeals, mealDay, workPercentOf, portionsIn } from '../../../src/shared/population/HouseMealPolicy.js';
+import { consumptionOfMeals, mealDay, packProvisions, workPercentOf, portionsIn } from '../../../src/shared/population/HouseMealPolicy.js';
 
 const people = ['a', 'b', 'c'];
 const EMPTY = { fresh: {}, reserve: {}, onTheWay: {}, brought: {}, eaten: {}, lastEaten: {} };
 const tableOf = (days) => ({ ...EMPTY, hunger: Object.fromEntries(people.map((id, at) => [id, days[at]])) });
-const day = (table, foragers, fish, market = [], canDie = true) => mealDay({ table, people, foragers, wild: [{ kind: 'fish', held: fish }], market, mealsPerBasket: 5, turn: 40, canDie });
+const day = (table, foragers, fish, market = [], canDie = true) => mealDay({ table, people, foragers, provisions: 0, wild: [{ kind: 'fish', held: fish }], market, mealsPerBasket: 5, turn: 40, canDie });
 const daysOf = ({ table }) => Object.values(table.hunger);
 const wheat = [{ kind: 'wheat', held: 1 }];
 
@@ -39,6 +39,13 @@ describe('a day of a house', () => {
     expect(daysOf(day(tableOf([29, 30, 4]), 0, 0))).toEqual([30, 30, 5]);
     expect(daysOf(day(tableOf([30, 0, 0]), 0, 0, wheat))[0]).toBe(STARVATION_DAYS);
     expect(daysOf(day(tableOf([30, 0, 0]), 0, 0, wheat, false))[0]).toBe(27);
+  });
+
+  test('an explorer takes what goes bad first, then a basket of the market, and nothing when the house holds too little', () => {
+    const table = { ...tableOf([0, 0, 0]), fresh: { fish: [150, 0] } };
+    const pack = (meals) => packProvisions({ table, meals, market: wheat, mealsPerBasket: 5, turn: 40 });
+    expect(pack(6)).toMatchObject({ table: { fresh: {}, reserve: { wheat: 50 } }, opened: { wheat: 1 } });
+    expect(pack(7)).toBeNull();
   });
 
   test('a house can always recover: as many starving foragers as mouths bring more than they eat', () => {

@@ -9,7 +9,8 @@ use std::collections::{BTreeMap, VecDeque};
 use anoria_core::depots::SiteDemand;
 use anoria_core::employment::{SkillMarket, distribute_workers, free_time_plan, staffing_plan};
 use anoria_core::health::{Month, evolve_health};
-use anoria_core::housing::{Evolution, LevelChange, Unmet, evolve_houses, run_daily_departures, run_monthly_departures, welcome_groups};
+use anoria_core::housing::{Evolution, Leaver, LevelChange, Unmet, evolve_houses, run_daily_departures, run_monthly_departures};
+use anoria_core::immigration::{ExplorersDay, Journey, send_explorers, welcome_groups};
 use anoria_core::people::{Citizen, Citizens};
 use anoria_core::price::{PriceCatalog, PriceError};
 use anoria_core::world::{Building, World};
@@ -41,6 +42,14 @@ fn residents_of(value: &Value) -> Citizens {
 
 fn buildings_of(rows: &Value) -> BTreeMap<String, Building> {
     list(rows).iter().map(building_of).collect()
+}
+
+/// By the ids of their houses, the order the core judges them in.
+fn leavers_of(value: &Value) -> Vec<Leaver> {
+    let mut leavers: Vec<Leaver> =
+        list(value).iter().map(|one| Leaver { house_id: text(one, "houseId").to_owned(), left: whole(&one["left"]), before: whole(&one["before"]) }).collect();
+    leavers.sort_by(|a, b| a.house_id.cmp(&b.house_id));
+    leavers
 }
 
 fn change_of(value: &Value) -> LevelChange {
@@ -86,6 +95,7 @@ fn the_town_does_what_the_js_does() {
     let catalog = PriceCatalog::from_export(&catalogs()).expect("a complete catalog");
     let mut world = World { buildings: buildings_of(&scenario["start"]) };
     let mut citizens = residents_of(&scenario["citizens"]);
+    let founder_plan = staffing_plan(&scenario["founderPlan"]).expect("the founders' plan");
 
     for step in list(&scenario["steps"]) {
         let month_key = whole(&step["monthKey"]);
@@ -105,6 +115,9 @@ fn the_town_does_what_the_js_does() {
                 row["stocks"] = Value::Object(Default::default());
                 let (_, read) = building_of(&row);
                 building.meal_table = read.meal_table;
+                if patch["repopulationBans"].is_object() {
+                    building.repopulation_bans = read.repopulation_bans;
+                }
                 building.served_flags = read.served_flags;
                 building.outcomes = read.outcomes;
             }
@@ -115,8 +128,13 @@ fn the_town_does_what_the_js_does() {
         let run = |result: Result<(), PriceError>| result.unwrap_or_else(|error| panic!("{at}: {error}"));
 
         let impatient = run_daily_departures(&catalog, &mut world, &mut citizens, month_key, &mut arrive);
-        assert_eq!(impatient, Ok((whole(&expected["impatient"][0]), whole(&expected["impatient"][1]))), "{at}: those who lost patience");
-        run(welcome_groups(&catalog, &mut world, &mut citizens, month_key, None, &mut arrive));
+        assert_eq!(impatient, Ok(leavers_of(&expected["impatient"])), "{at}: those who lost patience");
+        run(welcome_groups(&catalog, &mut world, &mut citizens, month_key, whole(&step["partners"]), None, &mut arrive));
+        let explorers = ExplorersDay { plan: &founder_plan, turn: month_key, days_per_month: 5, cash: whole(&step["treasury"]) };
+        let journeys = send_explorers(&catalog, &mut world, &citizens, &explorers).unwrap_or_else(|error| panic!("{at}: {error}"));
+        let by_js: Vec<Journey> =
+            list(&expected["journeys"]).iter().map(|one| Journey { house_id: text(one, "houseId").to_owned(), city_id: text(one, "cityId").to_owned() }).collect();
+        assert_eq!(journeys, by_js, "{at}: the explorers who leave");
 
         let evolution = Evolution { month_number, levels_unlocked: false, held_at: None };
         let changes = evolve_houses(&catalog, &mut world, &mut citizens, &evolution, &mut arrive);
@@ -161,8 +179,8 @@ fn the_town_does_what_the_js_does() {
 
         let signals = BTreeMap::from([("rentUnpaid".to_owned(), map_of(&step["signals"], whole))]);
         let departed = run_monthly_departures(&catalog, &mut world, &mut citizens, month_key, month_key, &signals, &mut arrive);
-        assert_eq!(departed, Ok((whole(&expected["departed"][0]), whole(&expected["departed"][1]))), "{at}: departures");
-        if whole(&expected["departed"][0]) > 0 {
+        assert_eq!(departed, Ok(leavers_of(&expected["departed"])), "{at}: departures");
+        if !list(&expected["departed"]).is_empty() {
             distribute_workers(&catalog, &mut world, &mut citizens, &plan, &free, &demands, text(step, "month"), step["monthOpens"] == true).unwrap_or_else(|error| panic!("{at}: {error}"));
         }
 

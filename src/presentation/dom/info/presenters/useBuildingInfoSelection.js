@@ -13,6 +13,7 @@ import { getResourceRoles, getResourceStockShape } from '../../../../shared/buil
 import { isEditorMode } from '../../../../shared/gameplay/gameMode.js';
 import { propRecordSpec } from '../../../../shared/editor-catalog/naturePropCatalog.js';
 import { houseEnterprises, houseIsOutsideHealth } from '../../../../shared/population/workforceQueries.js';
+import { getSessionGameTime } from '../../../../composition/sessionRuntime.js';
 import { TimeManager } from '../../../../shared/time/TimeManager.js';
 import { staffFigureOf } from '../../../../shared/building-catalog/staffingFigures.js';
 import { supplyTimeContextAhead } from '../../../../composition/supplyTimeLabels.js';
@@ -132,6 +133,7 @@ async function enrichBuildingInfoViewModel(groupId, vm, housing) {
       console.error('[BuildingInfo] describeHouseHealth failed:', error);
       extra.houseHealth = null;
     }
+    extra.currentTurn = getSessionGameTime();
     extra.houseMeals = await vm.supply.describeHouseMeals(vm.uniqueId);
     if (houseIsOutsideHealth(vm.buildingType)) {
       extra.foundersByPost = await vm.employment.getFoundersByPost();

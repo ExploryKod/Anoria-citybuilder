@@ -5,6 +5,11 @@ import { dirname } from 'node:path';
 import db from '../../src/core/persistence/dexie/db.js';
 import { DexieHousingBuildingRepository } from '../../src/contexts/housing/infrastructure/dexie/DexieHousingBuildingRepository.js';
 import { WelcomeHouseGroups } from '../../src/contexts/housing/application/commands/growth/WelcomeHouseGroups.js';
+import { SendExplorers } from '../../src/contexts/housing/application/commands/growth/SendExplorers.js';
+import { FeedHouses } from '../../src/contexts/supply/application/commands/FeedHouses.js';
+import { founderPlanOf, foundersAway, foundersByPost, foundersToShare } from '../../src/contexts/employment/domain/policies/FounderPostPolicy.js';
+import { EXPLORER_POST } from '../../src/shared/population/FounderPostCatalog.js';
+import { EXPEDITION_PAY } from '../../src/shared/population/ImmigrationCatalog.js';
 import { EvolveHouseBuilding } from '../../src/contexts/housing/application/commands/evolution/EvolveHouseBuilding.js';
 import { EvolveAllHouseBuildings } from '../../src/contexts/housing/application/commands/evolution/EvolveAllHouseBuildings.js';
 import { EvolveHealthOfHouses } from '../../src/contexts/housing/application/commands/health/EvolveHealthOfHouses.js';
@@ -33,6 +38,8 @@ import { TEST_HAMLET_ID } from '../helpers/testHamlet.js';
 const file = process.env.TOWN_OUT;
 
 const MONTHS = 90;
+const SOUGHT_FROM = 60;
+const REOPENED_FROM = 75;
 const OUTCOME_FIELDS = ['lastConsumption', 'lastWaterConsumption', 'lastEnergyConsumption', 'lastGoodsConsumption'];
 const SERVICES = ['doctor', 'hospital', 'primarySchool', 'fire', 'police', 'pub', 'library', 'theatre', 'cinema'];
 
@@ -69,7 +76,11 @@ const harnessRow = (row) => ({
   repopulationBans: row.repopulationBans,
   sickCount: row.sickCount,
   invalidCount: row.invalidCount,
-  arrivalDue: row.arrivalDue,
+  booking: row.booking,
+  expedition: row.expedition,
+  expeditionWait: row.expeditionWait,
+  applicants: row.applicants,
+  livedInSince: row.livedInSince,
   joblessSince: row.joblessSince,
   movedIn: row.movedIn,
   movedOut: row.movedOut,
@@ -132,9 +143,11 @@ const harnessCitizen = (citizen) => ({
     }
     const rows = async () => (await db.houses.toArray()).sort((a, b) => (a.instanceId < b.instanceId ? -1 : 1));
     const citizens = async () => Object.fromEntries([...(await registry.forHamlet(TEST_HAMLET_ID))].map(([house, list]) => [house, list.map(harnessCitizen)]));
-    // The founders are there from the start: nobody joins them.
+    // The founders are there from the start, nobody joins them; so is a group in most of the houses.
     const housing = new DexieHousingBuildingRepository({ citizens: registry });
-    for (const row of (await rows()).filter(({ type }) => type === 'House-Mayor')) await housing.saveArrivals(row.instanceId, { pop: 6 });
+    for (const row of (await rows()).filter(({ type }) => buildingCatalog[type].residentialGroup)) {
+      if (row.type === 'House-Mayor' || draw.chance(0.7)) await housing.saveArrivals(row.instanceId, { pop: 6, livedInSince: 0 });
+    }
     const residentsAtStart = await citizens();
     const start = (await rows()).map(harnessRow);
     const houseRows = start.filter((row) => buildingCatalog[row.type].residentialGroup);
@@ -142,7 +155,34 @@ const harnessCitizen = (citizen) => ({
     const care = new Map(houseRows.map((row, index) => [row.id, [0.97, 0.8, 0, 0][index % 4]]));
     const distress = new Map();
 
-    const arrivalsOfDay = new WelcomeHouseGroups(housing);
+    const citizensByHouse = () => registry.forHamlet(TEST_HAMLET_ID);
+    const arrivalsOfDay = new WelcomeHouseGroups(housing, citizensByHouse);
+    const statusOf = (citizen, type) => {
+      if (isInvalid(citizen, houseInvalidityRule(type))) return 'invalid';
+      return citizen.health < HEALTH_SICK_BELOW || citizen.mentalHealth < HEALTH_SICK_BELOW ? 'sick' : 'fit';
+    };
+    const employment = new DexieEmploymentBuildingRepository();
+    const founderPlan = founderPlanOf({});
+    // What the State has that day, and the journeys it paid.
+    let cash = 0;
+    let journeys = [];
+    const explorers = new SendExplorers({
+      repository: housing,
+      citizensByHouse,
+      isFit: (citizen, type) => statusOf(citizen, type) === 'fit',
+      explorersByHouse: async () => {
+        const snapshots = await employment.listAllSnapshots();
+        const founders = foundersByPost(foundersToShare(snapshots), founderPlan, foundersAway(snapshots))[EXPLORER_POST] - foundersAway(snapshots);
+        return new Map((await rows()).map((row) => [row.instanceId, row.type === 'House-Mayor' ? founders : row.freeTime?.explore ?? 0]));
+      },
+      packProvisions: async (id, turn) => FeedHouses.provisionsOf({ house: (await rows()).find((row) => row.instanceId === id), turn, daysPerMonth: 5 }),
+      pay: async ({ houseId, cityId }) => {
+        if (cash < EXPEDITION_PAY * 100) return false;
+        cash -= EXPEDITION_PAY * 100;
+        journeys.push({ houseId, cityId });
+        return true;
+      },
+    });
     const evolveOne = new EvolveHouseBuilding(housing);
     // Read once a month, before the ladder: no staff or road moves during that pass.
     let standing = [];
@@ -158,32 +198,32 @@ const harnessCitizen = (citizen) => ({
       draws.push(String(value));
       return value;
     });
-    const workers = new DistributeCityWorkers(new DexieEmploymentBuildingRepository(), {
+    const workers = new DistributeCityWorkers(employment, {
       citizenProvidesSkillAtLevel: (house, skill, level) => houseCitizenHasSkillAtLevel({ level: house.level, residentialGroup: residentialGroupForHouseType(house.type) }, skill, level),
       citizens: {
-        byHouse: () => registry.forHamlet(TEST_HAMLET_ID),
-        statusOf: (citizen, type) => {
-          if (isInvalid(citizen, houseInvalidityRule(type))) return 'invalid';
-          return citizen.health < HEALTH_SICK_BELOW || citizen.mentalHealth < HEALTH_SICK_BELOW ? 'sick' : 'fit';
-        },
+        byHouse: citizensByHouse,
+        statusOf,
         assign: (changes) => registry.assignWorkplaces(TEST_HAMLET_ID, changes),
       },
     });
-    const departures = new RunDepartures(housing, () => registry.forHamlet(TEST_HAMLET_ID));
+    const departures = new RunDepartures(housing, citizensByHouse);
 
-    const seen = { up: 0, down: 0, arrived: 0, impatient: 0, jobless: 0, hungry: 0, foraging: 0, building: 0, health: 0, suicides: 0, departed: 0, invalid: 0, absent: 0, appointed: 0, builders: 0, btp: 0 };
+    const seen = { renown: 0, explorer: 0, waiting: 0, journeys: 0, home: 0, food: 0, money: 0, up: 0, down: 0, arrived: 0, impatient: 0, jobless: 0, hungry: 0, foraging: 0, building: 0, health: 0, suicides: 0, departed: 0, invalid: 0, absent: 0, appointed: 0, builders: 0, btp: 0 };
     const steps = [];
     for (month = 0; month < MONTHS; month += 1) {
       const monthIndex = month % 12;
       const monthNumber = month + 1;
       const patches = [];
+      // In the end the city is well known and looks after everyone: people wait for a house to be built.
+      const sought = month >= SOUGHT_FROM;
+      if (sought) for (const id of care.keys()) care.set(id, 0.97);
       for (const row of await rows()) {
         const patch = {};
         if (draw.chance(0.03)) patch.roads = row.roads > 0 ? 0 : 1;
         if (buildingCatalog[row.type].residentialGroup) {
           const served = () => draw.chance(care.get(row.instanceId));
           const without = (Object.values(row.mealTable?.hunger ?? {})[0] ?? 0) + 1;
-          patch.mealTable = { fresh: {}, reserve: {}, onTheWay: {}, brought: {}, eaten: {}, lastEaten: {}, hunger: { someone: draw.chance(0.9) && care.get(row.instanceId) < 0.5 ? without : 0 } };
+          patch.mealTable = { fresh: {}, reserve: draw.chance(0.7) ? { wheat: 700 } : {}, onTheWay: {}, brought: {}, eaten: {}, lastEaten: {}, hunger: { someone: draw.chance(0.9) && care.get(row.instanceId) < 0.5 ? without : 0 } };
           patch.servedFlags = Object.fromEntries(SERVICES.filter(served).map((service) => [service, Math.max(1, monthNumber - (draw.chance(0.8) ? 0 : draw.below(4)))]));
           for (const field of OUTCOME_FIELDS) {
             const fed = served();
@@ -191,9 +231,11 @@ const harnessCitizen = (citizen) => ({
             patch[field] = { month: draw.chance(0.95) ? monthNumber : Math.max(1, monthNumber - 1), demand: 4, taken: fed ? 4 : 1, totalUnfed: fed ? 0 : 3, categoriesTaken: ['a', 'b', 'c', 'd', 'e'].slice(0, kinds), takenByCategory: {} };
           }
         }
+        // No house takes anyone for a while, then all do again.
+        if (sought && month < REOPENED_FROM && buildingCatalog[row.type].residentialGroup) patch.repopulationBans = { rentUnpaid: { until: month + 2, remaining: 2 } };
         if (Object.keys(patch).length === 0) continue;
         await db.houses.put({ ...row, ...patch });
-        patches.push({ id: row.instanceId, ...(patch.roads === undefined ? {} : { roadCount: patch.roads }), ...(patch.servedFlags ? { servedFlags: patch.servedFlags, mealTable: patch.mealTable, ...Object.fromEntries(OUTCOME_FIELDS.map((field) => [field, patch[field]])) } : {}) });
+        patches.push({ id: row.instanceId, ...(patch.repopulationBans ? { repopulationBans: patch.repopulationBans } : {}), ...(patch.roads === undefined ? {} : { roadCount: patch.roads }), ...(patch.servedFlags ? { servedFlags: patch.servedFlags, mealTable: patch.mealTable, ...Object.fromEntries(OUTCOME_FIELDS.map((field) => [field, patch[field]])) } : {}) });
       }
       const signals = new Map();
       for (const row of houseRows) {
@@ -212,7 +254,11 @@ const harnessCitizen = (citizen) => ({
       draws = [];
 
       const impatient = await departures.executeDay({ turn: month });
-      const { arrived } = await arrivalsOfDay.execute({ turn: month });
+      const partners = draw.below(30) + (sought ? 30 : 0);
+      const { arrived } = await arrivalsOfDay.execute({ turn: month, partners });
+      const treasury = draw.below(4) * EXPEDITION_PAY * 100;
+      [cash, journeys] = [treasury, []];
+      await explorers.execute({ turn: month });
       standing = await rows();
       const evolved = await evolution.execute({ periodKey: monthNumber });
       const judged = await health.execute({ monthKey: month, periodKey: monthNumber, deathsEnabled: true });
@@ -240,6 +286,10 @@ const harnessCitizen = (citizen) => ({
       seen.up += changes.filter((change) => change.targetLevel > change.previousLevel).length;
       seen.down += changes.filter((change) => change.targetLevel < change.previousLevel).length;
       seen.arrived += arrived;
+      seen.journeys += journeys.length;
+      for (const by of ['renown', 'explorer']) seen[by] += after.filter((row) => row.booking?.by === by && row.booking.since === month).length;
+      for (const wait of ['home', 'food', 'money']) seen[wait] += after.filter((row) => row.expeditionWait === wait).length;
+      seen.waiting += after.filter((row) => Object.keys(row.applicants ?? {}).length > 0).length;
       seen.impatient += impatient.departed;
       for (const cause of ['jobless', 'hungry']) seen[cause] += after.filter((row) => row.movedOut?.turn === month && row.movedOut.cause === cause).length;
       seen.foraging += after.filter((row) => row.freeTime?.forage > 0).length;
@@ -262,16 +312,19 @@ const harnessCitizen = (citizen) => ({
         sites,
         month: MONTH_IDS[monthIndex],
         monthOpens,
+        partners,
+        treasury,
         signals: Object.fromEntries(signals),
         arrivals,
         draws,
         expected: {
-          impatient: [impatient.departed, impatient.houses],
+          impatient: impatient.leavers,
+          journeys,
           changes,
           judged,
           available: distributed.availableWorkers,
           labourMarket: distributed.labourMarket,
-          departed: [left.departed, left.houses],
+          departed: left.leavers,
           rows: after,
           citizens: residents,
         },
@@ -280,6 +333,6 @@ const harnessCitizen = (citizen) => ({
     // The scenario reaches every branch it is there for.
     expect(Object.entries(seen).filter(([, count]) => count === 0)).toEqual([]);
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify({ start, citizens: residentsAtStart, steps }));
+    writeFileSync(file, JSON.stringify({ start, citizens: residentsAtStart, founderPlan, steps }));
   }, 120000);
 });

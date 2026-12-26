@@ -142,7 +142,15 @@ fn fields(building: &Building) -> Map<String, Value> {
         put("invalidCount", json!(building.invalid_count));
         put("departures", map(&building.departures, |crisis| json!({ "of": crisis.of, "left": crisis.left, "count": crisis.count, "settledAt": crisis.settled_at })));
         put("repopulationBans", map(&building.repopulation_bans, |ban| json!({ "until": ban.until, "remaining": ban.remaining })));
-        put("arrivalDue", json!(building.arrival_due));
+        put("booking", building.booking.as_ref().map_or(Value::Null, |group| {
+            json!({ "due": group.due, "count": group.count, "by": group.by, "cityId": group.city_id, "since": group.since })
+        }));
+        put("expedition", building.expedition.as_ref().map_or(Value::Null, |trip| {
+            json!({ "citizenId": trip.citizen_id, "cityId": trip.city_id, "left": trip.left, "reaches": trip.reaches, "back": trip.back, "found": trip.found })
+        }));
+        put("expeditionWait", json!(building.expedition_wait));
+        put("applicants", json!(building.applicants));
+        put("livedInSince", json!(building.lived_in_since));
         put("joblessSince", json!(building.jobless_since));
         for (field, moved) in [("movedIn", &building.moved_in), ("movedOut", &building.moved_out)] {
             if let Some(moved) = moved {

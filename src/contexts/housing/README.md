@@ -36,7 +36,7 @@ Worker-eligible **citizens** and **élites** (labor-market terms) are defined in
 - Hunger kills nobody in an ordinary house: it slows the work, then people leave
 - No road → `pop = 0`
 - Regular house cap: **6**; palace cap: **7**
-- Arrivals are judged every day; the date of the next one is on the house (`arrivalDue`)
+- Nobody comes to a city nobody knows: an explorer brings a group, or the city's prestige does; the group that booked a house is on it (`booking`), see `docs/gameplay/IMMIGRATION_AND_PRESTIGE.md`
 
 ## Use cases
 

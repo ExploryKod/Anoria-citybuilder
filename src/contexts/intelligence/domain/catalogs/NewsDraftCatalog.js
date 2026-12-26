@@ -13,6 +13,8 @@ import { getFoundingCamp } from '../../../../shared/gameplay/foundingCamp.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { STARVATION_DAYS } from '../../../../shared/population/MealCatalog.js';
 import { FOUNDER_POSTS, FORAGER_POST, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
+import { EXPEDITION_DAYS, EXPEDITION_MEALS, EXPEDITION_PAY, EXPLORER_WORDS } from '../../../../shared/population/ImmigrationCatalog.js';
+import { prestigeFacts } from '../../../../shared/population/PrestigePolicy.js';
 import { harvestEntryOf } from '../../../../shared/building-catalog/openPosts.js';
 import { getResourceCategoryPresentation } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { DIPLOMATIC_GESTURES, TRADE_FLOW_WORDING } from '../../../../shared/trade-catalog/TradeCatalog.js';
@@ -270,6 +272,39 @@ const MILESTONE_DRAFTS = {
     revelation: 'free',
     quietAfterFirst: true,
   }),
+  // A first house stands, and nobody has heard of the hamlet: only an explorer brings people (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md). Told once in the game.
+  'explorer-needed': () => ({
+    sourceId: 'city',
+    categoryId: 'announcement',
+    title: 'Personne ne connaît votre hameau',
+    body: [
+      'Vos maisons sont **vides**, et le resteront : dans la région, personne ne sait que le hameau existe.',
+      `## Que faire ?\nNommez un ${EXPLORER_WORDS.emoji} **${EXPLORER_WORDS.label.toLowerCase()}** parmi vos fondateurs. Il ira parler du hameau dans les villes voisines.\n${WAY_TO_WORK}`,
+      `## Ce qu’il lui faut\n- 🏠 une **maison libre** à proposer\n- 🍖 **${EXPEDITION_MEALS} repas** de provisions, pris chez lui\n- 🪙 **${EXPEDITION_PAY} €**, payés par la ville`,
+      `Il voyage **${EXPEDITION_DAYS} jours**. Dès qu’il a convaincu un groupe, la maison réservée l’indique sur sa fiche.`,
+    ].join('\n\n'),
+    teaser: 'Les maisons neuves restent silencieuses…',
+    reliability: 'trusted',
+    revelation: 'free',
+  }),
+  // The city has reached a level of prestige it never had (PRESTIGE_LEVELS): told once for each level.
+  'prestige-level': ({ level }) => {
+    const { label, everyDays, waitingGroups, appeal } = prestigeFacts(level);
+    return {
+      sourceId: 'city',
+      categoryId: 'announcement',
+      title: `Prestige ${level} : ${label.toLowerCase()}`,
+      body: [
+        `La réputation de la ville grandit. Un groupe vient maintenant **de lui-même** ${everyDays === 1 ? '**chaque jour**' : `tous les **${everyDays} jours**`}, tant qu’il reste des maisons libres.`,
+        ...(waitingGroups > 0 ? [`On vient aussi pour ses **atouts** : jusqu’à **${waitingGroups} groupes** attendent qu’une maison se construise, et s’y installent aussitôt.`] : []),
+        `## Rien n’est acquis\nLe prestige **baisse** si la ville perd des habitants ou des partenaires${appeal > 0 ? ', ou si l’on y vit moins bien' : ''}.\n> administrator > report`,
+      ].join('\n\n'),
+      teaser: 'On parle de vous sur les routes…',
+      reliability: 'trusted',
+      revelation: 'free',
+      quietAfterFirst: true,
+    };
+  },
   // Most houses earn enough to pay their rent: the city can lower its housing aid (HousingAidPolicy.js).
   'housing-aid-ready': ({ houses, able, percent, halfPercent, shortAtHalf }) => ({
     sourceId: 'city',

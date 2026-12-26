@@ -126,6 +126,7 @@ import {
   showDemolitionRefusedNotification,
   showClientPriorityNotification,
   showPlacementNeedsNotification,
+  showPlaceBookedNotification,
   showPopulationArrivalNotification,
   showPopulationDepartureNotification,
 } from '../dom/shell/BuildingNotifications.js';
@@ -189,6 +190,7 @@ ensureGameRuntimeBootstrapped();
 /** Stops the previous game's listener when a new game is created in the same page. */
 let stopPopulationDepartureToasts = null;
 let stopPopulationArrivalToasts = null;
+let stopPlaceBookedToasts = null;
 let stopCompanyLiquidationToasts = null;
 let stopSiteDeliveries = null;
 let stopBuildingCollapseToasts = null;
@@ -711,6 +713,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
   );
   stopPopulationArrivalToasts?.();
   stopPopulationArrivalToasts = getSharedEventBus().subscribe('housing.populationArrived', showPopulationArrivalNotification);
+  stopPlaceBookedToasts?.();
+  stopPlaceBookedToasts = getSharedEventBus().subscribe('housing.placeBooked', showPlaceBookedNotification);
   // A company liquidated for its debts: the map follows (see onCompanyLiquidated)
   stopCompanyLiquidationToasts?.();
   stopCompanyLiquidationToasts = getSharedEventBus().subscribe('gameplay.companyLiquidated', (event) => {
@@ -839,7 +843,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
   async function foundTheCamp() {
     const camp = getFoundingCamp();
     const { instanceId, x, y } = await constructionApi.foundCamp({ city, camp, gameTurn: time });
-    await housing.settleResidents({ houseId: instanceId, count: camp.founders });
+    await housing.settleResidents({ houseId: instanceId, count: camp.founders, turn: time });
     await recordBuildingHistory('placed', { id: instanceId, type: camp.buildingType, x, y });
   }
 

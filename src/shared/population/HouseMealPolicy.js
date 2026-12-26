@@ -32,6 +32,8 @@ const byName = ([a], [b]) => (a < b ? -1 : 1);
 /** The foods there are some of, in the order of their names. */
 const kept = (food) => Object.fromEntries(Object.entries(food).filter(([, portions]) => portions > 0).sort(byName));
 
+const keptFresh = (fresh) => Object.fromEntries(Object.entries(fresh).filter(([, batches]) => batches.some((portions) => portions > 0)).sort(byName));
+
 /** A night has passed: what was brought is a day older, and what no longer keeps is thrown away. */
 const aged = (fresh) => Object.fromEntries(Object.entries(fresh).map(([kind, batches]) => [kind, [0, ...batches].slice(0, WILD_FOODS[kind].keepsDays)]));
 
@@ -47,6 +49,16 @@ function nextFood(fresh, reserve) {
   if (best !== null) return { kind: best.kind, from: fresh[best.kind], at: best.age };
   const [kind] = Object.entries(reserve).reduce((most, food) => (food[1] > most[1] || (food[1] === most[1] && food[0] < most[0]) ? food : most));
   return { kind, from: reserve, at: kind };
+}
+
+/** One more basket of the market is opened, of the food the house has not eaten for the longest; nothing happens when there is none left. */
+function openBasket({ market, opened, reserve, lastEaten, basket, turn }) {
+  const closed = market.filter(({ kind, held }) => held > (opened[kind] ?? 0));
+  if (closed.length === 0) return;
+  const { kind } = closed.reduce((oldest, food) => ((lastEaten[food.kind] ?? -1) < (lastEaten[oldest.kind] ?? -1) ? food : oldest));
+  add(opened, kind, 1);
+  add(reserve, kind, basket);
+  lastEaten[kind] = turn;
 }
 
 function eatMeal(fresh, reserve, eaten) {
@@ -88,6 +100,7 @@ export function longestHunger(table) {
  * @param {MealTable | null} day.table none on their first day
  * @param {ReadonlyArray<string>} day.people their citizen ids, in their house's order (who eats first among equals)
  * @param {number} day.foragers how many of them gather
+ * @param {number} day.provisions the portions they gather on top of their own meals, for an explorer about to leave
  * @param {ReadonlyArray<{ kind: string, held: number }>} day.wild the baskets of wild food in reach, in season, in the order they are gathered
  * @param {ReadonlyArray<{ kind: string, held: number }>} day.market the baskets of food the market delivered to the house, in the catalog's order
  * @param {number} day.mealsPerBasket a basket feeds one person for a month: the days of a month
@@ -95,7 +108,8 @@ export function longestHunger(table) {
  * @param {boolean} day.canDie whether hunger kills them: the founders, in a game that can be lost (the others leave before)
  * @returns {{ table: MealTable, gathered: number, opened: Record<string, number> }} the baskets taken from nature, and those taken from the market's, by good
  */
-export function mealDay({ table, people, foragers, wild, market, mealsPerBasket, turn, canDie }) {
+export function mealDay({ table, people, foragers, provisions, wild, market, mealsPerBasket, turn, canDie }) {
+  if (!Number.isInteger(provisions)) throw new Error(`[meals] what is gathered for an explorer is a count of portions, got ${provisions}`);
   const before = table ?? FIRST_DAY;
   const basket = mealsPerBasket * PORTIONS_PER_MEAL;
   const fresh = aged(before.fresh);
@@ -105,7 +119,7 @@ export function mealDay({ table, people, foragers, wild, market, mealsPerBasket,
   const freshHeld = () => portionsIn(freshPortions(fresh));
 
   const able = Math.floor((FORAGER_DAILY_PORTIONS * foragers * Math.max(FORAGING_MIN_WORK_PERCENT, workPercentOf(table))) / 100);
-  let wanted = Math.min(able, Math.max(0, FORAGING_DAYS_AHEAD * PORTIONS_PER_MEAL * people.length - freshHeld()));
+  let wanted = Math.min(able, Math.max(0, FORAGING_DAYS_AHEAD * PORTIONS_PER_MEAL * people.length + provisions - freshHeld()));
   const bring = (kind) => {
     const portions = Math.min(wanted, onTheWay[kind]);
     onTheWay[kind] -= portions;
@@ -126,21 +140,13 @@ export function mealDay({ table, people, foragers, wild, market, mealsPerBasket,
 
   const lastEaten = { ...before.lastEaten };
   const opened = {};
-  const openBasket = () => {
-    const closed = market.filter(({ kind, held }) => held > (opened[kind] ?? 0));
-    if (closed.length === 0) return;
-    const { kind } = closed.reduce((oldest, food) => ((lastEaten[food.kind] ?? -1) < (lastEaten[oldest.kind] ?? -1) ? food : oldest));
-    add(opened, kind, 1);
-    add(reserve, kind, basket);
-    lastEaten[kind] = turn;
-  };
   const isMeal = () => freshHeld() + portionsIn(reserve) >= PORTIONS_PER_MEAL;
   // Someone who has just arrived has missed no meal.
   const days = people.map((id) => before.hunger[id] ?? 0);
   const next = [...days];
   for (const at of people.map((_, index) => index).sort((a, b) => days[b] - days[a] || a - b)) {
     if (canDie && days[at] >= STARVATION_DAYS) continue;
-    if (!isMeal()) openBasket();
+    if (!isMeal()) openBasket({ market, opened, reserve, lastEaten, basket, turn });
     if (!isMeal()) {
       next[at] = Math.min(STARVATION_DAYS, days[at] + 1);
       continue;
@@ -151,7 +157,7 @@ export function mealDay({ table, people, foragers, wild, market, mealsPerBasket,
   for (const kind of Object.keys(eaten)) lastEaten[kind] = turn;
   return {
     table: {
-      fresh: Object.fromEntries(Object.entries(fresh).filter(([, batches]) => batches.some((portions) => portions > 0)).sort(byName)),
+      fresh: keptFresh(fresh),
       reserve: kept(reserve), onTheWay: kept(onTheWay), brought: kept(brought), eaten: kept(eaten),
       lastEaten: Object.fromEntries(Object.entries(lastEaten).sort(byName)),
       hunger: Object.fromEntries(people.map((id, index) => [id, next[index]])),
@@ -159,6 +165,25 @@ export function mealDay({ table, people, foragers, wild, market, mealsPerBasket,
     gathered,
     opened,
   };
+}
+
+/**
+ * The meals an explorer takes along, from his house's table: what goes bad first, then the market baskets it opens.
+ * @param {{ table: MealTable | null, meals: number, market: ReadonlyArray<{ kind: string, held: number }>, mealsPerBasket: number, turn: number }} params `market`, `mealsPerBasket`, `turn`: as a day's
+ * @returns {{ table: MealTable, opened: Record<string, number> } | null} null when the house does not hold that many
+ */
+export function packProvisions({ table, meals, market, mealsPerBasket, turn }) {
+  const before = table ?? FIRST_DAY;
+  const fresh = Object.fromEntries(Object.entries(before.fresh).map(([kind, batches]) => [kind, [...batches]]));
+  const [reserve, lastEaten] = [{ ...before.reserve }, { ...before.lastEaten }];
+  const [opened, packed] = [{}, {}];
+  const isMeal = () => portionsIn(freshPortions(fresh)) + portionsIn(reserve) >= PORTIONS_PER_MEAL;
+  for (let meal = 0; meal < meals; meal += 1) {
+    if (!isMeal()) openBasket({ market, opened, reserve, lastEaten, basket: mealsPerBasket * PORTIONS_PER_MEAL, turn });
+    if (!isMeal()) return null;
+    eatMeal(fresh, reserve, packed);
+  }
+  return { table: { ...before, fresh: keptFresh(fresh), reserve: kept(reserve), lastEaten: Object.fromEntries(Object.entries(lastEaten).sort(byName)) }, opened };
 }
 
 /**

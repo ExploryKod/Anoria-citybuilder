@@ -83,11 +83,13 @@ import { rentalValueOf } from '../shared/population/rentalValue.js';
 import { OWNER_SKILL, TAX_COLLECTION_SKILLS } from '../shared/population/socialCategoryCatalog.js';
 import { TAX_COLLECTOR_POST } from '../shared/population/FounderPostCatalog.js';
 import { workPercentOf } from '../shared/population/HouseMealPolicy.js';
-import { founderPlanOf, foundersByPost, foundersInOffice, foundersToShare } from '../contexts/employment/domain/policies/FounderPostPolicy.js';
+import { founderPlanOf, foundersByPost, foundersAway, foundersInOffice, foundersToShare } from '../contexts/employment/domain/policies/FounderPostPolicy.js';
 import { premisesRentOf, rentArrearsMonthsByHouse, rentDebtsOf, rentQuoteOf } from '../contexts/accounting/domain/policies/RentPolicy.js';
 import { legalFormOf } from '../shared/accounting-catalog/LegalFormCatalog.js';
 import { SettleHouseRents } from '../contexts/accounting/application/services/SettleHouseRents.js';
 import { WriteOffVacantRentDebts } from '../contexts/accounting/application/services/WriteOffVacantRentDebts.js';
+import { SettleEmigration } from '../contexts/accounting/application/services/SettleEmigration.js';
+import { PayExplorer } from '../contexts/accounting/application/services/PayExplorer.js';
 import { LiquidateDemolishedBuilding } from '../contexts/accounting/application/services/LiquidateDemolishedBuilding.js';
 import { DexieSupplyTraceabilityRepository } from '../contexts/supply/infrastructure/dexie/DexieSupplyTraceabilityRepository.js';
 import { getResourceBaseValue, getServiceCategories } from '../shared/resource-catalog/ResourceCategoryCatalog.js';
@@ -382,13 +384,13 @@ export function createAccountingContext(deps = {}) {
     // Nothing on the row: the player has changed nothing in the plan.
     return founderPlanOf(hamlet.employmentStaffing ?? {});
   };
-  const staffOf = (rows) => rows.map((row) => ({ type: row.type, pop: row.pop ?? 0, appointedFrom: row.employees?.appointedFrom ?? {} }));
+  const staffOf = (rows) => rows.map((row) => ({ type: row.type, pop: row.pop ?? 0, appointedFrom: row.employees?.appointedFrom ?? {}, expedition: row.expedition ?? null }));
   // How many founders the hamlet pays: those who hold a public office.
   const paidFounders = async () => foundersInOffice(staffOf((await dexieDb.houses.toArray()).filter(isActiveHamletRow)), await founderPlan());
   const taxPercentCollected = async (taxSkill) => {
     const rows = (await dexieDb.houses.toArray()).filter(isActiveHamletRow);
     if (!rows.some((row) => resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE && row.pop >= 1 && houseHoldsSkill(row.type, houseLevelOf(row), taxSkill))) return 0;
-    if (foundersByPost(foundersToShare(staffOf(rows)), await founderPlan())[TAX_COLLECTOR_POST] < 1) return 0;
+    if (foundersByPost(foundersToShare(staffOf(rows)), await founderPlan(), foundersAway(staffOf(rows)))[TAX_COLLECTOR_POST] < 1) return 0;
     return workPercentOf(foundersHouseOf(rows)?.mealTable);
   };
 
@@ -873,12 +875,16 @@ export function createAccountingContext(deps = {}) {
     const owner = houses.find((row) => houseHoldsSkill(row.type, houseLevelOf(row), OWNER_SKILL));
     if (!owner) return null;
     const nameOf = (row) => buildingNameOf(row.type, row);
+    const livedInSinceOf = (row) => {
+      if (!Number.isInteger(row.livedInSince)) throw new Error(`[rent] house ${row.id} is lived in and does not say since when (livedInSince), got ${row.livedInSince}`);
+      return row.livedInSince;
+    };
     return {
       ownerId: owner.id,
       ownerType: owner.type,
       ownerName: nameOf(owner),
       // The owners live in their own house: they pay themselves no rent.
-      tenants: houses.filter((row) => row !== owner).map((row) => ({ id: row.id, type: row.type, name: nameOf(row), rentalValue: rentalValueOf(row.type, houseLevelOf(row)) })),
+      tenants: houses.filter((row) => row !== owner).map((row) => ({ id: row.id, type: row.type, name: nameOf(row), livedInSince: livedInSinceOf(row), rentalValue: rentalValueOf(row.type, houseLevelOf(row)) })),
       // Every house the owner holds, vacant ones included: it bears their upkeep.
       ownedTypes: owned.map((row) => row.type),
       vacantIds: owned.filter((row) => !(row.pop >= 1)).map((row) => row.id),
@@ -1057,6 +1063,7 @@ export function createAccountingContext(deps = {}) {
     recordLedgerEntry: (params) => recordLedgerEntryCommand.execute({ ...params }),
   });
   const settleHouseRents = new SettleHouseRents({
+    getDaysPerMonth,
     getTimeInfo: (turn) => gameTimePort.getTimeInfo(turn),
     getRentalHouses,
     getRentQuote: quoteRent,
@@ -1075,6 +1082,18 @@ export function createAccountingContext(deps = {}) {
     getJournalEntries: () => journalRepository.getJournalEntries(),
     recordLedgerEntry: (params) => recordLedgerEntryCommand.execute({ ...params }),
   });
+
+  // What the people who leave the city take along (SettleEmigration.js), and the journeys the city pays its explorers (PayExplorer.js).
+  const settleEmigration = new SettleEmigration({
+    requireActiveHamletId,
+    listHouses: async () => (await dexieDb.houses.toArray())
+      .filter((row) => isActiveHamletRow(row) && resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE)
+      .map((row) => ({ id: row.id, name: buildingNameOf(row.type, row), pop: residentsCountOf(row) })),
+    findBankBuildingId,
+    getLegsFold: () => journalRepository.getLegsFold(),
+    recordLedgerEntry: (params) => recordLedgerEntryCommand.execute({ ...params }),
+  });
+  const payExplorer = new PayExplorer((params) => recordLedgerEntryCommand.execute({ ...params }));
 
   // The books of a building the player demolishes are closed as a liquidation would (see LiquidateDemolishedBuilding.js).
   const liquidateDemolishedBuilding = new LiquidateDemolishedBuilding({
@@ -1559,6 +1578,17 @@ export function createAccountingContext(deps = {}) {
     /** Writes off the rent debts of the houses all of whose inhabitants have left (see WriteOffVacantRentDebts.js). */
     async writeOffVacantRentDebts(params) {
       return writeOffVacantRentDebts.execute(params);
+    },
+
+    /** Those who left take their money along (SettleEmigration.js), and the rent debts of the houses they emptied are written off. */
+    async settleEmigration({ time, stage, leavers }) {
+      await settleEmigration.execute({ time, stage, leavers });
+      if (leavers.length > 0) await writeOffVacantRentDebts.execute({ time });
+    },
+
+    /** The city pays an explorer's journey (PayExplorer.js). @param {{ turn: number, houseId: string, cityId: string }} params @returns {Promise<boolean>} */
+    async payExplorer({ turn, houseId, cityId }) {
+      return payExplorer.execute({ turn, houseId, cityName: getWorldCityById(cityId).name });
     },
 
     /**
@@ -2069,7 +2099,13 @@ export function createAccountingContext(deps = {}) {
       const viewedMonth = month ?? currentMonth;
       const isPast = viewedMonth < currentMonth;
       // Viewing a month closes the account there: the later lines of the year are not read, whatever the figure.
-      const allEntries = await journalRepository.getJournalEntries();
+      const building = await dexieDb.houses.get(buildingId);
+      if (!building) throw new Error(`[finance] building ${buildingId} is not in the hamlet: its accounts cannot be read`);
+      // A house's personal account is its household's: what those who lived there before earned and paid is not theirs, and nobody has one in an empty house.
+      const isPersonal = accountKind === 'particulier';
+      if (isPersonal && residentsCountOf(building) === 0) return { vacant: true };
+      const journal = await journalRepository.getJournalEntries();
+      const allEntries = isPersonal ? journal.filter((entry) => entry.turn >= building.livedInSince) : journal;
       const entries = isPast ? allEntries.filter((entry) => entry.year !== now.year || entry.month <= viewedMonth) : allEntries;
       const snapshot = await getTreasurySnapshotQuery.execute({
         accountBuildingId: buildingId,
@@ -2077,8 +2113,6 @@ export function createAccountingContext(deps = {}) {
         ...(isPast ? { untilYear: now.year, untilMonth: viewedMonth } : {}),
       });
       // A company's account is read as a compte de résultat: what its sales are (goods resold, production, services) comes from the catalog.
-      const building = await dexieDb.houses.get(buildingId);
-      if (!building) throw new Error(`[finance] building ${buildingId} is not in the hamlet: its accounts cannot be read`);
       const salesNature = salesNatureOf(building.type);
       // Analytic reading, outside the journal: what the building lost to spoilage in a period, and what those units would have
       // sold for (the manque à gagner, at the price the building sells that good at). A house's personal account has none.

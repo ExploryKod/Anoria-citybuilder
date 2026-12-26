@@ -39,6 +39,7 @@ import * as hamlets from '../../src/shared/hamlet-catalog/hamletCatalog.js';
 import * as landUses from '../../src/shared/land-catalog/LandUseCatalog.js';
 import * as citizens from '../../src/shared/population/CitizenCatalog.js';
 import * as citizenStatuses from '../../src/shared/population/CitizenStatusCatalog.js';
+import * as immigration from '../../src/shared/population/ImmigrationCatalog.js';
 import * as houseMoves from '../../src/shared/population/HouseMovesCatalog.js';
 import * as departureCauses from '../../src/shared/population/DepartureCauseCatalog.js';
 import * as development from '../../src/shared/population/DevelopmentCatalog.js';
@@ -115,7 +116,7 @@ export const CATALOG_MODULES = Object.freeze({
   openPosts,
   buildings, bank, benefactorGift, companyAid, depreciation, externalLenders, fiscalRates, labourMarket, objectives, payables, producerCharges, treasury,
   employmentSectors, disasters, worldCities, demographics, insurance, legalForms, pcgJournal, sicknessCover, socialFunds, stateArrears, climate, hamlets, landUses, citizens,
-  citizenStatuses, departureCauses, houseMoves, development, constructionSites, founderPosts, meals, wildFoods, healthFactors, hungerCauses, skills, socialCategories, collectionRefusals, resourceCategories, scarcity, valueChain,
+  citizenStatuses, departureCauses, houseMoves, immigration, development, constructionSites, founderPosts, meals, wildFoods, healthFactors, hungerCauses, skills, socialCategories, collectionRefusals, resourceCategories, scarcity, valueChain,
   vatCategories, solidity, terrain, trade, yearClosing,
 });
 

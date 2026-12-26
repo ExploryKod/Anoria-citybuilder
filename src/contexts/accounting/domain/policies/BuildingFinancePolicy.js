@@ -286,7 +286,7 @@ export function buildingFinanceFigures(entries, buildingId, { year, month = null
   const of = (type) => byType.get(type) ?? 0;
 
   // The income tax the city gave back at the year's close (an advance that was too high) reaches the household like any receipt.
-  const householdIncome = of('household_wage') + of('public_wage') + of('household_benefit') + of('household_sickness_benefit') + of('household_insurance_benefit') + of('household_participation') + of('household_dividend') + of('private_dividend_received') + of('income_tax_refund');
+  const householdIncome = of('household_wage') + of('public_wage') + of('household_benefit') + of('household_sickness_benefit') + of('household_insurance_benefit') + of('household_participation') + of('household_dividend') + of('private_dividend_received') + of('income_tax_refund') + of('household_exploration_pay');
   const householdCharges = of('service_purchase') + of('consumer_purchase') + of('rent_paid') + of('income_tax') + of('housing_tax_paid') + withheld.tax + withheld.contribution;
   const householdResult = householdIncome - householdCharges;
 
@@ -310,6 +310,7 @@ export function buildingFinanceFigures(entries, buildingId, { year, month = null
     participationReceived: fromCentimes(of('household_participation')),
     dividendReceived: fromCentimes(of('household_dividend') + (accountKind === 'particulier' ? of('private_dividend_received') : 0)),
     incomeTaxRefunded: fromCentimes(of('income_tax_refund')),
+    explorationReceived: fromCentimes(of('household_exploration_pay')),
     servicesPaid: fromCentimes(of('service_purchase')),
     goodsBought: fromCentimes(of('consumer_purchase')),
     rentPaid: fromCentimes(of('rent_paid')),
@@ -350,14 +351,15 @@ export function householdBudgetOf(entries, houseId, { year, month, balance }) {
   for (const entry of entries) {
     if (accountKeyOf(entry) !== accountKey || entry.year !== year || entry.month !== month) continue;
     const amount = toCentimes(entry.amount);
-    if (['household_wage', 'public_wage', 'household_benefit', 'household_sickness_benefit', 'household_insurance_benefit', 'household_participation', 'household_dividend', 'private_dividend_received', 'income_tax_refund'].includes(entry.type)) {
+    if (['household_wage', 'public_wage', 'household_benefit', 'household_sickness_benefit', 'household_insurance_benefit', 'household_participation', 'household_dividend', 'private_dividend_received', 'income_tax_refund', 'household_exploration_pay'].includes(entry.type)) {
       wages += amount;
       // The payer kept the contribution and the tax back: they are charges of the month beside the service bills, though they never reached the account.
       const kept = withheldOf(entry);
       services += kept.contribution + kept.tax;
     } else if (['service_purchase', 'rent_paid', 'income_tax', 'housing_tax_paid'].includes(entry.type)) services += amount;
     else if (entry.type === 'consumer_purchase') purchases += amount;
-    else if (entry.type === 'deposit' || entry.type === 'stake_bought') depositedOut += amount;
+    // What some of its people took along when they left the city is no spending of those who stay.
+    else if (['deposit', 'stake_bought', 'emigration_transfer'].includes(entry.type)) depositedOut += amount;
     else if (entry.type === 'withdrawal' || entry.type === 'deposit_guarantee_received') returnedIn += amount;
     // The interest on savings is added to the savings, not to the account's cash: it is no part of the month's budget.
     else if (entry.type === DEPOSIT_INTEREST_TYPES.house || entry.type === 'od_deposit_lost' || entry.type === 'od_stake_left') continue;
@@ -395,6 +397,8 @@ export function householdLastMonthOf(entries, houseId, { settled, bought }) {
     participationReceived: settledFigures.participationReceived,
     dividendReceived: settledFigures.dividendReceived,
     incomeTaxRefunded: settledFigures.incomeTaxRefunded,
+    // Paid when the explorer leaves, any day of the month: read from the month it was paid in, like the goods.
+    explorationReceived: boughtFigures.explorationReceived,
     servicesPaid: settledFigures.servicesPaid,
     rentPaid: settledFigures.rentPaid,
     incomeTax: settledFigures.incomeTax,
@@ -410,6 +414,7 @@ export function householdLastMonthOf(entries, houseId, { settled, bought }) {
         + toCentimes(settledFigures.participationReceived)
         + toCentimes(settledFigures.dividendReceived)
         + toCentimes(settledFigures.incomeTaxRefunded)
+        + toCentimes(boughtFigures.explorationReceived)
         - toCentimes(settledFigures.servicesPaid)
         - toCentimes(settledFigures.rentPaid)
         - toCentimes(settledFigures.incomeTax)

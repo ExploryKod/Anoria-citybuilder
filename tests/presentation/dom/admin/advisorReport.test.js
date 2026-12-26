@@ -11,6 +11,7 @@ const camp = (over = {}) => ({
   hunger: { famished: 0, disette: 0, penurie: 0, atRisk: { disette: 0, penurie: 0 } },
   food: [],
   health: { average: null, citizens: 0, sick: 0 },
+  prestige: { level: 0, bookings: [], explorers: [] },
   houses: { count: 0, inhabitants: 0, free: 0, calling: 0, banned: 0, leaving: [] },
   services: Object.fromEntries(Object.values(ADVISED_SERVICES).flat().map((id) => [id, service()])),
   sites: [],

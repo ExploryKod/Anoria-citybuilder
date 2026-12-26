@@ -76,6 +76,15 @@ export function bootGameContexts() {
     isCheatCodesAllowed() ? await readGameCheatFlag(GAME_CHEAT_FLAGS.housePopulation) : null);
   const intelligence = getOrCreateIntelligenceContext();
   const trade = getOrCreateTradeContext({ supply, accounting });
+  // Who comes to live in the city and who leaves it (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md).
+  housing.setMovePorts({
+    countPartners: () => trade.countPartners(),
+    isFit: (citizen, houseType) => employment.isFit(citizen, houseType),
+    explorersByHouse: async () => employment.explorersByHouse(await construction.listAllBuildingRows()),
+    packProvisions: (houseId, turn) => supply.packExplorerProvisions(houseId, turn),
+    payExplorer: (params) => accounting.payExplorer(params),
+    settleEmigration: (params) => accounting.settleEmigration(params),
+  });
   const land = createLandContext({ supply, accounting, construction });
   const sessionApi = assembleSessionApi({
     construction,

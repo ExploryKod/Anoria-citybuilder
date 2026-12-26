@@ -18,6 +18,7 @@ import {
 import { NO_FREE_TIME } from '../../domain/policies/FreeTimePolicy.js';
 import { residentialGroupForType } from '../../domain/catalogs/HouseGroupSectorEligibilityPolicy.js';
 import { postsNowOf } from '../../../../shared/building-catalog/openPosts.js';
+import { awayFrom, travellerOf } from '../../../../shared/population/ExpeditionPolicy.js';
 import { compareIds } from '../../../../shared/ordering/compareIds.js';
 
 /** By house id, not in the order of the hires: a wage that does not divide evenly gives its last centime to the last house, here and on the server. */
@@ -103,7 +104,9 @@ export class DistributeCityWorkers {
 
     // The citizens, by house: the invalid among them hold no post, so they are no part of the pool (the social security pays them a pension).
     const citizensByHouse = await this.citizens.byHouse();
-    const invalidCountOf = (building) => (citizensByHouse.get(building.id) ?? []).filter((citizen) => this.citizens.statusOf(citizen, building.type) === 'invalid').length;
+    // An explorer on his journey is paid by the city and holds no post either.
+    const statusIn = (citizen, building) => (travellerOf(building) === citizen.id ? 'invalid' : this.citizens.statusOf(citizen, building.type));
+    const invalidCountOf = (building) => (citizensByHouse.get(building.id) ?? []).filter((citizen) => statusIn(citizen, building) === 'invalid').length;
 
     // The workers each house can still give, drained by every hire. A house no road reaches can still gather and build of its free time.
     const homes = houses.filter(isLaborSource);
@@ -146,7 +149,10 @@ export class DistributeCityWorkers {
         return { id: `${id}#${role}:${skill}`, workplaceId: id, type, role, skill, level, need, open };
       });
     });
-    const freeCrews = freeTime.map(({ type, activity, group, limit }) => ({ id: type, workplaceId: null, type, skill: null, activity, group, open: limit ?? Infinity, rotates: true }));
+    // Those on a journey already count among the explorers the player asked for.
+    const awayOf = (group) => homes.filter((house) => residentialGroupForType(house.type) === group).reduce((sum, house) => sum + awayFrom(house), 0);
+    const placesOf = ({ activity, group, limit }) => (limit === null ? Infinity : Math.max(0, limit - (activity === 'explore' ? awayOf(group) : 0)));
+    const freeCrews = freeTime.map((rule) => ({ id: rule.type, workplaceId: null, type: rule.type, skill: null, activity: rule.activity, group: rule.group, open: placesOf(rule), rotates: true }));
     const connected = new Set(laborSources.map(({ id }) => id));
     const sourcesByCrew = allocateWorkers({
       crews: [...crews, ...freeCrews],
@@ -170,7 +176,7 @@ export class DistributeCityWorkers {
       const assignment = building
         ? workplacesOfHouse(
           citizens,
-          (citizen) => this.citizens.statusOf(citizen, building.type),
+          (citizen) => statusIn(citizen, building),
           [...crews, ...freeCrews].map(({ id }) => ({ workplaceId: id, workers: sourcesByCrew.get(id)[houseId] ?? 0 })).filter((share) => share.workers > 0),
         )
         : new Map(citizens.map((citizen) => [citizen.id, null]));

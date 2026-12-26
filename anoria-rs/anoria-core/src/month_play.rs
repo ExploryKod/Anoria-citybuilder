@@ -166,13 +166,14 @@ pub struct Closing<'a> {
     pub month_name: &'a str,
     /// The name and year of the month settled.
     pub delivered_label: &'a str,
+    pub days_per_month: i64,
 }
 
 fn ledger(error: LedgerError) -> String {
     format!("{error:?}")
 }
 
-/// Once the month is settled and some people have left: what a house emptied of its people still owes is abandoned
+/// Once some people have left, on any day or when the month is settled: what a house emptied of its people still owes is abandoned
 /// (`WriteOffVacantRentDebts.js`).
 pub fn write_off_vacant_rents(
     journal: &mut Journal,
@@ -329,7 +330,9 @@ pub fn play_month(
         settle_producer_charges(journal, &chart, &payables, &rates, month.hamlet_id, &producers, &mut treasurer).map_err(|error| format!("{error:?}"))?;
 
     if let Some(rentals) = &owner_rentals {
-        let settled = Settled { year: delivered.year, month_index: delivered.month_index, label: month.delivered_label.to_owned() };
+        let last_day = i64::from(delivered.turn);
+        let first_day = last_day - last_day % month.days_per_month;
+        let settled = Settled { year: delivered.year, month_index: delivered.month_index, label: month.delivered_label.to_owned(), first_day };
         let unpaid = settle_house_rents(journal, &chart, &payables, month.hamlet_id, date, &settled, rentals, settings.housing_aid_rate).map_err(ledger)?;
         if unpaid > 0 {
             *settlement.state_unpaid.entry("housing_aid".to_owned()).or_default() += unpaid;

@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use anoria_core::employment::StaffingRule;
 use anoria_core::city_row::building_of;
 use anoria_core::founders::taxes_levied;
-use anoria_core::meals::{MealsDay, feed_houses, work_percent};
+use anoria_core::meals::{MealsDay, feed_houses, pack_provisions, work_percent};
 use anoria_core::people::Citizen;
 use anoria_core::price::PriceCatalog;
 use anoria_core::world::{Building, World};
@@ -38,6 +38,7 @@ fn the_founders_live_the_same_days_as_in_js() {
     };
     let citizens: BTreeMap<String, Vec<Citizen>> =
         object(&scenario["people"]).iter().map(|(house, ids)| (house.clone(), list(ids).iter().map(citizen).collect())).collect();
+    let expedition_meals = whole(catalog.figure("immigration", "EXPEDITION_MEALS").expect("the meals of a journey"));
     let houses = ["camp", "house-1", "house-2"];
     let mut checked = 0;
     for (number, game) in list(&scenario["games"]).iter().enumerate() {
@@ -62,17 +63,29 @@ fn the_founders_live_the_same_days_as_in_js() {
                 }
             }
             let foragers: Vec<i64> = list(&day["foragers"]).iter().map(whole).collect();
-            for at in [1, 2] {
-                world.buildings.get_mut(houses[at]).expect("a house").free_time = Some(BTreeMap::from([("forage".to_owned(), foragers[at])]));
+            let explorers: Vec<i64> = list(&day["explorers"]).iter().map(whole).collect();
+            for at in [0, 1, 2] {
+                // The journey, read by the reader of a row.
+                let read = json!({ "id": "x", "type": "x", "x": 0, "y": 0, "roadCount": 0, "stocks": {}, "expedition": day["houses"][at]["expedition"] });
+                let house = world.buildings.get_mut(houses[at]).expect("a house");
+                house.expedition = building_of(&read).1.expedition;
+                if at > 0 {
+                    house.free_time = Some(BTreeMap::from([("forage".to_owned(), foragers[at]), ("explore".to_owned(), explorers[at])]));
+                }
             }
-            // The foragers first, the others levy the taxes.
+            // The foragers and the explorer first, the others levy the taxes.
             let plan: Vec<StaffingRule> = list(&scenario["posts"])
                 .iter()
                 .map(|post| {
-                    let forager = post == &scenario["forager"];
                     let kind = post.as_str().expect("a post").to_owned();
-                    let limit = if forager { Some(foragers[0]) } else { None };
-                    StaffingRule { kind, priority: if forager { 1 } else { 2 }, limit }
+                    let limit = if post == &scenario["forager"] {
+                        Some(foragers[0])
+                    } else if post == &scenario["explorer"] {
+                        Some(explorers[0])
+                    } else {
+                        None
+                    };
+                    StaffingRule { kind, priority: if limit.is_some() { 1 } else { 2 }, limit }
                 })
                 .collect();
             let fed = MealsDay {
@@ -93,6 +106,14 @@ fn the_founders_live_the_same_days_as_in_js() {
                 assert_eq!(row.meal_table, building_of(&read).1.meal_table, "{at}");
                 assert_eq!(row.stocks["food"], whole(&expected["food"]), "the market's food, {at}");
                 let ate = &row.outcomes["lastConsumption"];
+                let held = |stocks: BTreeMap<String, i64>| stocks.into_iter().filter(|(_, units)| *units > 0).collect::<BTreeMap<_, _>>();
+                let packed = pack_provisions(&catalog, row, expedition_meals, fed.days_per_month, fed.turn).expect("provisions");
+                let by_js = &expected["provisions"];
+                let packed_by_js = by_js.is_object().then(|| {
+                    let read = json!({ "id": house, "type": row.kind, "x": 0, "y": 0, "roadCount": 0, "stocks": {}, "mealTable": by_js["mealTable"] });
+                    (building_of(&read).1.meal_table.expect("a table"), held(stocks_of(&by_js["stocks"])))
+                });
+                assert_eq!(packed.map(|(table, stocks)| (table, held(stocks))), packed_by_js, "the provisions, {at}");
                 let by_js = &expected["consumption"];
                 assert_eq!(
                     json!([ate.month, ate.demand as i64, ate.taken, ate.total_unfed, ate.categories_taken, ate.taken_by_category]),
@@ -104,7 +125,8 @@ fn the_founders_live_the_same_days_as_in_js() {
             for (piece, held) in list(&day["wild"]).iter().enumerate() {
                 assert_eq!(world.buildings[&format!("piece-{piece}")].stocks, stocks_of(held), "piece {piece}, game {number}, day {at}");
             }
-            if foragers[0] <= 4 {
+            // One founder is left at least for the taxes.
+            if foragers[0] <= 3 {
                 assert_eq!(taxes_levied(&catalog, &world, &plan).expect("a share"), whole(&day["houses"][0]["workPercent"]));
             }
             checked += 1;
