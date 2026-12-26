@@ -11,8 +11,8 @@ const camp = (over = {}) => ({
   hunger: { famished: 0, disette: 0, penurie: 0, atRisk: { disette: 0, penurie: 0 } },
   food: [],
   health: { average: null, citizens: 0, sick: 0 },
-  prestige: { level: 0, bookings: [], explorers: [] },
-  houses: { count: 0, inhabitants: 0, free: 0, calling: 0, banned: 0, leaving: [] },
+  arrivals: { cityKnown: false, bookings: [], explorers: [] },
+  houses: { count: 0, inhabitants: 0, free: 0, calling: 0, banned: 0, mourning: 0, leaving: [] },
   services: Object.fromEntries(Object.values(ADVISED_SERVICES).flat().map((id) => [id, service()])),
   sites: [],
   buildings: { atRisk: [], worn: [], sound: 1 },
@@ -34,7 +34,7 @@ describe('the chief advisor’s report', () => {
     const services = camp().services;
     const report = advisorReportOf(camp({
       hunger: { famished: 9, disette: 0, penurie: 9, atRisk: { disette: 0, penurie: 0 } },
-      houses: { count: 2, inhabitants: 9, free: 3, calling: 0, banned: 0, leaving: [{ causeId: 'rentUnpaid', houses: 1, left: 1 }, { causeId: 'jobless', houses: 2, left: 4 }] },
+      houses: { count: 2, inhabitants: 9, free: 3, calling: 0, banned: 0, mourning: 0, leaving: [{ causeId: 'rentUnpaid', houses: 1, left: 1 }, { causeId: 'jobless', houses: 2, left: 4 }] },
       services: { ...services, police: service({ asked: 30, lacking: 30 }) },
     }));
     expect(report.groups[0].id).toBe('problem');
@@ -52,7 +52,7 @@ describe('the chief advisor’s report', () => {
       hunger: { famished: 2, disette: 1, penurie: 1, atRisk: { disette: 1, penurie: 0 } },
       food: [{ coverMonths: 1.25, expectedMonths: 4 }],
       health: { average: 40, citizens: 10, sick: 3 },
-      houses: { count: 1, inhabitants: 6, free: 0, calling: 0, banned: 1, leaving: [{ causeId: 'hungry', houses: 1, left: 0 }] },
+      houses: { count: 1, inhabitants: 6, free: 0, calling: 0, banned: 1, mourning: 0, leaving: [{ causeId: 'hungry', houses: 1, left: 0 }] },
       services: Object.fromEntries(Object.keys(camp().services).map((id) => [id, service({ asked: 6, lacking: 6, losing: 6, buildings: 1 })])),
       sites: [{ type: 'House-Blue', waiting: 'goods' }, { type: 'House-Red', waiting: 'money' }],
       buildings: { atRisk: [{ type: 'House-Red' }], worn: [{ type: 'House-Red' }], sound: 2 },

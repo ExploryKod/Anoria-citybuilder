@@ -134,7 +134,7 @@ describe('getHudPopulationScopeSnapshot', () => {
     await seedResidents('11111111-1111-4111-8111-111111111111', H['eraanurbs'], 5);
     await seedResidents('22222222-2222-4222-8222-222222222222', H['eraanurbs'], 7);
 
-    const reading = await getHousesReading({ periodKey: 13 });
+    const reading = await getHousesReading({ periodKey: 13, turn: 60 });
     expect(reading).toMatchObject({ count: 2, inhabitants: 12, free: 6, calling: 1, leaving: [] });
     expect(reading.services.doctor).toEqual({ asked: 12, lacking: 7, losing: 7 });
     expect(reading.services.fire).toEqual({ asked: 7, lacking: 7, losing: 0 });

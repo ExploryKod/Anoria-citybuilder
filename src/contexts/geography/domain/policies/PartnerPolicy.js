@@ -18,6 +18,16 @@ export function tradedGoodsOf(entry, flow) {
   throw new Error(`[trade] a flow is "export" or "import", got "${flow}"`);
 }
 
+/**
+ * Whether the hamlet really trades with a city: the relation holds and goods went one way or the other within the last year. A relation opens by itself on the first day of a game,
+ * so an open one says nothing of what is traded.
+ * @param {{ cityId: string, status: string, lastTradedTurn: number | null }} relation @param {{ turn: number, turnsPerYear: number }} now @returns {boolean}
+ */
+export function isTradingWith({ cityId, status, lastTradedTurn }, { turn, turnsPerYear }) {
+  if (lastTradedTurn !== null && !Number.isInteger(lastTradedTurn)) throw new Error(`[trade] the relation with ${cityId} does not say when goods were last traded (lastTradedTurn), got ${lastTradedTurn}`);
+  return status === 'active' && lastTradedTurn !== null && turn - lastTradedTurn < turnsPerYear;
+}
+
 /** Whether the partner cuts the relation: its reaction is to break, and the relation has fallen under the city's own threshold (`relation.breakThreshold`). @param {{ entry: object, score: number }} state */
 export function breakDue({ entry, score }) {
   if (entry.personality?.embargoReaction !== 'breaks') return false;

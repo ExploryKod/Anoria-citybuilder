@@ -16,7 +16,7 @@ export class WearBuildings {
    * @param {(row: object) => string} deps.instanceIdFromHouseRow
    * @param {(instanceId: string, fields: object) => Promise<void>} deps.updateBuildingFields
    * @param {(row: object) => Promise<Array<{ id: string }>>} deps.citizensInside the people in a building: a house's residents, a workplace's workers
-   * @param {(citizens: Array<{ id: string }>) => Promise<void>} deps.killCitizens
+   * @param {(citizens: Array<{ id: string }>, turn: number) => Promise<void>} deps.killCitizens
    * @param {(count: number) => void} deps.recordAccidentDeaths
    * @param {(params: { city: object, x: number, y: number, meshInstanceId: string }) => Promise<{ buildingId?: string, refused?: string }>} deps.bulldozeBuildingAtTile
    * @param {() => object | null} deps.getGameCity
@@ -33,10 +33,10 @@ export class WearBuildings {
   }
 
   /**
-   * @param {{ neglected: ReadonlyArray<string> }} params the buildings whose upkeep was not paid this month
+   * @param {{ neglected: ReadonlyArray<string>, turn: number }} params the buildings whose upkeep was not paid this month, and the day it is
    * @returns {Promise<{ collapsed: Array<{ instanceId: string, name: string, deaths: number }>, failed: Array<{ instanceId: string, name: string, reason: string }> }>}
    */
-  async execute({ neglected }) {
+  async execute({ neglected, turn }) {
     if (!Array.isArray(neglected)) throw new Error('[collapse] the buildings whose upkeep was not paid must be told (an empty list when all were)');
     const neglectedIds = new Set(neglected);
     const collapsed = [];
@@ -57,7 +57,7 @@ export class WearBuildings {
         const dead = casualtiesAmong({ people: await this.deps.citizensInside(row), random: this.deps.random });
         const outcome = await this.deps.bulldozeBuildingAtTile({ city, x: row.x, y: row.y, meshInstanceId: instanceId });
         if (outcome.refused) throw new Error(`the demolition was refused (${outcome.refused})`);
-        await this.deps.killCitizens(dead);
+        await this.deps.killCitizens(dead, turn);
         this.deps.recordAccidentDeaths(dead.length);
         collapsed.push({ instanceId, name, deaths: dead.length });
         this.deps.announce({ instanceId, buildingType: row.type, name, x: row.x, y: row.y, deaths: dead.length });

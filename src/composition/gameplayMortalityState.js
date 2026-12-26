@@ -1,10 +1,12 @@
+import { DEATH_CAUSES as CATALOG } from '../shared/population/DeathCauseCatalog.js';
+
 /**
  * Session-scoped cumulative deaths since game start (composition, not a BC), counted by cause so the screen can tell them apart:
  * the famine's, the poor physical health's, the suicides' (a gravely ill mind) and the accidents' (a building that collapsed: the first accident, the row the next ones will reuse). All count towards the end of the game. Reset on replay / new session.
  */
 
 /** The causes a death is counted under. */
-export const DEATH_CAUSES = Object.freeze(['famine', 'health', 'suicide', 'accident']);
+export const DEATH_CAUSES = Object.freeze(Object.keys(CATALOG));
 
 const byCause = Object.fromEntries(DEATH_CAUSES.map((cause) => [cause, 0]));
 

@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use crate::depots::{Crew, DepotStaff};
 use crate::serving::{ClientSetting, Demand};
 use crate::world::{Move, 
-    Ban, Booking, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, Expedition, FailedSale, MealTable, HubLink, InputsTaken, Marks, Missed, Outcome, SaleToHub,
+    Ban, Booking, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, Deaths, Expedition, FailedSale, MealTable, HubLink, InputsTaken, Marks, Missed, Outcome, SaleToHub,
     HubTransfer, ShortfallMonth, Shortfalls, StorageOrder,
 };
 
@@ -34,7 +34,10 @@ pub fn map_of<T>(value: &Value, read: impl Fn(&Value) -> T) -> BTreeMap<String, 
 
 fn move_of(value: &Value) -> Option<Move> {
     let count = value["count"].as_i64()?;
-    Some(Move { turn: whole(&value["turn"]), count, cause: value["cause"].as_str().map(str::to_owned) })
+    let cause = value["cause"].as_str().map(str::to_owned);
+    // Those who left say every distress they were in, those who came none.
+    let causes = if cause.is_some() { list(&value["causes"]).iter().map(named).collect() } else { Vec::new() };
+    Some(Move { turn: whole(&value["turn"]), count, cause, causes })
 }
 
 fn named(value: &Value) -> String {
@@ -262,6 +265,7 @@ pub fn building_of(row: &Value) -> (String, Building) {
         jobless_since: row["joblessSince"].as_i64(),
         moved_in: move_of(&row["movedIn"]),
         moved_out: move_of(&row["movedOut"]),
+        last_deaths: row.get("lastDeaths").filter(|dead| !dead.is_null()).map(|dead| Deaths { turn: whole(&dead["turn"]), causes: map_of(&dead["causes"], whole) }),
         free_time: row.get("freeTime").filter(|doing| !doing.is_null()).map(|doing| map_of(doing, whole)),
         meal_table: row.get("mealTable").filter(|table| !table.is_null()).map(|table| MealTable {
             fresh: map_of(&table["fresh"], |batches| batches.as_array().expect("the batches of a wild food").iter().map(whole).collect()),

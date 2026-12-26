@@ -1,4 +1,5 @@
 import { ARRIVAL_MIN_ROOM } from '../../../../shared/population/HouseMovesCatalog.js';
+import { mourningDaysLeft } from '../../../../shared/population/MourningPolicy.js';
 import { houseIsOutsideHealth } from '../../../../shared/population/workforceQueries.js';
 import { maxPopulationForLevel, residentialGroupOfType } from './HouseCapacityPolicy.js';
 
@@ -9,10 +10,11 @@ export const roomOf = (house) => maxPopulationForLevel(house.level, residentialG
 
 /**
  * Whether a group would settle in this house: it has room, and nobody moves into a house in distress (a rent it cannot pay, ...) nor into one serving the penalty that follows
- * (RunDepartures.js). The founders' house takes nobody.
+ * (RunDepartures.js), nor into one that mourns (MourningPolicy.js). The founders' house takes nobody.
+ * @param {object} house @param {number} turn
  */
-export const canTakeGroup = (house) => !houseIsOutsideHealth(house.type) && roomOf(house) >= ARRIVAL_MIN_ROOM
-  && Object.keys(house.departures ?? {}).length === 0 && Object.keys(house.repopulationBans ?? {}).length === 0;
+export const canTakeGroup = (house, turn) => !houseIsOutsideHealth(house.type) && roomOf(house) >= ARRIVAL_MIN_ROOM
+  && Object.keys(house.departures ?? {}).length === 0 && Object.keys(house.repopulationBans ?? {}).length === 0 && mourningDaysLeft(house, turn) === 0;
 
 /** Whether a place is still to offer there today: no group has booked it, nor just moved in. @param {object} house @param {number} turn */
-export const isOnOffer = (house, turn) => canTakeGroup(house) && (house.booking ?? null) === null && house.movedIn?.turn !== turn;
+export const isOnOffer = (house, turn) => canTakeGroup(house, turn) && (house.booking ?? null) === null && house.movedIn?.turn !== turn;

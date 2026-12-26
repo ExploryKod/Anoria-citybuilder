@@ -88,6 +88,29 @@ impl Arrivals {
     }
 }
 
+/// Cities at every level of prestige: the same groups come, wait and fill the houses.
+#[test]
+#[ignore = "needs the generated scenario and the catalogs"]
+fn every_level_of_prestige_brings_the_same_groups() {
+    let scenario = read(&format!("{ROOT}/tests/parity/reference/town.json"));
+    let catalog = PriceCatalog::from_export(&catalogs()).expect("a complete catalog");
+    for (index, city) in list(&scenario["cities"]).iter().enumerate() {
+        let mut world = World { buildings: buildings_of(&city["rows"]) };
+        let mut citizens = residents_of(&city["citizens"]);
+        let somebody = citizens.values().flatten().next().expect("an inhabitant").clone();
+        let mut arrive = |_: &str| Ok(somebody.clone());
+        welcome_groups(&catalog, &mut world, &mut citizens, whole(&city["turn"]), whole(&city["partners"]), None, &mut arrive).unwrap_or_else(|error| panic!("city {index}: {error}"));
+        for (id, theirs) in &buildings_of(&city["expected"]) {
+            let mine = &world.buildings[id];
+            assert_eq!(
+                (mine.inhabitants, &mine.booking, &mine.applicants, &mine.moved_in, mine.lived_in_since),
+                (theirs.inhabitants, &theirs.booking, &theirs.applicants, &theirs.moved_in, theirs.lived_in_since),
+                "city {index}: {id}"
+            );
+        }
+    }
+}
+
 #[test]
 #[ignore = "needs the generated scenario and the catalogs"]
 fn the_town_does_what_the_js_does() {
@@ -141,7 +164,7 @@ fn the_town_does_what_the_js_does() {
         assert_eq!(changes, Ok(list(&expected["changes"]).iter().map(change_of).collect()), "{at}: tiers");
 
         let mut draws: VecDeque<f64> = list(&step["draws"]).iter().map(exact).collect();
-        let month = Month { month_key, period: month_number, deaths_enabled: true };
+        let month = Month { turn: month_key, month_key, period: month_number, deaths_enabled: true };
         let judged = evolve_health(&catalog, &mut world, &mut citizens, &month, &mut || Ok(draws.pop_front().expect("drawn too")))
             .unwrap_or_else(|error| panic!("{at}: {error}"));
         let by_js = &expected["judged"];

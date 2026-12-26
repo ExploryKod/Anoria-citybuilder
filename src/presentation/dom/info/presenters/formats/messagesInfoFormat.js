@@ -4,6 +4,7 @@ import { closedPosts, roadCause, shortageCause } from './staffingReasonFormat.js
 import { staffFigureOf } from '../../../../../shared/building-catalog/staffingFigures.js';
 import { asksPublicAid, PUBLIC_AID_REQUEST_EMOJI } from './problemsInfoFormat.js';
 import { departureCauses, departureDelay } from '../../../../../shared/population/DepartureCauseCatalog.js';
+import { mourningDaysLeft } from '../../../../../shared/population/MourningPolicy.js';
 import { HUNGER_CAUSES } from '../../../../../shared/population/HungerCauseCatalog.js';
 import { splitUnfedByCause } from '../../../../../composition/housingCatalog.js';
 import { formatEuro } from '../../../../../contexts/accounting/presentation/formatMoney.js';
@@ -141,6 +142,8 @@ function departureComplaints(vm) {
   const crises = vm.buildingRow?.departures ?? {};
   const bans = vm.buildingRow?.repopulationBans ?? {};
   const complaints = [];
+  const mourning = vm.buildingRow?.lastDeaths ? mourningDaysLeft({ type: vm.buildingType, pop: vm.buildingPop, lastDeaths: vm.buildingRow.lastDeaths }, vm.currentTurn) : 0;
+  if (mourning > 0) complaints.push({ text: '🕯️ En deuil', detail: `Nous avons perdu quelqu’un : personne ne s’installe ici avant ${mourning} ${mourning > 1 ? 'jours' : 'jour'}` });
   for (const [causeId, cause] of departureCauses()) {
     const crisis = crises[causeId];
     const ban = bans[causeId];

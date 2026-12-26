@@ -47,8 +47,9 @@ fn group<'c>(catalog: &'c PriceCatalog, house: &Building) -> Result<&'c str, Pri
     catalog.definition(&house.kind)?["residentialGroup"].as_str().ok_or_else(|| error(format!("\"{}\" is no house", house.kind)))
 }
 
-/// What the city has to offer, in percent: read on its settlers.
-fn appeal_of(catalog: &PriceCatalog, world: &World, citizens: &Citizens, houses: &[String]) -> Result<i64, PriceError> {
+/// The figure of each factor a level of prestige can ask for: the inhabitants, the cities the hamlet trades with, and how its settlers live, in percent.
+fn measures_of(catalog: &PriceCatalog, world: &World, citizens: &Citizens, houses: &[String], partners: i64) -> Result<BTreeMap<&'static str, i64>, PriceError> {
+    let inhabitants = houses.iter().map(|id| world.buildings[id].inhabitants).sum();
     let (mut pop, mut comfort, mut demand, mut taken, mut people, mut health, mut working) = (0, 0, 0, 0, 0, 0, 0);
     for id in houses {
         let house = &world.buildings[id];
@@ -71,17 +72,27 @@ fn appeal_of(catalog: &PriceCatalog, world: &World, citizens: &Citizens, houses:
         }
     }
     let homes = if pop > 0 { comfort / pop } else { 0 };
-    Ok((percent(taken, demand) + percent(health, people * HEALTH_MAX) + percent(working, people) + homes) / 4)
+    Ok(BTreeMap::from([
+        ("inhabitants", inhabitants),
+        ("partners", partners),
+        ("food", percent(taken, demand)),
+        ("health", percent(health, people * HEALTH_MAX)),
+        ("jobs", percent(working, people)),
+        ("homes", homes),
+    ]))
 }
 
-/// The facts of the city's prestige level; none while nobody has heard of it.
-fn prestige(catalog: &PriceCatalog, inhabitants: i64, partners: i64, appeal: i64) -> Result<Option<&Value>, PriceError> {
+/// The facts of the city's prestige level, the last whose thresholds (`asks`) and those of the levels before it are all met; none while nobody has heard of the city.
+fn prestige<'c>(catalog: &'c PriceCatalog, measures: &BTreeMap<&str, i64>) -> Result<Option<&'c Value>, PriceError> {
     let levels = catalog.figure("immigration", "PRESTIGE_LEVELS")?.as_array().ok_or_else(|| error("the levels of prestige are no list".to_owned()))?;
-    let fame = inhabitants + figure(catalog, "FAME_PER_PARTNER")? * partners;
     let mut reached = None;
     for level in levels {
-        if fame < fact(level, "fame")? || appeal < fact(level, "appeal")? {
-            break;
+        let asks = level["asks"].as_object().ok_or_else(|| error("a level of prestige asks for nothing".to_owned()))?;
+        for factor in asks.keys() {
+            let value = measures.get(factor.as_str()).ok_or_else(|| error(format!("a level of prestige asks for \"{factor}\", which is not measured")))?;
+            if *value < fact(&level["asks"], factor)? {
+                return Ok(reached);
+            }
         }
         reached = Some(level);
     }
@@ -96,17 +107,24 @@ fn room_of(catalog: &PriceCatalog, house: &Building) -> Result<i64, PriceError> 
     Ok(max_population(category(catalog, house)?, house.level)? - house.inhabitants)
 }
 
+/// Whether a house that lost somebody still mourns: somebody must be left to.
+fn mourns(catalog: &PriceCatalog, house: &Building, turn: i64) -> Result<bool, PriceError> {
+    let Some(dead) = house.last_deaths.as_ref().filter(|_| house.inhabitants > 0) else { return Ok(false) };
+    Ok(turn < dead.turn + moves(catalog, "MOURNING_DAYS")?)
+}
+
 /// Whether a group would settle in this house.
-fn can_take_group(catalog: &PriceCatalog, house: &Building) -> Result<bool, PriceError> {
+fn can_take_group(catalog: &PriceCatalog, house: &Building, turn: i64) -> Result<bool, PriceError> {
     Ok(!is_founders(category(catalog, house)?)
         && room_of(catalog, house)? >= moves(catalog, "ARRIVAL_MIN_ROOM")?
         && house.departures.is_empty()
-        && house.repopulation_bans.is_empty())
+        && house.repopulation_bans.is_empty()
+        && !mourns(catalog, house, turn)?)
 }
 
 /// Whether a place is still to offer there today: no group has booked it, nor just moved in.
 fn is_on_offer(catalog: &PriceCatalog, house: &Building, turn: i64) -> Result<bool, PriceError> {
-    Ok(house.booking.is_none() && house.moved_in.as_ref().is_none_or(|last| last.turn != turn) && can_take_group(catalog, house)?)
+    Ok(house.booking.is_none() && house.moved_in.as_ref().is_none_or(|last| last.turn != turn) && can_take_group(catalog, house, turn)?)
 }
 
 fn first_on_offer(catalog: &PriceCatalog, world: &World, houses: &[String], turn: i64) -> Result<Option<String>, PriceError> {
@@ -139,7 +157,7 @@ fn settle(house: &mut Building, citizens: &mut Citizens, id: &str, pop: i64, tur
 fn arrive(catalog: &PriceCatalog, house: &mut Building, citizens: &mut Citizens, id: &str, turn: i64, arrival: &mut Newcomer) -> Result<(), PriceError> {
     let count = moves(catalog, "HOUSE_GROUP")?.min(room_of(catalog, house)?);
     settle(house, citizens, id, house.inhabitants + count, turn, arrival)?;
-    house.moved_in = Some(Move { turn, count, cause: None });
+    house.moved_in = Some(Move { turn, count, cause: None, causes: Vec::new() });
     Ok(())
 }
 
@@ -164,9 +182,7 @@ pub fn welcome_groups(
         }
         return Ok(());
     }
-    let appeal = appeal_of(catalog, world, citizens, &houses)?;
-    let inhabitants = houses.iter().map(|id| world.buildings[id].inhabitants).sum();
-    let prestige = prestige(catalog, inhabitants, partners, appeal)?;
+    let prestige = prestige(catalog, &measures_of(catalog, world, citizens, &houses, partners)?)?;
 
     for id in &houses {
         let house = world.buildings.get_mut(id).expect("a house");
@@ -175,7 +191,7 @@ pub fn welcome_groups(
             settle(house, citizens, id, ceiling, turn, arrival)?;
         }
         let Some(due) = house.booking.as_ref().map(|booking| booking.due) else { continue };
-        if !can_take_group(catalog, house)? {
+        if !can_take_group(catalog, house, turn)? {
             house.booking = None;
         } else if turn >= due {
             arrive(catalog, house, citizens, id, turn, arrival)?;

@@ -14,6 +14,7 @@ import { getBuildingDefinition } from '../../../../shared/building-catalog/build
 import { STARVATION_DAYS } from '../../../../shared/population/MealCatalog.js';
 import { FOUNDER_POSTS, FORAGER_POST, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
 import { EXPEDITION_DAYS, EXPEDITION_MEALS, EXPEDITION_PAY, EXPLORER_WORDS } from '../../../../shared/population/ImmigrationCatalog.js';
+import { LEVEL_FACTORS } from '../../../../shared/population/CityLevelCatalog.js';
 import { prestigeFacts } from '../../../../shared/population/PrestigePolicy.js';
 import { harvestEntryOf } from '../../../../shared/building-catalog/openPosts.js';
 import { getResourceCategoryPresentation } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
@@ -289,15 +290,15 @@ const MILESTONE_DRAFTS = {
   }),
   // The city has reached a level of prestige it never had (PRESTIGE_LEVELS): told once for each level.
   'prestige-level': ({ level }) => {
-    const { label, everyDays, waitingGroups, appeal } = prestigeFacts(level);
+    const { label, asks, everyDays, waitingGroups } = prestigeFacts(level);
     return {
       sourceId: 'city',
       categoryId: 'announcement',
       title: `Prestige ${level} : ${label.toLowerCase()}`,
       body: [
         `La réputation de la ville grandit. Un groupe vient maintenant **de lui-même** ${everyDays === 1 ? '**chaque jour**' : `tous les **${everyDays} jours**`}, tant qu’il reste des maisons libres.`,
-        ...(waitingGroups > 0 ? [`On vient aussi pour ses **atouts** : jusqu’à **${waitingGroups} groupes** attendent qu’une maison se construise, et s’y installent aussitôt.`] : []),
-        `## Rien n’est acquis\nLe prestige **baisse** si la ville perd des habitants ou des partenaires${appeal > 0 ? ', ou si l’on y vit moins bien' : ''}.\n> administrator > report`,
+        ...(waitingGroups > 0 ? [`Quand tout est plein, jusqu’à **${waitingGroups} groupes** attendent qu’une maison se construise, et s’y installent aussitôt.`] : []),
+        `## Rien n’est acquis\nLe prestige **baisse** dès que la ville passe sous l’un de ces seuils :\n${Object.entries(asks).map(([factor, threshold]) => `- ${LEVEL_FACTORS[factor].emoji} **${threshold}${LEVEL_FACTORS[factor].unit}** ${LEVEL_FACTORS[factor].label.toLowerCase()}`).join('\n')}`,
       ].join('\n\n'),
       teaser: 'On parle de vous sur les routes…',
       reliability: 'trusted',

@@ -8,6 +8,7 @@ import db from '../../../../core/persistence/dexie/db.js';
  *   contractStartMonth: number,
  *   contractEndMonth: number,
  *   lastOrderMonth: number | null,
+ *   lastTradedTurn: number | null, // the turn goods last went to or came from the city; null: never
  * }} CityRelationRow
  */
 

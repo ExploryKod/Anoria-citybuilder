@@ -1,8 +1,9 @@
 /**
- * What the moves of the day bring about on the player's side, whoever computed the day: a word for those who came, left or booked a place, a dépêche when people are about to leave, when
+ * What the moves of the day bring about on the player's side, whoever computed the day: a line in the history of the house, a word for those who came, left or booked a place, a dépêche when people are about to leave, when
  * nobody knows the hamlet, and when its prestige grows.
  */
 import { departureCauses, departureDelay } from '../shared/population/DepartureCauseCatalog.js';
+import { deathCountOf } from '../shared/population/MourningPolicy.js';
 import { travellerOf } from '../shared/population/ExpeditionPolicy.js';
 import { houseIsOutsideHealth } from '../shared/population/workforceQueries.js';
 import { TimeManager } from '../shared/time/TimeManager.js';
@@ -17,13 +18,23 @@ export async function followHouseMoves(time) {
   const publish = (event) => getSharedEventBus().publish(event);
   const announce = (announcement) => getOrCreateIntelligenceContext().announceMilestone({ turn: time, ...announcement });
 
+  const { year, monthIndex, dayInMonth } = TimeManager.getTimeInfo(time);
+  await housing.recordHouseMoves(houses.flatMap(({ id, movedIn, movedOut, lastDeaths }) => [
+    ['in', movedIn], ['out', movedOut],
+    ['dead', lastDeaths && { turn: lastDeaths.turn, count: deathCountOf(lastDeaths), causes: Object.keys(lastDeaths.causes).sort() }],
+  ]
+    .filter(([, move]) => move?.turn === time)
+    .map(([way, { count, causes = [] }]) => {
+      if (way === 'out' && causes.length === 0) throw new Error(`[house moves] people left the house ${id} without saying why`);
+      return { houseId: id, turn: time, year, monthIndex, dayInMonth, way, count, causes };
+    })));
+
   const arrived = houses.filter(({ movedIn }) => movedIn?.turn === time).reduce((sum, { movedIn }) => sum + movedIn.count, 0);
   if (arrived > 0) publish({ type: 'housing.populationArrived', count: arrived });
   for (const { type, booking } of houses) {
     if (booking?.by === 'explorer' && booking.since === time) publish({ type: 'housing.placeBooked', count: booking.count, houseType: type, cityId: booking.cityId });
   }
 
-  const { year, monthIndex, dayInMonth } = TimeManager.getTimeInfo(time);
   for (const [causeId, cause] of departureCauses()) {
     const count = houses.filter(({ movedOut }) => movedOut?.turn === time && movedOut.cause === causeId).reduce((sum, { movedOut }) => sum + movedOut.count, 0);
     if (count > 0) publish({ type: 'housing.populationDeparted', count, reason: cause.reason });

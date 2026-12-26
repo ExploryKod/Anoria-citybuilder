@@ -1357,6 +1357,9 @@
                         <div class="hud-bar__row hud-bar__row--slot" aria-hidden="true"></div>
                     </div>
 
+                    <!-- The city's levels: prestige, economy, health (cityLevelsHud.js) -->
+                    <div id="city-levels" class="city-levels" role="group" aria-label="Niveaux de la ville"></div>
+
                     <div class="hud-bar__end">
                         <!-- Touch HUD (≤1024px): three buttons in the top-right corner, one under the other; each opens its panel to its left (hudTopRight.js) -->
                         <div class="hud-top-right" role="group" aria-label="Date, fonds et caméra">
@@ -3067,7 +3070,6 @@
                         <!-- The headline and the themes, grouped by how they fare: written by ReportSectionPresenter.js when the section opens -->
                         <div class="report-board" id="report-board">
                             <p class="report-headline" id="report-headline" aria-live="polite">…</p>
-                            <div id="report-prestige"></div>
                             <div id="report-groups"></div>
                         </div>
                     </div>

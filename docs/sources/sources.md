@@ -18,3 +18,9 @@
 Url website of the author: https://github.com/danielbayley
 
 "Viking Carrot Farm" (https://skfb.ly/o69Lt) by Tom Verbeeck is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+
+# À retrouver : la pierre tombale (deuil)
+- Fichier : `public/resources/textures/status/tombstone-blank.svg`, ajouté au projet le 21 novembre 2025 (commit `239841b5`).
+- Usage : l'icône au-dessus d'une maison en deuil, sur la carte.
+- Auteur, site et licence inconnus : le fichier ne les dit pas. Indices : nom « tombstone-blank », tracé blanc de 2 px dans un cadre de 24 × 24.
+- À faire avant la mise en vente : retrouver la source et la créditer dans `credits.html`, ou remplacer l'icône si sa licence ne convient pas.

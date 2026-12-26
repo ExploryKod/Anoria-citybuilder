@@ -9,7 +9,9 @@ import { SendExplorers } from '../../src/contexts/housing/application/commands/g
 import { FeedHouses } from '../../src/contexts/supply/application/commands/FeedHouses.js';
 import { founderPlanOf, foundersAway, foundersByPost, foundersToShare } from '../../src/contexts/employment/domain/policies/FounderPostPolicy.js';
 import { EXPLORER_POST } from '../../src/shared/population/FounderPostCatalog.js';
-import { EXPEDITION_PAY } from '../../src/shared/population/ImmigrationCatalog.js';
+import { EXPEDITION_PAY, PRESTIGE_LEVELS } from '../../src/shared/population/ImmigrationCatalog.js';
+import { SOCIAL_CATEGORY } from '../../src/shared/population/socialCategoryCatalog.js';
+import { prestigeOfHouses } from '../../src/contexts/housing/application/queries/DescribePrestige.js';
 import { EvolveHouseBuilding } from '../../src/contexts/housing/application/commands/evolution/EvolveHouseBuilding.js';
 import { EvolveAllHouseBuildings } from '../../src/contexts/housing/application/commands/evolution/EvolveAllHouseBuildings.js';
 import { EvolveHealthOfHouses } from '../../src/contexts/housing/application/commands/health/EvolveHealthOfHouses.js';
@@ -84,6 +86,7 @@ const harnessRow = (row) => ({
   joblessSince: row.joblessSince,
   movedIn: row.movedIn,
   movedOut: row.movedOut,
+  lastDeaths: row.lastDeaths,
   freeTime: row.freeTime,
   mealTable: row.mealTable,
   lastHealthMonth: row.lastHealthMonth,
@@ -101,6 +104,60 @@ const harnessCitizen = (citizen) => ({
   severeMonths: citizen.severeMonths,
   invalid: citizen.invalid,
 });
+
+/**
+ * Cities drawn around the thresholds of each level of prestige, and the groups of one day in each: who comes by himself, who waits, who fills a house. A town that lives (below) seldom gets
+ * that far.
+ */
+async function drawnCities() {
+  const draw = seeded(7);
+  const settlersHouses = Object.entries(SOCIAL_CATEGORY).filter(([, { outsideHealth }]) => outsideHealth !== true)
+    .map(([group, { tiers }]) => ({ type: Object.keys(buildingCatalog).find((type) => buildingCatalog[type].residentialGroup === group), top: Math.max(...Object.keys(tiers).map(Number)) }));
+  const seen = { levels: new Set(), waiting: 0, filled: 0, renown: 0 };
+  const cities = [];
+  for (let drawn = 0; drawn < 210; drawn += 1) {
+    const level = drawn % (PRESTIGE_LEVELS.length + 1);
+    const { asks } = PRESTIGE_LEVELS[Math.max(0, level - 1)];
+    // Now and then a factor falls a little short, whichever it is.
+    const share = (factor) => (Math.max(0, Math.min(100, (asks[factor] ?? 40) + draw.below(12) - (level === 0 ? 60 : draw.chance(0.08) ? 12 : 0)))) / 100;
+    const [food, health, jobs, homes] = ['food', 'health', 'jobs', 'homes'].map(share);
+    const row = (n, fields) => ({ id: uuid('30000000', n), x: n % 16, y: Math.floor(n / 16), roadCount: 1, stocks: {}, ...fields });
+    const rows = [row(1, { type: 'House-Mayor', level: 1, pop: 6, applicants: draw.chance(0.5) ? { [Object.keys(SOCIAL_CATEGORY)[draw.below(2)]]: 1 + draw.below(8) } : {} })];
+    const citizens = {};
+    const homesNeeded = Math.ceil((asks.inhabitants + draw.below(12)) / 6);
+    const full = draw.chance(0.6);
+    for (let n = 2; n < homesNeeded + 4; n += 1) {
+      const { type, top } = settlersHouses[draw.below(settlersHouses.length)];
+      // The last houses are empty; the others take nobody, or some of them do.
+      const empty = n > homesNeeded + 1 && draw.chance(0.4);
+      const pop = empty ? 0 : 6;
+      rows.push(row(n, {
+        type, pop, level: empty ? 1 : Math.max(1, Math.min(top, Math.ceil((homes + 0.1) * top))),
+        repopulationBans: !empty && (full || draw.chance(0.7)) ? { hungry: { until: 90, remaining: 30 } } : {},
+        lastConsumption: { month: 1, demand: 100, taken: Math.round(food * 100), totalUnfed: 0, categoriesTaken: [], takenByCategory: {} },
+      }));
+      citizens[rows.at(-1).id] = Array.from({ length: pop }, (_, index) => harnessCitizen({
+        id: uuid(`4000${String(n).padStart(4, '0')}`, index), arrivalTurn: 0, constitution: { convergence: 1, sensitivity: 1 }, workplaceId: draw.chance(jobs + 0.05) ? 'work' : null,
+        health: 100 * health + draw.next(), mentalHealth: 80, severeMonths: 0, invalid: false,
+      }));
+    }
+    const houses = new Map(rows.map((one) => [one.id, one]));
+    const repository = { findResidentialHouses: async () => [...houses.values()], saveArrivals: async (id, fields) => { houses.set(id, { ...houses.get(id), ...fields }); } };
+    const residents = new Map(Object.entries(citizens).map(([id, people]) => [id, people.map((one) => ({ ...one, health: Number(one.health), mentalHealth: Number(one.mentalHealth) }))]));
+    const partners = draw.chance(0.1) ? 0 : asks.partners ?? 0;
+    const turn = draw.chance(0.8) ? 60 : 61;
+    seen.levels.add(prestigeOfHouses(rows, residents, partners).level);
+    await new WelcomeHouseGroups(repository, async () => residents).execute({ turn, partners });
+    const after = [...houses.values()];
+    seen.waiting += Object.keys(after[0].applicants).length;
+    seen.filled += after.filter(({ movedIn }) => movedIn?.turn === turn).length;
+    seen.renown += after.filter(({ booking }) => booking?.by === 'renown').length;
+    cities.push({ rows, citizens, partners, turn, expected: after });
+  }
+  expect([...seen.levels].sort()).toEqual([0, ...PRESTIGE_LEVELS.map((_, index) => index + 1)]);
+  expect(Math.min(seen.waiting, seen.filled, seen.renown)).toBeGreaterThan(0);
+  return cities;
+}
 
 (file ? describe : describe.skip)('the town of the month', () => {
   test('writes what drawn months do', async () => {
@@ -208,13 +265,13 @@ const harnessCitizen = (citizen) => ({
     });
     const departures = new RunDepartures(housing, citizensByHouse);
 
-    const seen = { renown: 0, explorer: 0, waiting: 0, journeys: 0, home: 0, food: 0, money: 0, up: 0, down: 0, arrived: 0, impatient: 0, jobless: 0, hungry: 0, foraging: 0, building: 0, health: 0, suicides: 0, departed: 0, invalid: 0, absent: 0, appointed: 0, builders: 0, btp: 0 };
+    const seen = { renown: 0, explorer: 0, journeys: 0, home: 0, food: 0, money: 0, up: 0, down: 0, arrived: 0, impatient: 0, jobless: 0, hungry: 0, foraging: 0, building: 0, health: 0, suicides: 0, departed: 0, invalid: 0, absent: 0, appointed: 0, builders: 0, btp: 0 };
     const steps = [];
     for (month = 0; month < MONTHS; month += 1) {
       const monthIndex = month % 12;
       const monthNumber = month + 1;
       const patches = [];
-      // In the end the city is well known and looks after everyone: people wait for a house to be built.
+      // In the end the city looks after everyone.
       const sought = month >= SOUGHT_FROM;
       if (sought) for (const id of care.keys()) care.set(id, 0.97);
       for (const row of await rows()) {
@@ -261,7 +318,7 @@ const harnessCitizen = (citizen) => ({
       await explorers.execute({ turn: month });
       standing = await rows();
       const evolved = await evolution.execute({ periodKey: monthNumber });
-      const judged = await health.execute({ monthKey: month, periodKey: monthNumber, deathsEnabled: true });
+      const judged = await health.execute({ turn: month, monthKey: month, periodKey: monthNumber, deathsEnabled: true });
       const sites = Array.from({ length: draw.below(5) }, () => ({
         skills: [['construction-amateur', 'construction-simple'], ['construction-simple'], ['btp']][draw.below(3)], maxBuilders: 1 + draw.below(9),
       }));
@@ -289,7 +346,6 @@ const harnessCitizen = (citizen) => ({
       seen.journeys += journeys.length;
       for (const by of ['renown', 'explorer']) seen[by] += after.filter((row) => row.booking?.by === by && row.booking.since === month).length;
       for (const wait of ['home', 'food', 'money']) seen[wait] += after.filter((row) => row.expeditionWait === wait).length;
-      seen.waiting += after.filter((row) => Object.keys(row.applicants ?? {}).length > 0).length;
       seen.impatient += impatient.departed;
       for (const cause of ['jobless', 'hungry']) seen[cause] += after.filter((row) => row.movedOut?.turn === month && row.movedOut.cause === cause).length;
       seen.foraging += after.filter((row) => row.freeTime?.forage > 0).length;
@@ -333,6 +389,6 @@ const harnessCitizen = (citizen) => ({
     // The scenario reaches every branch it is there for.
     expect(Object.entries(seen).filter(([, count]) => count === 0)).toEqual([]);
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify({ start, citizens: residentsAtStart, founderPlan, steps }));
+    writeFileSync(file, JSON.stringify({ start, citizens: residentsAtStart, founderPlan, steps, cities: await drawnCities() }));
   }, 120000);
 });

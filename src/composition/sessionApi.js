@@ -86,6 +86,7 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     getTreasurySnapshot: () => accounting.getTreasurySnapshot(),
     getFinancialHealth: () => accounting.getFinancialHealth(),
     getBudgetPulse: () => accounting.getBudgetPulse(),
+    getHamletEconomy: () => accounting.getHamletEconomy(),
     getActiveLoans: () => accounting.getActiveLoans(),
     getGeneralLedger: (filters) => accounting.getGeneralLedger(filters),
     getCityLedgerYearComparison: (options) => accounting.getCityLedgerYearComparison(options),
@@ -310,6 +311,8 @@ export function createHousingSessionApi(housing) {
     getCityPopulationSummary: () => housing.getCityPopulationSummary(),
     /** The hamlet's average health over its citizens, how many they are, how many are sick and its environment (null while nobody lives there). */
     getCityHealth: (params) => housing.getCityHealth(params),
+    /** The hamlet's prestige with the figure of each factor, how its settlers live, who is about to come. */
+    describePrestige: (params) => housing.describePrestige(params),
     /** Every citizen of the active hamlet, house by house in their stable order (what a city export carries). */
     listCitizens: async () => [...(await getOrCreateCitizenRegistry().forHamlet(requireActiveHamletId())).values()].flat(),
     /** How many inhabitants of the active hamlet go hungry, and for which of the two causes (disette: they cannot pay; pénurie: nothing to buy). */

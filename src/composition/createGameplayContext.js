@@ -162,7 +162,7 @@ export function createGameplayContext(deps = {}) {
       instanceIdFromHouseRow,
       updateBuildingFields: (instanceId, fields) => getOrCreateConstructionContext().updateBuildingFields(instanceId, fields),
       citizensInside: (row) => getOrCreateHousingContext().citizensInside(row),
-      killCitizens: (dead) => getOrCreateHousingContext().killCitizens(dead),
+      killCitizens: (dead, turn) => getOrCreateHousingContext().killCitizens(dead, turn),
       recordAccidentDeaths: (count) => recordDeaths(count, 'accident'),
       bulldozeBuildingAtTile: (params) => getOrCreateConstructionContext().bulldozeBuildingAtTile(params),
       getGameCity: simulationDeps.getGameCity,

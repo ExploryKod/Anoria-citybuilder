@@ -18,7 +18,8 @@ import { houseIsOutsideHealth, residentsSeekingWork } from '../../../../../share
  * `settledAt` the day or month judged last (each is judged once). The crisis is erased when the distress is over; while it lasts nobody moves in (see WelcomeHouseGroups.js). A house
  * emptied keeps its rent crisis until the owner has written off the debt the inhabitants left (WriteOffVacantRentDebts.js), which ends the distress the next month. A house that lost
  * people to a cause then serves its penalty: `house.repopulationBans[cause] = { until, remaining }` is the day or month until which nobody moves in (the catalog's `repopulationDelay`)
- * and what is left of it. `house.movedOut = { turn, count, cause }` says who left last, for the map and the messages.
+ * and what is left of it. `house.movedOut = { turn, count, cause, causes }` says who left last, for the map, the messages and the house they left empty:
+ * `cause` is what made them go that day, `causes` every distress the house was in then (its crises, whatever unit they are counted in).
  */
 export class RunDepartures {
   /**
@@ -115,12 +116,14 @@ export class RunDepartures {
       // Those who stay have their own time to find a job.
       const since = joblessSince && left > 0 && joblessSince.get(house.id) !== null ? (pop > 0 ? turn : null) : joblessSince?.get(house.id);
       const sinceChanged = joblessSince !== null && since !== (house.joblessSince ?? null);
+      // The month's judgement may follow the day's on the same turn: both groups left that day.
+      const sameDay = house.movedOut?.turn === turn ? house.movedOut : null;
       if (JSON.stringify(after) === JSON.stringify(before) && JSON.stringify(bans) === JSON.stringify(bansBefore) && left === 0 && !sinceChanged) continue;
       await this.repository.saveDepartures(house.id, {
         departures: after,
         repopulationBans: bans,
         ...(joblessSince ? { joblessSince: since } : {}),
-        ...(left > 0 ? { pop, movedOut: { turn, count: left, cause: why } } : {}),
+        ...(left > 0 ? { pop, movedOut: { turn, count: left + (sameDay?.count ?? 0), cause: why, causes: [...new Set([...(sameDay?.causes ?? []), ...Object.keys(after)])].sort() } } : {}),
       });
       if (left > 0) {
         departed += left;

@@ -144,7 +144,7 @@ export async function processGameTurnBudget({ city, buildings, time, totalPop, h
       });
     }
     // The buildings whose upkeep was not paid this month wear, and the ones worn out may collapse (docs/gameplay/PLAN_COLLAPSE.md).
-    const { collapsed } = await getOrCreateGameplayContext().wearBuildings.execute({ neglected: result.neglectedBuildings ?? [] });
+    const { collapsed } = await getOrCreateGameplayContext().wearBuildings.execute({ neglected: result.neglectedBuildings ?? [], turn: time });
     // The day's posts were shared out before these people left or died: they are shared out again, or a house would count more workers than residents until tomorrow. (The
     // server has done it for the departures of the day it played.)
     if (departed > 0 || collapsed.length > 0) await getOrCreateEmploymentContext().distributeCityWorkers();

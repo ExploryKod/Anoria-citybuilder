@@ -70,7 +70,7 @@ const file = process.env.PREFAB_DAY_OUT;
         await housing.moveHouseGroups({ turn: day });
         await housing.evolveAllHouseBuildings({ periodKey: info.monthNumber });
         if (info.dayInMonth === TimeManager.DAYS_PER_MONTH) {
-          await housing.evolveHealthOfHouses({ monthKey: info.monthNumber, periodKey: info.monthNumber, deathsEnabled: isLoseMode() });
+          await housing.evolveHealthOfHouses({ turn: day, monthKey: info.monthNumber, periodKey: info.monthNumber, deathsEnabled: isLoseMode() });
         }
         const employment = getOrCreateEmploymentContext();
         await employment.distributeCityWorkers();

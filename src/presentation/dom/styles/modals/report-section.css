@@ -7,69 +7,6 @@
     line-height: 1.4;
 }
 
-/* The city's prestige: its level, what the next one asks, who is about to come (prestigeBoard.js) */
-.prestige-board {
-    margin: 0 0 24px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid rgba(29, 34, 40, 0.08);
-}
-
-.prestige-board__title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0 0 8px;
-    font-size: 14px;
-    font-weight: 600;
-}
-
-.prestige-board__gauges {
-    display: grid;
-    gap: 12px;
-}
-
-.prestige-gauge__figures {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    font-size: 14px;
-    font-variant-numeric: tabular-nums;
-}
-
-.prestige-gauge__bar {
-    appearance: none;
-    display: block;
-    width: 100%;
-    height: 6px;
-    margin: 4px 0;
-    border: none;
-    border-radius: 3px;
-    background: rgba(29, 34, 40, 0.1);
-    overflow: hidden;
-}
-
-.prestige-gauge__bar::-webkit-progress-bar { background: transparent; }
-.prestige-gauge__bar::-webkit-progress-value { background: var(--cta); }
-.prestige-gauge__bar::-moz-progress-bar { background: var(--cta); }
-
-.prestige-gauge__detail {
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-}
-
-.prestige-board__moves {
-    margin: 12px 0 0;
-}
-
-@media screen and (min-width: 769px) {
-    .prestige-board__gauges {
-        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-        gap: 24px;
-    }
-}
-
 .report-group + .report-group {
     margin-top: 20px;
 }

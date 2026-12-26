@@ -35,7 +35,7 @@ import { groupGrantsSkill, houseEnterprises, houseSeeksWork, houseSkillLevel,
 import { formatEuro } from '../../../../../contexts/accounting/presentation/formatMoney.js';
 import { formatHousePopulationPresentation } from '../../population/formatHousePopulationPresentation.js';
 import { describeActivitySupplyGap } from '../../../shell/BuildingNotifications.js';
-import { formatHouseMoves } from './houseMovesFormat.js';
+import { formatHouseHistory, formatHouseMoves } from './houseMovesFormat.js';
 import { getServiceCategoryDisplay } from './serviceCategoryPresentation.js';
 import { html, raw } from '../../../shell/safeHtml.js';
 import { LABOUR_SIGNS, UNEMPLOYED_SIGN_HTML } from '../../../shell/SignCatalog.js';
@@ -190,6 +190,7 @@ export function formatHouseSkillsModel(vm) {
 
   return {
     moves: formatHouseMoves(vm),
+    history: formatHouseHistory(vm),
     skills: heldSkills,
     upcomingSkills: upcoming,
     employers: employersOf(vm),

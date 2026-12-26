@@ -134,6 +134,7 @@ async function enrichBuildingInfoViewModel(groupId, vm, housing) {
       extra.houseHealth = null;
     }
     extra.currentTurn = getSessionGameTime();
+    extra.houseMoves = await housing.listHouseMoves(vm.uniqueId);
     extra.houseMeals = await vm.supply.describeHouseMeals(vm.uniqueId);
     if (houseIsOutsideHealth(vm.buildingType)) {
       extra.foundersByPost = await vm.employment.getFoundersByPost();

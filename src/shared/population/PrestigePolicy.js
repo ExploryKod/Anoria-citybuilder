@@ -1,47 +1,51 @@
-import { APPEAL_ASSETS, FAME_PER_PARTNER, PRESTIGE_LEVELS } from './ImmigrationCatalog.js';
+import { PRESTIGE_LEVELS } from './ImmigrationCatalog.js';
 import { HEALTH_MAX } from './CitizenCatalog.js';
+import { HEALTH_SICK_BELOW } from './HealthFactorCatalog.js';
+import { levelReached } from './LevelPolicy.js';
 
 /** The city's prestige: always read from what the city is now, never stored. Whole numbers, so that the server (`immigration.rs`) finds the same. */
 
 const percent = (part, whole) => (whole > 0 ? Math.floor((100 * part) / whole) : 0);
 
 /**
- * What the city has to offer, in percent: read on its settlers (the founders neither look for a job nor fall ill).
- * @param {ReadonlyArray<{ pop: number, level: number, topLevel: number, fed: { taken: number, demand: number } | null, citizens: ReadonlyArray<{ health: number, workplaceId: string | null }> }>} homes the settlers' houses
- * @returns {{ assets: Record<keyof typeof APPEAL_ASSETS, number>, average: number }}
+ * How the settlers live and work, in percent but the two counts (the founders neither look for a job nor fall ill). All at 0 while there is none.
+ * @param {ReadonlyArray<{ pop: number, level: number, topLevel: number, fed: { taken: number, demand: number } | null, citizens: ReadonlyArray<{ health: number, mentalHealth: number, workplaceId: string | null }> }>} homes the settlers' houses
+ * @returns {{ citizens: number, workers: number, food: number, health: number, mind: number, well: number, jobs: number, homes: number }}
  */
-export function appealOf(homes) {
-  const total = { pop: 0, comfort: 0, demand: 0, taken: 0, citizens: 0, health: 0, working: 0 };
+export function settlersReadingOf(homes) {
+  const total = { pop: 0, comfort: 0, demand: 0, taken: 0, citizens: 0, health: 0, mind: 0, well: 0, workers: 0 };
   for (const { pop, level, topLevel, fed, citizens } of homes) {
     total.pop += pop;
     total.comfort += pop * percent(level, topLevel);
     total.demand += fed?.demand ?? 0;
     total.taken += fed?.taken ?? 0;
     total.citizens += citizens.length;
-    for (const { health, workplaceId } of citizens) {
+    for (const { health, mentalHealth, workplaceId } of citizens) {
       total.health += Math.floor(health);
-      total.working += workplaceId === null ? 0 : 1;
+      total.mind += Math.floor(mentalHealth);
+      total.well += health < HEALTH_SICK_BELOW || mentalHealth < HEALTH_SICK_BELOW ? 0 : 1;
+      total.workers += workplaceId === null ? 0 : 1;
     }
   }
-  const assets = {
+  return {
+    citizens: total.citizens,
+    workers: total.workers,
     food: percent(total.taken, total.demand),
     health: percent(total.health, total.citizens * HEALTH_MAX),
-    jobs: percent(total.working, total.citizens),
+    mind: percent(total.mind, total.citizens * HEALTH_MAX),
+    well: percent(total.well, total.citizens),
+    jobs: percent(total.workers, total.citizens),
     homes: total.pop > 0 ? Math.floor(total.comfort / total.pop) : 0,
   };
-  const kinds = Object.keys(APPEAL_ASSETS);
-  return { assets, average: Math.floor(kinds.reduce((sum, kind) => sum + assets[kind], 0) / kinds.length) };
 }
 
 /**
- * @param {{ inhabitants: number, partners: number, appeal: number }} city `partners`: the cities it trades with now; `appeal`: `appealOf().average`
- * @returns {{ level: number, fame: number }} level 0 for a city nobody has heard of
+ * @param {{ inhabitants: number, partners: number, settlers: ReturnType<typeof settlersReadingOf> }} city `partners`: the cities it trades with now
+ * @returns {{ level: number, measures: Record<string, number> }} level 0 for a city nobody has heard of; `measures`: the figure of each factor a level can ask for
  */
-export function prestigeOf({ inhabitants, partners, appeal }) {
-  if (!Number.isInteger(partners) || partners < 0) throw new Error(`[prestige] the number of commercial partners is not known, got ${partners}`);
-  const fame = inhabitants + FAME_PER_PARTNER * partners;
-  const missed = PRESTIGE_LEVELS.findIndex((level) => fame < level.fame || appeal < level.appeal);
-  return { level: missed === -1 ? PRESTIGE_LEVELS.length : missed, fame };
+export function prestigeOf({ inhabitants, partners, settlers: { food, health, jobs, homes } }) {
+  const measures = { inhabitants, partners, food, health, jobs, homes };
+  return { level: levelReached(PRESTIGE_LEVELS, measures), measures };
 }
 
 /** The facts of a prestige level; null while the city is unknown. @param {number} level */

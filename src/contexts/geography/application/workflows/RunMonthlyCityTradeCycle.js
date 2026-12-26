@@ -340,6 +340,7 @@ export class RunMonthlyCityTradeCycle {
     if (quantity <= 0) return review(false);
     const soldUnits = await this.#sell({ relation, entry, hubs, want, dutyRate, quantity, turn, monthIndex, year });
     this.#useUnderLimit(used, 'export', good, soldUnits);
+    if (soldUnits > 0) relation.lastTradedTurn = turn;
     return review(soldUnits > 0);
   }
 
@@ -470,6 +471,7 @@ export class RunMonthlyCityTradeCycle {
 
     const deliveredUnits = await this.#deliver({ relation, offer, hubs, quantity: planned, turn, monthIndex, year });
     this.#useUnderLimit(used, 'import', good, deliveredUnits);
+    if (deliveredUnits > 0) relation.lastTradedTurn = turn;
     return review(deliveredUnits > 0);
   }
 

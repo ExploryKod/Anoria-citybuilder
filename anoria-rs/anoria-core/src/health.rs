@@ -9,7 +9,7 @@ use serde_json::Value;
 use crate::housing::requirement;
 use crate::people::{Citizen, Citizens, house_ids, is_invalid, seeking_work};
 use crate::price::{PriceCatalog, PriceError};
-use crate::world::{Building, World, distance};
+use crate::world::{Building, Deaths, World, distance};
 
 const HEALTH_MAX: f64 = 100.0;
 
@@ -99,6 +99,8 @@ fn next_score(score: f64, citizen: &Citizen, environment: &Environment) -> f64 {
 }
 
 pub struct Month {
+    /// The day it is played, what the deaths are dated with.
+    pub turn: i64,
     /// The month counted from the first: a house is judged once.
     pub month_key: i64,
     /// The month's index in its year, what the records of a need are dated with.
@@ -187,6 +189,7 @@ pub fn evolve_health(
             }
         }
 
+        let mut toll: BTreeMap<String, i64> = BTreeMap::new();
         if month.deaths_enabled {
             // The body first, then the mind of those it spared, each citizen at risk drawing once in the house's order.
             let mut gone = Vec::new();
@@ -200,6 +203,7 @@ pub fn evolve_health(
                     if risk > 0.0 && random()? < risk {
                         gone.push(citizen.id.clone());
                         if mind { judged.suicides += 1 } else { judged.deaths += 1 }
+                        *toll.entry(if mind { "suicide" } else { "health" }.to_owned()).or_default() += 1;
                     }
                 }
             }
@@ -215,6 +219,14 @@ pub fn evolve_health(
         let pop = residents.len() as i64;
         let house = world.buildings.get_mut(id).expect("a house");
         house.inhabitants = pop;
+        if !toll.is_empty() {
+            // Those of the same day are counted together.
+            let mut causes = house.last_deaths.take().filter(|last| last.turn == month.turn).map_or_else(BTreeMap::new, |last| last.causes);
+            for (cause, count) in toll {
+                *causes.entry(cause).or_default() += count;
+            }
+            house.last_deaths = Some(Deaths { turn: month.turn, causes });
+        }
         house.sick_count = sick;
         house.invalid_count = invalid;
         house.locks.insert("lastHealthMonth".to_owned(), month.month_key);

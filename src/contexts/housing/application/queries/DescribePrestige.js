@@ -1,17 +1,17 @@
 import { SOCIAL_CATEGORY } from '../../../../shared/population/socialCategoryCatalog.js';
-import { appealOf, prestigeOf } from '../../../../shared/population/PrestigePolicy.js';
-import { PRESTIGE_LEVELS } from '../../../../shared/population/ImmigrationCatalog.js';
+import { prestigeOf, settlersReadingOf } from '../../../../shared/population/PrestigePolicy.js';
 import { foundersHouseOf, houseIsOutsideHealth } from '../../../../shared/population/workforceQueries.js';
 import { isOnOffer } from '../../domain/policies/HouseCallPolicy.js';
 import { residentialGroupOfType } from '../../domain/policies/HouseCapacityPolicy.js';
 
 /**
- * What the hamlet has to offer, read on its settlers' houses.
+ * The hamlet's prestige, and how its settlers live, read on its houses.
  * @param {ReadonlyArray<object>} houses
  * @param {Map<string, ReadonlyArray<object>>} citizens by house
+ * @param {number} partners the cities it trades with now
  */
-export function appealOfHouses(houses, citizens) {
-  return appealOf(houses.filter(({ type }) => !houseIsOutsideHealth(type)).map(({ id, type, level, pop, lastConsumption }) => ({
+export function prestigeOfHouses(houses, citizens, partners) {
+  const settlers = settlersReadingOf(houses.filter(({ type }) => !houseIsOutsideHealth(type)).map(({ id, type, level, pop, lastConsumption }) => ({
     pop,
     level,
     topLevel: Math.max(...Object.keys(SOCIAL_CATEGORY[residentialGroupOfType(type)].tiers).map(Number)),
@@ -19,9 +19,10 @@ export function appealOfHouses(houses, citizens) {
     fed: lastConsumption && pop > 0 ? { taken: lastConsumption.taken ?? 0, demand: lastConsumption.demand ?? 0 } : null,
     citizens: citizens.get(id) ?? [],
   })));
+  return { ...prestigeOf({ inhabitants: houses.reduce((sum, { pop }) => sum + pop, 0), partners, settlers }), settlers };
 }
 
-/** Query: how known and how attractive the hamlet is, who is about to come and who waits for a house (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md). */
+/** Query: the hamlet's prestige with the figure of each factor, who is about to come and who waits for a house (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md). */
 export class DescribePrestige {
   /** @param {{ findResidentialHouses: () => Promise<ReadonlyArray<object>> }} repository @param {() => Promise<Map<string, ReadonlyArray<object>>>} citizensByHouse */
   constructor(repository, citizensByHouse) {
@@ -32,13 +33,8 @@ export class DescribePrestige {
   /** @param {{ turn: number, partners: number }} params */
   async execute({ turn, partners }) {
     const houses = await this.repository.findResidentialHouses();
-    const appeal = appealOfHouses(houses, await this.citizensByHouse());
-    const inhabitants = houses.reduce((sum, { pop }) => sum + pop, 0);
-    const { level, fame } = prestigeOf({ inhabitants, partners, appeal: appeal.average });
     return {
-      level, fame, inhabitants, partners, appeal,
-      // What the next level asks; null at the top.
-      next: PRESTIGE_LEVELS[level] ?? null,
+      ...prestigeOfHouses(houses, await this.citizensByHouse(), partners),
       onOffer: houses.filter((house) => isOnOffer(house, turn)).length,
       bookings: houses.filter(({ booking }) => booking).map(({ id, type, booking }) => ({ id, type, ...booking })),
       explorers: houses.filter(({ expedition }) => expedition).map(({ expedition }) => expedition),

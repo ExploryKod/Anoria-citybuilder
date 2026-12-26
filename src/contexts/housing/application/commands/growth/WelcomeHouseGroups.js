@@ -1,10 +1,10 @@
 import { maxPopulationForLevel, residentialGroupOfType } from '../../../domain/policies/HouseCapacityPolicy.js';
 import { canTakeGroup, isOnOffer, roomOf } from '../../../domain/policies/HouseCallPolicy.js';
 import { ARRIVAL_DELAY_DAYS, HOUSE_GROUP } from '../../../../../shared/population/HouseMovesCatalog.js';
-import { prestigeFacts, prestigeOf } from '../../../../../shared/population/PrestigePolicy.js';
+import { prestigeFacts } from '../../../../../shared/population/PrestigePolicy.js';
 import { foundersHouseOf } from '../../../../../shared/population/workforceQueries.js';
 import { compareIds } from '../../../../../shared/ordering/compareIds.js';
-import { appealOfHouses } from '../../queries/DescribePrestige.js';
+import { prestigeOfHouses } from '../../queries/DescribePrestige.js';
 
 const waitingIn = (applicants) => Object.values(applicants).reduce((sum, groups) => sum + groups, 0);
 
@@ -56,9 +56,7 @@ export class WelcomeHouseGroups {
       return { arrived: 0, houses: 0 };
     }
 
-    const { average } = appealOfHouses(houses, await this.citizensByHouse());
-    const { level } = prestigeOf({ inhabitants: houses.reduce((sum, { pop }) => sum + pop, 0), partners, appeal: average });
-    const prestige = prestigeFacts(level);
+    const prestige = prestigeFacts(prestigeOfHouses(houses, await this.citizensByHouse(), partners).level);
 
     const moved = { arrived: 0, houses: 0 };
     const arrive = (house) => {
@@ -73,7 +71,7 @@ export class WelcomeHouseGroups {
       if (house.pop > ceiling) settle(house, ceiling);
       const booking = house.booking ?? null;
       if (booking === null) continue;
-      if (!canTakeGroup(house)) change(house, { booking: null });
+      if (!canTakeGroup(house, turn)) change(house, { booking: null });
       else if (turn >= booking.due) arrive(house);
     }
 

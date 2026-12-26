@@ -10,6 +10,7 @@ import {
   appendMetricCardGroups,
   appendMetricCards,
 } from '../layout/buildingInfoLayout.js';
+import { noticeModal } from '../../shell/ConfirmModal.js';
 import { renderClientPriorityTab } from './clientPriorityInfoView.js';
 
 /**
@@ -23,6 +24,7 @@ import { renderClientPriorityTab } from './clientPriorityInfoView.js';
 /**
  * @typedef {object} HouseSkillsViewModel
  * @property {ReadonlyArray<{ icon: string, text: string }>} moves Who is about to come, and the explorer who left from here
+ * @property {Parameters<typeof noticeModal>[0] | null} history Who came and who left, behind its button; null for the founders
  * @property {ReadonlyArray<HouseSkillsDisplayItem>} skills
  * @property {ReadonlyArray<HouseSkillsDisplayItem> | null} employers Where its people work, one per employer category; null when unknown
  * @property {number} anchorX
@@ -51,6 +53,14 @@ export function renderHouseSkillsView(container, model) {
       return line;
     }));
     container.append(moves);
+  }
+  if (model.history) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'building-info-work-btn';
+    button.textContent = '📜 Historique des habitants';
+    button.addEventListener('click', () => { void noticeModal(model.history); });
+    container.append(button);
   }
   appendHouseholdSkills(container, model.skills, model.upcomingSkills);
   appendHouseholdEmployers(container, model.employers);

@@ -20,6 +20,7 @@ use crate::housing::{Evolution, evolve_houses, run_daily_departures, run_monthly
 use crate::immigration::{Emigration, ExplorersDay, pay_explorers, populations, send_explorers, settle_emigration, welcome_groups};
 use crate::month_play::write_off_vacant_rents;
 use crate::price::PriceError;
+use crate::rates::MONTHS_PER_YEAR;
 use crate::rents::rent_arrears_months;
 use crate::collect::Sellers;
 use crate::employment::{SkillMarket, StaffingRule, distribute_workers, staffing_plan};
@@ -341,7 +342,10 @@ impl Game {
         let lived_in = populations(&prices.catalog, &world).map_err(failed)?;
         // What the houses they emptied still owe is read on the city as they left it.
         let left_behind = (!leavers.is_empty()).then(|| world.clone());
-        let commercial_partners = self.trade.iter().flat_map(|trade| &trade.relations).filter(|relation| relation["status"] == "active").count() as i64;
+        let commercial_partners = match &self.trade {
+            Some(trade) => trade.trading_partners(turn, self.days_per_month * MONTHS_PER_YEAR).map_err(failed)?,
+            None => 0,
+        };
         welcome_groups(&prices.catalog, &mut world, &mut citizens, turn, commercial_partners, None, &mut arrive).map_err(failed)?;
         let explorers = ExplorersDay { plan: founder_plan, turn, days_per_month: self.days_per_month, cash: state_holds - treasury_spent(&site_lines) };
         let journeys = send_explorers(&prices.catalog, &mut world, &citizens, &explorers).map_err(failed)?;
@@ -350,7 +354,7 @@ impl Game {
             .map_err(failed)?;
         let (mut health_deaths, mut suicides) = (0, 0);
         if day.day_in_month == self.days_per_month {
-            let judged = HealthMonth { month_key: turn / self.days_per_month + 1, period: month_number, deaths_enabled: month.lose_mode };
+            let judged = HealthMonth { turn, month_key: turn / self.days_per_month + 1, period: month_number, deaths_enabled: month.lose_mode };
             let found = evolve_health(&prices.catalog, &mut world, &mut citizens, &judged, &mut || Ok(chance.borrow_mut().draw())).map_err(failed)?;
             (health_deaths, suicides) = (found.deaths, found.suicides);
         }

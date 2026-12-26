@@ -1,4 +1,5 @@
-import { APPEAL_ASSETS, FAME_PER_PARTNER, PRESTIGE_LEVELS } from '../population/ImmigrationCatalog.js';
+import { LEVEL_FACTORS } from '../population/CityLevelCatalog.js';
+import { PRESTIGE_LEVELS } from '../population/ImmigrationCatalog.js';
 
 /**
  * The help behind the "?" of the screens (HelpButton.js): one catalog, hand-written, in the code. Nothing is stored in IndexedDB and nothing is generated: what
@@ -511,15 +512,15 @@ export const HELP = Object.freeze({
       { label: 'Quand le changer', text: 'Le choix compte pour la **prochaine partie** ouverte. Il ne se change pas en pleine partie.' },
     ],
   },
-  // The "?" of the prestige, at the top of the chief advisor's report.
+  // The "?" of the prestige, in its panel under the top bar (cityLevelsHud.js).
   'city.prestige': {
     about: 'le prestige de la ville',
     title: 'Le prestige de la ville',
     message: `Plus la ville est **connue**, plus on vient y vivre.\n\nLe prestige suit ce que la ville est **aujourd’hui** : il monte et il peut **baisser**.`,
     items: [
       { label: 'Ville inconnue', text: `Personne ne vient tout seul. Seul un **explorateur** amène des habitants, un groupe par voyage.` },
-      { label: `Prestige 1 à ${PRESTIGE_LEVELS.findIndex(({ appeal }) => appeal > 0)}`, text: `La **notoriété** suffit : le nombre d’habitants, plus ${FAME_PER_PARTNER} par partenaire commercial. Les groupes viennent d’eux-mêmes, de plus en plus souvent.` },
-      { label: `À partir du prestige ${PRESTIGE_LEVELS.findIndex(({ appeal }) => appeal > 0) + 1}`, text: `Il faut aussi de l’**attrait** : la moyenne de ${Object.values(APPEAL_ASSETS).map(({ label }) => label.toLowerCase()).join(', ')}.` },
+      { label: `Niveaux 1 à ${PRESTIGE_LEVELS.length}`, text: 'Chaque niveau fixe un **seuil par facteur**, et il faut les atteindre **tous**. Les groupes viennent alors d’eux-mêmes, de plus en plus souvent.' },
+      { label: 'Ce qui compte', text: `${[...new Set(PRESTIGE_LEVELS.flatMap(({ asks }) => Object.keys(asks)))].map((factor) => LEVEL_FACTORS[factor].label).join(', ')}. Une ville voisine compte si l’on a **vraiment échangé** avec elle depuis un an.` },
       { label: 'La liste d’attente', text: `Une ville attirante a des demandeurs même quand ses maisons sont pleines : ils occupent une maison neuve **dès qu’elle est construite**.` },
     ],
   },

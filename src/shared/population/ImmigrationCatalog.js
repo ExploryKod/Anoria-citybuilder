@@ -21,35 +21,24 @@ export const EXPEDITION_PAY = 10;
 /** The cities he goes to, one after the other: those of the region the city can trade with. */
 export const EXPLORER_DESTINATIONS = Object.freeze(TRADE_CATALOG.map(({ cityId }) => cityId));
 
-/** What a commercial partner in good standing adds to the city's fame, in inhabitants. */
-export const FAME_PER_PARTNER = 12;
-
 /**
- * The levels of the city's prestige, the first being 1; below it the city is unknown and nobody comes by himself. A level holds as long as its conditions, and those of the levels before it, do.
- * - `fame`: how known the city is: its inhabitants, and its partners (`FAME_PER_PARTNER`);
- * - `appeal`: from level 4 being known is not enough: the average of the city's assets (`APPEAL_ASSETS`), in percent;
+ * The levels of the city's prestige, the first being 1; below it the city is unknown and nobody comes by himself. A level holds as long as what it asks, and what the levels before it ask, is met.
+ * - `asks`: a threshold for each factor the level looks at (their words are `LEVEL_FACTORS`, CityLevelCatalog.js): the inhabitants, the cities the hamlet really trades with (goods sold or
+ *   bought within the last year, `isTradingWith`), and how the settlers live, in percent. The inhabitants are one factor among others: no number of them makes up for the rest;
  * - `everyDays`: a group decides to come by itself every so many days;
  * - `waitingGroups`: how many groups may wait for a house to be built when every house is taken.
  */
 export const PRESTIGE_LEVELS = Object.freeze([
-  Object.freeze({ label: 'On en parle', fame: 30, appeal: 0, everyDays: 10, waitingGroups: 0 }),
-  Object.freeze({ label: 'Connue', fame: 70, appeal: 0, everyDays: 6, waitingGroups: 0 }),
-  Object.freeze({ label: 'Réputée', fame: 130, appeal: 0, everyDays: 4, waitingGroups: 0 }),
-  Object.freeze({ label: 'Attirante', fame: 220, appeal: 50, everyDays: 3, waitingGroups: 3 }),
-  Object.freeze({ label: 'Recherchée', fame: 350, appeal: 65, everyDays: 2, waitingGroups: 6 }),
-  Object.freeze({ label: 'Convoitée', fame: 550, appeal: 80, everyDays: 1, waitingGroups: 10 }),
-]);
+  { label: 'On en parle', asks: { inhabitants: 24, food: 50 }, everyDays: 10, waitingGroups: 0 },
+  { label: 'Connue', asks: { inhabitants: 48, food: 60, health: 50, jobs: 30 }, everyDays: 6, waitingGroups: 0 },
+  { label: 'Réputée', asks: { inhabitants: 90, partners: 1, food: 70, health: 55, jobs: 45 }, everyDays: 4, waitingGroups: 0 },
+  { label: 'Attirante', asks: { inhabitants: 150, partners: 2, food: 75, health: 60, jobs: 60, homes: 25 }, everyDays: 3, waitingGroups: 3 },
+  { label: 'Recherchée', asks: { inhabitants: 240, partners: 3, food: 85, health: 65, jobs: 75, homes: 40 }, everyDays: 2, waitingGroups: 6 },
+  { label: 'Convoitée', asks: { inhabitants: 360, partners: 4, food: 95, health: 75, jobs: 85, homes: 60 }, everyDays: 1, waitingGroups: 10 },
+].map((level) => Object.freeze({ ...level, asks: Object.freeze(level.asks) })));
 
 /** What the player reads of a city nobody has heard of. */
 export const UNKNOWN_CITY_LABEL = 'Inconnue';
-
-/** What makes people want to live there, each a share in percent (PrestigePolicy.js). */
-export const APPEAL_ASSETS = Object.freeze({
-  food: Object.freeze({ label: 'Alimentation', emoji: '🍞' }),
-  health: Object.freeze({ label: 'Santé', emoji: '❤️' }),
-  jobs: Object.freeze({ label: 'Emploi', emoji: '💼' }),
-  homes: Object.freeze({ label: 'Confort des maisons', emoji: '🏠' }),
-});
 
 /** Who told a group of the city, and what the player reads of it. */
 export const BOOKING_ORIGINS = Object.freeze({

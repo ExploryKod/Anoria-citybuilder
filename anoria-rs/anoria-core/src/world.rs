@@ -108,6 +108,8 @@ pub struct Building {
     pub jobless_since: Option<i64>,
     pub moved_in: Option<Move>,
     pub moved_out: Option<Move>,
+    /// Who died last there: the house mourns them (`MourningPolicy.js`).
+    pub last_deaths: Option<Deaths>,
     /// How many of a house's people do each free activity (`FreeActivityCatalog.js`); none before the first distribution, nor in another building.
     pub free_time: Option<BTreeMap<String, i64>>,
     /// What a house keeps to eat; none before its first day, nor in another building.
@@ -176,6 +178,15 @@ pub struct Move {
     pub turn: i64,
     pub count: i64,
     pub cause: Option<String>,
+    /// Every distress the house was in when they left it; none for a group that came.
+    pub causes: Vec<String>,
+}
+
+/// The people of a house who died on one day, counted by cause.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Deaths {
+    pub turn: i64,
+    pub causes: BTreeMap<String, i64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

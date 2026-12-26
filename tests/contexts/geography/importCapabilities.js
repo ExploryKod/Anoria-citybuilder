@@ -16,6 +16,7 @@ export const openRelationRow = (fields) => ({
   goodSatisfaction: openingGoodSatisfaction(getTradeCatalogEntry(fields.cityId)),
   goodReview: openingGoodReview(),
   lastOrderMonth: null,
+  lastTradedTurn: null,
   contractEndMonth: null,
   ceased: null,
   importCeased: {},

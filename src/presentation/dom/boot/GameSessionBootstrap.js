@@ -61,6 +61,7 @@ import {
 import { initJournalPopup } from '../compta/journal/JournalPanel.js';
 import { initSupplyTraceabilityPopup } from '../admin/supply-traceability/SupplyTraceabilityPanel.js';
 import { initBudgetPulseHud } from '../shell/budgetPulseHud.js';
+import { initCityLevelsHud } from '../shell/cityLevelsHud.js';
 import { initSupplyBalancePopup } from '../supply-balance/SupplyBalancePanel.js';
 import { initEconomyPopup } from '../economy/EconomyPanel.js';
 import { initNewsEventModal, presentIncomingNewsEvents, waitForNewsModalClosed } from '../intelligence/NewsEventModal.js';
@@ -346,6 +347,7 @@ export async function bootstrapGameSession(assetManager) {
     registerHandler: registerAppFunction,
   });
   initBudgetPulseHud({ accounting: sessionApi.accounting });
+  initCityLevelsHud({ housing: sessionApi.housing, accounting: sessionApi.accounting });
   initSupplyTraceabilityPopup({ supply: sessionApi.supply });
   initSupplyBalancePopup({ supply: sessionApi.supply, housing: sessionApi.housing, popupManager });
   initEconomyPopup({ supply: sessionApi.supply, accounting: sessionApi.accounting, popupManager });

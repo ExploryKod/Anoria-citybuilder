@@ -3,6 +3,7 @@ import { getTradeCatalogEntry } from '../../../src/shared/trade-catalog/TradeCat
 import { RunMonthlyCityTradeCycle } from '../../../src/contexts/geography/application/workflows/RunMonthlyCityTradeCycle.js';
 import { HubServing } from '../../../src/contexts/supply/application/services/HubServing.js';
 import { getCategoriesForRole, getTotalKeyForRole } from '../../../src/contexts/supply/domain/policies/ResourceRolePolicy.js';
+import { isTradingWith } from '../../../src/contexts/geography/domain/policies/PartnerPolicy.js';
 import { priceImportDelivery } from '../../../src/contexts/geography/domain/policies/ImportPricePolicy.js';
 import { takeCategoryAmount } from '../../../src/contexts/supply/domain/value-objects/ResourceStock.js';
 
@@ -413,6 +414,19 @@ describe('RunMonthlyCityTradeCycle — imports (the merchants import against the
     // What the warehouse pays is the merchants' cost plus their margin.
     expect(deliveries).toHaveLength(1);
     expect(deliveries[0].quantity * deliveries[0].unitPrice).toBeCloseTo(priced.sale, 2);
+  });
+
+  // Regression: every relation opens by itself on the first day, and six founders alone were told their city was known.
+  test('a city counts as a trading partner once goods really went through, for a year', async () => {
+    const at = (turn) => ({ turn, turnsPerYear: 360 });
+    const idle = build({ dealStock: 0 });
+    await order(idle.cycle);
+    expect(isTradingWith(idle.row, at(0))).toBe(false);
+
+    const busy = build();
+    await order(busy.cycle);
+    expect(isTradingWith(busy.row, at(359))).toBe(true);
+    expect(isTradingWith(busy.row, at(360))).toBe(false);
   });
 
   test('a duty that pushes the landed price above what the market pays makes the merchants cease: nothing is bought', async () => {

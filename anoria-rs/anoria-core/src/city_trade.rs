@@ -56,12 +56,29 @@ impl TradeState {
                 "cityId": city_id, "status": "active",
                 "goodSatisfaction": { "export": opening("export"), "import": opening("import") },
                 "goodReview": { "export": {}, "import": {} },
-                "contractStartMonth": month_index, "contractEndMonth": null, "lastOrderMonth": null, "ceased": null,
+                "contractStartMonth": month_index, "contractEndMonth": null, "lastOrderMonth": null, "lastTradedTurn": null, "ceased": null,
                 "importCeased": {}, "importFailures": {}, "exportCeased": {}, "exportFailures": {},
             }));
         }
         self.relations.sort_by(|a, b| a["cityId"].as_str().cmp(&b["cityId"].as_str()));
         Ok(())
+    }
+
+    /// How many cities the hamlet really trades with: the relation holds and goods went one way or the other within the last year (`isTradingWith`).
+    pub fn trading_partners(&self, turn: i64, turns_per_year: i64) -> Result<i64, PriceError> {
+        let mut count = 0;
+        for relation in &self.relations {
+            let last = match &relation["lastTradedTurn"] {
+                Value::Null if relation.get("lastTradedTurn").is_some() => None,
+                value => Some(value.as_i64().ok_or_else(|| {
+                    error(format!("the relation with {} does not say when goods were last traded (lastTradedTurn)", relation["cityId"]))
+                })?),
+            };
+            if relation["status"] == "active" && last.is_some_and(|last| turn - last < turns_per_year) {
+                count += 1;
+            }
+        }
+        Ok(count)
     }
 
     /// The events of one relation, oldest first.
@@ -678,6 +695,9 @@ impl<M: Market + Sellers> Trading<'_, M> {
         }
         let sold = self.sell(world, relation, entry, want, rate, quantity, random, traded)?;
         *used.entry(key("export", good)).or_default() += sold;
+        if sold > 0 {
+            relation["lastTradedTurn"] = json!(self.turn);
+        }
         self.review(relation, entry, &EXPORT, good, sold > 0, ready, rate)
     }
 
@@ -866,6 +886,9 @@ impl<M: Market + Sellers> Trading<'_, M> {
         }
         let delivered = self.deliver(world, &city_id, offer, planned, traded)?;
         *used.entry(key("import", good)).or_default() += delivered;
+        if delivered > 0 {
+            relation["lastTradedTurn"] = json!(self.turn);
+        }
         self.review(relation, entry, &IMPORT, good, delivered > 0, ready, rate)
     }
 

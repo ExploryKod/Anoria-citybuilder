@@ -1,6 +1,7 @@
 import { DexieHousingBuildingRepository } from '../contexts/housing/infrastructure/dexie/DexieHousingBuildingRepository.js';
 import { WelcomeHouseGroups } from '../contexts/housing/application/commands/growth/WelcomeHouseGroups.js';
 import { SendExplorers } from '../contexts/housing/application/commands/growth/SendExplorers.js';
+import { DexieHouseHistoryRepository } from '../contexts/housing/infrastructure/dexie/DexieHouseHistoryRepository.js';
 import { DescribePrestige } from '../contexts/housing/application/queries/DescribePrestige.js';
 import { RunDepartures } from '../contexts/housing/application/commands/departure/RunDepartures.js';
 import { EvolveHouseBuilding } from '../contexts/housing/application/commands/evolution/EvolveHouseBuilding.js';
@@ -40,6 +41,7 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
   const citizensByHouse = () => citizens.forHamlet(requireActiveHamletId());
   const welcomeHouseGroups = new WelcomeHouseGroups(housingBuildingRepositoryImpl, citizensByHouse);
   const runDepartures = new RunDepartures(housingBuildingRepositoryImpl, citizensByHouse);
+  const houseHistory = new DexieHouseHistoryRepository();
   const describePrestige = new DescribePrestige(housingBuildingRepositoryImpl, citizensByHouse);
   /** What the moves need of the other contexts, registered by the composition (`setMovePorts`). */
   let movePorts = null;
@@ -100,9 +102,9 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
     getCityFoodSupplyQuery,
     evaluateHouseFoodAffluenceQuery,
 
-    /** @param {{ monthKey: number, periodKey: number, deathsEnabled: boolean }} params judges each house once per month: see EvolveHealthOfHouses */
-    async evolveHealthOfHouses({ monthKey, periodKey, deathsEnabled }) {
-      return evolveHealthOfHouses.execute({ monthKey, periodKey, deathsEnabled });
+    /** @param {{ turn: number, monthKey: number, periodKey: number, deathsEnabled: boolean }} params judges each house once per month: see EvolveHealthOfHouses */
+    async evolveHealthOfHouses({ turn, monthKey, periodKey, deathsEnabled }) {
+      return evolveHealthOfHouses.execute({ turn, monthKey, periodKey, deathsEnabled });
     },
 
     /** @param {{ houseId: string, periodKey: number }} params the house's environment (its histogram) and its inhabitants' average health */
@@ -130,9 +132,9 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
       return [...byHouse.values()].flat().filter((citizen) => citizen.workplaceId === row.instanceId);
     },
 
-    /** Citizens who died in an accident leave the game, with their place in their house. */
-    async killCitizens(dead) {
-      return housingBuildingRepositoryImpl.removeDeadCitizens(dead);
+    /** Citizens who died in an accident leave the game, with their place in their house, which mourns them. @param {ReadonlyArray<object>} dead @param {number} turn */
+    async killCitizens(dead, turn) {
+      return housingBuildingRepositoryImpl.removeDeadCitizens(dead, turn);
     },
 
     /** People move in all at once (the founders of a new game), without waiting for a group. @param {{ houseId: string, count: number, turn: number }} params */
@@ -153,6 +155,12 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
         isFit: ports.isFit, explorersByHouse: ports.explorersByHouse, packProvisions: ports.packProvisions, pay: ports.payExplorer,
       }).execute({ turn });
     },
+
+    /** Who came to live in a house and who left it. @param {Parameters<DexieHouseHistoryRepository['record']>[0]} moves */
+    recordHouseMoves: (moves) => houseHistory.record(moves),
+
+    /** The same, for one house, the latest first. @param {string} houseId */
+    listHouseMoves: (houseId) => houseHistory.listOf(houseId),
 
     /** How known and attractive the hamlet is, who is about to come and who waits for a house (DescribePrestige.js). @param {{ turn: number }} params */
     async describePrestige({ turn }) {

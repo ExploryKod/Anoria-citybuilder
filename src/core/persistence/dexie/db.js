@@ -212,6 +212,11 @@ db.version(26).stores({
   constructionSites: 'id, hamletId',
 });
 
+// v27: who came to live in each house and who left it (DexieHouseHistoryRepository.js), one row per house, day and way.
+db.version(27).stores({
+  houseMoves: '[houseId+turn+way], houseId',
+});
+
 // The residents of a house are its citizens (residentsProjection.js): `pop` is not stored on the house row, it is served on every read of the table from the count the
 // citizens make. The citizens' hooks keep that count: a change moves it at once (what the code reads right after writing is true), and a transaction that fails gives
 // back what it moved.

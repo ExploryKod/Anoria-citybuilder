@@ -29,13 +29,15 @@ export class EvolveHealthOfHouses {
 
   /**
    * @param {object} params
+   * @param {number} params.turn the day it is played, what the deaths are dated with
    * @param {number} params.monthKey the month judged, counted from the first (a month is judged once)
    * @param {number} params.periodKey the month's index in its year, what the houses' records of a need are dated with
    * @param {boolean} params.deathsEnabled whether poor health kills in this game (the mode that has defeat, like the famine)
    * @returns {Promise<{ judged: number, deaths: number, suicides: number }>} `deaths`: the citizens who died of poor physical health this month; `suicides`: those who took their own lives
    */
-  async execute({ monthKey, periodKey, deathsEnabled }) {
+  async execute({ turn, monthKey, periodKey, deathsEnabled }) {
     if (typeof deathsEnabled !== 'boolean') throw new Error(`[health] whether poor health kills must be told, got ${deathsEnabled}`);
+    if (!Number.isInteger(turn)) throw new Error(`[health] the day of the judgement must be told, got ${turn}`);
     const houses = await this.repository.findResidentialHouses();
     // What does not come from the house itself, read once for the month: the pollution of every workplace and the sick of the houses around.
     const pollution = await this.repository.pollutionByWorkplace();
@@ -76,7 +78,7 @@ export class EvolveHealthOfHouses {
       const survivors = evolved.filter((citizen) => !gone.has(citizen.id));
       const invalid = survivors.filter((citizen) => isInvalid(citizen, rule)).length;
       const sick = survivors.filter((citizen) => (citizen.health < HEALTH_SICK_BELOW || citizen.mentalHealth < HEALTH_SICK_BELOW) && !isInvalid(citizen, rule)).length;
-      await this.repository.saveHealthJudgement(house.id, { citizens: evolved, monthKey, sick, invalid, deaths: [...gone] });
+      await this.repository.saveHealthJudgement(house.id, { citizens: evolved, monthKey, sick, invalid, deaths: [...gone], turn, toll: { health: dying.length, suicide: taking.length } });
       judged += 1;
       deaths += dying.length;
       suicides += taking.length;

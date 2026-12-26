@@ -13,14 +13,14 @@ import { getSessionGameTime } from './sessionRuntime.js';
 export async function readAdvisorFacts({ accounting, employment, housing, supply, construction, trade }) {
   const turn = getSessionGameTime();
   const { monthNumber } = TimeManager.getTimeInfo(turn);
-  const [prestige, budget, jobs, hunger, scarcity, health, houses, rows, sites, companies, threats, bank, relations, tradeYear] = await Promise.all([
+  const [{ level, bookings, explorers }, budget, jobs, hunger, scarcity, health, houses, rows, sites, companies, threats, bank, relations, tradeYear] = await Promise.all([
     housing.describePrestige({ turn }),
     accounting.getBudgetPulse(),
     employment.getCityEmploymentSummary(),
     housing.getHunger(),
     supply.describeScarcity(),
     housing.getCityHealth({ periodKey: monthNumber }),
-    getHousesReading({ periodKey: monthNumber }),
+    getHousesReading({ periodKey: monthNumber, turn }),
     construction.listAllBuildingRows(),
     construction.listOpenSites(),
     accounting.listCompanyDebts(),
@@ -43,8 +43,8 @@ export async function readAdvisorFacts({ accounting, employment, housing, supply
     .map(({ type, solidity }) => ({ type, status: solidityStatusOf(solidity) }));
 
   return {
-    turn,
-    prestige,
+    // Who will take the free places: groups come by themselves only to a city that is known.
+    arrivals: { cityKnown: level > 0, bookings, explorers },
     budget,
     jobs,
     hunger,

@@ -64,10 +64,10 @@ const hungry = ({ hunger }) => {
   return `${people(hunger.famished)} ${hunger.famished > 1 ? 'ont' : 'a'} faim : ${penurie > 0 ? 'il n’y a rien à acheter' : 'l’argent manque pour payer la nourriture'}.`;
 };
 /** Who will take the free places. */
-function whoComes({ bookings, explorers, level }) {
+function whoComes({ bookings, explorers }) {
   if (bookings.length > 0) return `${many(bookings.length, 'groupe est attendu', 'groupes sont attendus')}`;
   if (explorers.some(({ found }) => found === null)) return 'un explorateur cherche des habitants';
-  return `on vient de soi-même, la ville a ${level} de prestige`;
+  return 'des groupes viendront d’eux-mêmes';
 }
 const shortReserve = ({ food }) => food.find(({ coverMonths, expectedMonths }) => coverMonths < expectedMonths);
 const monthsOf = (months) => `${months.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} mois`;
@@ -176,15 +176,19 @@ export const ADVISOR_THEMES = Object.freeze([
         says: (f) => `Personne ne veut s’installer dans ${many(f.houses.banned, 'maison', 'maisons')} : les anciens habitants en sont partis.`,
       },
       {
+        state: 'watch', mood: 'des familles sont en deuil', holds: (f) => f.houses.mourning > 0,
+        says: (f) => `${many(f.houses.mourning, 'maison', 'maisons')} en deuil : personne ne s’y installe pour l’instant.`,
+      },
+      {
         state: 'watch', mood: 'elle n’a plus de place', holds: (f) => f.houses.calling === 0,
         says: (f) => `Les maisons sont pleines (${people(f.houses.inhabitants)}) : personne d’autre ne peut s’installer.`,
       },
       {
         state: 'watch', mood: 'personne ne la connaît', section: 'work',
-        holds: ({ prestige }) => prestige.level === 0 && prestige.bookings.length === 0 && prestige.explorers.every(({ found }) => found === false),
+        holds: ({ arrivals }) => !arrivals.cityKnown && arrivals.bookings.length === 0 && arrivals.explorers.every(({ found }) => found === false),
         says: (f) => `${many(f.houses.free, 'place libre', 'places libres')}, mais la ville est inconnue : sans explorateur, personne ne viendra.`,
       },
-      { state: 'fine', holds: () => true, says: (f) => `${many(f.houses.free, 'place libre', 'places libres')} : ${whoComes(f.prestige)}.` },
+      { state: 'fine', holds: () => true, says: (f) => `${many(f.houses.free, 'place libre', 'places libres')} : ${whoComes(f.arrivals)}.` },
     ],
   },
   {
@@ -237,7 +241,7 @@ export const ADVISOR_THEMES = Object.freeze([
         says: (f) => `Relation ${coldest(f).satisfactionTier} avec ${coldest(f).name}. Balance : ${balance(f)}.`,
       },
       { state: 'watch', mood: 'elle achète plus qu’elle ne vend', holds: (f) => f.trade.year.currentBalance < 0, says: (f) => `La ville achète plus qu’elle ne vend : ${balance(f)}.` },
-      { state: 'fine', holds: () => true, says: (f) => `${many(f.trade.relations.length, 'ville partenaire', 'villes partenaires')}. Balance : ${balance(f)}.` },
+      { state: 'fine', holds: () => true, says: (f) => `${many(f.trade.relations.length, 'ville prête à commercer', 'villes prêtes à commercer')}. Balance : ${balance(f)}.` },
     ],
   },
   {

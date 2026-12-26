@@ -17,6 +17,7 @@ import { relevantServiceCoverageRequirements } from '../contexts/housing/domain/
 import { departureCauses } from '../shared/population/DepartureCauseCatalog.js';
 import { isServedNow } from '../shared/population/DevelopmentIndexPolicy.js';
 import { ARRIVAL_MIN_ROOM } from '../shared/population/HouseMovesCatalog.js';
+import { mourningDaysLeft } from '../shared/population/MourningPolicy.js';
 import { SOCIAL_CATEGORY } from '../shared/population/socialCategoryCatalog.js';
 import { houseIsOutsideHealth } from '../shared/population/workforceQueries.js';
 import { getServiceCategories } from '../shared/resource-catalog/ResourceCategoryCatalog.js';
@@ -285,18 +286,18 @@ export async function getDevelopmentReading() {
  * The houses of the active hamlet as the chief advisor reads them (the founders' house apart: nobody moves into it or out of it, and no service is asked there).
  * - `free`: the places nobody lives in; `calling`: the houses with room for a group;
  * - `leaving`: per cause, the houses people are leaving or about to leave (`house.departures`), and what is left before the next departure;
- * - `banned`: the houses nobody moves into for now, because people left them;
+ * - `banned`: the houses nobody moves into for now, because people left them; `mourning`: because somebody died there;
  * - `services`: per service, the inhabitants whose house asks for it to climb a level or to keep its own (`asked`), those it does not reach (`lacking`), and those of them whose
  *   house already stands on it and will lose its level (`losing`).
- * @param {{ periodKey: number }} params the number of the month now (`monthNumberOf`)
- * @returns {Promise<{ count: number, inhabitants: number, free: number, calling: number, banned: number, leaving: Array<{ causeId: string, houses: number, left: number }>,
+ * @param {{ periodKey: number, turn: number }} params the number of the month now (`monthNumberOf`), and the day
+ * @returns {Promise<{ count: number, inhabitants: number, free: number, calling: number, banned: number, mourning: number, leaving: Array<{ causeId: string, houses: number, left: number }>,
  *   services: Record<string, { asked: number, lacking: number, losing: number }> }>}
  */
-export async function getHousesReading({ periodKey }) {
+export async function getHousesReading({ periodKey, turn }) {
   const rows = (await db.houses.toArray()).filter((row) => rowMatchesScope(row, 'active')
     && isResidentialHouseType(normalizeResidentialType(row.type || '')) && !houseIsOutsideHealth(row.type));
   const services = Object.fromEntries(getServiceCategories().map((category) => [category, { asked: 0, lacking: 0, losing: 0 }]));
-  const reading = { count: rows.length, inhabitants: 0, free: 0, calling: 0, banned: 0, leaving: [], services };
+  const reading = { count: rows.length, inhabitants: 0, free: 0, calling: 0, banned: 0, mourning: 0, leaving: [], services };
   const coverageOf = (requirements) => requirements.filter(({ kind }) => kind === 'serviceCoverage').map(({ category }) => category);
 
   for (const row of rows) {
@@ -307,8 +308,10 @@ export async function getHousesReading({ periodKey }) {
     reading.inhabitants += pop;
     reading.free += room;
     const banned = Object.keys(row.repopulationBans ?? {}).length > 0;
+    const mourning = mourningDaysLeft({ type: row.type, pop, lastDeaths: row.lastDeaths }, turn) > 0;
+    if (mourning) reading.mourning += 1;
     if (banned) reading.banned += 1;
-    else if (room >= ARRIVAL_MIN_ROOM && Object.keys(row.departures ?? {}).length === 0) reading.calling += 1;
+    else if (!mourning && room >= ARRIVAL_MIN_ROOM && Object.keys(row.departures ?? {}).length === 0) reading.calling += 1;
 
     const holding = coverageOf(SOCIAL_CATEGORY[residentialGroup].tiers[level].requirements);
     const wanted = coverageOf(relevantServiceCoverageRequirements({ level, residentialGroup }));

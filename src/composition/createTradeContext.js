@@ -5,7 +5,7 @@ import { MakeDiplomaticGift } from '../contexts/geography/application/workflows/
 import { SetTradeEmbargo } from '../contexts/geography/application/workflows/SetTradeEmbargo.js';
 import { RenewRelation } from '../contexts/geography/application/workflows/RenewRelation.js';
 import { DexieTradeVolumeLimitRepository } from '../contexts/geography/infrastructure/dexie/DexieTradeVolumeLimitRepository.js';
-import { tradedGoodsOf } from '../contexts/geography/domain/policies/PartnerPolicy.js';
+import { isTradingWith, tradedGoodsOf } from '../contexts/geography/domain/policies/PartnerPolicy.js';
 import { embargoKey, embargoesIn, partnerEmbargoesIn, readRelation } from '../contexts/geography/domain/policies/RelationMemoryPolicy.js';
 import { getDaysPerMonth } from '../config/events.js';
 import { turnsPerYear } from '../shared/time/TimeCalendar.js';
@@ -265,9 +265,10 @@ export function createTradeContext({ supply, accounting }) {
   });
 
   return {
-    /** How many cities the hamlet trades with now. @returns {Promise<number>} */
+    /** How many cities the hamlet really trades with now (`isTradingWith`). @returns {Promise<number>} */
     async countPartners() {
-      return (await cityTradeRepository.getActiveRelations()).length;
+      const now = { turn: getSessionGameTime(), turnsPerYear: turnsPerYear(getDaysPerMonth()) };
+      return (await cityTradeRepository.getAllRelations()).filter((relation) => isTradingWith(relation, now)).length;
     },
 
     /** What one order takes of the good a deal is for: the deal is open while less than that waits. 0 when nothing would take it. @param {string} dealGood */
@@ -293,6 +294,7 @@ export function createTradeContext({ supply, accounting }) {
         contractStartMonth: startMonth,
         contractEndMonth: null,
         lastOrderMonth: null,
+        lastTradedTurn: null,
         ceased: null,
         importCeased: {},
         importFailures: {},
@@ -332,6 +334,7 @@ export function createTradeContext({ supply, accounting }) {
           contractStartMonth: monthIndex,
           contractEndMonth: null,
           lastOrderMonth: null,
+          lastTradedTurn: null,
           ceased: null,
           importCeased: {},
           importFailures: {},

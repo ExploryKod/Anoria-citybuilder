@@ -3,6 +3,7 @@
   "relations": [
     {
       "cityId": "briga",
+      "lastTradedTurn": 99,
       "status": "active",
       "goodSatisfaction": { "export": { "wheat": 0, "carrot": 0, "pumpkin": 0 }, "import": { "coal": 0 } },
       "goodReview": { "export": {}, "import": {} },
@@ -23,6 +24,7 @@
     },
     {
       "cityId": "maris",
+      "lastTradedTurn": 99,
       "status": "active",
       "goodSatisfaction": { "export": { "gold": 0, "gildedPlate": 0, "iron": 0, "carrotCake": 0 }, "import": { "petrol": 0 } },
       "goodReview": { "export": {}, "import": {} },
@@ -54,6 +56,7 @@
     },
     {
       "cityId": "olivea",
+      "lastTradedTurn": null,
       "status": "active",
       "goodSatisfaction": { "export": { "wood": 0, "rock": 0, "iron": 0 }, "import": {} },
       "goodReview": { "export": {}, "import": {} },
@@ -79,6 +82,7 @@
     },
     {
       "cityId": "piceta",
+      "lastTradedTurn": 99,
       "status": "active",
       "goodSatisfaction": { "export": { "wheat": 0 }, "import": { "uranium": 0 } },
       "goodReview": { "export": {}, "import": {} },
@@ -99,6 +103,7 @@
     },
     {
       "cityId": "silvania",
+      "lastTradedTurn": 99,
       "status": "active",
       "goodSatisfaction": { "export": { "gold": 0, "book": 0, "decoratedPot": 0, "decoratedPlate": 0, "gildedPot": 0 }, "import": { "exoticWood": 0 } },
       "goodReview": { "export": {}, "import": {} },

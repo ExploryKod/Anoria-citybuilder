@@ -312,7 +312,16 @@ fn judge(
         }
         if left > 0 {
             set_population(house, citizens, id, pop, arrival)?;
-            house.moved_out = Some(Move { turn: judgement.turn, count: left, cause: why });
+            // The month's judgement may follow the day's on the same turn: both groups left that day.
+            let (mut count, mut causes) = match house.moved_out.take() {
+                Some(last) if last.turn == judgement.turn => (last.count, last.causes),
+                _ => (0, Vec::new()),
+            };
+            count += left;
+            causes.extend(house.departures.keys().cloned());
+            causes.sort();
+            causes.dedup();
+            house.moved_out = Some(Move { turn: judgement.turn, count, cause: why, causes });
             // Those who stay have their own time to find a job.
             if judgement.unit == "day" && house.jobless_since.is_some() {
                 house.jobless_since = (pop > 0).then_some(judgement.turn);

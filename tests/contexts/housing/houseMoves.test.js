@@ -2,9 +2,14 @@ import { describe, test, expect } from '@jest/globals';
 import { WelcomeHouseGroups } from '../../../src/contexts/housing/application/commands/growth/WelcomeHouseGroups.js';
 import { RunDepartures } from '../../../src/contexts/housing/application/commands/departure/RunDepartures.js';
 import { SendExplorers } from '../../../src/contexts/housing/application/commands/growth/SendExplorers.js';
-import { EXPEDITION_DAYS, EXPEDITION_REACH_DAYS, FAME_PER_PARTNER, PRESTIGE_LEVELS } from '../../../src/shared/population/ImmigrationCatalog.js';
+import { EXPEDITION_DAYS, EXPEDITION_REACH_DAYS, PRESTIGE_LEVELS } from '../../../src/shared/population/ImmigrationCatalog.js';
+import 'fake-indexeddb/auto';
+import { DexieHouseHistoryRepository } from '../../../src/contexts/housing/infrastructure/dexie/DexieHouseHistoryRepository.js';
+import { canTakeGroup } from '../../../src/contexts/housing/domain/policies/HouseCallPolicy.js';
+import { withDeaths } from '../../../src/shared/population/MourningPolicy.js';
+import { formatHouseHistory, formatHouseMoves, whyLeftEmpty } from '../../../src/presentation/dom/info/presenters/formats/houseMovesFormat.js';
 import { DEPARTURE_CAUSES } from '../../../src/shared/population/DepartureCauseCatalog.js';
-import { ARRIVAL_DELAY_DAYS, HOUSE_GROUP } from '../../../src/shared/population/HouseMovesCatalog.js';
+import { MOURNING_DAYS, ARRIVAL_DELAY_DAYS, HOUSE_GROUP } from '../../../src/shared/population/HouseMovesCatalog.js';
 
 // People come and go by group (docs/gameplay/PLAN_SETTLERS.plan.md): a house with room gets one when somebody has heard of the city, and loses one when nobody there has a paid job, or a meal, for too long.
 class Repository {
@@ -21,8 +26,11 @@ class Town {
   async saveArrivals(id, fields) { this.houses.set(id, { ...this.houses.get(id), ...fields }); }
 }
 
-// Enough partners to be known whatever the population.
-const KNOWN = Math.ceil(PRESTIGE_LEVELS[0].fame / FAME_PER_PARTNER);
+/** Comfortable houses that take nobody, where everyone eats, works and is well: enough of them for a level of prestige. */
+const neighboursFor = (level) => Array.from({ length: Math.ceil(PRESTIGE_LEVELS[level - 1].asks.inhabitants / 6) }, (_, index) => ({
+  id: `z${index}`, type: 'House-Red', level: 3, pop: 6, lastConsumption: { taken: 1, demand: 1 }, repopulationBans: { hungry: { until: 999, remaining: 999 } },
+}));
+const livingWell = (houses) => async () => new Map(houses.map(({ id }) => [id, Array.from({ length: 6 }, () => ({ health: 100, mentalHealth: 100, workplaceId: 'farm' }))]));
 const nobody = async () => new Map();
 const welcome = (repository, turn, partners = 0, citizens = nobody) => new WelcomeHouseGroups(repository, citizens).execute({ turn, partners });
 const judge = (repository, turn, workplaceId = null) => new RunDepartures(repository, async () => new Map([['h1', [{ id: 'c1', workplaceId }]]])).executeDay({ turn });
@@ -36,31 +44,39 @@ describe('the groups that move in', () => {
     expect(unknown.house).toMatchObject({ pop: 0 });
     expect(unknown.house.booking ?? null).toBeNull();
 
-    const known = new Repository({ roadCount: 0 });
-    await welcome(known, everyDays, KNOWN);
+    const neighbours = neighboursFor(1);
+    const known = new Town([{ id: 'h1', type: 'House-Red', pop: 0, roadCount: 0 }, ...neighbours]);
+    await welcome(known, everyDays, 0, livingWell(neighbours));
     const due = everyDays + ARRIVAL_DELAY_DAYS;
-    expect(known.house).toMatchObject({ pop: 0, booking: { due, count: HOUSE_GROUP, by: 'renown' } });
-    for (let turn = everyDays + 1; turn <= due; turn += 1) await welcome(known, turn, KNOWN);
-    expect(known.house).toMatchObject({ pop: HOUSE_GROUP, booking: null, livedInSince: due, movedIn: { turn: due, count: HOUSE_GROUP } });
+    expect(known.houses.get('h1')).toMatchObject({ pop: 0, booking: { due, count: HOUSE_GROUP, by: 'renown' } });
+    for (let turn = everyDays + 1; turn <= due; turn += 1) await welcome(known, turn, 0, livingWell(neighbours));
+    expect(known.houses.get('h1')).toMatchObject({ pop: HOUSE_GROUP, booking: null, livedInSince: due, movedIn: { turn: due, count: HOUSE_GROUP } });
+  });
+
+  test('a crowd alone makes no prestige: every factor of a level is asked for', async () => {
+    const neighbours = neighboursFor(1).map((house) => ({ ...house, lastConsumption: { taken: 0, demand: 1 } }));
+    const hungry = new Town([{ id: 'h1', type: 'House-Red', pop: 0 }, ...neighbours]);
+    await welcome(hungry, everyDays, 0, livingWell(neighbours));
+    expect(hungry.houses.get('h1').booking ?? null).toBeNull();
   });
 
   test('a house in distress, serving its penalty, or full takes nobody; the founders\' never does', async () => {
     for (const house of [
       { departures: { jobless: { left: 0, of: 6, count: 5, settledAt: 9 } } }, { repopulationBans: { hungry: { until: 30, remaining: 20 } } }, { pop: 6 }, { type: 'House-Mayor', pop: 1 },
     ]) {
-      const repository = new Repository({ ...house, booking: null });
-      await welcome(repository, everyDays, KNOWN);
-      expect(repository.house.booking).toBeNull();
+      const neighbours = neighboursFor(1);
+      const town = new Town([{ id: 'h1', type: 'House-Red', pop: 0, ...house, booking: null }, ...neighbours]);
+      await welcome(town, everyDays, 0, livingWell(neighbours));
+      expect(town.houses.get('h1').booking).toBeNull();
     }
   });
 
   test('a city that attracts keeps a list, and a house that stands is filled from it the same day', async () => {
     const level = 4;
-    const { fame, everyDays: often } = PRESTIGE_LEVELS[level - 1];
-    const fed = { taken: 1, demand: 1 };
-    const citizens = async () => new Map([['b', Array.from({ length: 6 }, () => ({ health: 100, workplaceId: 'farm' }))]]);
-    const town = new Town([{ id: 'a', type: 'House-Mayor', pop: 6 }, { id: 'b', type: 'House-Red', pop: 6, lastConsumption: fed }]);
-    const partners = Math.ceil(fame / FAME_PER_PARTNER);
+    const { asks: { partners }, everyDays: often } = PRESTIGE_LEVELS[level - 1];
+    const neighbours = neighboursFor(level);
+    const citizens = livingWell(neighbours);
+    const town = new Town([{ id: 'a', type: 'House-Mayor', pop: 6 }, ...neighbours]);
     await welcome(town, often, partners, citizens);
     expect(town.houses.get('a').applicants).toEqual({ artisans: 1 });
     town.houses.set('c', { id: 'c', type: 'House-Red', level: 1, pop: 0 });
@@ -103,6 +119,39 @@ describe('the explorer', () => {
   });
 });
 
+describe('the history of a house', () => {
+  test('says who came and who left, the latest first, with the date and every reason', async () => {
+    const history = new DexieHouseHistoryRepository();
+    const day = { houseId: 'h1', year: 1, monthIndex: 1, dayInMonth: 3 };
+    await history.record([{ ...day, turn: 63, way: 'in', count: 6, causes: [] }]);
+    const left = { ...day, turn: 73, dayInMonth: 13, way: 'out', count: 6, causes: ['hungry', 'jobless'] };
+    await history.record([left]);
+    await history.record([left, { ...left, houseId: 'h2' }]);
+    const houseMoves = await history.listOf('h1');
+    const { items } = formatHouseHistory({ buildingType: 'House-Red', buildingPop: 0, houseMoves });
+    expect(items.map(({ label }) => label)).toEqual(['🧳 6 habitants partis', '🏠 6 habitants arrivés']);
+    expect(items[0].text.split('\n')).toHaveLength(3);
+    expect(items[0].text).toMatch(/^13 .* \| 1 ap JC/);
+  });
+});
+
+describe('a house that lost somebody', () => {
+  const house = { type: 'House-Red', level: 1, pop: 1, lastDeaths: withDeaths(null, 40, { health: 1, suicide: 0 }) };
+
+  test('takes nobody while it mourns, then does again', () => {
+    expect(house.lastDeaths).toEqual({ turn: 40, causes: { health: 1 } });
+    expect(canTakeGroup(house, 40 + MOURNING_DAYS - 1)).toBe(false);
+    expect(canTakeGroup(house, 40 + MOURNING_DAYS)).toBe(true);
+    // Nobody is left to mourn.
+    expect(canTakeGroup({ ...house, pop: 0 }, 41)).toBe(true);
+  });
+
+  test('says so, and who died of what', () => {
+    const lines = formatHouseMoves({ buildingType: house.type, buildingPop: 1, buildingRow: house, currentTurn: 41 }).map(({ text }) => text);
+    expect(lines).toEqual([`Maison en deuil : personne ne s’installe ici avant ${MOURNING_DAYS - 1} jours`, '1 habitant est mort hier :', 'Maladie']);
+  });
+});
+
 describe('the groups that move out', () => {
   const { jobless, hungry } = DEPARTURE_CAUSES;
 
@@ -127,5 +176,15 @@ describe('the groups that move out', () => {
     const repository = new Repository({ pop: 12, level: 2, mealTable: { hunger: { c1: hungry.threshold } } });
     await judge(repository, 3, 'farm');
     expect(repository.house).toMatchObject({ pop: 12 - HOUSE_GROUP, movedOut: { turn: 3, count: HOUSE_GROUP, cause: 'hungry' } });
+  });
+
+  test('a house left by people who had neither meals nor a job remembers both', async () => {
+    const repository = new Repository({ pop: 6 });
+    for (let turn = 0; turn < hungry.threshold; turn += 1) await judge(repository, turn);
+    repository.house.mealTable = { hunger: { c1: hungry.threshold } };
+    await judge(repository, hungry.threshold);
+    expect(repository.house).toMatchObject({ pop: 0, movedOut: { cause: 'hungry', causes: ['hungry', 'jobless'] } });
+    expect(whyLeftEmpty(repository.house)).toEqual([hungry, jobless]);
+    expect(whyLeftEmpty({ ...repository.house, pop: 6 })).toBeNull();
   });
 });

@@ -57,9 +57,9 @@ function tooltip() {
  * @param {string[]} spriteNames the status icons showing on the building under the cursor
  * @param {number} clientX
  * @param {number} clientY
- * @param {{ liquidationInMonths: number | null }} facts what the building itself adds to a meaning
+ * @param {{ liquidationInMonths: number | null, emptyMeaning: string | null, mourningMeaning: string | null }} facts what the building itself adds to a meaning
  */
-export function updateStatusIconTooltip(spriteNames, clientX, clientY, { liquidationInMonths }) {
+export function updateStatusIconTooltip(spriteNames, clientX, clientY, { liquidationInMonths, emptyMeaning, mourningMeaning }) {
   const element = tooltip();
   if (spriteNames.length === 0) {
     element.hidden = true;
@@ -68,7 +68,10 @@ export function updateStatusIconTooltip(spriteNames, clientX, clientY, { liquida
   element.replaceChildren(
     ...spriteNames.map((name) => {
       const line = document.createElement('div');
-      line.textContent = name === 'unpaid-debts' ? unpaidDebtsMeaning(liquidationInMonths) : MEANINGS[name] ?? unresolvedTerm('status icon meaning', name);
+      if (name === 'unpaid-debts') line.textContent = unpaidDebtsMeaning(liquidationInMonths);
+      else if (name === 'empty-house') line.textContent = emptyMeaning ?? unresolvedTerm('status icon meaning', name);
+      else if (name === 'mourning') line.textContent = mourningMeaning ?? unresolvedTerm('status icon meaning', name);
+      else line.textContent = MEANINGS[name] ?? unresolvedTerm('status icon meaning', name);
       return line;
     })
   );

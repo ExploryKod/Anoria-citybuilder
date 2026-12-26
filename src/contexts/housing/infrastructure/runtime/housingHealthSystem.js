@@ -7,7 +7,7 @@
 
 /**
  * @param {object} deps
- * @param {{ evolveHealthOfHouses: (params: { monthKey: number, periodKey: number, deathsEnabled: boolean }) => Promise<{ judged: number, deaths: number, suicides: number }> }} deps.housing
+ * @param {{ evolveHealthOfHouses: (params: { turn: number, monthKey: number, periodKey: number, deathsEnabled: boolean }) => Promise<{ judged: number, deaths: number, suicides: number }> }} deps.housing
  * @param {(time: number) => { dayInMonth: number, monthNumber: number, monthIndex: number }} deps.getTimeInfo
  * @param {() => number} deps.getDaysPerMonth the calendar's length of a month (frozen for the game)
  * @param {() => boolean} deps.areHealthDeathsEnabled whether poor health kills in this game (the mode that has defeat, like the famine)
@@ -23,6 +23,7 @@ export function createHousingHealthSystem({ housing, getTimeInfo, getDaysPerMont
     const timeInfo = getTimeInfo(context.time);
     if (timeInfo.dayInMonth !== getDaysPerMonth()) return;
     const { deaths, suicides } = await housing.evolveHealthOfHouses({
+      turn: context.time,
       monthKey: timeInfo.monthNumber,
       periodKey: timeInfo.monthNumber,
       deathsEnabled: areHealthDeathsEnabled(),

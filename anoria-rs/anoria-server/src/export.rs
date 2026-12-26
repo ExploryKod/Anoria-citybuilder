@@ -155,10 +155,13 @@ fn fields(building: &Building) -> Map<String, Value> {
         for (field, moved) in [("movedIn", &building.moved_in), ("movedOut", &building.moved_out)] {
             if let Some(moved) = moved {
                 put(field, match &moved.cause {
-                    Some(cause) => json!({ "turn": moved.turn, "count": moved.count, "cause": cause }),
+                    Some(cause) => json!({ "turn": moved.turn, "count": moved.count, "cause": cause, "causes": moved.causes }),
                     None => json!({ "turn": moved.turn, "count": moved.count }),
                 });
             }
+        }
+        if let Some(dead) = &building.last_deaths {
+            put("lastDeaths", json!({ "turn": dead.turn, "causes": dead.causes }));
         }
         if let Some(doing) = &building.free_time {
             put("freeTime", json!(doing));

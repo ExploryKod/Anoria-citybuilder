@@ -81,6 +81,10 @@ export const STATUS_ICON_DEFAULTS = Object.freeze({
   // The corner of the collapse alert, which is shown alone: this one may stand beside the road and no-work icons, for a company in debt often lacks workers too.
   'unpaid-debts': { position: { x: 0.5, y: 1, z: 0 }, scale: { x: 0.4, y: 0.4, z: 1 }, spriteColor: null, backgroundColor: 0xffc266 },
   'founders-hungry': { position: { x: -0.5, y: 1, z: 0 }, scale: { x: 0.45, y: 0.45, z: 1 }, spriteColor: null, backgroundColor: 0xffc266 },
+  // The corner of the road icon: an empty house without a road shows the road alone. The Kenney icon is white: it is tinted.
+  'empty-house': { position: { x: -0.5, y: 1, z: 0 }, scale: { x: 0.45, y: 0.45, z: 1 }, spriteColor: 0x3a4350, backgroundColor: 0xffffff },
+  // The same corner: a house that mourns is lived in. The icon is white too.
+  mourning: { position: { x: -0.5, y: 1, z: 0 }, scale: { x: 0.45, y: 0.45, z: 1 }, spriteColor: 0x3a4350, backgroundColor: 0xffffff },
   'no-work': {
     position: { x: -0.8, y: 0.5, z: -0.2 },
     scale: { x: 0.5, y: 0.5, z: 0.5 },

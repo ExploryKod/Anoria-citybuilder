@@ -26,19 +26,32 @@ régler en jouant.
 
 C'est un niveau de 0 à 6, **toujours déduit** de ce que la ville est aujourd'hui (`PrestigePolicy.js`), jamais enregistré. **Tout peut baisser.**
 
-| Niveau | Nom | Renommée | Atouts | Un groupe tous les | Groupes en attente |
-|---|---|---|---|---|---|
-| 0 | Inconnue | – | – | jamais | 0 |
-| 1 | On en parle | 30 | – | 10 jours | 0 |
-| 2 | Connue | 70 | – | 6 jours | 0 |
-| 3 | Réputée | 130 | – | 4 jours | 0 |
-| 4 | Attirante | 220 | 50 % | 3 jours | 3 |
-| 5 | Recherchée | 350 | 65 % | 2 jours | 6 |
-| 6 | Convoitée | 550 | 80 % | 1 jour | 10 |
+Un niveau est un **palier** : un seuil chiffré par facteur (`asks`), et il faut les atteindre **tous**, ceux des paliers précédents compris.
 
-- **Renommée** = les habitants, plus 12 par partenaire commercial dont la relation est active.
-- **Atouts** = la moyenne de quatre parts : alimentation, santé, emploi, confort des maisons. Elles sont lues sur les colons, pas sur les fondateurs.
-- Jusqu'au niveau 3, il suffit d'être connu. À partir du niveau 4, la ville attire pour ce qu'elle offre, et cela crée une **demande de logement**.
+| Niveau | Nom | Habitants | Villes | Alimentation | Santé | Emploi | Confort | Un groupe tous les | Groupes en attente |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | Inconnue | – | – | – | – | – | – | jamais | 0 |
+| 1 | On en parle | 24 | – | 50 % | – | – | – | 10 jours | 0 |
+| 2 | Connue | 48 | – | 60 % | 50 % | 30 % | – | 6 jours | 0 |
+| 3 | Réputée | 90 | 1 | 70 % | 55 % | 45 % | – | 4 jours | 0 |
+| 4 | Attirante | 150 | 2 | 75 % | 60 % | 60 % | 25 % | 3 jours | 3 |
+| 5 | Recherchée | 240 | 3 | 85 % | 65 % | 75 % | 40 % | 2 jours | 6 |
+| 6 | Convoitée | 360 | 4 | 95 % | 75 % | 85 % | 60 % | 1 jour | 10 |
+
+- **Pourquoi des paliers et non une somme** : une première version additionnait les habitants et 12 par ville partenaire. Le prestige se lisait comme un nombre d'habitants, et le nombre rattrapait tout le reste.
+- Les six fondateurs seuls restent au niveau 0 : les premiers groupes viennent de l'explorateur.
+- **Villes** : celles avec qui l'on a **vraiment échangé** depuis moins d'un an (`lastTradedTurn` de la relation, `isTradingWith`). Une relation ouverte ne compte pas : le jeu les ouvre toutes le premier jour.
+- Alimentation, santé, emploi et confort sont lus sur les colons, pas sur les fondateurs.
+- À partir du niveau 4, la ville crée une **demande de logement**.
+
+## Les trois niveaux du HUD
+
+Prestige, **économie** et **santé** sont affichés en permanence en haut de l'écran (`cityLevelsHud.js`), chacun de 0 à 6. Au survol, ou d'un appui (qui le garde ouvert), un panneau montre tous
+les facteurs : ce que demande le niveau suivant, puis ceux qui ne comptent que plus haut. L'économie et la santé suivent la même
+règle de paliers (`LevelPolicy.js`, seuils dans `CityLevelCatalog.js`) et ne font qu'informer : elles ne changent rien au jeu. Rien n'est enregistré, les niveaux sont relus chaque jour.
+
+- **Économie** : le nombre de travailleurs, la part des habitants qui ont un emploi, puis dès le niveau 3 la production par habitant. Celle-ci n'est connue qu'après six mois de comptes.
+- **Santé** : la santé physique, la santé mentale et la part des habitants qui ne sont pas malades. Sans colon elle n'est pas mesurée, et le HUD montre une icône à la place du chiffre.
 
 ## Les demandeurs de logement
 
@@ -50,15 +63,26 @@ C'est un niveau de 0 à 6, **toujours déduit** de ce que la ville est aujourd'h
 
 - **Ceux qui partent emportent leur argent** (`SettleEmigration.js`) : leur part du compte courant et de l'épargne, tout quand la maison se vide. La banque rend d'abord l'épargne (`withdrawal`, `withdrawal_paid`), puis
   l'argent quitte la ville (`emigration_transfer`, compte 467). La banque centrale le convertit à la clôture du mois, contre ses réserves de change, comme tout argent qui part à l'étranger.
+- Elle dit **pourquoi ses derniers habitants sont partis** : toutes les difficultés du foyer ce jour-là (`movedOut.causes`), pas seulement celle qui a déclenché le départ. Sur sa fiche, et au survol de son icône.
 - Il reste **les murs et le capital de l'entreprise** de la maison.
 - **Le premier loyer est celui du premier mois entier** : `livedInSince` dit depuis quel jour un foyer habite la maison. Un foyer arrivé en cours de mois ne doit rien pour ce mois.
 - Cet argent n'est ni un revenu ni une dépense du foyer : l'épargne du mois l'ignore.
 
+## Le deuil
+
+Une maison qui perd un habitant (maladie, suicide, accident au travail) est en deuil `MOURNING_DAYS` jours, comptés depuis son dernier décès : aucun groupe ne la réserve ni ne s'y installe, et une réservation
+déjà faite est perdue, comme pour une maison en détresse. La ligne garde le dernier jour de décès (`lastDeaths`), le deuil en est déduit (`MourningPolicy`, `immigration.rs`). Une maison dont personne n'a
+survécu n'a personne pour porter le deuil : elle reprend un groupe. La maison des fondateurs n'est pas concernée, puisque personne ne s'y installe.
+Sur la carte, une pierre tombale est affichée au-dessus d'une maison en deuil (filtre « Alertes ») ; la survoler dit combien de jours il reste.
+
 ## Ce que le joueur voit
 
 - Sur la maison : qui a réservé, d'où il vient et quand il arrive ; l'explorateur absent, sa destination et son retour ; ce qui retient celui qui est prêt.
+- Le bouton **Historique** sur l'accueil de la maison : qui est arrivé, qui est parti, à quelle date et pourquoi. Il est tenu dans le navigateur (table `houseMoves`, écrite par `composition/houseMoves.js` après chaque jour,
+  qu'il soit calculé par le JS ou par le serveur). Les décès y sont aussi, avec leur cause (maladie, suicide, accident). La fiche d'accueil d'une maison vide ne montre que le dernier départ.
 - Un message quand une place est réservée, une dépêche quand il faut un explorateur, quand un groupe part et quand le prestige change.
-- Le rapport du conseiller principal montre le prestige, les atouts et ceux qui attendent.
+- Le panneau Prestige du HUD montre ses facteurs, qui va arriver et qui attend une maison. Le rapport du conseiller principal n'en parle pas : ce sont deux fonctions séparées. Il dit seulement, au thème du
+  logement, quand des places restent libres faute d'explorateur.
 - Sur la carte, l'explorateur s'en va avec ses provisions et revient.
 
 ## Le serveur

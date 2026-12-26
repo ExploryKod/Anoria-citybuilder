@@ -15,6 +15,7 @@ import {applyHoverColor, resetHoveredObject, resetObjectColor} from './meshs/mes
 import { instanceIdFromHouseRow } from '../../shared/building-identity/index.js';
 import { workPercentOf } from '../../shared/population/HouseMealPolicy.js';
 import { houseIsOutsideHealth } from '../../shared/population/workforceQueries.js';
+import { emptyHouseMeaning, mourningMeaning } from '../dom/info/presenters/formats/houseMovesFormat.js';
 import { solidityOf, solidityStatusOf } from '../../shared/solidity/SolidityPolicy.js';
 import { resolveIconAppearance, STATUS_ICON_DEFAULTS } from './meshs/statusIconAnchors.js';
 import { textures, whenTexturesLoaded } from './meshs/data.js'
@@ -58,6 +59,7 @@ import { registerAppService } from '../../composition/appServices.js';
 import {
   getSessionService,
   getSessionGameUI,
+  getSessionGameTime,
 } from '../../composition/sessionRuntime.js';
 import { createPlacementGhostController } from './placement/placementGhost.js';
 import { createReachOverlay } from './overlays/reachOverlay.js';
@@ -1532,8 +1534,13 @@ export function createScene(_gameStore, assetManager, deps) {
         // The buildings worn out by missing upkeep (docs/gameplay/PLAN_COLLAPSE.md): their alert shows whether or not they are workplaces.
         const wornBuildingIds = new Set();
         const hungryFoundersIds = new Set();
+        const emptyHouses = new Map();
+        const mourningHouses = new Map();
         for (const row of await listAllBuildingRows()) {
             if (houseIsOutsideHealth(row.type) && workPercentOf(row.mealTable) < 100) hungryFoundersIds.add(instanceIdFromHouseRow(row));
+            if (getBuildingDefinition(row.type)?.residentialGroup && row.pop === 0) emptyHouses.set(instanceIdFromHouseRow(row), emptyHouseMeaning(row));
+            const mourning = row.lastDeaths ? mourningMeaning(row, getSessionGameTime()) : null;
+            if (mourning) mourningHouses.set(instanceIdFromHouseRow(row), mourning);
             const solidity = solidityOf(row);
             if (solidity !== null && solidityStatusOf(solidity) !== 'sound') wornBuildingIds.add(instanceIdFromHouseRow(row));
         }
@@ -1566,7 +1573,7 @@ export function createScene(_gameStore, assetManager, deps) {
                 const collapseSprite = mesh.getObjectByName('collapse-risk');
                 mesh.userData.collapseRisk = wornBuildingIds.has(instanceId);
                 if (mesh.userData.collapseRisk) {
-                    for (const name of ['no-road', 'no-work', 'no-resource', 'unpaid-debts', 'founders-hungry']) assetManager.removeStatusSprite(mesh, name);
+                    for (const name of ['no-road', 'no-work', 'no-resource', 'unpaid-debts', 'founders-hungry', 'empty-house', 'mourning']) assetManager.removeStatusSprite(mesh, name);
                     // The road icon is gone from the mesh: it is judged again once the building is out of danger.
                     syncRoadAccess.forget(instanceId);
                     if (collapseSprite) {
@@ -1597,20 +1604,26 @@ export function createScene(_gameStore, assetManager, deps) {
                     );
                 }
 
+                const showAlert = (name, shown) => {
+                    const sprite = mesh.getObjectByName(name);
+                    if (!shown) {
+                        if (sprite) assetManager.removeStatusSprite(mesh, name);
+                    } else if (sprite) {
+                        sprite.visible = mapFilterOn('alerts');
+                        mesh.getObjectByName(`${name}-bg`).visible = sprite.visible;
+                    } else {
+                        const meta = STATUS_ICON_DEFAULTS[name];
+                        const icon = resolveIconAppearance(mesh, name, meta.position, meta.scale);
+                        assetManager.setStatusSprite(mesh, textures[name], name, icon.scale, icon.position, mapFilterOn('alerts'), meta.spriteColor, meta.backgroundColor);
+                    }
+                };
                 // The founders' camp, while hunger weakens them.
-                const hungrySprite = mesh.getObjectByName('founders-hungry');
-                if (!hungryFoundersIds.has(instanceId)) {
-                    if (hungrySprite) assetManager.removeStatusSprite(mesh, 'founders-hungry');
-                } else if (hungrySprite) {
-                    hungrySprite.visible = mapFilterOn('alerts');
-                    mesh.getObjectByName('founders-hungry-bg').visible = hungrySprite.visible;
-                } else {
-                    const hungryMeta = STATUS_ICON_DEFAULTS['founders-hungry'];
-                    const hungryIcon = resolveIconAppearance(mesh, 'founders-hungry', hungryMeta.position, hungryMeta.scale);
-                    assetManager.setStatusSprite(
-                        mesh, textures['founders-hungry'], 'founders-hungry', hungryIcon.scale, hungryIcon.position, mapFilterOn('alerts'), hungryMeta.spriteColor, hungryMeta.backgroundColor
-                    );
-                }
+                showAlert('founders-hungry', hungryFoundersIds.has(instanceId));
+                // A house nobody lives in, or one that mourns, once a road reaches it (without one, the road icon says why nobody comes).
+                mesh.userData.emptyMeaning = emptyHouses.get(instanceId) ?? null;
+                mesh.userData.mourningMeaning = mourningHouses.get(instanceId) ?? null;
+                showAlert('empty-house', emptyHouses.has(instanceId) && mesh.userData.hasRoadAccess !== false);
+                showAlert('mourning', mourningHouses.has(instanceId) && mesh.userData.hasRoadAccess !== false);
 
                 // Every workplace (a building the catalog gives staff to hire) follows the same status rules —
                 // no type is named here, only what the catalog says the building is.
@@ -2606,7 +2619,8 @@ function onMouseMove(event) {
         this.onPlacementHover(focusedObject);
     }
     if (typeof this.onStatusHover === 'function') {
-        this.onStatusHover(statusSpriteNamesAt(focusedObject), p.x, p.y, { liquidationInMonths: buildingMeshAt(focusedObject)?.userData?.liquidationInMonths ?? null });
+        const { liquidationInMonths = null, emptyMeaning = null, mourningMeaning: mourning = null } = buildingMeshAt(focusedObject)?.userData ?? {};
+        this.onStatusHover(statusSpriteNamesAt(focusedObject), p.x, p.y, { liquidationInMonths, emptyMeaning, mourningMeaning: mourning });
     }
 
     // Cesar III style road paint: while LMB held, paint each hovered tile

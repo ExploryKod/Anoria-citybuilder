@@ -95,6 +95,11 @@ Always ask the user first, every time, before running the game yourself (a brows
 launching a long game test (the simulations: the whole months of the starter city `prefabMonth*`, a recorded scenario replayed over many days). Say what it would check and about how
 long it takes. The other tests (the Jest suite without the simulations, ESLint, the build) need no question.
 
+## Never check the rendering by eye without the user's agreement
+
+Never look at how a screen renders (a screenshot, a headless browser, a static mock-up page opened to be looked at) without asking the user first, every time, even when the game itself
+does not run. Say in the report that the rendering was not looked at.
+
 ## A catalog or default change that moves a building's stored fields updates the prefab too
 
 `src/shared/prefabs/anoria-tour-107/` is a real city exported at a turn, bundled as the game's starter prefab.
@@ -121,8 +126,8 @@ the debtor, never the house. Design and reasons: `docs/gameplay/PLAN_SETTLERS.pl
 ## Nobody comes to a city nobody knows, and who leaves takes the money along
 
 A group settles only once it has heard of the city: an **explorer** (a founders' post, or a free activity of the citizens without a job) goes and tells it, with provisions and a pay from the city (`SendExplorers`), or
-the city's **prestige** does (`PrestigePolicy`: levels 0 to 6, always derived and never stored, all of it can fall; from level 4 its assets count, and groups wait for a house to be built). A group first *books* a house
-(`booking`), then arrives. Those who leave take their share of their household's account and savings out of the city (`SettleEmigration`): an empty house keeps only its walls and its business's capital, and a household's
+the city's **prestige** does (`PrestigePolicy`: levels 0 to 6, always derived and never stored, all of it can fall; each level is a threshold per factor, all to be met, the inhabitants being one factor among others; from level 4 groups wait for a house to be built). A group first *books* a house
+(`booking`), then arrives. A house that lost somebody mourns (`MourningPolicy`, read from `lastDeaths`, never stored): nobody books it nor moves in for `MOURNING_DAYS`. Those who leave take their share of their household's account and savings out of the city (`SettleEmigration`): an empty house keeps only its walls and its business's capital, and a household's
 first rent is for the first whole month it lives there (`livedInSince`, on every inhabited house). Figures: `ImmigrationCatalog`; server: `immigration.rs`. Doc: `docs/gameplay/IMMIGRATION_AND_PRESTIGE.md`.
 
 ## Who owns what is derived, and a loan names its lender

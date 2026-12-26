@@ -85,7 +85,11 @@ export const textures = Object.freeze({
     // A company whose unpaid debts lead to its liquidation (LiquidateInsolventCompanies.js)
     'unpaid-debts': loadIconTexture('/icons/lock.svg'),
     // The founders go hungry (HouseMealPolicy.js)
-    'founders-hungry': loadIconTexture('/icons/triangle-exclamation-point.svg')
+    'founders-hungry': loadIconTexture('/icons/triangle-exclamation-point.svg'),
+    // A house nobody lives in (Kenney, Board Game Icons)
+    'empty-house': loadIconTexture(encodeURI('/icons/kenney_board-game-icons/PNG/Double (128px)/character_remove.png')),
+    // A house that mourns one of its people (MourningPolicy.js)
+    'mourning': loadIconTexture('/resources/textures/status/tombstone-blank.svg')
 })
 
 /** Resolves once every texture of the game has loaded: the scene must not show before its sprites exist. */

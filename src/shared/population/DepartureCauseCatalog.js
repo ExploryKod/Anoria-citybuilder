@@ -7,7 +7,7 @@
  * - `threshold`: from this many a group leaves, each time it is judged while it lasts.
  * - `repopulationDelay`: once the distress is over, nobody moves into a house that lost people to it for this long (a penalty).
  * - Words, as the Messages tab shows them: `icon` and `label` (the warning, short), `warning` (its tooltip; `{left}` = what is left before the first departure, with its unit),
- *   `reason` (the tooltip of the departures: "<left> of the <of> inhabitants left: <reason>"). The visible text of the departures is "<icon> x/y" (inhabitants left / inhabitants when
+ *   `reason` (the tooltip of the departures: "<left> of the <of> inhabitants left: <reason>"; said of an empty house too). The visible text of the departures is "<icon> x/y" (inhabitants left / inhabitants when
  *   the distress began). `penalty` and `penaltyDetail` (`{left}`) word the `repopulationDelay` the house is serving, in the same way. `advice` is what the dépêche of the first
  *   warning tells the player to do.
  */
@@ -21,7 +21,7 @@ export const DEPARTURE_CAUSES = Object.freeze({
     icon: '🏚️',
     label: 'Loyer impayé',
     warning: 'Nous ne pouvons plus payer le loyer : sans paiement, un groupe d’habitants partira dans {left}',
-    reason: 'la maison ne peut plus payer son loyer',
+    reason: 'la maison ne pouvait plus payer son loyer',
     penalty: 'Repeuplement bloqué',
     penaltyDetail: 'Personne ne veut s’installer ici avant {left} : les anciens habitants sont partis sans payer le loyer',
     advice: 'Donnez un **emploi payé** à ces habitants, ou augmentez les **aides** de la ville.',
