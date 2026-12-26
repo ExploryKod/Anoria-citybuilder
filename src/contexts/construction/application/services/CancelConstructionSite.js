@@ -1,6 +1,6 @@
 import { clearSite, isSiteFinished, missingGoods, siteOrder, unusedGoods } from '../../domain/policies/SiteWorkPolicy.js';
 
-/** A site is given up: the goods it had not used go to the other sites that lack them. What was billed for it is lost; the rest of the quote is never asked for. */
+/** A site is given up: the goods it had not used go to the city's other sites that lack them. What was billed for it is lost; the rest of the quote is never asked for. */
 export class CancelConstructionSite {
   /**
    * @param {object} deps
@@ -22,7 +22,7 @@ export class CancelConstructionSite {
     await recordAbandon({ turn, site });
     await sites.remove(id);
     clearSite(city, site);
-    for (const other of (await sites.list()).sort(siteOrder)) {
+    for (const other of (await sites.list()).filter(({ payer }) => payer === null).sort(siteOrder)) {
       const goods = { ...other.goods };
       for (const { good, missing } of missingGoods(other)) {
         const units = Math.min(missing, unused[good] ?? 0);

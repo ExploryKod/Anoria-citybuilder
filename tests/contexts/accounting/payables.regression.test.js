@@ -22,6 +22,8 @@ function settleMonth(journal, { monthIndex, cash }) {
     sumGoodsFlowsByPair: async () => [],
     sumServiceFlows: async () => [],
     getServiceSubsidies: async () => ({}),
+    getHouseOwners: async () => () => 'company',
+    getOwnerRetentionRate: async () => 0,
     getServicePrice: () => 0,
     fundsOf: async () => 0,
     companyFundsOf: async () => cash,

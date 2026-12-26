@@ -1,6 +1,7 @@
 import { showActiveHamletNameIn } from '../hamletLabel.js';
 import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
 import { helpButton, bindStaticHelps } from '../../shell/HelpButton.js';
+import { renderLandPrices } from './landPricesView.js';
 import { helpIdOfAccount } from '../../../../shared/help-catalog/HelpCatalog.js';
 
 /** A share, as the player reads it: "25 %". @param {number} ratio */
@@ -25,9 +26,11 @@ const CLAIM_FILTERS = Object.freeze({
  * their owners, and every debt with its creditor and its debtor. Lists that wrap on a phone, one line per fact.
  */
 class OwnershipSectionPresenter {
-  /** @param {{ accounting: object }} deps */
-  constructor({ accounting }) {
+  /** @param {{ accounting: object, land: object }} deps */
+  constructor({ accounting, land }) {
+    if (!land) throw new Error('[ownership] the section needs the land context: the city could not say what it sells its land at');
     this.accounting = accounting;
+    this.land = land;
     this.filter = 'all';
   }
 
@@ -57,6 +60,7 @@ class OwnershipSectionPresenter {
     const register = await this.accounting.getOwnershipRegister();
     this.#renderCompanies(register.companies);
     this.#renderCooperatives(register.cooperatives);
+    await renderLandPrices(this.#element('ownership-land'), this.land);
     this.#renderBuildings(register.buildings);
     this.#renderSheet(register.stateBalanceSheet);
     this.#renderClaims(register.claims);
@@ -138,7 +142,7 @@ class OwnershipSectionPresenter {
   }
 }
 
-/** @param {{ accounting: object }} deps */
+/** @param {{ accounting: object, land: object }} deps */
 export function initOwnershipSection(deps) {
   const section = document.getElementById('admin-section-ownership');
   if (!section) return;

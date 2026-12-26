@@ -81,8 +81,11 @@ export function bootGameContexts() {
     countPartners: () => trade.countPartners(),
     isFit: (citizen, houseType) => employment.isFit(citizen, houseType),
     explorersByHouse: async () => employment.explorersByHouse(await construction.listAllBuildingRows()),
-    packProvisions: (houseId, turn) => supply.packExplorerProvisions(houseId, turn),
+    packProvisions: (params) => supply.packExplorerProvisions(params),
     payExplorer: (params) => accounting.payExplorer(params),
+    payTenantSearch: (params) => accounting.housing.payTenantSearch(params),
+    welcomeWealthy: (params) => accounting.housing.welcomeWealthy(params),
+    householdMoney: (houseId) => accounting.housing.householdMoney(houseId),
     settleEmigration: (params) => accounting.settleEmigration(params),
   });
   const land = createLandContext({ supply, accounting, construction });

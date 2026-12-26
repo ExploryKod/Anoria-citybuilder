@@ -2,6 +2,7 @@ import { wildFoodOf } from '../../../shared/resource-catalog/WildFoodCatalog.js'
 import { buildingCatalog, getBuildingDefinition } from '../../../shared/building-catalog/index.js';
 import { GROWTH_MONTHS, harvestMonthOf } from '../../../shared/building-catalog/openPosts.js';
 import { getResourceRoles, typesHoldingRole } from '../../../shared/building-catalog/resourceRoleQueries.js';
+import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../../../shared/building-identity/BuildingKind.js';
 import { companiesOf, companyNameOf } from '../../../shared/building-catalog/buildingCompanies.js';
 import { BUILDING_ASSETS } from '../../three/assets/buildingAssets.js';
 import {
@@ -68,7 +69,7 @@ export function buildingIconHtml(type) {
   const icon = BUILDING_ASSETS[type]?.button?.icon;
   if (!icon) return unresolvedTerm('building icon', type);
   if (icon.kind === 'svg' || icon.kind === 'emoji') return icon.value;
-  if (icon.kind === 'png' || icon.kind === 'icon') return `<img src="${icon.value}" alt="" class="building-info-building-icon" decoding="async" />`;
+  if (icon.kind === 'png' || icon.kind === 'icon') return `<trimmed-picture><img data-picture="${icon.value}" alt="" class="building-info-building-icon" decoding="async" /></trimmed-picture>`;
   throw new Error(`[vocabulary] the icon of "${type}" has an unknown kind "${icon.kind}"`);
 }
 
@@ -84,11 +85,12 @@ export { typesHoldingRole };
  * The names of every building that holds a role for some of the given goods.
  * @param {import('../../../shared/building-catalog/buildingCatalog.js').ResourceRoleKind} role
  * @param {ReadonlyArray<string>} categories
+ * @param {{ houses?: boolean }} [options] `houses: false` leaves the houses out: what one builds to have more of a good, not whose business makes some
  * @returns {string[]} Distinct names of the buildings the player can build (a legacy variant with no build
  *   button is not one), in catalog order; a warning and one "…" when there is none.
  */
-export function namesOfBuildings(role, categories) {
-  const buildable = typesHoldingRole(role, categories).filter((type) => BUILDING_ASSETS[type]?.button);
+export function namesOfBuildings(role, categories, { houses = true } = {}) {
+  const buildable = typesHoldingRole(role, categories).filter((type) => BUILDING_ASSETS[type]?.button && (houses || resolveBuildingKind(type) !== BUILDING_KIND_HOUSE));
   const names = [...new Set(buildable.map(buildingName))];
   return names.length > 0 ? names : [unresolvedTerm(`building holding the "${role}" role`, categories.join('+'))];
 }

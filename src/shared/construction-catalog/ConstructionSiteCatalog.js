@@ -29,13 +29,23 @@ export const SITE_GOOD_VALUES = Object.freeze({ wood: 1, rock: 1 });
  *
  * `monthlyRate`: what the company bills the city for a builder's month of work, in euros, on top of the price of the building; its wages come out of it.
  *
- * `first-house`: 2 x 2 tiles, 8 units to bring (800 points) and 1200 to build: ten days for two well-fed founders.
+ * `tent`: put up by the founders and those of the free time only, with what they have: two well-fed founders take two days. It costs nothing.
+ * `house`: the real house that takes the place of a tent, by paid builders only: 8 units to bring (800 points) and 5200 to build, sixty builder's days, ten for a crew of six.
  */
 export const SITE_KINDS = Object.freeze({
-  'first-house': Object.freeze({
-    skills: Object.freeze([FIRST_HOUSES_SKILL, 'construction-simple']),
+  tent: Object.freeze({
+    skills: Object.freeze([FIRST_HOUSES_SKILL]),
     maxBuilders: 6,
-    work: 1200,
+    work: 400,
+    workPerTile: 0,
+    goods: Object.freeze({}),
+    goodsPerTile: Object.freeze({}),
+    monthlyRate: 0,
+  }),
+  house: Object.freeze({
+    skills: Object.freeze(['construction-simple']),
+    maxBuilders: 6,
+    work: 5200,
     workPerTile: 0,
     goods: Object.freeze({ wood: 6, rock: 2 }),
     goodsPerTile: Object.freeze({}),
@@ -84,10 +94,17 @@ export const SITE_KIND_BY_CATEGORY = Object.freeze({
   zones: null,
 });
 
-/** The buildings that are not of their category's kind: the founders' camp, set up at once, the artisans' house and the builders' yard, that the founders can build too, and the big works. */
+/** The kind of a site that turns a tent into a real house. */
+export const HOUSE_SITE_KIND = 'house';
+/** The kind of a site the first inhabitants live on: put up for nothing by those who have no trade. */
+export const TENT_SITE_KIND = 'tent';
+
+/** The buildings that are not of their category's kind: the founders' camp, set up at once, the houses, which begin as tents, the builders' yard, that the founders can build too, and the big works. */
 export const SITE_KIND_BY_TYPE = Object.freeze({
   'House-Mayor': null,
-  'House-Red': 'first-house',
+  'House-Red': 'tent',
+  'House-Blue': 'tent',
+  'House-Purple': 'tent',
   BuildersYard: 'yard',
   CoalPlant: 'large',
   PetrolPlant: 'large',

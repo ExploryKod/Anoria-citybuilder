@@ -93,7 +93,7 @@ fn closing_line(lines: &[&Line]) -> Line {
         }
         // The delivery of a site costs nothing: it says the month its building stood.
         let sign = match line.kind.as_str() {
-            "construction" | "od_site_materials" => Some(1),
+            "construction" | "od_site_materials" | "od_house_delivered" => Some(1),
             "od_site_delivered" => Some(0),
             "construction_refund" => Some(-1),
             _ => None,

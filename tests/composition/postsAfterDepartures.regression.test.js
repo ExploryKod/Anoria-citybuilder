@@ -11,6 +11,7 @@ const accounting = {
   processTurnBudget: async () => ({ monthSettled: true }),
   processHostedTurn: async () => ({ monthSettled: true }),
   getRentArrearsMonths: async () => new Map(),
+  getMortgageMissedMonths: async () => new Map(),
   writeOffVacantRentDebts: async () => {},
   offerBenefactorGift: async () => null,
   getCityBorrowing: async () => ({ criteria: [], reviewed: false }),

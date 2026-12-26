@@ -136,7 +136,7 @@ import { confirmSiteCancellation, howToFindBuilders, showConstructionSite } from
 import { tilesOfSite } from '../../contexts/construction/application/queries/ReadConstructionSite.js';
 import { buildingName } from '../dom/shell/CatalogVocabulary.js';
 import { SITE_DELIVERED_EVENT } from '../../composition/createGameRuntime.js';
-import { foundersCanBuild } from '../../shared/construction-catalog/constructionSiteQueries.js';
+import { foundersCanBuild, kindOfSite } from '../../shared/construction-catalog/constructionSiteQueries.js';
 import { presentBuildingInfoSelection } from '../dom/info/presenters/useBuildingInfoSelection.js';
 import { buildingPlacementCatalog } from '../../shared/building-catalog/index.js';
 import {
@@ -612,7 +612,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
   /** The construction sites of the hamlet as they are now: on their tiles, and as the tint of their ground. */
   let shownSites = [];
   async function showSites() {
-    shownSites = await constructionApi.stampSites(city);
+    // A house built in the place of a tent shows nothing on the ground: the tent stands there until it is done.
+    shownSites = (await constructionApi.stampSites(city)).filter((site) => site.replaces === null);
     const waits = (site) => site.waiting !== null;
     scene.siteTint.show({
       valid: shownSites.filter((site) => !waits(site)).flatMap(tilesOfSite),
@@ -632,7 +633,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
     await syncSessionHud({ housing, employment, gameUI });
     const [site] = ordered;
     const able = await constructionApi.canWorkOnSite(site);
-    if (able) showInfoToast(foundersCanBuild(site.type)
+    if (able) showInfoToast(foundersCanBuild(kindOfSite(site))
       ? 'Chantier ouvert.'
       : `Chantier ouvert, devis de ${formatEuro(site.quote)}.`);
     else showFlashToast('warning', 'Le chantier attend des bâtisseurs.', { title: 'Trouver des bâtisseurs', message: howToFindBuilders(site) });
@@ -671,9 +672,17 @@ export function createGame(gameStore, assetManager, citySize = null) {
 
   /** The buildings whose site is finished, one after the other: the map, the jobs, the links and the HUD follow as after a placement. */
   let deliveries = Promise.resolve();
-  async function onSiteDelivered({ instanceId, buildingType, x, y }) {
+  async function onSiteDelivered({ instanceId, buildingType, x, y, replaced }) {
     await scene.update(city, time, { meshAt: { x, y } });
     await showSites();
+    if (replaced) {
+      showSuccessToast(`Une tente est devenue une maison : ${buildingName(buildingType)}.`);
+      if (constructionPause) return;
+      await syncEmploymentAfterBuildingChange(scene, city, buildingType);
+      await refreshPlacementPresentation();
+      await syncSessionHud({ housing, employment, gameUI, includeEmployment: true });
+      return;
+    }
     await recordBuildingHistory('placed', { id: instanceId, type: buildingType, x, y });
     showSuccessToast(`Chantier terminé : ${buildingName(buildingType)}.`);
     if (isLimitedBuilding(buildingType)) syncLimitedBuildingButtons();
@@ -1282,6 +1291,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
     employment,
     gameplay,
     trade,
+    land,
     ecsRuntime: runtime,
     sessionApi,
   });

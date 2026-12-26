@@ -6,12 +6,14 @@
 /** The buttons a path can name. */
 const PATH_BUTTONS = Object.freeze({
   administrator: '#administrator-btn',
+  supplyBalance: '#supply-balance-btn',
   report: '#admin-nav-report',
   work: '#admin-nav-work',
   commerce: '#admin-nav-commerce',
   customs: '#admin-nav-customs',
   centralBank: '#admin-nav-centralBank',
   services: '#admin-nav-services',
+  housing: '#admin-nav-housing',
 });
 
 /** @param {string} key @returns {HTMLLIElement} */

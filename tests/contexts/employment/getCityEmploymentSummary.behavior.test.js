@@ -58,7 +58,7 @@ describe('Employment — GetCityEmploymentSummary', () => {
   describe('LaborPoolPolicy', () => {
     test('regular houses: every resident is a citizen and a worker', () => {
       expect(citizenPopFromHouse('House-Blue', 5)).toBe(5);
-      expect(workerPopFromHouse('House-Blue', 5)).toBe(5);
+      expect(workerPopFromHouse({ type: 'House-Blue', pop: 5 })).toBe(5);
     });
 
     test('a house holds at most 6 residents', () => {
@@ -67,9 +67,9 @@ describe('Employment — GetCityEmploymentSummary', () => {
 
     test('house pop contributes full headcount regardless of level (eligibility is skill-driven, not gated here)', () => {
       expect(citizenPopFromHouse('House-Red', 6)).toBe(6);
-      expect(workerPopFromHouse('House-Red', 6)).toBe(6);
+      expect(workerPopFromHouse({ type: 'House-Red', pop: 6 })).toBe(6);
       // A `level` argument, if still passed by a caller, is accepted and ignored.
-      expect(workerPopFromHouse('House-Red', 6, 1)).toBe(6);
+      expect(workerPopFromHouse({ type: 'House-Red', pop: 6 })).toBe(6);
     });
   });
 

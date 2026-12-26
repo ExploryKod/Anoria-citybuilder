@@ -6,6 +6,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use anoria_core::chance::Seeded;
 use anoria_server::api::{Saves, routes, session_token};
 use anoria_server::files::read;
 use anoria_server::protocol::{VERSION, answer, open, refused, snapshot};
@@ -140,15 +141,15 @@ async fn converse(mut socket: WebSocket, server: Shared, known: Option<String>) 
         None
     };
     // A game's arrivals and deaths are its own: drawn from the clock.
-    let seed = match SystemTime::now().duration_since(UNIX_EPOCH) {
-        Ok(since) => since.as_nanos() as u64,
+    let mut chance = match SystemTime::now().duration_since(UNIX_EPOCH) {
+        Ok(since) => Seeded::new(since.as_nanos() as u64),
         Err(error) => {
             eprintln!("the clock is before 1970, the connection is closed: {error}");
             return;
         }
     };
     let Some(opening) = heard(&mut socket, &limits).await else { return };
-    let mut game = match open(&server.catalogs, &opening, seed) {
+    let mut game = match open(&server.catalogs, &opening, &mut chance) {
         Ok(game) => game,
         Err(refusal) => {
             eprintln!("a game was not opened: {}", refusal["detail"]);
@@ -163,7 +164,7 @@ async fn converse(mut socket: WebSocket, server: Shared, known: Option<String>) 
         // The game again, after the player changed it: it replaces the one held. Commands are short, a game is not.
         let reopens = command.len() > 1024 || command.contains("\"open\"");
         let reply = if reopens {
-            match open(&server.catalogs, &command, seed) {
+            match open(&server.catalogs, &command, &mut chance) {
                 Ok(opened) => {
                     game = opened;
                     snapshot(&game)

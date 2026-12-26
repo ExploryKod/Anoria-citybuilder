@@ -61,6 +61,8 @@ pub fn line_from_json(line: &Value) -> Result<Line, String> {
     // The terms an aid loan carries are the company's (`aid.rs`); a city loan's contract on its line (amount, duration, lender) is another shape, read from the legs.
     let loan = match &line["loan"] {
         Value::Null => None,
+        // The contract of a household's loan: its duration is in its instalment.
+        loan if kind == "info_mortgage_signed" => Some(LoanTerms { interest_rate: loan["interestRate"].as_f64().ok_or_else(|| missing("loan.interestRate"))?, interest_starts_after_months: 0 }),
         _ if !kind.starts_with("aid_loan") => None,
         loan => Some(LoanTerms {
             interest_rate: loan["interestRate"].as_f64().ok_or_else(|| missing("loan.interestRate"))?,

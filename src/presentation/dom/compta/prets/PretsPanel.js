@@ -461,7 +461,7 @@ export async function processLoanPayments() {
 
     for (const loan of activeLoans) {
       const due = accounting.loanInstallmentOf(loan);
-      const budget = await accounting.getTreasurySnapshot();
+      const budget = await accounting.getSpendableFunds();
 
       // What the Treasury holds goes to the oldest debt first, interest before capital; what it cannot cover stays owed.
       let cash = Math.max(0, Math.round(budget.funds * 100));

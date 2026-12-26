@@ -39,7 +39,7 @@ import {
   setBuildingInfoTitle,
   syncBuildingInfoTabs,
 } from '../layout/buildingInfoLayout.js';
-import { prependSitesButton, prependWorkButton } from '../views/workButton.js';
+import { addSitesAction, addWorkAction } from '../views/workButton.js';
 import { crewFactsOf } from '../../../../shared/building-catalog/siteCrewQueries.js';
 import { playDoorOpenSound } from '../../../audio/SoundEffects.js';
 
@@ -47,8 +47,9 @@ import { playDoorOpenSound } from '../../../audio/SoundEffects.js';
  * @param {import('../buildingInfoTypes.js').BuildingInfoGroupId} groupId
  * @param {import('../buildingInfoTypes.js').BuildingInfoViewModel} vm
  * @param {{ describeHouseHealth: (params: { houseId: string, periodKey: number }) => Promise<object> }} housing
+ * @param {{ housingDesk: object }} construction
  */
-async function enrichBuildingInfoViewModel(groupId, vm, housing) {
+async function enrichBuildingInfoViewModel(groupId, vm, housing, construction) {
   /** @type {Record<string, unknown>} */
   const extra = {};
 
@@ -135,6 +136,7 @@ async function enrichBuildingInfoViewModel(groupId, vm, housing) {
     }
     extra.currentTurn = getSessionGameTime();
     extra.houseMoves = await housing.listHouseMoves(vm.uniqueId);
+    extra.housingDesk = construction.housingDesk;
     extra.houseMeals = await vm.supply.describeHouseMeals(vm.uniqueId);
     if (houseIsOutsideHealth(vm.buildingType)) {
       extra.foundersByPost = await vm.employment.getFoundersByPost();
@@ -207,8 +209,8 @@ async function renderGroupTabs(groupDef, vm) {
 
       if (handler?.render && (model != null || alwaysRender)) await handler.render(panel, model);
       clearLoading(panel);
-      if (tabSpec === tabs[0] && crewFactsOf(vm.buildingType)) prependSitesButton(panel);
-      if (tabSpec === tabs[0] && workTab) prependWorkButton(panel, workTab);
+      if (tabSpec === tabs[0] && crewFactsOf(vm.buildingType)) addSitesAction(panel);
+      if (tabSpec === tabs[0] && workTab) addWorkAction(panel, workTab);
     }
   } finally {
     // A tab that failed says nothing more about waiting.
@@ -223,7 +225,7 @@ async function renderGroupTabs(groupDef, vm) {
 export async function useBuildingInfoSelection(selectedObject, ctx) {
   const {
     city, parcels, supply, scene, game, time, runScenePresentationPass,
-    construction, employment, accounting, land, housing,
+    construction, employment, accounting, housing,
   } = ctx;
 
   // A piece of nature on the grid is not a building but a record of the hamlet, holding what the catalog says: it has its info panel too
@@ -317,9 +319,6 @@ export async function useBuildingInfoSelection(selectedObject, ctx) {
       // A construction company pays each of its trades its own wage (null for any other building)
       wagesByTrade: buildingRow ? await accounting.getWagesByTrade(buildingType) : null,
       employerContributionRate: (await accounting.getSocialRates()).employerContributionRate,
-      // The owner's house sells the land: its Prix tab sets what the land is sold at
-      land,
-      isPropertyOwner: uniqueId ? await accounting.isPropertyOwner(uniqueId) : false,
     };
 
     const groupId = resolveBuildingInfoGroup({ buildingRow, supplyView });
@@ -327,7 +326,7 @@ export async function useBuildingInfoSelection(selectedObject, ctx) {
     if (groupId === BUILDING_INFO_GROUPS.house) {
       vm = { ...vm, populationCapOverride: await housing.getPopulationOverride() };
     }
-    vm = await enrichBuildingInfoViewModel(groupId, vm, housing);
+    vm = await enrichBuildingInfoViewModel(groupId, vm, housing, construction);
 
     const groupDef = getBuildingInfoGroupDef(groupId);
     const layoutHeader = groupDef.formatLayoutHeader(vm);

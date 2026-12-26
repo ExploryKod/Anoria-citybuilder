@@ -5,6 +5,7 @@
 import Dexie from 'dexie';
 import { describe, test, expect, beforeEach, afterEach } from '@jest/globals';
 import { JournalManager } from '../../../src/composition/accountingSessionJournal.js';
+import { seedTestHamlet } from '../../helpers/testHamlet.js';
 import { BudgetManager } from '../../../tests/helpers/testBudgetFacade.js';
 import { resetSessionLedgerBufferForTests } from '../../../src/composition/accountingSessionJournal.js';
 import {
@@ -32,6 +33,7 @@ function createTestDb() {
     budget: 'name',
     journal: '++id, turn, date, type, amount, description',
     houses: 'name',
+    hamlets: 'id',
   });
   return testDb;
 }
@@ -52,6 +54,7 @@ describe('Accounting — info loan installment (informative journal)', () => {
     await testDb.open();
 
     await testDb.budget.put({ name: 'budget_current', turn: 10 });
+    await seedTestHamlet(testDb);
 
     journalManager = new JournalManager();
     journalManager.db = testDb;

@@ -37,7 +37,7 @@ function describeEnvironment(base, factors, house, periodKey, around) {
   const outcomes = Object.fromEntries(
     factors.filter((factor) => factor.requirement?.outcomeField).map((factor) => [factor.requirement.outcomeField, house[factor.requirement.outcomeField]]),
   );
-  const context = { servedFlags: house.servedFlags, lastConsumption: house.lastConsumption, outcomes, periodKey };
+  const context = { level: house.level, servedFlags: house.servedFlags, lastConsumption: house.lastConsumption, outcomes, periodKey };
   const parts = factors.map((factor) => {
     let points;
     if (factor.measure === 'exposure') {
@@ -55,6 +55,9 @@ function describeEnvironment(base, factors, house, periodKey, around) {
     } else if (factor.measure === 'hunger') {
       // Takes its points off when the house went hungry at its last consumption.
       points = didHouseGoHungryLastConsumption(house.lastConsumption) ? factor.points : 0;
+    } else if (factor.measure === 'unmet') {
+      // Takes its points off as long as the requirement does not hold.
+      points = describeTierRequirements([factor.requirement], context)[0].met ? 0 : factor.points;
     } else {
       const [described] = describeTierRequirements([factor.requirement], context);
       points = factor.measure === 'met'

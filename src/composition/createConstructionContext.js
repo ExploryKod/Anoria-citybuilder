@@ -6,20 +6,25 @@ import { PlaceBuildingWithPayment } from '../contexts/construction/application/s
 import { PlaceBuildingAtTile } from '../contexts/construction/application/services/PlaceBuildingAtTile.js';
 import { isWalkable, openTilesAround } from '../contexts/construction/domain/policies/OpenGroundPolicy.js';
 import { OrderConstructionSite } from '../contexts/construction/application/services/OrderConstructionSite.js';
+import { OrderHouseWorks } from '../contexts/construction/application/services/OrderHouseWorks.js';
 import { WorkConstructionSites } from '../contexts/construction/application/services/WorkConstructionSites.js';
 import { DeliverFinishedSites } from '../contexts/construction/application/services/DeliverFinishedSites.js';
 import { CancelConstructionSite } from '../contexts/construction/application/services/CancelConstructionSite.js';
 import { DexieConstructionSiteRepository } from '../contexts/construction/infrastructure/dexie/DexieConstructionSiteRepository.js';
 import { SITE_PRIORITY_BOXES } from '../shared/construction-catalog/ConstructionSiteCatalog.js';
-import { foundersCanBuild } from '../shared/construction-catalog/constructionSiteQueries.js';
+import { companyCanBuild, foundersCanBuild, kindOfSite } from '../shared/construction-catalog/constructionSiteQueries.js';
 import { isSiteFinished, needsOfSite, siteOrder, stampSite } from '../contexts/construction/domain/policies/SiteWorkPolicy.js';
 import { getDaysPerMonth } from '../config/events.js';
 import { crewFactsOf } from '../shared/building-catalog/siteCrewQueries.js';
 import { resolveFootprint } from '../shared/asset-footprint/resolveFootprint.js';
 import { FIRST_HOUSES_SKILL } from '../shared/population/socialCategoryCatalog.js';
 import { getFoundingCamp } from '../shared/gameplay/foundingCamp.js';
+import { createHousingDesk } from './housingDesk.js';
+import { createHousingWorks } from './housingWorks.js';
 import { visibleTasksOf } from './visibleTasks.js';
 import { requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
+import { getSessionGameTime, updateSessionDisplayedFunds } from './sessionRuntime.js';
+import { getOrCreateHousingContext } from './createHousingContext.js';
 import { getOrCreateAccountingContext } from './createAccountingContext.js';
 import { getOrCreateEmploymentContext } from './createEmploymentContext.js';
 import { getOrCreateSupplyContext } from './createSupplyContext.js';
@@ -86,16 +91,30 @@ export function createConstructionContext({
   // The other contexts are asked when a site needs them, never at creation: they are wired after this one.
   const siteCosts = () => getOrCreateAccountingContext().siteCosts;
   const orderConstructionSite = new OrderConstructionSite({ sites, cityCash: () => getOrCreateAccountingContext().stateCash(), daysPerMonth: getDaysPerMonth, activeHamletId: requireActiveHamletId });
+  const priceOf = (buildingType) => {
+    const price = catalog[buildingType]?.price;
+    if (!Number.isFinite(price)) throw new Error(`[sites] the catalog gives no price for "${buildingType}"`);
+    return price;
+  };
+  const housingWorks = createHousingWorks({
+    orderHouseWorks: new OrderHouseWorks({ sites, findBuilding: (id) => repository.findById(id), priceOf, daysPerMonth: getDaysPerMonth, activeHamletId: requireActiveHamletId }),
+    findBuilding: (id) => repository.findById(id),
+    accounting: getOrCreateAccountingContext,
+  });
+  const housingDesk = createHousingDesk({
+    accounting: getOrCreateAccountingContext, housing: getOrCreateHousingContext, housingWorks, listRows: () => repository.listAllRows(), currentTurn: getSessionGameTime,
+    showFunds: async () => updateSessionDisplayedFunds((await getOrCreateAccountingContext().getSpendableFunds()).funds),
+  });
   const deliverFinishedSites = new DeliverFinishedSites({
     sites,
     buildings: repository,
-    recordDelivery: (params) => siteCosts().deliver(params),
+    recordDelivery: (params) => housingWorks.recordDelivery(params),
     getDefaultEmployees: getDefaultEmployeesDep ?? getDefaultEmployees,
     assetCatalog: catalog,
   });
   const cancelConstructionSite = new CancelConstructionSite({
     sites,
-    recordAbandon: (params) => siteCosts().abandon(params),
+    recordAbandon: (params) => housingWorks.recordAbandon(params),
     recordReuse: (params) => siteCosts().valueGathered(params),
   });
   const workSites = (turn) => new WorkConstructionSites({
@@ -108,7 +127,7 @@ export function createConstructionContext({
       onGathered: (params) => siteCosts().valueGathered({ turn, ...params }),
       onBought: (params) => siteCosts().buyGoods({ turn, ...params }),
     }),
-    cityCash: () => getOrCreateAccountingContext().stateCash(),
+    purseOf: (site) => housingWorks.purseOf(site),
     billWork: (params) => siteCosts().billWork({ turn, ...params }),
   }).execute({ turn });
   const placeBuildingAtTile = new PlaceBuildingAtTile({
@@ -130,7 +149,12 @@ export function createConstructionContext({
     syncRemovedBuilding:
       syncRemovedBuilding
       ?? (({ instanceId }) => getOrCreateParcelsContext().syncRemovedBuilding({ instanceId })),
-    liquidateBuilding: liquidateBuilding ?? liquidateDemolishedBuilding,
+    // The works in the place of a tent go with it.
+    liquidateBuilding: async (params) => {
+      const works = await housingWorks.openWorksOf(params.instanceId);
+      if (works) await cancelConstructionSite.execute({ city: null, id: works.id, turn: getSessionGameTime() });
+      return (liquidateBuilding ?? liquidateDemolishedBuilding)(params);
+    },
     assetCatalog: catalog,
   });
 
@@ -163,6 +187,11 @@ export function createConstructionContext({
     async placeBuildingAtTile(params) {
       return placeBuildingAtTile.execute(params);
     },
+
+    /** The real houses built in the place of the tents, and who pays for them (housingWorks.js). */
+    housingWorks,
+    /** What the player reads and orders about them (housingDesk.js). */
+    housingDesk,
 
     /** The construction sites of the active hamlet (SiteWorkPolicy.js). */
     listSites: () => sites.list(),
@@ -197,7 +226,8 @@ export function createConstructionContext({
     async setSiteCompany({ id, withCompany }) {
       const site = await sites.findById(id);
       if (!site) return false;
-      if (!foundersCanBuild(site.type)) throw new Error(`[sites] only a company can build "${site.type}": there is nothing to choose`);
+      const kind = kindOfSite(site);
+      if (!foundersCanBuild(kind) || !companyCanBuild(kind)) throw new Error(`[sites] only one trade can build "${site.type}": there is nothing to choose`);
       return sites.update(id, { withCompany });
     },
 

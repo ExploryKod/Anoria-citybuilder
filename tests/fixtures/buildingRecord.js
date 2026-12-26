@@ -4,7 +4,7 @@ import {
   canonicalizeHouseRecord,
 } from '../../src/shared/building-identity/index.js';
 import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../../src/shared/building-identity/BuildingKind.js';
-import { BUILT_HOUSE_LEVEL } from '../../src/shared/building-identity/houseLevel.js';
+import { FIRST_HOUSE_LEVEL } from '../../src/shared/building-identity/houseLevel.js';
 
 /**
  * Build a canonical Dexie row for tests.
@@ -29,7 +29,7 @@ export function makeHouseRecord({ type, x, y, instanceId, extra = {} }) {
     stocks: { food: 0, cabbage: 0, wheat: 0, carrot: 0 },
     roads: 0,
     // As the game writes it: a house is built at level 1.
-    ...(resolveBuildingKind(type) === BUILDING_KIND_HOUSE ? { level: BUILT_HOUSE_LEVEL } : {}),
+    ...(resolveBuildingKind(type) === BUILDING_KIND_HOUSE ? { level: FIRST_HOUSE_LEVEL } : {}),
     ...extra,
   }) };
 }

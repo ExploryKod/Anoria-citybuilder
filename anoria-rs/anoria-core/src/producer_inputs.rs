@@ -9,9 +9,10 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::depots::CrewFacts;
+use crate::housing::TENT_LEVEL;
 use crate::money::to_centimes;
 use crate::pay::Bands;
-use crate::people::skill_level;
+use crate::people::{seeking_work, skill_level};
 use crate::price::PriceCatalog;
 use crate::producer::{Enterprise, GoodsPair, Household, Nature, Owner, PaidCrew, PublicPay, ServiceFlow, Words};
 use crate::world::{Building, World};
@@ -216,9 +217,9 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
         if let Some(category) = category {
             let building = world.buildings.get(id).ok_or_else(|| format!("the house {id} is not in the world"))?;
             let pop = count(building.inhabitants, "inhabitants", id)?;
-            let seeking = if category["seeksWork"] == false { 0 } else { pop };
+            let seeking = count(seeking_work(category, building), "residents who look for a job", id)?;
             let invalid = if seeking > 0 { count(building.invalid_count, "invalid residents", id)? } else { 0 };
-            households.push(Household { id: id.to_owned(), pop: seeking, invalid, salaried: if seeking < pop { count(settings.paid_founders, "founders in office", id)? } else { 0 } });
+            households.push(Household { id: id.to_owned(), pop: seeking, invalid, salaried: if category["seeksWork"] == false && pop > 0 { count(settings.paid_founders, "founders in office", id)? } else { 0 } });
         }
         let skill = definition["employment"]["requiredSkill"].as_str();
         let sells = catalog
@@ -252,7 +253,9 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
             Some(insurer) => Some(insurer["premiumRate"].as_f64().filter(|rate| (0.0..=1.0).contains(rate)).ok_or_else(|| format!("the company of {id} has no premium rate"))?),
             None => None,
         };
-        let maintenance = to_centimes(upkeep[kind].as_f64().ok_or_else(|| format!("the catalog gives no upkeep for \"{kind}\""))?);
+        // A tent has no walls to keep up.
+        let tent = category.is_some() && row["level"] == TENT_LEVEL;
+        let maintenance = if tent { 0 } else { to_centimes(upkeep[kind].as_f64().ok_or_else(|| format!("the catalog gives no upkeep for \"{kind}\""))?) };
         let monthly_need = match wage {
             Some(wage) => {
                 let workers = figure("derived", "costedPosts")?[kind].as_f64().ok_or_else(|| format!("\"{kind}\" declares no staff"))?;

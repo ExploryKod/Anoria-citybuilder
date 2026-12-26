@@ -1,6 +1,9 @@
 import { describe, test, expect } from '@jest/globals';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { MortgageBook } from '../../src/contexts/accounting/application/services/MortgageBook.js';
+import { HouseSales } from '../../src/contexts/accounting/application/services/HouseSales.js';
+import { houseTitlesOf } from '../../src/contexts/accounting/domain/policies/HouseTitlePolicy.js';
 import { newestFirst } from '../helpers/journalOrder.js';
 import { RecordLedgerEntry } from '../../src/contexts/accounting/application/commands/journal/RecordLedgerEntry.js';
 import { SettleHouseRents } from '../../src/contexts/accounting/application/services/SettleHouseRents.js';
@@ -48,7 +51,11 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
       },
     };
     const cashOf = (accountKey) => lines.filter((line) => line.legs && accountKeyOf(line) === accountKey).reduce((sum, line) => sum + cashChangeOfLegs(line.legs), 0);
-    const record = new RecordLedgerEntry(port, { getTimeInfo }, async () => cashOf(null), () => 'h1');
+    // What is kept aside to lend, and what of it is lent or lost.
+    let fund = 0;
+    const lentOut = () => lines.flatMap((line) => (line.legs && accountKeyOf(line) === null ? line.legs : [])).filter(({ account }) => account === '2748' || account === '6542')
+      .reduce((sum, leg) => sum + leg.debit - leg.credit, 0);
+    const record = new RecordLedgerEntry(port, { getTimeInfo }, async (hamletId, type) => cashOf(null) - (type === 'mortgage_drawn' ? 0 : fund - lentOut()), () => 'h1');
     const recordLedgerEntry = (params) => record.execute(params);
 
     const houses = Array.from({ length: 12 }, (_, index) => ({ id: `house-${index}`, type: HOUSE_TYPES[index % HOUSE_TYPES.length], name: `Maison ${index}` }));
@@ -56,12 +63,18 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
     const ownerAccount = `entreprise:${houseEnterpriseOf(owner.ownerType, 'rental').id}`;
     const businessOf = (type) => houseEnterprises(type).enterprises.find((enterprise) => enterprise.activity === 'recipes') ?? null;
 
+    const book = new MortgageBook({
+      requireActiveHamletId: () => 'h1', getTimeInfo, getDaysPerMonth: () => 30, nameOf: async (id) => getBuildingDefinition(houses.find((house) => house.id === id).type).displayName,
+      fundsOf: async (id) => cashOf(`${id}/particulier`), getJournalEntries: async () => newestFirst(lines), recordLedgerEntry,
+    });
+
     const months = [];
     let refused = 0;
     let unpaidJourneys = 0;
     for (let month = 0; month < 96; month += 1) {
       const time = (month + 1) * 30;
       const events = [];
+      fund = lentOut() + Math.min(draw.below(90000), Math.max(0, cashOf(null)));
       const send = async (params) => {
         const result = await recordLedgerEntry({ turn: time, description: `${params.type} ${month}`, ...params });
         const outcome = result.recorded ? 'written' : result.reason;
@@ -90,7 +103,7 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
       };
       const founding = await new FundNewCompanies({
         getTimeInfo, requireActiveHamletId: () => 'h1', listFoundingNeeds: async () => needs, getJournalEntries: async () => newestFirst(lines),
-        recordLedgerEntry, getCompanyAidPolicy: async () => policy, treasuryHeld: async () => cashOf(null),
+        recordLedgerEntry, getCompanyAidPolicy: async () => policy, treasuryHeld: async () => cashOf(null) - (fund - lentOut()),
       }).execute({ time });
 
       const rents = Object.fromEntries(houses.map((house) => [house.id, draw.below(10) === 0 ? 0 : (1 + draw.below(6000)) / 100]));
@@ -111,6 +124,48 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
         recordLedgerEntry,
       }).execute({ time, deliveredTime: time - 1 });
 
+      // The loans the player signs for some houses, those that begin to be repaid and those put off; then the month's instalments.
+      const ordersFrom = lines.length;
+      for (const house of houses) {
+        const loan = (await book.open()).get(house.id);
+        const principal = 1000 + draw.below(60000);
+        if (!loan && principal <= fund - lentOut() && draw.below(8) === 0) {
+          await book.sign({ turn: time, houseId: house.id, principal, rate: [0, 0.06, 0.075][draw.below(3)], months: [3, 60][draw.below(2)] });
+          const amount = Math.max(1, principal - draw.below(500)) / 100;
+          const common = { turn: time, amount, description: 'Prêt versé', buildingInstanceId: house.id, transactionId: `drawn:${house.id}:${time}` };
+          const drawn = await recordLedgerEntry({ ...common, type: 'mortgage_drawn', counterpartyBuildingId: house.id });
+          if (drawn.recorded) {
+            await recordLedgerEntry({ ...common, type: 'mortgage_received', accountBuildingId: house.id, accountKind: 'particulier' });
+            await recordLedgerEntry({ ...common, type: 'house_works', transactionId: `works:${house.id}:${time}`, counterpartyBuildingId: 'yard', accountBuildingId: house.id, accountKind: 'particulier' });
+            if (draw.below(4) !== 0) {
+              await book.giveTitle({ turn: time, houseId: house.id, owner: { buildingId: house.id, accountKind: 'particulier' } });
+              await book.start({ turn: time, houseId: house.id });
+            }
+          }
+        } else if (loan && loan.instalment !== null && draw.below(20) === 0) await book.defer({ turn: time - 1, houseId: house.id });
+      }
+      const orders = [ordersFrom, lines.length];
+      await book.settleMonth({ time, deliveredTime: time - 1 });
+
+      // Now and then a household comes rich to a house of the city or of the property company.
+      const bought = [];
+      const titles = houseTitlesOf(newestFirst(lines));
+      for (const house of houses) {
+        if (titles.get(house.id) === `${house.id}/particulier` || (await book.open()).has(house.id) || draw.below(25) !== 0) continue;
+        if (!titles.has(house.id) && draw.below(2) === 0) {
+          // The company had paid for its ground.
+          await recordLedgerEntry({ turn: time, type: 'land_purchase', amount: 40, description: 'Terrain', buildingInstanceId: house.id, accountBuildingId: owner.ownerId, accountKind: ownerAccount, transactionId: `ground:${house.id}:${time}` });
+        }
+        bought.push({ houseId: house.id, fortune: 100000 + draw.below(50000), price: 20000 + draw.below(9000) });
+      }
+      const grounds = lines.slice(ordersFrom).filter(({ type, turn }) => type === 'land_purchase' && turn === time);
+      const sales = new HouseSales({
+        ownerOf: async (id) => (houseTitlesOf(newestFirst(lines)).get(id) === null ? null : { buildingId: owner.ownerId, accountKind: ownerAccount }),
+        nameOf: async (id) => getBuildingDefinition(houses.find((house) => house.id === id).type).displayName,
+        getJournalEntries: async () => newestFirst(lines), giveTitle: (params) => book.giveTitle(params), recordLedgerEntry,
+      });
+      for (const { houseId, fortune, price } of bought) await sales.welcome({ turn: time, houseId, fortune, centimes: price });
+
       // The journeys the city could pay, then those who leave with their share of the money of their house.
       const journeys = [];
       for (const house of houses.filter(() => draw.below(8) === 0)) {
@@ -128,6 +183,11 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
         requireActiveHamletId: () => 'h1',
         listHouses: async () => lived.map(({ id, name, pop }) => ({ id, name, pop })),
         findBankBuildingId: async () => bankId,
+        leaveHouse: async ({ turn, houseId, funds }) => {
+          const paid = await book.foreclose({ turn, houseId, funds });
+          if (houseTitlesOf(newestFirst(lines)).get(houseId) === `${houseId}/particulier`) await book.giveTitle({ turn, houseId, owner: null });
+          return paid;
+        },
         getLegsFold: async () => ({
           balanceOf: (account, { accountKey }) => lines.filter((line) => line.legs && accountKeyOf(line) === accountKey)
             .flatMap((line) => line.legs).filter((leg) => leg.account === account).reduce((sum, leg) => sum + leg.debit - leg.credit, 0),
@@ -136,7 +196,7 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
       }).execute({ time, stage: 'month', leavers: lived.filter(({ left }) => left > 0).map(({ id, left, before }) => ({ houseId: id, left, before })) });
 
       months.push({
-        journeys, lived: lived.map((house) => ({ ...house, type: houses.find(({ id }) => id === house.id).type })), bankId,
+        fund, orders, grounds, bought, journeys, lived: lived.map((house) => ({ ...house, type: houses.find(({ id }) => id === house.id).type })), bankId,
         time, firstDay: time - 30, written: getTimeInfo(time), settled: getTimeInfo(time - 1), events, needs, policy, housingAidRate, waiting: founding.waiting,
         tenants: tenants.map((tenant) => {
           const business = businessOf(tenant.type);
@@ -147,7 +207,8 @@ const HOUSE_TYPES = ['House-Blue', 'House-Red', 'House-Purple'];
     }
     // The drawn months must reach every branch they are meant to compare.
     for (const type of ['housing_aid_received', 'od_state_arrears_housing_aid', 'aid_loan_received', 'shareholder_capital_received', 'rent_paid', 'premises_rent_debt_paid', 'od_receivable_premises_rent',
-      'household_exploration_pay', 'withdrawal_paid', 'emigration_transfer']) {
+      'household_exploration_pay', 'withdrawal_paid', 'emigration_transfer', 'mortgage_interest_paid', 'mortgage_repaid', 'info_mortgage_missed', 'info_mortgage_deferred',
+      'info_mortgage_closed', 'od_mortgage_lost', 'info_house_title', 'immigration_fortune', 'house_sale', 'od_ground_sold']) {
       expect([type, lines.some((line) => line.type === type)]).toEqual([type, true]);
     }
     expect(refused).toBeGreaterThan(0);

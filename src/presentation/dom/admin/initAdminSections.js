@@ -12,6 +12,7 @@ import { initArchivesSection } from './archives/initArchivesSection.js';
 import { initCommerceSection } from './commerce/initCommerceSection.js';
 import { initTaxesSection } from './taxes/initTaxesSection.js';
 import { initCompanyAidSection } from './companyAid/initCompanyAidSection.js';
+import { initHousingSection } from './housing/initHousingSection.js';
 import { initMarketSection } from './market/initMarketSection.js';
 import { initOwnershipSection } from './ownership/initOwnershipSection.js';
 import { initCentralBankSection } from './centralBank/initCentralBankSection.js';
@@ -46,6 +47,7 @@ export async function initAdminSections(deps) {
   if (deps.trade) initCommerceSection(deps);
   initTaxesSection(deps);
   initCompanyAidSection(deps);
+  initHousingSection(deps);
   initCentralBankSection(deps);
   initOwnershipSection(deps);
   initMarketSection(deps);

@@ -8,18 +8,21 @@ use serde_json::Value;
 use crate::employment::StaffingRule;
 use crate::entry::account_key;
 use crate::founders::explorers_among_founders;
-use crate::housing::{Leaver, max_population, moves};
+use crate::housing::{Leaver, TENT_LEVEL, activity_access, max_population, moves, requirement};
 use crate::journal::Journal;
 use crate::ledger::{Chart, Date, LedgerError, Outcome, Request, cash_of, must_record, record};
-use crate::meals::{exploring, pack_provisions};
-use crate::people::{Citizen, Citizens, house_ids, is_invalid, set_population};
+use crate::meals::{exploring, provisions_for_groups};
+use crate::mortgages::Books;
+use crate::people::{Citizen, Citizens, house_ids, is_invalid, noble_level, set_population};
 use crate::price::{PriceCatalog, PriceError};
-use crate::world::{Booking, Building, Expedition, Move, World};
+use crate::world::{Booking, Building, Expedition, Move, World, distance};
 
 const PERSONAL_ACCOUNT: &str = "particulier";
 /// The household's claim on its bank: its savings.
 const SAVINGS_ACCOUNT: &str = "275";
 const HEALTH_MAX: i64 = 100;
+/// Who told a rich group of the city (`BOOKING_ORIGINS`).
+const WEALTH: &str = "wealth";
 
 fn error(message: String) -> PriceError {
     PriceError::new(message)
@@ -50,7 +53,8 @@ fn group<'c>(catalog: &'c PriceCatalog, house: &Building) -> Result<&'c str, Pri
 /// The figure of each factor a level of prestige can ask for: the inhabitants, the cities the hamlet trades with, and how its settlers live, in percent.
 fn measures_of(catalog: &PriceCatalog, world: &World, citizens: &Citizens, houses: &[String], partners: i64) -> Result<BTreeMap<&'static str, i64>, PriceError> {
     let inhabitants = houses.iter().map(|id| world.buildings[id].inhabitants).sum();
-    let (mut pop, mut comfort, mut demand, mut taken, mut people, mut health, mut working) = (0, 0, 0, 0, 0, 0, 0);
+    let (mut pop, mut housed, mut comfort, mut demand, mut taken) = (0, 0, 0, 0, 0);
+    let (mut people, mut seekers, mut health, mut working) = (0, 0, 0, 0);
     for id in houses {
         let house = &world.buildings[id];
         let category = category(catalog, house)?;
@@ -60,6 +64,7 @@ fn measures_of(catalog: &PriceCatalog, world: &World, citizens: &Citizens, house
         let tiers = category["tiers"].as_object().into_iter().flat_map(|tiers| tiers.keys()).filter_map(|tier| tier.parse::<i64>().ok());
         let top = tiers.max().ok_or_else(|| error("a category has no tiers".to_owned()))?;
         pop += house.inhabitants;
+        housed += if house.level > TENT_LEVEL { house.inhabitants } else { 0 };
         comfort += house.inhabitants * percent(house.level, top);
         if let Some(eaten) = house.outcomes.get("lastConsumption").filter(|_| house.inhabitants > 0) {
             demand += eaten.demand as i64;
@@ -67,6 +72,7 @@ fn measures_of(catalog: &PriceCatalog, world: &World, citizens: &Citizens, house
         }
         for citizen in citizens.get(id).into_iter().flatten() {
             people += 1;
+            seekers += i64::from(!house.wealthy || citizen.workplace_id.is_some());
             health += citizen.health.floor() as i64;
             working += i64::from(citizen.workplace_id.is_some());
         }
@@ -77,8 +83,9 @@ fn measures_of(catalog: &PriceCatalog, world: &World, citizens: &Citizens, house
         ("partners", partners),
         ("food", percent(taken, demand)),
         ("health", percent(health, people * HEALTH_MAX)),
-        ("jobs", percent(working, people)),
+        ("jobs", percent(working, seekers)),
         ("homes", homes),
+        ("realHomes", percent(housed, pop)),
     ]))
 }
 
@@ -116,6 +123,7 @@ fn mourns(catalog: &PriceCatalog, house: &Building, turn: i64) -> Result<bool, P
 /// Whether a group would settle in this house.
 fn can_take_group(catalog: &PriceCatalog, house: &Building, turn: i64) -> Result<bool, PriceError> {
     Ok(!is_founders(category(catalog, house)?)
+        && !(house.wealthy && house.inhabitants > 0)
         && room_of(catalog, house)? >= moves(catalog, "ARRIVAL_MIN_ROOM")?
         && house.departures.is_empty()
         && house.repopulation_bans.is_empty()
@@ -148,6 +156,8 @@ type Newcomer<'a> = dyn FnMut(&str) -> Result<Citizen, PriceError> + 'a;
 fn settle(house: &mut Building, citizens: &mut Citizens, id: &str, pop: i64, turn: i64, arrival: &mut Newcomer) -> Result<(), PriceError> {
     if house.inhabitants == 0 && pop > 0 {
         house.lived_in_since = Some(turn);
+        house.awaiting = None;
+        house.wealthy = house.booking.as_ref().is_some_and(|booking| booking.by == WEALTH);
     }
     house.booking = None;
     set_population(house, citizens, id, pop, &mut |id: &str| arrival(id))
@@ -161,17 +171,47 @@ fn arrive(catalog: &PriceCatalog, house: &mut Building, citizens: &mut Citizens,
     Ok(())
 }
 
+/// Whether an empty house would soon reach the level of the noble trades (`WealthyHomePolicy.js`): all this level asks, but its inhabitants, is there. The needs and the services, which an
+/// empty house does not use, are read on the people around too.
+fn promises_noble_home(catalog: &PriceCatalog, world: &World, id: &str, houses: &[String], period: i64) -> Result<bool, PriceError> {
+    let house = &world.buildings[id];
+    let reach = figure(catalog, "WEALTHY_NEIGHBOURHOOD")?;
+    let mut homes = vec![house];
+    for other_id in houses.iter().filter(|other| *other != id) {
+        let other = &world.buildings[other_id];
+        if other.inhabitants > 0 && distance(house, other) <= reach && !is_founders(category(catalog, other)?) {
+            homes.push(other);
+        }
+    }
+    let access = activity_access(catalog, world, id)?;
+    let level = noble_level(catalog)?;
+    let rules = category(catalog, house)?["tiers"][level.to_string()]["requirements"].as_array().ok_or_else(|| error(format!("\"{}\" has no level {level}", house.kind)))?;
+    for rule in rules.iter().filter(|rule| rule["kind"] != "population") {
+        let of_the_place = rule["kind"] == "roadAccess" || rule["kind"] == "activityAccess";
+        let mut met = false;
+        for home in if of_the_place { &homes[..1] } else { &homes[..] } {
+            met |= requirement(rule, home, access, period)?.0;
+        }
+        if !met {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// The groups that move in, those who decide to come by themselves and those who wait for a house. `partners`: the cities the hamlet trades with; `held_at`: the inhabitants every house
-/// is held at (cheat).
+/// is held at (cheat); `period`: the number of the month. Returns the houses a rich group has just come to buy.
 pub fn welcome_groups(
     catalog: &PriceCatalog,
     world: &mut World,
     citizens: &mut Citizens,
     turn: i64,
+    period: i64,
     partners: i64,
     held_at: Option<i64>,
     arrival: &mut impl FnMut(&str) -> Result<Citizen, PriceError>,
-) -> Result<(), PriceError> {
+) -> Result<Vec<String>, PriceError> {
+    let mut wealthy = Vec::new();
     let houses = house_ids(catalog, world)?;
     if let Some(held) = held_at {
         for id in &houses {
@@ -180,7 +220,7 @@ pub fn welcome_groups(
                 settle(house, citizens, id, held, turn, arrival)?;
             }
         }
-        return Ok(());
+        return Ok(wealthy);
     }
     let prestige = prestige(catalog, &measures_of(catalog, world, citizens, &houses, partners)?)?;
 
@@ -194,6 +234,9 @@ pub fn welcome_groups(
         if !can_take_group(catalog, house, turn)? {
             house.booking = None;
         } else if turn >= due {
+            if house.inhabitants == 0 && house.booking.as_ref().is_some_and(|booking| booking.by == WEALTH) {
+                wealthy.push(id.clone());
+            }
             arrive(catalog, house, citizens, id, turn, arrival)?;
         }
     }
@@ -233,9 +276,26 @@ pub fn welcome_groups(
         None => false,
     };
     if decides {
-        if let Some(id) = first_on_offer(catalog, world, &houses, turn)? {
+        // A rich group buys an empty house, never a tent, where it will soon live as it means to; when there is none, the group that comes is like the others.
+        let level = prestige.expect("a city that is known");
+        let every = fact(level, "wealthyEvery")?;
+        let mut bought = None;
+        if every > 0 && (turn / fact(level, "everyDays")?) % every == 0 {
+            for id in &houses {
+                let house = &world.buildings[id];
+                if bought.is_none() && house.inhabitants == 0 && house.level > TENT_LEVEL && is_on_offer(catalog, house, turn)? && promises_noble_home(catalog, world, id, &houses, period)? {
+                    bought = Some(id.clone());
+                }
+            }
+        }
+        let by = if bought.is_some() { WEALTH } else { "renown" };
+        let free = match bought {
+            None => first_on_offer(catalog, world, &houses, turn)?,
+            bought => bought,
+        };
+        if let Some(id) = free {
             let house = world.buildings.get_mut(&id).expect("a house");
-            house.booking = Some(booking(catalog, house, turn, "renown", None)?);
+            house.booking = Some(booking(catalog, house, turn, by, None)?);
         } else if waiting(&applicants) < places {
             // The shortest list, the first by name among equals.
             let shortest = standing.iter().min_by_key(|group| applicants.get(*group).copied().unwrap_or(0));
@@ -248,7 +308,7 @@ pub fn welcome_groups(
     if let Some(camp) = camp {
         world.buildings.get_mut(&camp).expect("a house").applicants = applicants;
     }
-    Ok(())
+    Ok(wealthy)
 }
 
 /// What the explorers' day is played under.
@@ -272,28 +332,41 @@ pub struct Journey {
 pub fn send_explorers(catalog: &PriceCatalog, world: &mut World, citizens: &Citizens, day: &ExplorersDay) -> Result<Vec<Journey>, PriceError> {
     let turn = day.turn;
     let houses = house_ids(catalog, world)?;
+    let cities = catalog.figure("immigration", "EXPLORER_DESTINATIONS")?.as_array().ok_or_else(|| error("the explorers' cities are no list".to_owned()))?;
+    let city_at = |at: usize| cities.get(at % cities.len().max(1)).and_then(Value::as_str).ok_or_else(|| error("an explorer has no city to go to".to_owned()));
+    let days_per_group = figure(catalog, "EXPEDITION_MEALS_PER_GROUP")?;
     for id in &houses {
-        let Some(trip) = world.buildings[id].expedition.clone() else { continue };
+        let Some(mut trip) = world.buildings[id].expedition.clone() else { continue };
         let gone = !citizens.get(id).into_iter().flatten().any(|citizen| citizen.id == trip.citizen_id);
         if turn >= trip.back || gone {
             world.buildings.get_mut(id).expect("a house").expedition = None;
-        } else if trip.found.is_none() && turn >= trip.reaches {
-            let place = first_on_offer(catalog, world, &houses, turn)?;
+        } else if trip.visited < trip.groups && turn >= trip.reaches {
+            let place = match &trip.place_id {
+                Some(id) => first_on_offer(catalog, world, std::slice::from_ref(id), turn)?,
+                None => first_on_offer(catalog, world, &houses, turn)?,
+            };
             if let Some(place) = &place {
                 let house = world.buildings.get_mut(place).expect("a house");
                 house.booking = Some(booking(catalog, house, turn, "explorer", Some(trip.city_id.clone()))?);
             }
-            world.buildings.get_mut(id).expect("a house").expedition = Some(Expedition { found: Some(place.is_some()), ..trip });
+            trip.visited += 1;
+            trip.found += i64::from(place.is_some());
+            if trip.visited < trip.groups {
+                let here = cities.iter().position(|city| *city == trip.city_id).ok_or_else(|| error(format!("an explorer is in \"{}\", which is no city of the region", trip.city_id)))?;
+                trip.city_id = city_at(here + 1)?.to_owned();
+                trip.reaches += days_per_group;
+            }
+            world.buildings.get_mut(id).expect("a house").expedition = Some(trip);
         }
     }
 
     let mut to_fill = 0;
     for id in &houses {
         let house = &world.buildings[id];
-        to_fill += i64::from(is_on_offer(catalog, house, turn)?) - i64::from(house.expedition.as_ref().is_some_and(|trip| trip.found.is_none()));
+        to_fill += i64::from(is_on_offer(catalog, house, turn)?) - house.expedition.as_ref().map_or(0, |trip| trip.groups - trip.visited);
     }
-    let cities = catalog.figure("immigration", "EXPLORER_DESTINATIONS")?.as_array().ok_or_else(|| error("the explorers' cities are no list".to_owned()))?;
-    let city_id = cities.get(turn as usize % cities.len().max(1)).and_then(Value::as_str).ok_or_else(|| error("an explorer has no city to go to".to_owned()))?;
+    let city_id = city_at(turn as usize)?;
+    let max_groups = figure(catalog, "EXPEDITION_MAX_GROUPS")?;
     let (sick_below, invalid_after) = (catalog.health_figure("HEALTH_SICK_BELOW")?, catalog.health_figure("INVALIDITY_MONTHS")?);
     let pay = figure(catalog, "EXPEDITION_PAY")? * 100;
     let founders_ready = explorers_among_founders(catalog, world, day.plan)?;
@@ -306,26 +379,30 @@ pub fn send_explorers(catalog: &PriceCatalog, world: &mut World, citizens: &Citi
         let fit = |citizen: &&Citizen| {
             citizen.workplace_id.is_none() && !is_invalid(category, citizen, invalid_after) && citizen.health >= sick_below && citizen.mental_health >= sick_below
         };
-        let traveller = if house.expedition.is_none() && ready > 0 { citizens.get(id).into_iter().flatten().find(fit) } else { None };
+        let people = citizens.get(id).map_or(&[][..], Vec::as_slice);
+        let traveller = if house.expedition.is_none() && ready > 0 { people.iter().find(fit) } else { None };
         let mut wait = None;
         if let Some(traveller) = traveller {
-            let packed = if to_fill > 0 { pack_provisions(catalog, house, figure(catalog, "EXPEDITION_MEALS")?, day.days_per_month, turn)? } else { None };
+            let packed = if to_fill > 0 { provisions_for_groups(catalog, house, to_fill.min(max_groups), people.len() as i64 - 1, day.days_per_month, turn)? } else { None };
             if to_fill <= 0 {
                 wait = Some("home");
-            } else if let Some((table, stocks)) = packed {
+            } else if let Some((groups, table, stocks)) = packed {
                 if cash < pay {
                     wait = Some("money");
                 } else {
                     cash -= pay;
-                    to_fill -= 1;
+                    to_fill -= groups;
                     journeys.push(Journey { house_id: id.clone(), city_id: city_id.to_owned() });
                     let trip = Expedition {
                         citizen_id: traveller.id.clone(),
                         city_id: city_id.to_owned(),
                         left: turn,
                         reaches: turn + figure(catalog, "EXPEDITION_REACH_DAYS")?,
-                        back: turn + figure(catalog, "EXPEDITION_DAYS")?,
-                        found: None,
+                        back: turn + groups * days_per_group,
+                        groups,
+                        visited: 0,
+                        found: 0,
+                        place_id: None,
                     };
                     let house = world.buildings.get_mut(id).expect("a house");
                     (house.meal_table, house.stocks, house.expedition) = (Some(table), stocks, Some(trip));
@@ -407,9 +484,6 @@ pub fn settle_emigration(
         };
         let cash = share_of(cash_of(journal, hamlet_id, &account));
         let savings = if bank.is_some() { share_of(journal.fold().balance_of(SAVINGS_ACCOUNT, Some(&account), Some(hamlet_id), None)) } else { 0 };
-        if cash + savings == 0 {
-            continue;
-        }
         let kind = &world.buildings[id].kind;
         let name = catalog.definition(kind).map_err(|error| format!("{error:?}"))?["displayName"].as_str().ok_or_else(|| format!("\"{kind}\" has no catalog name"))?;
         let key = format!("emigration:{}:{}:{id}", emigration.stage, date.turn);
@@ -437,7 +511,13 @@ pub fn settle_emigration(
             must_record(journal, chart, hamlet_id, date, Request { counterparty: Some(bank.clone()), ..line }).map_err(failed)?;
             must_record(journal, chart, hamlet_id, date, paid).map_err(failed)?;
         }
-        let gone = household("emigration_transfer", cash + savings, format!("Argent emporté par ceux qui partent - {name}"), key);
+        let books = Books { chart, hamlet_id, date };
+        let repaid = if pop == 0 { books.leave_house(journal, id, name, cash + savings).map_err(failed)? } else { 0 };
+        let taken = cash + savings - repaid;
+        if taken == 0 {
+            continue;
+        }
+        let gone = household("emigration_transfer", taken, format!("Argent emporté par ceux qui partent - {name}"), key);
         must_record(journal, chart, hamlet_id, date, gone).map_err(failed)?;
     }
     Ok(())

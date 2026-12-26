@@ -143,6 +143,7 @@ export const BUILDING_THEME_LABELS = Object.freeze({
  * @type {Readonly<Record<number, string>>}
  */
 export const STAFF_LEVEL_COLORS = Object.freeze({
+  0: '#8d6e63',
   1: '#3f8f3f',
   2: '#2f7fb8',
   3: '#8a2f6b',
@@ -153,6 +154,27 @@ export const STAFF_LEVEL_COLORS = Object.freeze({
 
 /** The tent of the founders' camp. */
 const TENT_GLB = '/resources/kenney_nature-kit/Models/GLTF format/tent_detailedClosed.glb';
+
+const NATURE_KIT = '/resources/kenney_nature-kit';
+
+/** What a social category's dwelling looks like at level 0: two tents on the 2×2 plot, of a shape of its own. @param {string} model a tent of the nature kit */
+const tentsOf = (model) => Object.freeze({
+  source: 'kenneyGlbGroup',
+  geometry: {
+    glb: null,
+    sourceKey: null,
+    aliases: [],
+    parts: [
+      { glb: `${NATURE_KIT}/Models/GLTF format/${model}.glb`, x: -0.4, z: -0.35, yawDeg: 35, scale: 1 },
+      { glb: `${NATURE_KIT}/Models/GLTF format/${model}.glb`, x: 0.45, z: 0.35, yawDeg: -30, scale: 1 },
+    ],
+  },
+  transform: { rotationDeg: null, positionOffsetY: 0.1, scale: null },
+  presentation: { mode: 'lit', castShadow: true, receiveShadow: true, renderOrder: null, frustumCulled: true, displayColor: null },
+  button: null,
+  tags: ['building'],
+});
+const tentIcon = (model) => Object.freeze({ kind: 'png', value: `${NATURE_KIT}/Isometric/${model}_NE.png` });
 
 /** The models of a fenced yard of two tiles by two. */
 const FENCE_GLB = '/resources/kenney_nature-kit/Models/GLTF format/fence_simple.glb';
@@ -4064,6 +4086,9 @@ export const BUILDING_ASSETS = Object.freeze({
   // Maison rouge — RÉASSIGNÉE au kit Kenney Suburban building-type-a (geometry
   // copied from Kenney-Suburban-building-type-a above; economy/footprint stay
   // keyed to 'House-Red', untouched).
+  'Tents-Artisans': tentsOf('tent_smallClosed'),
+  'Tents-Merchants': tentsOf('tent_smallOpen'),
+  'Tents-Scholars': tentsOf('tent_detailedOpen'),
   'House-Red': {
     source: 'kenneyCityKit',
     geometry: {
@@ -4091,8 +4116,8 @@ export const BUILDING_ASSETS = Object.freeze({
       group: 'houses',
       editorGroup: null,
       label: 'type-p',
-      tooltip: 'Maison d\' artisants (2×2, 18€)',
-      icon: { kind: 'png', value: '/resources/kenney_city-kit-suburban_20/Previews/building-type-p.png' },
+      tooltip: 'Tentes d’artisans (2×2)',
+      icon: tentIcon('tent_smallClosed'),
     },
     tags: ['suburban', 'building'],
     // Visible tier evolution for artisans — see HouseLevelPolicy.js/
@@ -4102,6 +4127,7 @@ export const BUILDING_ASSETS = Object.freeze({
     // Every house reserves the same 2×2 plot (see buildingFootprint.js) and its model is centred in it, so any
     // model can serve any level whatever its own size.
     levelVariants: {
+      0: 'Tents-Artisans',
       2: 'Kenney-Suburban-building-type-r',
       3: 'Kenney-Suburban-building-type-h',
       4: 'Kenney-Suburban-building-type-a',
@@ -4165,12 +4191,13 @@ export const BUILDING_ASSETS = Object.freeze({
       group: 'houses',
       editorGroup: null,
       label: 'type-q',
-      tooltip: 'Maison de commerçant (2×2, 34€)',
-      icon: { kind: 'png', value: '/resources/kenney_city-kit-suburban_20/Previews/building-type-q.png' },
+      tooltip: 'Tentes de commerçants (2×2)',
+      icon: tentIcon('tent_smallOpen'),
     },
     tags: ['suburban', 'building'],
     // Visible tier evolution for merchants; the models sit in the house's 2×2 plot (see House-Red above).
     levelVariants: {
+      0: 'Tents-Merchants',
       2: 'Kenney-Suburban-building-type-k',
       3: 'Kenney-Suburban-building-type-b',
       4: 'Kenney-Suburban-building-type-m',
@@ -4234,12 +4261,13 @@ export const BUILDING_ASSETS = Object.freeze({
       group: 'houses',
       editorGroup: null,
       label: 'type-l',
-      tooltip: 'Maison de Savant (2×2, 18€)',
-      icon: { kind: 'png', value: '/resources/kenney_city-kit-suburban_20/Previews/building-type-l.png' },
+      tooltip: 'Tentes de savants (2×2)',
+      icon: tentIcon('tent_detailedOpen'),
     },
     tags: ['suburban', 'building'],
     // Visible tier evolution for scholars; the models sit in the house's 2×2 plot (see House-Red above).
     levelVariants: {
+      0: 'Tents-Scholars',
       2: 'Kenney-Suburban-building-type-s',
       3: 'Kenney-Suburban-building-type-j',
       4: 'Kenney-Suburban-building-type-i',

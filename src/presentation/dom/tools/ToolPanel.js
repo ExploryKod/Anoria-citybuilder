@@ -285,7 +285,7 @@ function createRoadsButtons() {
 function resolveIcon(toolId) {
   const icon = catalogButton(toolId).icon;
   if (icon.kind === 'svg') return icon.value;
-  if (icon.kind === 'png') return kenneyPreviewIconHtml(icon.value);
+  if (icon.kind === 'png') return BUILDING_ASSETS[toolId] ? trimmedIconHtml(icon.value) : kenneyPreviewIconHtml(icon.value);
   if (icon.kind === 'emoji') return icon.value;
   throw new Error(`[ToolPanel] Unknown icon kind "${icon?.kind}" for "${toolId}"`);
 }
@@ -436,7 +436,12 @@ function makeNewButton(buttonInfo, icon = '') {
   return button;
 }
 
-/** Kenney pack preview PNG — cut-out render on charcoal tile (see main.css). */
+/** The same without the empty space around the drawing (TrimmedPictureElement.js): a building's button. */
+function trimmedIconHtml(previewUrl) {
+  return `<trimmed-picture><img data-picture="${previewUrl}" alt="" class="tool-kenney-preview" decoding="async" /></trimmed-picture>`;
+}
+
+/** Kenney pack preview PNG — cut-out render on charcoal tile (see main.css). The editor's hundreds of ground pieces stay whole, loaded as they are scrolled to. */
 function kenneyPreviewIconHtml(previewUrl) {
   return `<img src="${previewUrl}" alt="" class="tool-kenney-preview" decoding="async" loading="lazy" />`;
 }

@@ -6,10 +6,11 @@ mod common;
 
 use std::collections::{BTreeMap, VecDeque};
 
+use anoria_core::chance::{Chance, Seeded};
 use anoria_core::depots::SiteDemand;
 use anoria_core::employment::{SkillMarket, distribute_workers, free_time_plan, staffing_plan};
 use anoria_core::health::{Month, evolve_health};
-use anoria_core::housing::{Evolution, Leaver, LevelChange, Unmet, evolve_houses, run_daily_departures, run_monthly_departures};
+use anoria_core::housing::{Evolution, Leaver, LevelChange, Unmet, evolve_houses, run_daily_departures, run_monthly_departures, watch_wealthy};
 use anoria_core::immigration::{ExplorersDay, Journey, send_explorers, welcome_groups};
 use anoria_core::people::{Citizen, Citizens};
 use anoria_core::price::{PriceCatalog, PriceError};
@@ -17,6 +18,16 @@ use anoria_core::world::{Building, World};
 use common::world::{building_of, map_of};
 use common::*;
 use serde_json::Value;
+
+/// Regression: a game opened again (each month, each change of the player's) gave its arrivals the identity of the previous ones, which emptied their houses.
+#[test]
+#[ignore = "needs the catalogs"]
+fn a_game_opened_again_never_draws_the_same_people() {
+    let catalog = PriceCatalog::from_export(&catalogs()).expect("a complete catalog");
+    let mut chance = Seeded::new(1);
+    let mut arrival = || chance.branch().newcomer(&catalog, "house", 1).expect("somebody").id;
+    assert_ne!(arrival(), arrival());
+}
 
 fn exact(value: &Value) -> f64 {
     value.as_str().expect("a figure as text").parse().expect("a figure")
@@ -99,12 +110,12 @@ fn every_level_of_prestige_brings_the_same_groups() {
         let mut citizens = residents_of(&city["citizens"]);
         let somebody = citizens.values().flatten().next().expect("an inhabitant").clone();
         let mut arrive = |_: &str| Ok(somebody.clone());
-        welcome_groups(&catalog, &mut world, &mut citizens, whole(&city["turn"]), whole(&city["partners"]), None, &mut arrive).unwrap_or_else(|error| panic!("city {index}: {error}"));
+        welcome_groups(&catalog, &mut world, &mut citizens, whole(&city["turn"]), 1, whole(&city["partners"]), None, &mut arrive).unwrap_or_else(|error| panic!("city {index}: {error}"));
         for (id, theirs) in &buildings_of(&city["expected"]) {
             let mine = &world.buildings[id];
             assert_eq!(
-                (mine.inhabitants, &mine.booking, &mine.applicants, &mine.moved_in, mine.lived_in_since),
-                (theirs.inhabitants, &theirs.booking, &theirs.applicants, &theirs.moved_in, theirs.lived_in_since),
+                (mine.inhabitants, &mine.booking, &mine.applicants, &mine.moved_in, mine.lived_in_since, mine.wealthy),
+                (theirs.inhabitants, &theirs.booking, &theirs.applicants, &theirs.moved_in, theirs.lived_in_since, theirs.wealthy),
                 "city {index}: {id}"
             );
         }
@@ -129,6 +140,8 @@ fn the_town_does_what_the_js_does() {
             if let Some(roads) = patch["roadCount"].as_i64() {
                 building.road_count = roads;
             }
+            building.wealthy |= patch["wealthy"] == true;
+            building.level = patch["level"].as_i64().unwrap_or(building.level);
             if patch["servedFlags"].is_object() {
                 // The records of its needs, read as any row's.
                 let mut row = patch.clone();
@@ -152,7 +165,7 @@ fn the_town_does_what_the_js_does() {
 
         let impatient = run_daily_departures(&catalog, &mut world, &mut citizens, month_key, &mut arrive);
         assert_eq!(impatient, Ok(leavers_of(&expected["impatient"])), "{at}: those who lost patience");
-        run(welcome_groups(&catalog, &mut world, &mut citizens, month_key, whole(&step["partners"]), None, &mut arrive));
+        run(welcome_groups(&catalog, &mut world, &mut citizens, month_key, month_number, whole(&step["partners"]), None, &mut arrive).map(|_| ()));
         let explorers = ExplorersDay { plan: &founder_plan, turn: month_key, days_per_month: 5, cash: whole(&step["treasury"]) };
         let journeys = send_explorers(&catalog, &mut world, &citizens, &explorers).unwrap_or_else(|error| panic!("{at}: {error}"));
         let by_js: Vec<Journey> =
@@ -200,7 +213,9 @@ fn the_town_does_what_the_js_does() {
             .collect();
         assert_eq!(distribution.labour_market, market, "{at}: labour market");
 
-        let signals = BTreeMap::from([("rentUnpaid".to_owned(), map_of(&step["signals"], whole))]);
+        let fortunes = map_of(&step["fortunes"], whole);
+        let disappointed = watch_wealthy(&catalog, &mut world, &citizens, month_key, |id| fortunes[id]).unwrap_or_else(|error| panic!("{at}: {error}"));
+        let signals = BTreeMap::from([("disappointed".to_owned(), disappointed), ("rentUnpaid".to_owned(), map_of(&step["signals"], whole)), ("mortgageUnpaid".to_owned(), map_of(&step["mortgages"], whole))]);
         let departed = run_monthly_departures(&catalog, &mut world, &mut citizens, month_key, month_key, &signals, &mut arrive);
         assert_eq!(departed, Ok(leavers_of(&expected["departed"])), "{at}: departures");
         if !list(&expected["departed"]).is_empty() {

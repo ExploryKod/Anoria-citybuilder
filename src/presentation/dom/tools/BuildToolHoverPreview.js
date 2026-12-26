@@ -11,6 +11,11 @@ import { TimeManager } from '../../../shared/time/TimeManager.js';
 import { firstHarvestLabel } from '../shell/CatalogVocabulary.js';
 import { capitalNote, freeWorkNote, priceLabelOf } from '../construction/siteCost.js';
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
+import { trimmedPicture } from './trimmedPicture.js';
+
+/** How large the card draws what a picture shows, in pixels, and the most a small picture is enlarged (beyond, it is only a blur). */
+const PICTURE_SIZE = 200;
+const MAX_ENLARGEMENT = 3;
 
 /**
  * Same catalog ToolPanel.js resolves carousel icons from — a tool's large
@@ -43,7 +48,7 @@ function catalogPrice(toolId) {
   const price = buildingPlacementCatalog[toolId]?.price ?? null;
   if (price === null || siteKindOf(toolId) === null) return price;
   const { width, depth } = resolveFootprint(toolId);
-  return siteQuoteOf(toolId, { tiles: width * depth, price, daysPerMonth: getDaysPerMonth() });
+  return siteQuoteOf(siteKindOf(toolId), { tiles: width * depth, price, daysPerMonth: getDaysPerMonth() });
 }
 
 /**
@@ -143,6 +148,15 @@ export function initBuildToolHoverPreview() {
   });
 }
 
+/** Draws the tool's picture once it is ready, if the card still shows that tool: until then no picture, never the one of the tool before. */
+async function drawPicture(toolId, previewUrl) {
+  const { src, width, height } = await trimmedPicture(previewUrl);
+  if (visibleToolId !== toolId) return;
+  imageEl.src = src;
+  imageEl.style.width = `${Math.round(width * Math.min(PICTURE_SIZE / width, PICTURE_SIZE / height, MAX_ENLARGEMENT))}px`;
+  imageEl.hidden = false;
+}
+
 /**
  * @param {string} toolId
  * @param {string | null} previewUrl null for a tool drawn as an emoji: the card then only holds its texts
@@ -160,13 +174,13 @@ function showBuildToolHoverPreview(toolId, previewUrl) {
       priceEl.textContent = '';
     } else {
       priceEl.hidden = false;
-      priceEl.textContent = onSite ? priceLabelOf(toolId, price) : formatEuro(price);
+      priceEl.textContent = onSite ? priceLabelOf(siteKindOf(toolId), price) : formatEuro(price);
     }
   }
 
   const notes = [
     firstHarvestLabel(toolId, TimeManager.getTimeInfo(getSessionGameTime()).monthIndex),
-    ...(onSite ? [freeWorkNote(toolId, price), capitalNote(toolId)] : []),
+    ...(onSite ? [freeWorkNote(siteKindOf(toolId), price), capitalNote(toolId, siteKindOf(toolId))] : []),
   ].filter((note) => note !== null);
   noteEl.hidden = notes.length === 0;
   noteEl.replaceChildren(...notes.map((note) => {
@@ -174,18 +188,12 @@ function showBuildToolHoverPreview(toolId, previewUrl) {
     line.textContent = note;
     return line;
   }));
-  imageEl.hidden = previewUrl === null;
-
-  if (visibleToolId === toolId && imageEl.getAttribute('src') === previewUrl) {
-    overlayEl.hidden = false;
-    overlayEl.classList.add('build-tool-hover-preview--visible');
-    overlayEl.setAttribute('aria-hidden', 'false');
-    return;
+  if (visibleToolId !== toolId) {
+    visibleToolId = toolId;
+    imageEl.hidden = true;
+    imageEl.removeAttribute('src');
+    if (previewUrl !== null) drawPicture(toolId, previewUrl).catch((error) => console.error(`[preview] the picture of "${toolId}" could not be drawn (${previewUrl}):`, error));
   }
-
-  visibleToolId = toolId;
-  if (previewUrl === null) imageEl.removeAttribute('src');
-  else imageEl.src = previewUrl;
   overlayEl.hidden = false;
   overlayEl.classList.add('build-tool-hover-preview--visible');
   overlayEl.setAttribute('aria-hidden', 'false');

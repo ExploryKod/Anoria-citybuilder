@@ -26,7 +26,7 @@ function splitAcrossResidents(group, amount) {
  * a nil rate is a legitimate zero, not a missing settlement). A worker's pay is never legitimately zero while he is
  * assigned to a workplace, so a missing household_wage line is always reported unsettled.
  *
- * @param {Array<{ id: string, status: 'worker' | 'administrator' | 'unemployed', workplaceId: string | null }>} residents from residentsOfHouse(), in their display order
+ * @param {Array<{ id: string, status: 'worker' | 'administrator' | 'wealthy' | 'unemployed', workplaceId: string | null }>} residents from residentsOfHouse(), in their display order
  * @param {Array<{ type: string, amount: number, year: number, month: number, accountBuildingId: string | null, accountKind: string | null, counterpartyBuildingId: string | null }>} journalEntries the whole journal
  * @param {{ houseId: string, year: number, month: number }} period the settled month (1-based month, as stored on a journal entry)
  * @param {{ predictedBenefit: number, predictedStipend: number }} expected this house's household_benefit computed from the current rates (HouseholdPublicPayPolicy.householdPublicPayOf)
@@ -39,6 +39,9 @@ export function residentPayBreakdownOf(residents, journalEntries, { houseId, yea
   );
 
   const breakdown = new Map();
+
+  // The rich without a job live on their fortune: nobody pays them.
+  for (const { id, status } of residents) if (status === 'wealthy') breakdown.set(id, { id, amount: 0, settled: true });
 
   const unemployed = residents.filter((resident) => resident.status === 'unemployed');
   if (unemployed.length > 0) {

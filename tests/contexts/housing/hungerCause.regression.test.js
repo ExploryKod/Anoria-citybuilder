@@ -1,5 +1,6 @@
 import { describe, test, expect } from '@jest/globals';
 import { hungerRiskOfHouse, splitUnfedByCause } from '../../../src/contexts/housing/domain/policies/HungerCausePolicy.js';
+import { PORTIONS_PER_MEAL } from '../../../src/shared/population/MealCatalog.js';
 import { getQuantityConsumerEntry, getTotalKeyForCategory } from '../../../src/shared/building-catalog/resourceRoleQueries.js';
 
 // The hungry are told apart: the house could not pay the food on sale (disette) or there was nothing to buy (pénurie).
@@ -26,6 +27,11 @@ describe('the hungry of a house, told apart by cause', () => {
     expect(risk(6, null)).toEqual({ disette: 0, penurie: 0 });
     expect(risk(6, day(2, 3))).toEqual({ disette: 2, penurie: 3 });
     expect(risk(4, day(3, 3))).toEqual({ disette: 3, penurie: 1 });
+    // Those the wild food feeds do not need the market.
+    const mealTable = { fresh: {}, eaten: { game: 5 * PORTIONS_PER_MEAL }, hunger: { a: 0, b: 0, c: 0, d: 0, e: 0, f: 0 } };
+    expect(hungerRiskOfHouse({ pop: 6, houseType, supplyShortfall: day(0, 6), mealTable })).toEqual({ disette: 0, penurie: 1 });
+    // One of them went without a meal, in a city with no market at all.
+    expect(hungerRiskOfHouse({ pop: 6, houseType, supplyShortfall: null, mealTable })).toEqual({ disette: 0, penurie: 1 });
   });
 
   test('the record of another month says nothing of this consumption', () => {

@@ -6,8 +6,8 @@ use serde_json::{Map, Value};
 
 use crate::depots::{Crew, DepotStaff};
 use crate::serving::{ClientSetting, Demand};
-use crate::world::{Move, 
-    Ban, Booking, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, Deaths, Expedition, FailedSale, MealTable, HubLink, InputsTaken, Marks, Missed, Outcome, SaleToHub,
+use crate::world::{
+    Awaiting, Ban, Booking, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, Deaths, Expedition, FailedSale, MealTable, HubLink, InputsTaken, Marks, Missed, Move, Outcome, SaleToHub,
     HubTransfer, ShortfallMonth, Shortfalls, StorageOrder,
 };
 
@@ -257,11 +257,16 @@ pub fn building_of(row: &Value) -> (String, Building) {
             left: whole(&trip["left"]),
             reaches: whole(&trip["reaches"]),
             back: whole(&trip["back"]),
-            found: trip["found"].as_bool(),
+            groups: whole(&trip["groups"]),
+            visited: whole(&trip["visited"]),
+            found: whole(&trip["found"]),
+            place_id: trip["placeId"].as_str().map(str::to_owned),
         }),
         expedition_wait: row["expeditionWait"].as_str().map(str::to_owned),
         applicants: map_of(&row["applicants"], whole),
         lived_in_since: row["livedInSince"].as_i64(),
+        wealthy: row["wealthy"] == true,
+        awaiting: row.get("awaiting").filter(|wait| !wait.is_null()).map(|wait| Awaiting { stage: wait["stage"].as_str().unwrap_or_else(|| panic!("a rich household waits for nothing named: {wait}")).to_owned(), since: whole(&wait["since"]) }),
         jobless_since: row["joblessSince"].as_i64(),
         moved_in: move_of(&row["movedIn"]),
         moved_out: move_of(&row["movedOut"]),

@@ -56,9 +56,13 @@ fn advance(game: &mut Game) -> Value {
         return refused("day_refused", message);
     }
     let removed: Vec<&String> = world.buildings.keys().filter(|id| !game.world.buildings.contains_key(*id)).collect();
+    let houses = match game.houses() {
+        Ok(houses) => houses,
+        Err(message) => return refused("day_refused", message),
+    };
     let mut day = json!({
         "version": VERSION, "type": "day", "turn": game.turn,
-        "buildings": buildings_changed(&world, &game.world), "removed": removed,
+        "buildings": buildings_changed(&world, &game.world, &houses), "removed": removed,
         "citizens": citizens_changed(&citizens, &game.citizens),
         "lines": game.journal.lines()[lines..]
             .iter()
@@ -94,8 +98,8 @@ fn advance(game: &mut Game) -> Value {
     day
 }
 
-/// Builds the game a client sends, or says why it cannot be played here.
-pub fn open(catalogs: &Value, message: &str, seed: u64) -> Result<Game, Value> {
+/// Builds the game a client sends, or says why it cannot be played here. `chance`: the connection's, each opening draws from a sequence of its own.
+pub fn open(catalogs: &Value, message: &str, chance: &mut Seeded) -> Result<Game, Value> {
     let mut command: Value = serde_json::from_str(message).map_err(|error| refused("malformed", error.to_string()))?;
     if command["version"].as_u64() != Some(VERSION) {
         return Err(refused("unknown_version", format!("this server speaks version {VERSION}")));
@@ -104,12 +108,12 @@ pub fn open(catalogs: &Value, message: &str, seed: u64) -> Result<Game, Value> {
         return Err(refused("unknown_command", "open a game first"));
     }
     // A row of the wrong shape stops the core with a panic, which names it in the server's log.
-    catch_unwind(AssertUnwindSafe(|| build(catalogs, &mut command, seed)))
+    catch_unwind(AssertUnwindSafe(|| build(catalogs, &mut command, chance.branch())))
         .unwrap_or_else(|_| Err("a building of this game cannot be read, see the server's log".to_owned()))
         .map_err(|reason| refused("open_refused", reason))
 }
 
-fn build(catalogs: &Value, command: &mut Value, seed: u64) -> Result<Game, String> {
+fn build(catalogs: &Value, command: &mut Value, chance: Seeded) -> Result<Game, String> {
     let mut journal = Journal::default();
     for line in command["entries"].as_array().ok_or("the game has no journal")? {
         if !journal.record(line_from_json(line)?) {
@@ -119,7 +123,7 @@ fn build(catalogs: &Value, command: &mut Value, seed: u64) -> Result<Game, Strin
     let month = Month::from_json(&command["conditions"])?;
     let mut settings = command["settings"].take();
     settings["choices"] = command["choices"].take();
-    Game::new(catalogs.clone(), command["city"].take(), command["transactions"].take(), journal, month, Box::new(Seeded::new(seed)))?
+    Game::new(catalogs.clone(), command["city"].take(), command["transactions"].take(), journal, month, Box::new(chance))?
         .with_choices(&settings)?
         .with_trade(&command["trade"])?
         .with_sites(&command["sites"])

@@ -20,6 +20,7 @@ import { writeGameQuickRoad } from '../../../core/persistence/game-city/gameQuic
 import { mountQuickRoadTool, showQuickRoadTool } from './quickRoadTool.js';
 import { BUILDING_ASSETS, BUILDING_THEME_COLORS, BUILDING_THEME_LABELS, STAFF_LEVEL_COLORS } from '../../three/assets/buildingAssets.js';
 import { raw } from '../shell/safeHtml.js';
+import { TENT_LEVEL } from '../../../shared/building-identity/houseLevel.js';
 
 /** Gap between build bar bottom edge and top of the round FAB container. */
 const BUILD_BAR_GAP_PX = 8;
@@ -754,9 +755,12 @@ function levelColor(level) {
   return color;
 }
 
+/** @param {number} level */
+const levelName = (level) => (level === TENT_LEVEL ? 'dès la tente' : `niv. ${level}`);
+
 /** "niv. N" on the color of the level. @param {number} level */
 function levelHeading(level) {
-  const heading = headingOf(`niv. ${level}`);
+  const heading = headingOf(levelName(level));
   heading.classList.add('mobile-build-bar__heading--level');
   heading.style.setProperty('--level-color', levelColor(level));
   return heading;
@@ -791,14 +795,14 @@ function renderLegend(groups) {
   legendEl.replaceChildren(...[...levels].sort((a, b) => a - b).map((level) => {
     const item = document.createElement('li');
     item.title = levelMeaning(level);
-    item.append(levelDot(level), `niv. ${level}`);
+    item.append(levelDot(level), levelName(level));
     return item;
   }));
 }
 
 /** @param {number} level */
 function levelMeaning(level) {
-  return `À partir des maisons de niveau ${level}`;
+  return level === TENT_LEVEL ? 'Dès les tentes' : `À partir des maisons de niveau ${level}`;
 }
 
 /** A plot tool is no catalog building and has no catalog icon: putting up for sale wears the tab's fenced land, taking off sale the same with a cross. */

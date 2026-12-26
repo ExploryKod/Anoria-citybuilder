@@ -9,6 +9,8 @@
  * Loan lines are kept as they are: a loan whose schedule runs past the purge still needs its contract and installments.
  * Deposit lines too: a house's savings at a bank outlive the year they were put there (DepositBalancePolicy.js).
  */
+import { HOUSE_TITLE_TYPE } from './HouseTitlePolicy.js';
+import { MORTGAGE_TYPES } from './MortgagePolicy.js';
 import { DEPOSIT_TYPES } from './DepositBalancePolicy.js';
 import { AID_TYPES } from './CompanyAidLedgerPolicy.js';
 import { STATE_ARREARS_KINDS, stateArrearsTypesOf } from '../../../../shared/accounting-catalog/StateArrearsCatalog.js';
@@ -38,6 +40,12 @@ export const KEPT_BY_PURGE_TYPES = Object.freeze(new Set([
   ...DEPOSIT_TYPES,
   // The aid to the companies: their loans, their shares and who holds them are read from their own lines (CompanyAidLedgerPolicy.js).
   ...AID_TYPES,
+  // The ground of the property company's houses: what each is worth is read from its own lines when it is sold (HouseSales.js).
+  'land_purchase',
+  'od_ground_sold',
+  // Who owns the houses, and the loans the households repay over years (HouseTitlePolicy.js, MortgagePolicy.js).
+  HOUSE_TITLE_TYPE,
+  ...MORTGAGE_TYPES,
   // The State's arrears: what it owes, and to whom, outlives the year it was booked in (StateArrearsPolicy.js).
   ...Object.keys(STATE_ARREARS_KINDS).flatMap((kind) => Object.values(stateArrearsTypesOf(kind))),
 ]));
@@ -71,7 +79,7 @@ export function buildYearClosingLine({ year, hamletId, accountBuildingId, accoun
   const byType = {};
   const months = new Set();
   // What the balance sheet needs of the year (in centimes while it is summed): each balance-sheet account's net (debit minus credit), the year's result
-  // (the charges and products, credit minus debit), and what each building cost to build (only the city's account holds the constructions).
+  // (the charges and products, credit minus debit), and what each building cost to build (the city's account, and the property company's for the houses it paid).
   const accountNets = new Map();
   const cashFlows = new Map();
   const assetNets = new Map();

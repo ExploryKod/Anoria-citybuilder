@@ -10,6 +10,7 @@ use anoria_core::debts::Payables;
 use anoria_core::journal::{Journal, Line};
 use anoria_core::ledger::{Chart, Date, LedgerError, Request, record};
 use anoria_core::money::to_centimes;
+use anoria_core::mortgages::HouseOwner;
 use anoria_core::pay::Bands;
 use anoria_core::producer::*;
 use common::*;
@@ -149,6 +150,10 @@ fn month_of(value: &Value) -> Month {
             social_security_covers: text(pay, "sicknessCover") == "secu",
             insurance_mandatory: flag(pay, "insuranceMandatory"),
         },
+        house_owners: object(&value["houseOwners"])
+            .iter()
+            .map(|(house, owner)| (house.clone(), if owner == "city" { HouseOwner::City } else { HouseOwner::Household }))
+            .collect(),
     }
 }
 

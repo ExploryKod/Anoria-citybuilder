@@ -39,6 +39,16 @@ export const DEFAULT_HAMLET_FISCAL_RATES = Object.freeze({
   houseMaintenanceSubsidyRate: 1,
   // The share of every rent the city pays the owner in the household's place, the same for all (SettleHouseRents.js). All of it at first: the player lowers it as the economy grows.
   housingAidRate: 1,
+  // What the player keeps aside to lend to the households that have their house built, in euros: nothing else can spend it (MortgagePolicy.js). None at first: the city offers no loan.
+  mortgageFund: 0,
+  // The terms of the loans signed from then on: the share of a household's income an instalment may take, the rate a year, how many months.
+  mortgagePrudence: 0.35,
+  mortgageRate: 0.06,
+  mortgageMonths: 60,
+  // The city's share of the works of a house somebody else pays, in whole percent.
+  constructionSubsidyPercent: 0,
+  // The share of the property company's yearly profit it keeps to build, instead of paying it to the founders.
+  ownerRetentionRate: 0,
 });
 
 /**
@@ -95,6 +105,12 @@ export const HAMLET_FISCAL_RATE_BOUNDS = Object.freeze({
   corporateTaxRate: Object.freeze({ min: 0, max: 0.6, integer: false }),
   houseMaintenanceSubsidyRate: Object.freeze({ min: 0, max: 1, integer: false }),
   housingAidRate: Object.freeze({ min: 0, max: 1, integer: false }),
+  mortgageFund: Object.freeze({ min: 0, max: 1_000_000, integer: true }),
+  mortgagePrudence: Object.freeze({ min: 0.25, max: 0.5, integer: false }),
+  mortgageRate: Object.freeze({ min: 0, max: 0.3, integer: false }),
+  mortgageMonths: Object.freeze({ min: 12, max: 180, integer: true }),
+  constructionSubsidyPercent: Object.freeze({ min: 0, max: 100, integer: true }),
+  ownerRetentionRate: Object.freeze({ min: 0, max: 1, integer: false }),
 });
 
 /** A service's subsidy, in whole percent of its price: 0 = the inhabitants pay all of it. */

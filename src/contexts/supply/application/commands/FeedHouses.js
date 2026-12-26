@@ -1,6 +1,6 @@
 import { getResourceRoles } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { FORAGING_RANGE, PORTIONS_PER_MEAL } from '../../../../shared/population/MealCatalog.js';
-import { EXPEDITION_MEALS } from '../../../../shared/population/ImmigrationCatalog.js';
+import { EXPEDITION_MAX_GROUPS, EXPEDITION_MEALS_PER_GROUP } from '../../../../shared/population/ImmigrationCatalog.js';
 import { travellerOf } from '../../../../shared/population/ExpeditionPolicy.js';
 import { consumptionOfMeals, mealDay, packProvisions } from '../../../../shared/population/HouseMealPolicy.js';
 import { houseIsOutsideHealth } from '../../../../shared/population/workforceQueries.js';
@@ -53,7 +53,7 @@ export class FeedHouses {
         table: row.mealTable ?? null,
         people: residents,
         foragers: gatherers,
-        provisions: explorers.get(id) > 0 && travellerOf(row) === null ? EXPEDITION_MEALS * PORTIONS_PER_MEAL : 0,
+        provisions: explorers.get(id) > 0 && travellerOf(row) === null ? EXPEDITION_MAX_GROUPS * EXPEDITION_MEALS_PER_GROUP * PORTIONS_PER_MEAL : 0,
         wild: sources,
         market: need.categories.map((kind) => ({ kind, held: row.stocks[kind] ?? 0 })),
         mealsPerBasket: daysPerMonth,
@@ -79,17 +79,22 @@ export class FeedHouses {
   }
 
   /**
-   * The meals an explorer would take along from his house, nothing written: what the house's row becomes; null when it does not hold enough.
-   * @param {{ house: { type: string, stocks: object, mealTable?: object }, turn: number, daysPerMonth: number }} params
+   * The meals an explorer would take along from his house, nothing written: for how many groups, and what the house's row becomes; null when it does not hold those of one group.
+   * He leaves with those of one group whatever is left; he takes those of more only if each of those who stay still has a meal.
+   * @param {{ house: { type: string, stocks: object, mealTable?: object }, turn: number, daysPerMonth: number, groups: number, staying: number }} params `groups`: the most he may look for
+   * @returns {{ groups: number, fields: { mealTable: object, stocks: object } } | null}
    */
-  static provisionsOf({ house, turn, daysPerMonth }) {
+  static provisionsOf({ house, turn, daysPerMonth, groups, staying }) {
     const need = needOf(house.type);
     if (!need) throw new Error(`[meals] a "${house.type}" has no table: nobody can take provisions from it`);
-    const packed = packProvisions({
-      table: house.mealTable ?? null, meals: EXPEDITION_MEALS, mealsPerBasket: daysPerMonth, turn,
-      market: need.categories.map((kind) => ({ kind, held: house.stocks[kind] ?? 0 })),
-    });
-    return packed && { mealTable: packed.table, stocks: stocksAfter(house, need, packed.opened) };
+    const market = need.categories.map((kind) => ({ kind, held: house.stocks[kind] ?? 0 }));
+    const pack = (meals) => packProvisions({ table: house.mealTable ?? null, meals, mealsPerBasket: daysPerMonth, turn, market });
+    for (let count = groups; count > 0; count -= 1) {
+      const meals = count * EXPEDITION_MEALS_PER_GROUP;
+      const packed = count === 1 || pack(meals + staying) !== null ? pack(meals) : null;
+      if (packed) return { groups: count, fields: { mealTable: packed.table, stocks: stocksAfter(house, need, packed.opened) } };
+    }
+    return null;
   }
 
   /** What a house's sheet shows of its table. @param {{ houseId: string, season: string }} params */

@@ -1,8 +1,15 @@
 import { describe, expect, test } from '@jest/globals';
+import { drawnBounds } from '../../../../src/presentation/dom/tools/trimmedPicture.js';
 import {
   resolveToolPreviewProfile,
   resolveToolPreviewUrl,
 } from '../../../../src/presentation/dom/tools/BuildToolHoverPreview.js';
+
+test('a picture is cut to what it draws', () => {
+  const rgba = new Uint8ClampedArray(5 * 4 * 4);
+  for (const [x, y] of [[1, 2], [3, 1]]) rgba[(y * 5 + x) * 4 + 3] = 255;
+  expect(drawnBounds(rgba, 5, 4)).toEqual({ x: 1, y: 1, width: 3, height: 2 });
+});
 
 describe('BuildToolHoverPreview', () => {
   test('resolves Kenney city kit preview URLs', () => {

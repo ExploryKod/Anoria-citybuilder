@@ -77,7 +77,7 @@ describe('Housing — house progression', () => {
       const tiers = SOCIAL_CATEGORY.artisans.tiers;
       const levels = Object.keys(tiers).map(Number).sort((a, b) => a - b);
       for (let i = 1; i < levels.length; i++) {
-        expect(tiers[levels[i]].maxPopulation).toBeGreaterThan(tiers[levels[i - 1]].maxPopulation);
+        expect(tiers[levels[i]].maxPopulation).toBeGreaterThanOrEqual(tiers[levels[i - 1]].maxPopulation);
       }
     });
 
@@ -272,13 +272,13 @@ describe('Housing — house progression', () => {
         repo = make();
         const citizens = async () => new Map();
         const normal = new WelcomeHouseGroups(repo, citizens);
-        await normal.execute({ turn: 1, partners: 0 });
+        await normal.execute({ turn: 1, partners: 0, periodKey: 1 });
         expect((await repo.findById('House-Red-2-3')).pop).toBeLessThan(FILLED);
 
         repo = make();
         const cheating = new WelcomeHouseGroups(repo, citizens);
         cheating.setPopulationOverrideCheck(async () => FILLED);
-        await cheating.execute({ turn: 1, partners: 0 });
+        await cheating.execute({ turn: 1, partners: 0, periodKey: 1 });
         expect((await repo.findById('House-Red-2-3')).pop).toBe(FILLED);
       });
 

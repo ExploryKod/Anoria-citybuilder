@@ -1155,6 +1155,10 @@
   color: #78909c;
 }
 
+.hud-pop-rail .pop-detail-meals {
+  margin-bottom: 12px;
+}
+
 .hud-pop-rail .pop-detail-groups {
   display: flex;
   flex-direction: column;

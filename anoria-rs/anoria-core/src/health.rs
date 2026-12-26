@@ -75,6 +75,9 @@ fn environment(
                 let hungry = house.outcomes.get("lastConsumption").is_some_and(|outcome| outcome.total_unfed > 0);
                 if hungry { number(&factor["points"], "points")? } else { 0.0 }
             }
+            "unmet" => {
+                if met(&factor["requirement"])?.0 { 0.0 } else { number(&factor["points"], "points")? }
+            }
             "met" => {
                 if met(&factor["requirement"])?.0 { number(&factor["points"], "points")? } else { 0.0 }
             }
@@ -161,7 +164,7 @@ pub fn evolve_health(
         if house.locks.get("lastHealthMonth") == Some(&month.month_key) || category["outsideHealth"] == true {
             continue;
         }
-        let seeking = seeking_work(category, house.inhabitants);
+        let seeking = seeking_work(category, house);
         let rule = &category["invalidity"];
         let residents = citizens.entry(id.clone()).or_default();
         for citizen in residents.iter_mut() {

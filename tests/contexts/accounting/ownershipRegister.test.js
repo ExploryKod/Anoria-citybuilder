@@ -11,6 +11,8 @@ const base = {
     { id: 'house', name: 'Maison', kind: 'house' }, { id: 'farm', name: 'Ferme', kind: 'company' }, { id: 'school', name: 'École', kind: 'public' },
   ],
   propertyOwnerId: 'mayor',
+  houseOwnerOf: () => 'company',
+  mortgages: [],
   companies: [{ id: 'farm', capital: 400, cityShares: 1, totalShares: 4, privateHolders: [{ holderId: 'mayor', capital: 100, shares: 1 }], aidOutstanding: 100, bankCredit: 50 }],
   cooperatives: [{ id: 'house', name: 'Maison', residents: 3 }],
   bankId: 'bank',

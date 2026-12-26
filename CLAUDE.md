@@ -136,6 +136,12 @@ No row says who owns it: ownership is read (`OwnershipRegisterPolicy`, `getOwner
 names its lender: a bank of the game (`lenderBuildingId`) or a partner city (`lenderCityId`, `ExternalLenderCatalog`); one that names neither throws. The city may sell the shares it holds to the property company or to a household with savings (`SellCityStake`: `stake_sold`/`stake_bought`, at what they are worth now; the gain or the loss is `od_stake_gain`/`od_stake_loss`; a demolished house's go back to the city); every holder is paid its dividend in January
 (`SettleCompanyAid`), and the city has a balance sheet read from its account (`StateBalanceSheetPolicy`, never plugged). Plan: `docs/gameplay/PLAN_OWNERSHIP.md`.
 
+## A tent is free, a real house is paid for
+
+A dwelling starts as a **tent** (level 0, `TENT_LEVEL`; no rent, tax, business nor level 2, only the vital trades). A real house is a professionals' site in its place (`replaces`), paid by whoever its `payer` names: the founders' property company, or its household with
+a loan of the city (`mortgages.rs`, `MortgageBook`). Who owns a house is read from the journal (`info_house_title`; no title = the company), never stored on the row. The money kept aside to lend (`mortgageFund`) is not the State's to spend: read
+`stateCash` / `getSpendableFunds`, never the raw cash, before letting the city pay. Three instalments missed in a row: the household leaves and the city takes the house back. From prestige level 4 some groups come rich (`wealthy`) and buy an empty house, only where all is there to reach level 3 soon: they take only the trades of that level, draw no benefit, and leave when disappointed (`WealthyHomePolicy.js`). Doc: `docs/gameplay/TENTS_AND_HOUSES.md`.
+
 ## A house's rental value sets its rent and its housing tax
 
 A house's level gives its rental value (`rentalValue` in `socialCategoryCatalog.js`, read by `rentalValueOf`, never stored). The owner (the founders' property company) asks a share of it (`rentYield`), and

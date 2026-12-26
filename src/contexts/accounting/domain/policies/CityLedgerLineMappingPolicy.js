@@ -18,6 +18,8 @@ import {
 const TYPES_APART = Object.freeze({
   261: ['company_capital_paid', 'shareholder_capital_paid', 'stake_sold', 'liquidation_surplus_received'],
   65741: ['housing_aid', 'wage_guarantee', 'deposit_guarantee'],
+  775: ['house_sale'],
+  7626: ['mortgage_interest_received'],
 });
 
 /**
@@ -48,6 +50,10 @@ const LINES = Object.freeze({
   // The gift of a partner city when the city is out of money (BenefactorGiftCatalog.js), and the premium the banks pay for the deposit guarantee (BankCatalog.js).
   benefactorGifts: { in: ['1025'] },
   bankPremiums: { in: ['7588'] },
+  // The land is the city's: what those who build or plant on it pay for it.
+  landSales: { in: ['775', 'house_sale'] },
+  // What the households pay the city for the money it lent them to have their house built.
+  mortgageInterest: { in: ['mortgage_interest_received'] },
   incomeTax: { in: ['73111'] },
   // The income tax the households paid, less what the city gave back at the year's close (an advance that was too high): a refund reduces the line it comes
   // from, so the ledger's totals still agree with the treasury.
@@ -67,6 +73,9 @@ const LINES = Object.freeze({
   construction: { out: ['231', '2131', '261', '2151'], takeOff: ['231', '2131', '261', '2151'] },
   // What the city puts into the companies: their capital (261) and its loans to them (274), less what comes back (shares sold, a liquidation, a loan repaid).
   companyFunding: { out: ['company_capital_paid', 'shareholder_capital_paid', '274'], takeOff: ['stake_sold', 'liquidation_surplus_received', '274'] },
+  // What the city lends the households for their houses, less what they repay (2748), and its share of the works of a house somebody else pays (20422).
+  mortgages: { out: ['2748'], takeOff: ['2748'] },
+  constructionSubsidies: { out: ['20422'] },
   // The upkeep of the buildings the hamlet does not run itself is the rent it pays their owner: one line, "Entretien".
   maintenance: { out: ['6156', '613'] },
   salary: { out: ['6411'] },
@@ -94,9 +103,9 @@ const LINES = Object.freeze({
   stateArrearsPaid: { out: ['401'] },
 });
 
-export const INCOME_LINES = ['initialFunds', 'incomeTax', 'payrollTax', 'vat', 'corporateTaxRevenue', 'exports', 'customsImport', 'socialContributions', 'centralBankProfit', 'bankPremiums', 'benefactorGifts', 'loanCapital'];
+export const INCOME_LINES = ['initialFunds', 'incomeTax', 'payrollTax', 'vat', 'corporateTaxRevenue', 'exports', 'customsImport', 'socialContributions', 'centralBankProfit', 'bankPremiums', 'landSales', 'mortgageInterest', 'benefactorGifts', 'loanCapital'];
 export const EXPENSE_LINES = [
-  'construction', 'companyFunding', 'maintenance', 'salary', 'unemploymentBenefit', 'sicknessBenefit', 'serviceSubsidy', 'companySubsidy', 'housingSubsidy', 'housingAid', 'guarantees', 'repairs', 'commercialRoutes',
+  'construction', 'companyFunding', 'mortgages', 'constructionSubsidies', 'maintenance', 'salary', 'unemploymentBenefit', 'sicknessBenefit', 'serviceSubsidy', 'companySubsidy', 'housingSubsidy', 'housingAid', 'guarantees', 'repairs', 'commercialRoutes',
   'contributions', 'diplomaticGifts', 'explorations', 'imports', 'loanInterest', 'loanRepayment', 'stateArrearsPaid',
 ];
 
@@ -143,12 +152,16 @@ export function cityLedgerYearLinesFromCashFlows(year, flows, { balanceForYear, 
     socialContributions: euros('socialContributions'),
     centralBankProfit: euros('centralBankProfit'),
     bankPremiums: euros('bankPremiums'),
+    landSales: euros('landSales'),
+    mortgageInterest: euros('mortgageInterest'),
     benefactorGifts: euros('benefactorGifts'),
     loanCapital: euros('loanCapital'),
     carryForwardIncome: Math.round(carryForwardIncome),
     totalIncome: Math.round(totalIncome),
     construction: euros('construction'),
     companyFunding: euros('companyFunding'),
+    mortgages: euros('mortgages'),
+    constructionSubsidies: euros('constructionSubsidies'),
     maintenance: euros('maintenance'),
     salary: euros('salary'),
     unemploymentBenefit: euros('unemploymentBenefit'),

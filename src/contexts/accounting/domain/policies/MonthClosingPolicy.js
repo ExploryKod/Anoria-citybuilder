@@ -25,7 +25,7 @@ export function buildingTypeOfConstruction(line) {
 }
 
 /** The lines that make what a building cost, and which way; the delivery of its site costs nothing and says when it stood. */
-const CONSTRUCTION_SIGNS = Object.freeze({ construction: 1, od_site_materials: 1, od_site_delivered: 0, construction_refund: -1 });
+const CONSTRUCTION_SIGNS = Object.freeze({ construction: 1, od_site_materials: 1, od_site_delivered: 0, od_house_delivered: 1, construction_refund: -1 });
 
 /**
  * What a journal line adds to a building: its cost, and the month it was built, the latest its lines name (a site is paid over months and stands at the last).

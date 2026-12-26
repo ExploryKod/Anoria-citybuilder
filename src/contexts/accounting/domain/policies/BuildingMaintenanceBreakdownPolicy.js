@@ -1,3 +1,4 @@
+import { TENT_LEVEL } from '../../../../shared/building-identity/houseLevel.js';
 import { isRoadType, roadToolOf } from '../../../../shared/building-catalog/roadQueries.js';
 import { buildingCatalog } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { getResourceRoles } from '../../../../shared/building-catalog/resourceRoleQueries.js';
@@ -114,8 +115,10 @@ export function maintenanceCategoryOf(type) {
 /**
  * What one building costs to maintain in a month, as the maintenance costs declare it (0 for a building not maintained).
  * @param {string} type
+ * @param {number} [level] a house's: a tent has no walls to keep up
  * @returns {number}
  */
-export function buildingMaintenanceCost(type) {
+export function buildingMaintenanceCost(type, level) {
+  if (level === TENT_LEVEL) return 0;
   return classifyMaintenanceBuilding(type, DEFAULT_MAINTENANCE_COSTS).cost;
 }

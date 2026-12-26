@@ -25,11 +25,11 @@ export const HUNGER_CAUSES = Object.freeze({
   disette: Object.freeze({
     icon: '💰',
     label: 'Disette',
-    detail: 'ne peuvent pas payer la nourriture',
+    detail: "ont sauté des repas, faute d'argent pour en acheter",
   }),
   penurie: Object.freeze({
     icon: '🏜️',
     label: 'Pénurie',
-    detail: "n'ont rien à manger : aucune nourriture à acheter",
+    detail: 'ont sauté des repas, faute de nourriture à trouver ou à acheter',
   }),
 });

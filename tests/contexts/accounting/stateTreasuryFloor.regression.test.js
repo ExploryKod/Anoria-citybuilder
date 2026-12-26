@@ -77,6 +77,8 @@ describe('the month\'s settlement when the Treasury is short', () => {
       sumGoodsFlowsByPair: async () => [],
       sumServiceFlows: async () => [],
       getServiceSubsidies: async () => ({}),
+      getHouseOwners: async () => () => 'company',
+      getOwnerRetentionRate: async () => 0,
       getServicePrice: () => 0,
       fundsOf: async () => 0,
       companyFundsOf: async () => 1e9,

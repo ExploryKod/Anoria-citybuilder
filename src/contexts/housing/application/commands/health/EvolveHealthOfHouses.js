@@ -52,7 +52,7 @@ export class EvolveHealthOfHouses {
       const inhabitants = await this.citizens.forHouse({ houseId: house.id, hamletId: house.hamletId });
       // The surroundings weigh differently on each citizen: unemployment only on those who have no job, the pollution of work only on those who work, and by the level of the
       // very workplace he works at. The environments are read once per distinct situation of the house.
-      const seeking = residentsSeekingWork(house.type, house.pop);
+      const seeking = residentsSeekingWork(house);
       const environments = new Map();
       const environmentOf = (citizen) => {
         const around = surroundingsOfCitizen(citizen, seeking, neighbours.get(house.id), pollution);

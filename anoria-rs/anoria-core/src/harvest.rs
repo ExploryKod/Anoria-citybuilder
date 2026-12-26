@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
+use crate::housing::TENT_LEVEL;
 use crate::money::{round_half_up, round_quotient};
 use crate::posts::harvest_entry;
 use crate::price::{PriceCatalog, PriceError};
@@ -462,7 +463,12 @@ pub fn produce(
     conditions: &Conditions,
     building_id: &str,
 ) -> Result<Vec<Purchase>, PriceError> {
-    let kind = world.buildings.get(building_id).ok_or_else(|| error(format!("no building {building_id}")))?.kind.clone();
+    let producer = world.buildings.get(building_id).ok_or_else(|| error(format!("no building {building_id}")))?;
+    let kind = producer.kind.clone();
+    // A business needs walls, and people in them.
+    if (producer.level == TENT_LEVEL || producer.inhabitants == 0) && catalog.category_of(&kind)?.is_some() {
+        return Ok(Vec::new());
+    }
     let mut harvest = Harvest { catalog, world, market, calendar, id: building_id, purchases: Vec::new() };
     for entry in catalog.roles(&kind)?.iter().filter(|role| role["role"] == "producer") {
         let category = good(&entry["categories"][0])?;

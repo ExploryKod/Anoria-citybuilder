@@ -1,5 +1,6 @@
 import { getWorldCityById } from '../../../../../composition/worldCityCatalog.js';
 import { BOOKING_ORIGINS, EXPEDITION_WAITS, EXPLORER_WORDS } from '../../../../../shared/population/ImmigrationCatalog.js';
+import { groupsToFind } from '../../../../../shared/population/ExpeditionPolicy.js';
 import { DEPARTURE_CAUSES } from '../../../../../shared/population/DepartureCauseCatalog.js';
 import { deathCause } from '../../../../../shared/population/DeathCauseCatalog.js';
 import { deathCountOf, mourningDaysLeft } from '../../../../../shared/population/MourningPolicy.js';
@@ -26,10 +27,12 @@ export function originOf({ by, cityId }) {
   return { emoji: origin.emoji, words: cityId ? `${origin.words} à ${cityName(cityId)}` : origin.words };
 }
 
-/** Where an explorer under way is. @param {{ cityId: string, back: number, found: boolean | null }} trip @param {number} turn */
-export function journeyWords({ cityId, back, found }, turn) {
-  if (found === null) return `en route vers ${cityName(cityId)}, de retour ${inDays(back - turn)}`;
-  return found ? `a trouvé un groupe à ${cityName(cityId)}, de retour ${inDays(back - turn)}` : `n’a convaincu personne à ${cityName(cityId)}, de retour ${inDays(back - turn)}`;
+/** Where an explorer under way is, and what he found. @param {import('../../../../../shared/population/ExpeditionPolicy.js').Expedition} trip @param {number} turn */
+export function journeyWords(trip, turn) {
+  const { cityId, back, groups, visited, found } = trip;
+  const where = groupsToFind(trip) > 0 ? `en route vers ${cityName(cityId)}` : `rentre de ${cityName(cityId)}`;
+  const result = visited === 0 ? `cherche ${groups} groupe${groups > 1 ? 's' : ''}` : `${found} groupe${found > 1 ? 's' : ''} sur ${groups} convaincu${found > 1 ? 's' : ''}`;
+  return `${where}, ${result}, de retour ${inDays(back - turn)}`;
 }
 
 /** @param {string} wait @returns {string} */

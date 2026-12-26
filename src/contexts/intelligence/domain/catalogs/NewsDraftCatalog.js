@@ -13,7 +13,8 @@ import { getFoundingCamp } from '../../../../shared/gameplay/foundingCamp.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { STARVATION_DAYS } from '../../../../shared/population/MealCatalog.js';
 import { FOUNDER_POSTS, FORAGER_POST, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
-import { EXPEDITION_DAYS, EXPEDITION_MEALS, EXPEDITION_PAY, EXPLORER_WORDS } from '../../../../shared/population/ImmigrationCatalog.js';
+import { EXPEDITION_MAX_GROUPS, EXPEDITION_MEALS_PER_GROUP, EXPEDITION_PAY, EXPLORER_WORDS, WEALTHY_HOME_LEVEL } from '../../../../shared/population/ImmigrationCatalog.js';
+import { DEPARTURE_CAUSES } from '../../../../shared/population/DepartureCauseCatalog.js';
 import { LEVEL_FACTORS } from '../../../../shared/population/CityLevelCatalog.js';
 import { prestigeFacts } from '../../../../shared/population/PrestigePolicy.js';
 import { harvestEntryOf } from '../../../../shared/building-catalog/openPosts.js';
@@ -164,6 +165,11 @@ export const CARAVAN_NEWS_ENTRIES_MVP = [
 /** The way to the Travail screen, drawn with its buttons (interfacePath.js). */
 const WAY_TO_WORK = '> administrator > work';
 
+/** A yearly rate as the player reads it. */
+const ratePercent = (rate) => `${(rate * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
+
+const housingNews = ({ title, body, teaser }) => ({ sourceId: 'city', categoryId: 'announcement', title, body: body.join('\n\n'), teaser, reliability: 'trusted', revelation: 'free' });
+
 /**
  * Les dépêches qui marquent un moment de la partie (récit écrit à la main), une par identifiant de jalon : voir AnnounceMilestone.js.
  * Chacune reçoit ce que son texte demande (une somme déjà écrite par la monnaie du jeu, par exemple).
@@ -211,6 +217,66 @@ const MILESTONE_DRAFTS = {
       revelation: 'free',
     };
   },
+  // From the tents to the real houses (housingGuidance.js): each told once, when it can be of use.
+  'first-tent': () => housingNews({
+    title: 'Ils dorment sous la tente',
+    body: [
+      'Vos premiers habitants vivent sous une **tente**. Elle est gratuite, mais ils y tombent plus souvent malades et ne font que les métiers **indispensables**.',
+      '## Bâtir de vraies maisons\n- 🏢 **La SCI des fondateurs** : elle bâtit et loue, avec un capital que vous lui apportez\n- 🏦 **Un prêt aux habitants** : ils deviennent propriétaires et remboursent la ville',
+      'Chaque choix a son prix. Rien ne presse : on peut vivre longtemps sous la tente.',
+      '> administrator > housing',
+    ],
+    teaser: 'Des toiles claquent au vent…',
+  }),
+  'tents-without-yard': ({ yardType }) => housingNews({
+    title: 'Personne pour bâtir de vraies maisons',
+    body: [
+      `Seuls des **professionnels** bâtissent une vraie maison. Il faut un bâtiment « **${getBuildingDefinition(yardType).displayName}** », avec une route et des salariés.`,
+      'Ses salaires font aussi vivre des habitants.',
+    ],
+    teaser: 'Les marteaux se taisent…',
+  }),
+  'company-can-build': () => housingNews({
+    title: 'La SCI peut faire bâtir',
+    body: ['La SCI des fondateurs a de quoi remplacer une **tente** par une vraie maison. Elle la louera ensuite à ses habitants.', '> administrator > housing'],
+    teaser: 'La caisse des fondateurs se remplit…',
+  }),
+  'loan-ready': () => housingNews({
+    title: 'Des habitants voudraient acheter leur maison',
+    body: [
+      'Un groupe a un **salaire** suffisant pour rembourser un prêt, mais la ville n’a réservé **aucun argent** pour cela.',
+      'Vous pouvez en réserver. Cet argent ne servira plus à autre chose, et si le groupe perd son emploi, la ville peut le **perdre**.',
+      '> administrator > housing',
+    ],
+    teaser: 'On frappe à la porte de la ville…',
+  }),
+  'lending-at-a-loss': ({ paid, received }) => housingNews({
+    title: 'La ville prête à perte',
+    body: [
+      `Elle paie **${ratePercent(paid)}** par an sur ses emprunts, et ses prêts aux habitants lui rapportent **${ratePercent(received)}**.`,
+      'Aider les habitants peut valoir ce prix. Sinon, relevez le **taux** des prêts ou remboursez vos emprunts.',
+      '> administrator > housing',
+    ],
+    teaser: 'Les comptes grincent…',
+  }),
+  'mortgage-lost': ({ houses }) => housingNews({
+    title: houses > 1 ? `${houses} foyers partis pour dettes` : 'Un foyer parti pour dettes',
+    body: [
+      'Ils n’arrivaient plus à **rembourser** leur maison et ont quitté la ville. Ce qu’ils devaient encore est **perdu**.',
+      'La ville récupère les murs. Elle peut les laisser à de nouveaux habitants sans loyer, les **vendre** ou les **donner** à la SCI.',
+      '> administrator > housing',
+    ],
+    teaser: 'Une porte reste fermée…',
+  }),
+  'wealthy-arrived': () => housingNews({
+    title: 'Des habitants fortunés s’installent',
+    body: [
+      'Votre **prestige** a attiré des gens riches. Ils ont acheté leur maison avec leur propre argent, venu d’ailleurs.',
+      `## Ce qu’ils attendent\n- 🏠 Une maison de **niveau ${WEALTHY_HOME_LEVEL}**\n- 💼 Un **métier** que ce niveau ouvre : ils refusent les autres`,
+      `En attendant, ils vivent de leur **fortune**, sans aide de la ville. Déçus pendant **${DEPARTURE_CAUSES.disappointed.threshold} mois**, ils repartent avec elle.`,
+    ],
+    teaser: 'De beaux équipages passent la porte…',
+  }),
   // A founder has gone without a meal long enough to work less well (MealCatalog.js): told once in the game.
   'founders-hungry': ({ workPercent, canDie }) => ({
     sourceId: 'city',
@@ -281,8 +347,8 @@ const MILESTONE_DRAFTS = {
     body: [
       'Vos maisons sont **vides**, et le resteront : dans la région, personne ne sait que le hameau existe.',
       `## Que faire ?\nNommez un ${EXPLORER_WORDS.emoji} **${EXPLORER_WORDS.label.toLowerCase()}** parmi vos fondateurs. Il ira parler du hameau dans les villes voisines.\n${WAY_TO_WORK}`,
-      `## Ce qu’il lui faut\n- 🏠 une **maison libre** à proposer\n- 🍖 **${EXPEDITION_MEALS} repas** de provisions, pris chez lui\n- 🪙 **${EXPEDITION_PAY} €**, payés par la ville`,
-      `Il voyage **${EXPEDITION_DAYS} jours**. Dès qu’il a convaincu un groupe, la maison réservée l’indique sur sa fiche.`,
+      `## Ce qu’il lui faut\n- 🏠 une **maison libre** à proposer\n- 🍖 **${EXPEDITION_MEALS_PER_GROUP} repas** de provisions, pris chez lui\n- 🪙 **${EXPEDITION_PAY} €**, payés par la ville`,
+      `Chaque groupe lui demande **${EXPEDITION_MEALS_PER_GROUP} jours** et **${EXPEDITION_MEALS_PER_GROUP} repas**. Si sa maison a de quoi, il en cherche jusqu’à **${EXPEDITION_MAX_GROUPS}** par voyage. Dès qu’il a convaincu un groupe, la maison réservée l’indique sur sa fiche.`,
     ].join('\n\n'),
     teaser: 'Les maisons neuves restent silencieuses…',
     reliability: 'trusted',

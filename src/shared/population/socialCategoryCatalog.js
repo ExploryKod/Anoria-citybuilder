@@ -4,13 +4,13 @@
  * A category that should differ overrides its own tier's `maxPopulation`.
  * Read by HouseCapacityPolicy.maxPopulationForLevel.
  */
-const TIER_MAX_POPULATION = Object.freeze({ 1: 6, 2: 12, 3: 18, 4: 24, 5: 30, 6: 36 });
+const TIER_MAX_POPULATION = Object.freeze({ 0: 6, 1: 6, 2: 12, 3: 18, 4: 24, 5: 30, 6: 36 });
 
 /**
  * The rental value (valeur locative) of a house at each level, euros a year: what it is worth to live in. It shares the owner's costs among the tenants (the rents)
- * and is what the housing tax is levied on. First values, to tune with play-throughs: 100 € a place.
+ * and is what the housing tax is levied on. First values, to tune with play-throughs: 100 € a place. A tent (level 0) is worth nothing: neither rent nor tax.
  */
-const TIER_RENTAL_VALUE = Object.freeze({ 1: 600, 2: 1200, 3: 1800, 4: 2400, 5: 3000, 6: 3600 });
+const TIER_RENTAL_VALUE = Object.freeze({ 0: 0, 1: 600, 2: 1200, 3: 1800, 4: 2400, 5: 3000, 6: 3600 });
 /** The administrators' house takes six people whatever its level: its value rises with its comfort only. */
 const ADMINISTRATORS_RENTAL_VALUE = Object.freeze({ 1: 600, 2: 750, 3: 900 });
 
@@ -42,6 +42,8 @@ export const TAX_COLLECTION_SKILLS = Object.freeze({
  * `HouseLevelPolicy.js` only ever checks the CURRENT tier (to decide demotion) or the NEXT one (to decide advancement).
  */
 const ROAD = Object.freeze({ kind: 'roadAccess' });
+/** Walls, not canvas: a tent becomes a house on a building site, never by itself (docs/gameplay/TENTS_AND_HOUSES.md). */
+export const REAL_HOUSE = Object.freeze({ kind: 'realHouse' });
 const population = (min) => Object.freeze({ kind: 'population', min });
 /** The diet is fully met (a market reaches the house with food). */
 const FOOD = Object.freeze({ kind: 'demandMet' });
@@ -104,8 +106,10 @@ const WAREHOUSE_ACCESS = Object.freeze({ kind: 'activityAccess' });
  * house AT that level needs, met, to evolve to the next level (= the next tier's `requirements`); and the skills it holds
  * once it is at it, one level AHEAD of the buildings they staff (a tier's list can only be met if its buildings can be
  * run already), exactly as the old ladder did:
- *   1 (cabane)  — starts free. Needs food (a market), water (a tank), a dispensary (Doctor).
- *                 Skills: farmer and simple building work, the stone paths (artisans), food sale and storage (merchants), water and medicine (savants).
+ *   0 (tente)   — where everybody starts, for free. Only the vital trades, no business, no rent. It becomes a cabane on a building site somebody pays for.
+ *                 Skills: farmer and simple building work (artisans), food sale and storage (merchants), water (savants).
+ *   1 (cabane)  — needs food (a market), water (a tank), a dispensary (Doctor).
+ *                 Skills: the deals with the trade cities (merchants), medicine and primary teaching (savants).
  *   2           — + one retail good, fire cover (fire station), a warehouse within reach of its business, energy (a plant).
  *                 Skills: the pottery, wood and oil chains, energy and public works, the macadam (artisans), handling and finance (merchants), fire (savants).
  *   3           — + two retail goods, a hospital, a police station, a café-restaurant (the Taverne).
@@ -122,11 +126,17 @@ export const SOCIAL_CATEGORY = Object.freeze({
     // A grave illness (HEALTH_SEVERE_BELOW, INVALIDITY_MONTHS in a row) makes an artisan invalid for good: manual work wears the body out and does not heal.
     invalidity: Object.freeze({ permanent: true }),
     tiers: Object.freeze({
+      0: Object.freeze({
+        maxPopulation: TIER_MAX_POPULATION[0],
+        rentalValue: TIER_RENTAL_VALUE[0],
+        requirements: Object.freeze([]),
+        skills: Object.freeze({ fermier: 1, 'construction-simple': 1 }),
+      }),
       1: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[1],
         rentalValue: TIER_RENTAL_VALUE[1],
-        requirements: Object.freeze([]),
-        skills: Object.freeze({ fermier: 1, 'construction-simple': 1 }),
+        requirements: Object.freeze([REAL_HOUSE]),
+        skills: Object.freeze({}),
       }),
       2: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[2],
@@ -176,12 +186,18 @@ export const SOCIAL_CATEGORY = Object.freeze({
     // A merchant who falls gravely ill is invalid only while his health stays that low: he works again when it recovers.
     invalidity: Object.freeze({ permanent: false }),
     tiers: Object.freeze({
+      0: Object.freeze({
+        maxPopulation: TIER_MAX_POPULATION[0],
+        rentalValue: TIER_RENTAL_VALUE[0],
+        requirements: Object.freeze([]),
+        skills: Object.freeze({ 'vente-alimentaire': 1, 'stockage-alimentaire': 1 }),
+      }),
       1: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[1],
         rentalValue: TIER_RENTAL_VALUE[1],
-        requirements: Object.freeze([]),
-        // 'negoce': the trade warehouse, where the deals for the trade cities are held: open to the merchants from their first level.
-        skills: Object.freeze({ 'vente-alimentaire': 1, 'stockage-alimentaire': 1, negoce: 1 }),
+        requirements: Object.freeze([REAL_HOUSE]),
+        // 'negoce': the trade warehouse, where the deals for the trade cities are held: open to the merchants from their first house.
+        skills: Object.freeze({ negoce: 1 }),
       }),
       2: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[2],
@@ -232,13 +248,18 @@ export const SOCIAL_CATEGORY = Object.freeze({
     // Same for a scholar: invalid only while his health stays that low.
     invalidity: Object.freeze({ permanent: false }),
     tiers: Object.freeze({
+      0: Object.freeze({
+        maxPopulation: TIER_MAX_POPULATION[0],
+        rentalValue: TIER_RENTAL_VALUE[0],
+        requirements: Object.freeze([]),
+        skills: Object.freeze({ hydraulique: 1 }),
+      }),
       1: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[1],
         rentalValue: TIER_RENTAL_VALUE[1],
-        requirements: Object.freeze([]),
-        // The water tank, the dispensary (Doctor) and the primary school the first tier needs are staffed from the start: with the six inhabitants of a house of the first tier,
-        // their 2 + 2 + 2 posts leave nobody out of work.
-        skills: Object.freeze({ hydraulique: 1, 'medecine-proximite': 1, instruction: 1 }),
+        requirements: Object.freeze([REAL_HOUSE]),
+        // The dispensary (Doctor) and the primary school: with the water tank, the 2 + 2 + 2 posts leave nobody of a first house out of work.
+        skills: Object.freeze({ 'medecine-proximite': 1, instruction: 1 }),
       }),
       2: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[2],

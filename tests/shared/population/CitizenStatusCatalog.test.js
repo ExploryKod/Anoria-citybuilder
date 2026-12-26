@@ -68,7 +68,7 @@ describe('Shared Kernel: CitizenStatusCatalog', () => {
     });
 
     test('a level that is not a house level has no status', () => {
-      expect(() => resolveCitizenStatusFromLevel(0)).toThrow();
+      expect(() => resolveCitizenStatusFromLevel(-1)).toThrow();
     });
   });
 

@@ -287,7 +287,7 @@ export function buildingFinanceFigures(entries, buildingId, { year, month = null
 
   // The income tax the city gave back at the year's close (an advance that was too high) reaches the household like any receipt.
   const householdIncome = of('household_wage') + of('public_wage') + of('household_benefit') + of('household_sickness_benefit') + of('household_insurance_benefit') + of('household_participation') + of('household_dividend') + of('private_dividend_received') + of('income_tax_refund') + of('household_exploration_pay');
-  const householdCharges = of('service_purchase') + of('consumer_purchase') + of('rent_paid') + of('income_tax') + of('housing_tax_paid') + withheld.tax + withheld.contribution;
+  const householdCharges = of('service_purchase') + of('consumer_purchase') + of('rent_paid') + of('income_tax') + of('housing_tax_paid') + of('mortgage_repaid') + of('mortgage_interest_paid') + withheld.tax + withheld.contribution;
   const householdResult = householdIncome - householdCharges;
 
   const statement = accountKind === 'particulier' ? null : incomeStatementOf(entries, buildingId, { year, month, accountKind, salesNature });
@@ -317,6 +317,8 @@ export function buildingFinanceFigures(entries, buildingId, { year, month = null
     // The income tax paid: what was withheld from the pays, and what the year's regularisation charged on top.
     incomeTax: fromCentimes(of('income_tax') + withheld.tax),
     housingTax: fromCentimes(of('housing_tax_paid')),
+    // The instalment of the loan the city made for the house, interest and capital.
+    mortgagePaid: fromCentimes(of('mortgage_repaid') + of('mortgage_interest_paid')),
     employeeContributionPaid: fromCentimes(withheld.contribution),
     householdResult: fromCentimes(householdResult),
     details,
@@ -356,13 +358,13 @@ export function householdBudgetOf(entries, houseId, { year, month, balance }) {
       // The payer kept the contribution and the tax back: they are charges of the month beside the service bills, though they never reached the account.
       const kept = withheldOf(entry);
       services += kept.contribution + kept.tax;
-    } else if (['service_purchase', 'rent_paid', 'income_tax', 'housing_tax_paid'].includes(entry.type)) services += amount;
+    } else if (['service_purchase', 'rent_paid', 'income_tax', 'housing_tax_paid', 'mortgage_repaid', 'mortgage_interest_paid'].includes(entry.type)) services += amount;
     else if (entry.type === 'consumer_purchase') purchases += amount;
     // What some of its people took along when they left the city is no spending of those who stay.
-    else if (['deposit', 'stake_bought', 'emigration_transfer'].includes(entry.type)) depositedOut += amount;
-    else if (entry.type === 'withdrawal' || entry.type === 'deposit_guarantee_received') returnedIn += amount;
+    else if (['deposit', 'stake_bought', 'emigration_transfer', 'land_purchase', 'house_works', 'house_purchase'].includes(entry.type)) depositedOut += amount;
+    else if (['withdrawal', 'deposit_guarantee_received', 'mortgage_received', 'immigration_fortune'].includes(entry.type)) returnedIn += amount;
     // The interest on savings is added to the savings, not to the account's cash: it is no part of the month's budget.
-    else if (entry.type === DEPOSIT_INTEREST_TYPES.house || entry.type === 'od_deposit_lost' || entry.type === 'od_stake_left') continue;
+    else if (entry.type === DEPOSIT_INTEREST_TYPES.house || entry.type === 'od_deposit_lost' || entry.type === 'od_stake_left' || entry.type === 'od_mortgage_abandoned' || !isEcriture(entry)) continue;
     else throw new Error(`[budget] a personal account holds a "${entry.type}" line, which the household budget does not know`);
   }
   const saved = toCentimes(balance);
@@ -403,6 +405,7 @@ export function householdLastMonthOf(entries, houseId, { settled, bought }) {
     rentPaid: settledFigures.rentPaid,
     incomeTax: settledFigures.incomeTax,
     housingTax: settledFigures.housingTax,
+    mortgagePaid: settledFigures.mortgagePaid,
     employeeContributionPaid: settledFigures.employeeContributionPaid,
     goodsBought: boughtFigures.goodsBought,
     // The services come from the settlement month, the goods from the month they were bought in, like the two lines they detail.
@@ -419,10 +422,31 @@ export function householdLastMonthOf(entries, houseId, { settled, bought }) {
         - toCentimes(settledFigures.rentPaid)
         - toCentimes(settledFigures.incomeTax)
         - toCentimes(settledFigures.housingTax)
+        - toCentimes(settledFigures.mortgagePaid)
         - toCentimes(settledFigures.employeeContributionPaid)
         - toCentimes(boughtFigures.goodsBought),
     ),
   };
+}
+
+/**
+ * What each household was paid in a month, net of what the payers withheld: the pays of its workers, and all of it with the benefits. This is what a loan is granted on (HousingLoanOfferPolicy.js).
+ * @param {Array<object>} entries the journal lines
+ * @param {{ year: number, month: number }} period the month they are written in (1 to 12)
+ * @returns {Map<string, { wages: number, total: number }>} by house, in centimes
+ */
+export function householdPayOf(entries, { year, month }) {
+  const pays = new Map();
+  for (const entry of entries) {
+    if (entry.accountKind !== 'particulier' || entry.year !== year || entry.month !== month || !PAYSLIP_TYPES.has(entry.type)) continue;
+    const kept = withheldOf(entry);
+    const pay = pays.get(entry.accountBuildingId) ?? { wages: 0, total: 0 };
+    const net = toCentimes(entry.amount) - kept.contribution - kept.tax;
+    pay.total += net;
+    if (entry.type === 'household_wage' || entry.type === 'public_wage') pay.wages += net;
+    pays.set(entry.accountBuildingId, pay);
+  }
+  return pays;
 }
 
 /**

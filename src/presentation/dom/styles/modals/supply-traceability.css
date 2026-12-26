@@ -721,6 +721,10 @@
         gap: 8px;
     }
 
+    .bal-chip {
+        white-space: normal;
+    }
+
     .bal-sections {
         grid-template-columns: minmax(0, 1fr);
         gap: 24px;

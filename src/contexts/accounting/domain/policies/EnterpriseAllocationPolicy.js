@@ -27,6 +27,12 @@ export function allocateEnterpriseResult({ result, businessCash, shares, corpora
   return { participation, corporateTax, dividend };
 }
 
+/** The shares of a result once the associates leave a part of theirs in the business. @param {{ workers: number, associates: number, enterprise: number }} shares @param {number} retention a fraction */
+export function retainedSharesOf(shares, retention) {
+  if (!(retention >= 0 && retention <= 1)) throw new Error(`[enterprise] what a business keeps of its profit is a share between 0 and 1, got ${retention}`);
+  return { workers: shares.workers, associates: shares.associates * (1 - retention), enterprise: shares.enterprise + shares.associates * retention };
+}
+
 /**
  * The journal lines of an enterprise's sharing: each part leaves its business account and, for the residents' two, reaches the house's personal
  * account; the tax reaches the city. `businessAccount` is the account of the enterprise that shares (see businessAccountOf).

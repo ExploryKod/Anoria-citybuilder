@@ -42,7 +42,7 @@ export class RunDepartures {
     const joblessSince = new Map();
     const houses = (await this.repository.findResidentialHouses()).filter((house) => !houseIsOutsideHealth(house.type));
     for (const house of houses) {
-      const jobless = residentsSeekingWork(house.type, house.pop) > 0 && awayFrom(house) === 0 && !(residents.get(house.id) ?? []).some((citizen) => citizen.workplaceId !== null);
+      const jobless = residentsSeekingWork(house) > 0 && awayFrom(house) === 0 && !(residents.get(house.id) ?? []).some((citizen) => citizen.workplaceId !== null);
       joblessSince.set(house.id, jobless ? house.joblessSince ?? turn : null);
       signals.jobless.set(house.id, jobless ? turn - joblessSince.get(house.id) : 0);
       signals.hungry.set(house.id, house.pop > 0 && house.mealTable ? longestHunger(house.mealTable) : 0);
@@ -99,7 +99,7 @@ export class RunDepartures {
         }
         if (crisis?.settledAt === now) continue;
 
-        const leaves = count >= cause.threshold ? Math.min(HOUSE_GROUP, pop) : 0;
+        const leaves = count >= cause.threshold ? (cause.wholeHouse ? pop : Math.min(HOUSE_GROUP, pop)) : 0;
         const leftBefore = crisis?.left ?? 0;
         after[causeId] = {
           // Until someone has left, the start follows the house's population (a group may still have come); after, it is fixed.

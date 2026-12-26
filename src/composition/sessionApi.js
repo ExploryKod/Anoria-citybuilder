@@ -48,6 +48,8 @@ export function createConstructionSessionApi(construction) {
   return Object.freeze({
     placeBuildingAtTile: (params) => construction.placeBuildingAtTile(params),
     listSites: () => construction.listSites(),
+    /** The real houses in the place of the tents, the property company and the loans (housingDesk.js). */
+    housingDesk: construction.housingDesk,
     canWorkOnSite: (site) => construction.canWorkOnSite(site),
     stampSites: (city) => construction.stampSites(city),
     cancelSite: (params) => construction.cancelSite(params),
@@ -84,6 +86,7 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
   return Object.freeze({
     getTreasuryBalance: () => accounting.getTreasuryBalance(),
     getTreasurySnapshot: () => accounting.getTreasurySnapshot(),
+    getSpendableFunds: () => accounting.getSpendableFunds(),
     getFinancialHealth: () => accounting.getFinancialHealth(),
     getBudgetPulse: () => accounting.getBudgetPulse(),
     getHamletEconomy: () => accounting.getHamletEconomy(),
@@ -167,7 +170,6 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     exportBuildingAccountJson: (buildingId, accountKind) => accounting.exportBuildingAccountJson(buildingId, accountKind),
     getHouseResidents: (houseId) => accounting.getHouseResidents(houseId),
     hasBuildingAccount: (buildingType) => accounting.hasBuildingAccount(buildingType),
-    isPropertyOwner: (houseId) => accounting.isPropertyOwner(houseId),
     findBankBuildingId: () => accounting.findBankBuildingId(),
     isBankStaffed: (bankId) => accounting.isBankStaffed(bankId),
     getHouseholdDepositBalance: (houseId, bankId) => accounting.getHouseholdDepositBalance(houseId, bankId),
@@ -246,6 +248,8 @@ export function createSupplySessionApi(supply) {
   return Object.freeze({
     getClimateOfYear: (year) => supply.getClimateOfYear(year),
     describeScarcity: () => supply.describeScarcity(),
+    /** The food the hamlet holds now, in meals, against the people it has to feed. */
+    describeFoodAtHand: () => supply.describeFoodAtHand(),
     describeHouseMeals: (houseId) => supply.describeHouseMeals(houseId),
     listHubSupplyViews: () => supply.listHubSupplyViews(),
     listSupplyMapBuildings: () => supply.listSupplyMapBuildings(),
@@ -315,10 +319,10 @@ export function createHousingSessionApi(housing) {
     describePrestige: (params) => housing.describePrestige(params),
     /** Every citizen of the active hamlet, house by house in their stable order (what a city export carries). */
     listCitizens: async () => [...(await getOrCreateCitizenRegistry().forHamlet(requireActiveHamletId())).values()].flat(),
-    /** How many inhabitants of the active hamlet go hungry, and for which of the two causes (disette: they cannot pay; pénurie: nothing to buy). */
+    /** How many inhabitants of the active hamlet go hungry, for which of the two causes (disette: they cannot pay; pénurie: nothing to buy), and their last day of meals. */
     getHunger: async () => {
       const snapshot = await getHudPopulationScopeSnapshot('active');
-      return { famished: snapshot.famishedPopulation, disette: snapshot.disettePopulation, penurie: snapshot.penuriePopulation, atRisk: snapshot.hungerRisk };
+      return { famished: snapshot.famishedPopulation, disette: snapshot.disettePopulation, penurie: snapshot.penuriePopulation, atRisk: snapshot.hungerRisk, meals: snapshot.meals };
     },
   });
 }

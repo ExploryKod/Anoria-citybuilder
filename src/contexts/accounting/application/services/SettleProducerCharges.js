@@ -18,7 +18,7 @@ import { difficultyMonthsOf, payablesOf, planCompanyPayments } from '../../domai
 import { PAYABLE_KINDS } from '../../domain/catalogs/PayableCatalog.js';
 import { houseEnterpriseOf, houseEnterprises, houseHoldsSkill } from '../../../../shared/population/workforceQueries.js';
 import { OWNER_SKILL } from '../../../../shared/population/socialCategoryCatalog.js';
-import { allocateEnterpriseResult, enterpriseLines } from '../../domain/policies/EnterpriseAllocationPolicy.js';
+import { allocateEnterpriseResult, enterpriseLines, retainedSharesOf } from '../../domain/policies/EnterpriseAllocationPolicy.js';
 import { legalFormOf } from '../../../../shared/accounting-catalog/LegalFormCatalog.js';
 import { LINE_LABELS, recordDebtPayment, recordLine } from './DebtLines.js';
 import { serviceSubsidyShare } from '../../domain/policies/ServiceSubsidyPolicy.js';
@@ -62,6 +62,8 @@ export class SettleProducerCharges {
    * @param {() => Promise<Array<{ id: string, type: string, workerSources: Record<string, number>, crews?: ReadonlyArray<import('../../../../shared/building-catalog/siteCrewQueries.js').Crew> }>>} deps.listBuildings the hamlet's buildings, with the houses their workers come from (crew by crew for a construction company)
    * @param {(year: number, monthIndex: number) => Promise<Array<{ sellerId: string, buyerId: string | null, amountHT: number }>>} deps.sumGoodsFlowsByPair
    * @param {(year: number, monthIndex: number) => Promise<Array<{ buildingId: string, houseId: string, service: string, units: number }>>} deps.sumServiceFlows the services each company sold to each house in the month
+   * @param {() => Promise<(houseId: string) => 'company' | 'city' | 'household'>} deps.getHouseOwners who each house belongs to (HouseTitlePolicy.js)
+   * @param {() => Promise<number>} deps.getOwnerRetentionRate the share of its profit the property company keeps to build, a fraction
    * @param {() => Promise<Record<string, number>>} deps.getServiceSubsidies percent per service, of the active hamlet
    * @param {(sale: { service: string, building: { id: string, type: string }, period: { year: number, monthIndex: number } }) => Promise<number> | number} deps.getServicePrice
    *   the price (HT) of one unit the building sold in the month, before the subsidy and the VAT
@@ -204,6 +206,13 @@ export class SettleProducerCharges {
     // The owner of the houses: the house whose category holds the owner skill (the mayor's), standing whether or not people live in it yet. Its
     // property company bears the upkeep of every house, its own included. None stands once it is demolished: the hamlet then bears it (see buildingChargeLines).
     const ownerHouse = buildings.find((building) => houseIds.has(building.id) && houseHoldsSkill(building.type, 1, OWNER_SKILL));
+    // Who bears the upkeep of a house: the property company that rents it out, the household that owns it, or the hamlet for one it has taken back.
+    const houseOwners = await this.deps.getHouseOwners();
+    const ownerOfHouse = (houseId) => {
+      const kind = houseOwners(houseId);
+      if (kind === 'city') return null;
+      return kind === 'household' ? { ...owner, id: houseId, businessAccount: PERSONAL_ACCOUNT } : owner;
+    };
     const owner = ownerHouse
       ? {
         id: ownerHouse.id,
@@ -420,15 +429,16 @@ export class SettleProducerCharges {
           });
         }
 
+        const bearer = houseIds.has(building.id) ? ownerOfHouse(building.id) : owner;
         const lines = buildingChargeLines({
           id: building.id,
           type: building.type,
-          maintenanceCost: this.deps.buildingMaintenanceCost(building.type),
+          maintenanceCost: this.deps.buildingMaintenanceCost(building.type, building.level),
           houseSubsidyRate,
-          owner,
+          owner: bearer,
         });
         // A house's upkeep with no owner standing is the hamlet's: the line says why, so the player is not left to guess.
-        const ownerless = owner === null && houseIds.has(building.id) ? ' (sans propriétaire : à la charge du hameau)' : '';
+        const ownerless = bearer === null && houseIds.has(building.id) ? (owner === null ? ' (sans propriétaire : à la charge du hameau)' : ' (maison de la ville)') : '';
         const write = (line) => this.#record(line, {
           time,
           key: buildProducerLineBusinessKey(line.kind, building.id, timeInfo, hamletId),
@@ -444,7 +454,7 @@ export class SettleProducerCharges {
           if (line.holder === null && !paid) statePaid = false;
         }
         const rented = lines.some((line) => line.kind === 'premises_rent_paid');
-        const affordable = upkeep === null || rented ? statePaid : (await this.deps.businessFundsOf(owner.id, owner.businessAccount)) >= upkeep.amount;
+        const affordable = upkeep === null || rented ? statePaid : (await this.deps.businessFundsOf(bearer.id, bearer.businessAccount)) >= upkeep.amount;
         if (!affordable) this.#neglected.add(building.id);
         else if (upkeep) await write(upkeep);
       }
@@ -489,7 +499,7 @@ export class SettleProducerCharges {
           const sharing = allocateEnterpriseResult({
             result,
             businessCash: result > 0 ? await this.deps.businessFundsOf(building.id, businessAccount) : 0,
-            shares: form.regime.shares,
+            shares: enterprise.id === 'rental' ? retainedSharesOf(form.regime.shares, await this.deps.getOwnerRetentionRate()) : form.regime.shares,
             corporateTaxRate: form.regime.taxed ? corporateTaxRate : 0,
           });
           const sharingWords = {
@@ -744,7 +754,7 @@ export class SettleProducerCharges {
     for (const line of stateFirst(serviceSubsidyLines({ sellerId: id, citySubsidy: subsidyHT }))) {
       await write(line, `${LINE_LABELS[line.kind]} ${nameOf(id)} - ${monthLabel}`, buildProducerLineBusinessKey(line.kind, id, timeInfo, hamletId));
     }
-    const chargeLines = buildingChargeLines({ id, type: building.type, maintenanceCost: this.deps.buildingMaintenanceCost(building.type), houseSubsidyRate, owner });
+    const chargeLines = buildingChargeLines({ id, type: building.type, maintenanceCost: this.deps.buildingMaintenanceCost(building.type, building.level), houseSubsidyRate, owner });
     const isRentLine = (line) => line.kind === 'premises_rent_paid' || line.kind === 'premises_rent_received';
     const upkeep = chargeLines.find((line) => line.kind === 'maintenance') ?? null;
     const writeUpkeep = () => write(upkeep, `${LINE_LABELS.maintenance} ${nameOf(id)} - ${monthLabel}`, buildProducerLineBusinessKey('maintenance', id, timeInfo, hamletId));

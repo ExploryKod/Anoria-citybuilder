@@ -22,6 +22,8 @@ const building = (id, name) => Object.freeze({ kind: 'building', id, name });
  * @param {Array<{ id: string, capital: number, cityShares: number, totalShares: number, privateHolders: Array<{ holderId: string, capital: number, shares: number }>, aidOutstanding: number, bankCredit: number }>} input.companies
  *   `cityShares`: the shares the city holds now; `privateHolders`: those it sold shares to (`capital`: what the shares had cost the city)
  * @param {Array<{ id: string, name: string, residents: number }>} input.cooperatives the houses whose own business belongs to their residents
+ * @param {(houseId: string) => 'company' | 'city' | 'household'} input.houseOwnerOf who each house belongs to; a tent stands on the city's ground
+ * @param {Array<{ houseId: string, amount: number }>} input.mortgages what the households owe the city for their house
  * @param {string | null} input.bankId
  * @param {Array<{ id: string, type: string, amount: number, lenderBuildingId: string | null, lenderCityId?: string, lenderCityName?: string }>} input.cityLoans
  * @param {number} input.refinancing what the bank owes the central bank
@@ -55,9 +57,14 @@ export function ownershipRegisterOf(input) {
     ],
   }));
 
+  const ownerOfHouse = ({ id, name }) => {
+    const kind = input.houseOwnerOf(id);
+    if (kind === 'household') return building(id, name);
+    return kind === 'company' && input.propertyOwnerId ? building(input.propertyOwnerId, input.nameOf(input.propertyOwnerId)) : theCity;
+  };
   const buildings = input.buildings.map((entry) => {
     const owner = entry.kind === 'house'
-      ? (input.propertyOwnerId ? building(input.propertyOwnerId, input.nameOf(input.propertyOwnerId)) : theCity)
+      ? ownerOfHouse(entry)
       : entry.kind === 'company' ? building(entry.id, entry.name) : theCity;
     return { id: entry.id, name: entry.name, kind: entry.kind, owner };
   });
@@ -82,6 +89,7 @@ export function ownershipRegisterOf(input) {
     claim('refinancing', 'Refinancement', Object.freeze({ kind: 'central-bank', name: input.centralBankName }), party(input.bankId), input.refinancing);
     for (const deposit of input.deposits) claim('savings', 'Épargne', party(deposit.houseId), party(input.bankId), deposit.amount);
   }
+  for (const mortgage of input.mortgages) claim('mortgage', 'Prêt immobilier', theCity, party(mortgage.houseId), mortgage.amount);
   for (const arrears of input.stateArrears) claim('state-arrears', arrears.label, party(arrears.creditorId), theCity, arrears.amount);
   for (const payable of input.payables) claim('payable', payable.label, party(payable.creditorId), party(payable.debtorId), payable.amount);
 

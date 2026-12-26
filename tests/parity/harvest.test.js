@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { ProduceResource } from '../../src/contexts/supply/application/commands/harvest/ProduceResource.js';
 import { HubServing } from '../../src/contexts/supply/application/services/HubServing.js';
 import { buildingCatalog } from '../../src/shared/building-catalog/buildingCatalog.js';
+import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../../src/shared/building-identity/BuildingKind.js';
 import { getResourceRoles } from '../../src/shared/building-catalog/resourceRoleQueries.js';
 import { useDaysPerMonthForTests } from '../../src/config/events.js';
 import { MONTH_IDS } from '../../src/shared/time/TimeCalendar.js';
@@ -40,8 +41,12 @@ function world() {
     }
   });
   producers().forEach((type, index) => {
-    place(`full-${type}`, type, index % 6, 4);
-    place(`short-${type}`, type, index % 6, 5, { worker: index % 3, workerNeed: 3, roadCount: index % 4 === 0 ? 0 : 1 });
+    const isHouse = resolveBuildingKind(type) === BUILDING_KIND_HOUSE;
+    place(`full-${type}`, type, index % 6, 4, isHouse ? { level: 1, pop: 6 } : {});
+    place(`short-${type}`, type, index % 6, 5, { worker: index % 3, workerNeed: 3, roadCount: index % 4 === 0 ? 0 : 1, ...(isHouse ? { level: 1, pop: 6 } : {}) });
+    // Nobody runs a business under a tent, nor in a house nobody lives in.
+    if (isHouse) place(`short-tent-${type}`, type, index % 6, 6, { level: 0, pop: 6 });
+    if (isHouse) place(`short-empty-${type}`, type, index % 6, 7, { level: 1, pop: 0 });
   });
   return buildings;
 }

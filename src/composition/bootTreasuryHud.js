@@ -26,7 +26,7 @@ export function bootTreasuryHud({ gameUI, freshGame, restoreClock = async () => 
       const initialBudget = await accounting.getTreasurySnapshot();
       console.log('[Game] Budget initialized, current budget:', initialBudget);
       // A new game shows its funds only when its opening says where they come from (the mayor's gift, see GameSessionBootstrap).
-      if (!freshGame) gameUI.updateFunds(initialBudget.funds);
+      if (!freshGame) gameUI.updateFunds((await accounting.getSpendableFunds()).funds);
       return initialBudget;
     })
   );

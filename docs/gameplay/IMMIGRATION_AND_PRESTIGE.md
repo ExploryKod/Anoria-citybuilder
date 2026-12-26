@@ -16,9 +16,12 @@ régler en jouant.
 
 - C'est un **poste des fondateurs** (`FounderPostCatalog.js`, un seul au départ) et une **activité libre** des citoyens sans emploi, dans chaque catégorie sociale (`FreeActivityCatalog.js`, aucun tant que le joueur
   n'en demande pas).
-- Il part si trois conditions sont réunies, dans cet ordre : une maison a une place à proposer que personne d'autre ne cherche à remplir, sa maison a **6 repas** de provisions, et le Trésor peut lui payer
+- Il part si trois conditions sont réunies, dans cet ordre : une maison a une place à proposer que personne d'autre ne cherche à remplir, sa maison a **2 repas** de provisions, et le Trésor peut lui payer
   **10 €**. Sinon sa maison dit ce qui manque (`expeditionWait`). Les cueilleurs de sa maison ramassent de quoi remplir son sac.
-- Il atteint une ville de la région en **3 jours**, y convainc un groupe qui **réserve** une maison, et rentre au bout de **6 jours**. Le groupe arrive 3 jours après avoir réservé.
+- **Un groupe = 2 repas = 2 jours.** Il va dans une ville, y convainc un groupe qui **réserve** une maison, puis passe à la ville suivante ou rentre. Avec 2 repas il cherche un groupe, avec 4 deux,
+  avec 6 trois (le maximum), et jamais plus que les places libres. Le groupe arrive 3 jours après avoir réservé.
+- Il part dès 2 repas, quoi qu'il reste. Il n'en prend 4 ou 6 que si chacun de ceux qui restent garde encore un repas. Pourquoi : à 6 repas obligatoires, un seul départ affamait les autres fondateurs.
+- Son salaire est le même quel que soit le nombre de groupes : un long voyage coûte moins cher au Trésor.
 - Pendant le voyage il ne mange pas chez lui, ne tient aucun poste, et sa maison n'est pas comptée sans emploi. Un seul voyage à la fois par maison.
 - La paie va à son foyer, sans impôt ni cotisation. Elle est écrite au départ : une ligne de l'État (`exploration_pay`), une ligne du foyer (`household_exploration_pay`).
 
@@ -28,21 +31,22 @@ C'est un niveau de 0 à 6, **toujours déduit** de ce que la ville est aujourd'h
 
 Un niveau est un **palier** : un seuil chiffré par facteur (`asks`), et il faut les atteindre **tous**, ceux des paliers précédents compris.
 
-| Niveau | Nom | Habitants | Villes | Alimentation | Santé | Emploi | Confort | Un groupe tous les | Groupes en attente |
-|---|---|---|---|---|---|---|---|---|---|
-| 0 | Inconnue | – | – | – | – | – | – | jamais | 0 |
-| 1 | On en parle | 24 | – | 50 % | – | – | – | 10 jours | 0 |
-| 2 | Connue | 48 | – | 60 % | 50 % | 30 % | – | 6 jours | 0 |
-| 3 | Réputée | 90 | 1 | 70 % | 55 % | 45 % | – | 4 jours | 0 |
-| 4 | Attirante | 150 | 2 | 75 % | 60 % | 60 % | 25 % | 3 jours | 3 |
-| 5 | Recherchée | 240 | 3 | 85 % | 65 % | 75 % | 40 % | 2 jours | 6 |
-| 6 | Convoitée | 360 | 4 | 95 % | 75 % | 85 % | 60 % | 1 jour | 10 |
+| Niveau | Nom | Habitants | Villes | Alimentation | Santé | Emploi | Confort | Vraies maisons | Un groupe tous les | Groupes en attente |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | Inconnue | – | – | – | – | – | – | – | jamais | 0 |
+| 1 | On en parle | 24 | – | 50 % | – | – | – | – | 10 jours | 0 |
+| 2 | Connue | 48 | – | 60 % | 50 % | 30 % | – | 20 % | 6 jours | 0 |
+| 3 | Réputée | 90 | 1 | 70 % | 55 % | 45 % | – | 35 % | 4 jours | 0 |
+| 4 | Attirante | 150 | 2 | 75 % | 60 % | 60 % | 25 % | 50 % | 3 jours | 3 |
+| 5 | Recherchée | 240 | 3 | 85 % | 65 % | 75 % | 40 % | 65 % | 2 jours | 6 |
+| 6 | Convoitée | 360 | 4 | 95 % | 75 % | 85 % | 60 % | 80 % | 1 jour | 10 |
 
 - **Pourquoi des paliers et non une somme** : une première version additionnait les habitants et 12 par ville partenaire. Le prestige se lisait comme un nombre d'habitants, et le nombre rattrapait tout le reste.
 - Les six fondateurs seuls restent au niveau 0 : les premiers groupes viennent de l'explorateur.
 - **Villes** : celles avec qui l'on a **vraiment échangé** depuis moins d'un an (`lastTradedTurn` de la relation, `isTradingWith`). Une relation ouverte ne compte pas : le jeu les ouvre toutes le premier jour.
 - Alimentation, santé, emploi et confort sont lus sur les colons, pas sur les fondateurs.
-- À partir du niveau 4, la ville crée une **demande de logement**.
+- **Vraies maisons** : la part des colons qui ne vivent pas sous une tente ([TENTS_AND_HOUSES.md](TENTS_AND_HOUSES.md)).
+- À partir du niveau 4, la ville crée une **demande de logement**, et quelques groupes arrivent **riches**, là où une maison peut vite atteindre le niveau 3.
 
 ## Les trois niveaux du HUD
 
@@ -77,7 +81,7 @@ Sur la carte, une pierre tombale est affichée au-dessus d'une maison en deuil (
 
 ## Ce que le joueur voit
 
-- Sur la maison : qui a réservé, d'où il vient et quand il arrive ; l'explorateur absent, sa destination et son retour ; ce qui retient celui qui est prêt.
+- Sur la maison : qui a réservé, d'où il vient et quand il arrive ; l'explorateur absent, sa destination et son retour ; ce qui retient celui qui est prêt. En bas du panneau du prestige, tous les explorateurs, maison par maison.
 - Le bouton **Historique** sur l'accueil de la maison : qui est arrivé, qui est parti, à quelle date et pourquoi. Il est tenu dans le navigateur (table `houseMoves`, écrite par `composition/houseMoves.js` après chaque jour,
   qu'il soit calculé par le JS ou par le serveur). Les décès y sont aussi, avec leur cause (maladie, suicide, accident). La fiche d'accueil d'une maison vide ne montre que le dernier départ.
 - Un message quand une place est réservée, une dépêche quand il faut un explorateur, quand un groupe part et quand le prestige change.

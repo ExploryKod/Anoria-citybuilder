@@ -10,6 +10,7 @@ async function settle({ pop, leavers, cash, savings, bank = 'bank' }) {
     requireActiveHamletId: () => 'hamlet',
     listHouses: async () => [{ id: 'house', name: 'Artisans', pop }],
     findBankBuildingId: async () => bank,
+    leaveHouse: async () => 0,
     getLegsFold: async () => ({ balanceOf: (account, { accountKey }) => (accountKey === HOUSE ? { 512: cash, 275: savings }[account] ?? 0 : 0) }),
     recordLedgerEntry: async (line) => {
       entryLegsOf(line);

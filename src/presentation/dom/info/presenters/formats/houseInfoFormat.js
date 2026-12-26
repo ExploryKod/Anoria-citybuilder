@@ -35,6 +35,9 @@ import { groupGrantsSkill, houseEnterprises, houseSeeksWork, houseSkillLevel,
 import { formatEuro } from '../../../../../contexts/accounting/presentation/formatMoney.js';
 import { formatHousePopulationPresentation } from '../../population/formatHousePopulationPresentation.js';
 import { describeActivitySupplyGap } from '../../../shell/BuildingNotifications.js';
+import { houseIsOutsideHealth } from '../../../../../shared/population/workforceQueries.js';
+import { TENT_LEVEL } from '../../../../../shared/building-identity/houseLevel.js';
+import { openHouseDeed } from '../../../housing/houseDeedModal.js';
 import { formatHouseHistory, formatHouseMoves } from './houseMovesFormat.js';
 import { getServiceCategoryDisplay } from './serviceCategoryPresentation.js';
 import { html, raw } from '../../../shell/safeHtml.js';
@@ -191,6 +194,9 @@ export function formatHouseSkillsModel(vm) {
   return {
     moves: formatHouseMoves(vm),
     history: formatHouseHistory(vm),
+    deed: vm.uniqueId && vm.housingDesk && !houseIsOutsideHealth(vm.buildingType)
+      ? { ...(vm.houseLevel === TENT_LEVEL ? { icon: '🏠', label: 'Vraie maison', title: 'la faire bâtir à la place de la tente' } : { icon: '🔑', label: 'Propriété', title: 'à qui est la maison, et son prêt' }), open: () => openHouseDeed(vm.housingDesk, vm.uniqueId) }
+      : null,
     skills: heldSkills,
     upcomingSkills: upcoming,
     employers: employersOf(vm),

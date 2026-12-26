@@ -11,6 +11,7 @@ import {
   appendMetricCards,
 } from '../layout/buildingInfoLayout.js';
 import { noticeModal } from '../../shell/ConfirmModal.js';
+import { addInfoAction } from './infoActions.js';
 import { renderClientPriorityTab } from './clientPriorityInfoView.js';
 
 /**
@@ -25,6 +26,7 @@ import { renderClientPriorityTab } from './clientPriorityInfoView.js';
  * @typedef {object} HouseSkillsViewModel
  * @property {ReadonlyArray<{ icon: string, text: string }>} moves Who is about to come, and the explorer who left from here
  * @property {Parameters<typeof noticeModal>[0] | null} history Who came and who left, behind its button; null for the founders
+ * @property {{ icon: string, label: string, title: string, open: () => Promise<boolean> } | null} deed Who owns its walls, its loan, or what a real house would cost, behind its button
  * @property {ReadonlyArray<HouseSkillsDisplayItem>} skills
  * @property {ReadonlyArray<HouseSkillsDisplayItem> | null} employers Where its people work, one per employer category; null when unknown
  * @property {number} anchorX
@@ -55,13 +57,9 @@ export function renderHouseSkillsView(container, model) {
     container.append(moves);
   }
   if (model.history) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'building-info-work-btn';
-    button.textContent = '📜 Historique des habitants';
-    button.addEventListener('click', () => { void noticeModal(model.history); });
-    container.append(button);
+    addInfoAction(container, { icon: '📜', label: 'Historique', title: 'qui a habité ici, et pourquoi ils sont partis', run: () => { void noticeModal(model.history); } });
   }
+  if (model.deed) addInfoAction(container, { ...model.deed, run: () => { void model.deed.open(); } });
   appendHouseholdSkills(container, model.skills, model.upcomingSkills);
   appendHouseholdEmployers(container, model.employers);
   appendHouseholdProblems(container, model.problems);

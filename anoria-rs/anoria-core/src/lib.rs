@@ -44,6 +44,7 @@ pub mod ledger;
 pub mod links;
 pub mod liquidation;
 pub mod money;
+pub mod mortgages;
 pub mod month_closing;
 pub mod pay;
 pub mod posts;

@@ -10,6 +10,7 @@ use anoria_core::founding::{AidPolicy, Need, fund_new_companies};
 use anoria_core::housing::Leaver;
 use anoria_core::immigration::{Emigration, Journey, pay_explorers, settle_emigration};
 use anoria_core::journal::{Journal, Line};
+use anoria_core::mortgages::Books;
 use anoria_core::ledger::{Chart, Date, Outcome, Request, record};
 use anoria_core::price::PriceCatalog;
 use anoria_core::world::{Building, World};
@@ -45,6 +46,7 @@ fn a_month_books_what_the_js_books() {
         let turn = count(&month["time"]);
         let date = Date { turn, year: count(&month["written"]["year"]), month_index: count(&month["written"]["monthIndex"]) as u8 };
 
+        journal.mortgage_fund = whole(&month["fund"]);
         for event in list(&month["events"]) {
             let request = Request {
                 kind: text(event, "type").to_owned(),
@@ -114,6 +116,28 @@ fn a_month_books_what_the_js_books() {
         };
         settle_house_rents(&mut journal, &chart, &payables, "h1", date, &settled, &rentals, number(&month["housingAidRate"])).expect("rents");
 
+        // The loans the player signed, then the instalments.
+        let orders = list(&month["orders"]);
+        for line in &lines[count(&orders[0]) as usize..count(&orders[1]) as usize] {
+            assert!(journal.record(expected_line(line)), "an order of the player");
+        }
+        let lived_names: BTreeMap<String, String> =
+            list(&month["lived"]).iter().map(|house| (text(house, "id").to_owned(), text(house, "name").to_owned())).collect();
+        Books { chart: &chart, hamlet_id: "h1", date }
+            .settle_month(&mut journal, (settled.year, settled.month_index), settled.first_day, &|house| Ok(lived_names[house].clone()))
+            .expect("the instalments");
+
+        for line in list(&month["grounds"]) {
+            assert!(journal.record(expected_line(line)), "a ground the company bought");
+        }
+        let company = (text(owner, "ownerId").to_owned(), text(owner, "ownerAccount").to_owned());
+        for one in list(&month["bought"]) {
+            let house = text(one, "houseId");
+            Books { chart: &chart, hamlet_id: "h1", date }
+                .welcome_wealthy(&mut journal, house, &lived_names[house], whole(&one["fortune"]), whole(&one["price"]), Some(&company))
+                .expect("a rich household");
+        }
+
         let journeys: Vec<Journey> =
             list(&month["journeys"]).iter().map(|one| Journey { house_id: text(one, "houseId").to_owned(), city_id: text(one, "cityId").to_owned() }).collect();
         pay_explorers(&mut journal, &catalogs, &chart, "h1", date, &journeys).expect("the journeys");
@@ -134,10 +158,10 @@ fn a_month_books_what_the_js_books() {
         settle_emigration(&mut journal, &catalog, &chart, "h1", date, &world, &gone).expect("the money of those who leave");
 
         let total = count(&month["lineCount"]) as usize;
-        assert_eq!(journal.lines().len(), total, "lines at the end of month {turn}");
         for (line, expected) in journal.lines()[checked..].iter().zip(&lines[checked..total]) {
             assert_eq!(line, &expected_line(expected), "a line of month {turn}");
         }
+        assert_eq!(journal.lines().len(), total, "lines at the end of month {turn}");
         checked = total;
     }
     assert_eq!(checked, lines.len());

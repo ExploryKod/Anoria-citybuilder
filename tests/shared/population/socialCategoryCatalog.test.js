@@ -1,7 +1,8 @@
 import { describe, test, expect } from '@jest/globals';
-import { SOCIAL_CATEGORY } from '../../../src/shared/population/socialCategoryCatalog.js';
+import { REAL_HOUSE, SOCIAL_CATEGORY } from '../../../src/shared/population/socialCategoryCatalog.js';
 
-const TIERS = [1, 2, 3, 4, 5, 6];
+/** 0 is the tent. */
+const TIERS = [0, 1, 2, 3, 4, 5, 6];
 const kindsOf = (tier) => tier.requirements.map((requirement) => requirement.kind);
 const namesOf = (tier) => tier.requirements.map((requirement) => requirement.category).filter(Boolean);
 
@@ -9,7 +10,7 @@ const namesOf = (tier) => tier.requirements.map((requirement) => requirement.cat
 const WORKING_CLASSES = Object.entries(SOCIAL_CATEGORY).filter(([id]) => id !== 'administrators').map(([, facts]) => facts);
 
 describe('SOCIAL_CATEGORY — single source for the social categories', () => {
-  test('declares artisans, merchants, scholars (a 6-tier ladder each) and the administrators (3 tiers)', () => {
+  test('declares artisans, merchants, scholars (a tent, then a 6-tier ladder each) and the administrators (3 tiers)', () => {
     expect(Object.keys(SOCIAL_CATEGORY).sort()).toEqual(['administrators', 'artisans', 'merchants', 'scholars']);
     for (const facts of WORKING_CLASSES) {
       expect(Object.keys(facts.tiers).map(Number)).toEqual(TIERS);
@@ -35,9 +36,11 @@ describe('SOCIAL_CATEGORY — single source for the social categories', () => {
     }
   });
 
-  test('tier 1 never requires anything — it is the starting tier', () => {
-    for (const facts of Object.values(SOCIAL_CATEGORY)) {
-      expect(facts.tiers[1].requirements).toEqual([]);
+  test('a dwelling starts at its lowest tier, which requires nothing; a tent becomes a house only once it is built (REAL_HOUSE)', () => {
+    expect(SOCIAL_CATEGORY.administrators.tiers[1].requirements).toEqual([]);
+    for (const facts of WORKING_CLASSES) {
+      expect(facts.tiers[0].requirements).toEqual([]);
+      expect(facts.tiers[1].requirements).toEqual([REAL_HOUSE]);
     }
   });
 
@@ -55,9 +58,10 @@ describe('SOCIAL_CATEGORY — single source for the social categories', () => {
     expect(artisans.tiers[4].requirements).toContainEqual({ kind: 'goodsVariety', min: 2, outcomeField: 'lastGoodsConsumption' });
   });
 
-  test('the skills of a level staff the buildings its list names: water, local medicine and teaching from the start, then fire, then hospital medicine and police', () => {
+  test('the skills of a level staff the buildings its list names: water under a tent, local medicine and teaching in a house, then fire, then hospital medicine and police', () => {
     const { scholars, artisans, merchants } = SOCIAL_CATEGORY;
-    expect(scholars.tiers[1].skills).toEqual({ hydraulique: 1, 'medecine-proximite': 1, instruction: 1 });
+    expect(scholars.tiers[1].skills).toEqual({ 'medecine-proximite': 1, instruction: 1 });
+    expect(scholars.tiers[0].skills).toEqual({ hydraulique: 1 });
     expect(scholars.tiers[2].skills).toEqual({ incendie: 1 });
     expect(scholars.tiers[3].skills).toEqual({ 'medecine-hospitaliere': 1, securite: 1 });
     expect(artisans.tiers[2].skills).toEqual({ artisanat: 1, energie: 1, btp: 1 });

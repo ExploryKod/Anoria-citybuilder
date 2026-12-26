@@ -5,8 +5,9 @@
  */
 import { readCityLevels } from '../../../composition/cityLevels.js';
 import { CITY_LEVELS } from '../../../shared/population/CityLevelCatalog.js';
-import { arrivalsList } from './arrivalsList.js';
+import { arrivalsList, explorersList } from './arrivalsList.js';
 import { FUNDS_SHOWN_EVENT } from './budgetPulseHud.js';
+import { foodGauge } from './foodGauge.js';
 import { helpButton } from './HelpButton.js';
 import { levelGauges, levelTitle } from './levelGauges.js';
 
@@ -49,6 +50,8 @@ function chipOf(kind) {
 function drawPanel(panel, kind, reading) {
   const title = el('p', 'city-levels__title', levelTitle(kind, reading.level));
   panel.replaceChildren(title);
+  const food = kind === 'economy' ? foodGauge(reading.food) : null;
+  if (food) panel.append(food);
   panel.append(reading.level === null
     ? el('p', 'level-gauges__goal', 'Les fondateurs ne tombent pas malades : elle se mesure dès qu’un groupe s’installe.')
     : levelGauges(kind, reading));
@@ -56,6 +59,7 @@ function drawPanel(panel, kind, reading) {
   title.append(helpButton('city.prestige'));
   const arrivals = arrivalsList(reading.arrivals, reading.turn);
   if (arrivals) panel.append(arrivals);
+  panel.append(...explorersList(reading.arrivals, reading.turn));
 }
 
 /** @param {Parameters<typeof readCityLevels>[0]} deps */

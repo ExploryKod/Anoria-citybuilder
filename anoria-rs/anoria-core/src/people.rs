@@ -57,29 +57,53 @@ pub(crate) fn house_ids(catalog: &PriceCatalog, world: &World) -> Result<Vec<Str
     Ok(ids)
 }
 
+/// The level from which a house grants the noble trades, the only ones the rich take (`ImmigrationCatalog.js`).
+pub(crate) fn noble_level(catalog: &PriceCatalog) -> Result<i64, PriceError> {
+    catalog.figure("immigration", "WEALTHY_HOME_LEVEL")?.as_i64().ok_or_else(|| PriceError::new("the level of a rich household's house is no whole number".to_owned()))
+}
+
+/// Whether the residents of a house would take a post of this skill: the rich, only one that no lower house grants.
+pub(crate) fn would_work_as(catalog: &PriceCatalog, house: &Building, skill: &str) -> Result<bool, PriceError> {
+    if !house.wealthy {
+        return Ok(true);
+    }
+    let noble = noble_level(catalog)?;
+    Ok(house.level >= noble && skill_level(catalog, house, skill)? > skill_level_at(catalog, &house.kind, noble - 1, skill)?)
+}
+
 /// The level at which the residents of a house hold a skill: the highest its category grants at any tier up to the house's own.
 pub fn skill_level(catalog: &PriceCatalog, building: &Building, skill: &str) -> Result<i64, PriceError> {
-    let Some(category) = catalog.category_of(&building.kind)? else { return Ok(0) };
-    let tiers = category["tiers"].as_object().ok_or_else(|| PriceError::new(format!("the category of \"{}\" has no tiers", building.kind)))?;
+    skill_level_at(catalog, &building.kind, building.level, skill)
+}
+
+fn skill_level_at(catalog: &PriceCatalog, kind: &str, level: i64, skill: &str) -> Result<i64, PriceError> {
+    let Some(category) = catalog.category_of(kind)? else { return Ok(0) };
+    let tiers = category["tiers"].as_object().ok_or_else(|| PriceError::new(format!("the category of \"{kind}\" has no tiers")))?;
     let mut best = 0;
     for (tier, facts) in tiers {
         let tier: i64 = tier.parse().map_err(|_| PriceError::new(format!("a tier named \"{tier}\" is no number")))?;
-        if tier <= building.level {
+        if tier <= level {
             best = best.max(facts["skills"][skill].as_i64().unwrap_or(0));
         }
     }
     Ok(best)
 }
 
-/// A house's rental value, whole euros a year (`rentalValue.js`): what shares the rents and what the housing tax is levied on.
+/// A house's rental value, whole euros a year (`rentalValue.js`): what shares the rents and what the housing tax is levied on; nothing for a tent.
 pub fn rental_value(catalog: &PriceCatalog, kind: &str, level: i64) -> Result<i64, PriceError> {
     let value = catalog.category_of(kind)?.and_then(|category| category["tiers"][level.to_string()]["rentalValue"].as_i64());
-    value.filter(|value| *value > 0).ok_or_else(|| PriceError::new(format!("the catalog gives no rental value to a \"{kind}\" of level {level}")))
+    value.filter(|value| *value >= 0).ok_or_else(|| PriceError::new(format!("the catalog gives no rental value to a \"{kind}\" of level {level}")))
 }
 
-/// The residents of a house that look for a job.
-pub(crate) fn seeking_work(category: &Value, pop: i64) -> i64 {
-    if category["seeksWork"] == false { 0 } else { pop }
+/// The residents of a house the labour market can hire: those who look for a job, and the rich once their house grants a noble trade.
+pub(crate) fn hireable(catalog: &PriceCatalog, category: &Value, house: &Building) -> Result<i64, PriceError> {
+    let open = category["seeksWork"] != false && (!house.wealthy || house.level >= noble_level(catalog)?);
+    Ok(if open { house.inhabitants } else { 0 })
+}
+
+/// The residents of a house who are out of work when they have no job: never the rich, who live on their fortune.
+pub(crate) fn seeking_work(category: &Value, house: &Building) -> i64 {
+    if category["seeksWork"] == false || house.wealthy { 0 } else { house.inhabitants }
 }
 
 /// Whether a citizen of a category is invalid now; a category without an invalidity rule never is.

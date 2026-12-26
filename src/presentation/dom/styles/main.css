@@ -1543,7 +1543,7 @@ footer .footer-links a:hover {
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: 20px 24px 24px;
+    padding: 14px 16px 16px;
     scrollbar-width: thin;
     scrollbar-color: #ff9800 rgba(0, 0, 0, 0.08);
 }
@@ -1662,6 +1662,11 @@ footer .footer-links a:hover {
 }
 
 .building-info-icon-chip__emoji svg,
+/* Only its image counts in the layout (TrimmedPictureElement.js) */
+trimmed-picture {
+    display: contents;
+}
+
 .building-info-icon-chip__emoji .building-info-building-icon {
     width: 28px;
     height: 28px;
@@ -1698,6 +1703,39 @@ footer .footer-links a:hover {
 .building-info-stocks {
     margin-bottom: 20px;
     text-align: center;
+}
+
+/* The first tab of a house: its sections all start at the left edge of the bar of actions, one even space between them. */
+#panel-foyer .building-info-skills {
+    margin-bottom: 14px;
+    text-align: left;
+}
+
+#panel-foyer .building-info-skills .building-info-section-label {
+    margin-bottom: 6px;
+    text-align: left;
+}
+
+#panel-foyer .building-info-skills .building-info-icon-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    align-items: start;
+    gap: 10px 8px;
+    margin-bottom: 0;
+}
+
+#panel-foyer .building-info-skills .building-info-icon-chip,
+#panel-foyer .building-info-problems__block {
+    align-items: flex-start;
+    min-width: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+#panel-foyer .building-info-problems__row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 10px 8px;
 }
 
 .building-info-metrics {
@@ -2335,7 +2373,7 @@ button.building-info-metric-card[aria-pressed="true"] {
     color: #546e7a;
 }
 
-/* Prix tab of the owner's house: one line per use of land (label, price per tile, save, what is set). Narrow first: the line wraps, every control is at least 40px high. */
+/* The land the city sells (Patrimoine section): one line per use of land (label, price per tile, save, what is set). Narrow first: the line wraps, every control is at least 40px high. */
 .land-prices {
     list-style: none;
     margin: 0;

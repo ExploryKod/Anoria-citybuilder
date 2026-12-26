@@ -19,6 +19,8 @@ import {
   VAT_RATE_BOUNDS,
 } from '../../domain/catalogs/FiscalRateCatalog.js';
 
+const HOUSING_FINANCE_FIELDS = Object.freeze(['mortgageFund', 'mortgagePrudence', 'mortgageRate', 'mortgageMonths', 'constructionSubsidyPercent', 'ownerRetentionRate']);
+
 /**
  * The fiscal rates of the active hamlet, stored on its own row in the game database: the rates are part of the
  * game, emptied and imported with it. Every read is asynchronous and strict: a hamlet without a rate, or a value out
@@ -61,6 +63,18 @@ export class HamletFiscalRateRepository {
   async setHousingAidRate(rate) {
     await this.#write({ housingAidRate: rate });
     return rate;
+  }
+
+  /** How houses are paid for: the loans of the city, its share of the works, what the property company keeps. @returns {Promise<Record<typeof HOUSING_FINANCE_FIELDS[number], number>>} */
+  async getHousingFinance() {
+    return Object.fromEntries(await Promise.all(HOUSING_FINANCE_FIELDS.map(async (field) => [field, await this.#read(field)])));
+  }
+
+  /** @param {Partial<Record<typeof HOUSING_FINANCE_FIELDS[number], number>>} partial */
+  async setHousingFinance(partial) {
+    for (const field of Object.keys(partial)) if (!HOUSING_FINANCE_FIELDS.includes(field)) throw new Error(`[fiscal] "${field}" does not say how houses are paid for`);
+    await this.#write(partial);
+    return this.getHousingFinance();
   }
 
   /** @returns {Promise<number>} the corporate tax rate the player set, a fraction */

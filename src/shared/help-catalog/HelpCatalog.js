@@ -1,5 +1,6 @@
 import { LEVEL_FACTORS } from '../population/CityLevelCatalog.js';
-import { PRESTIGE_LEVELS } from '../population/ImmigrationCatalog.js';
+import { EXPEDITION_MAX_GROUPS, PRESTIGE_LEVELS, WEALTHY_HOME_LEVEL } from '../population/ImmigrationCatalog.js';
+import { CITY_MEAL_WORDS } from '../population/MealCatalog.js';
 
 /**
  * The help behind the "?" of the screens (HelpButton.js): one catalog, hand-written, in the code. Nothing is stored in IndexedDB and nothing is generated: what
@@ -490,6 +491,28 @@ export const HELP = Object.freeze({
     ],
   },
   // The Patrimoine section.
+  'housing.company': {
+    about: 'la SCI des fondateurs',
+    title: 'Comment avoir de vraies maisons ?',
+    message: 'Une tente est gratuite. Une vraie maison est bâtie par des **professionnels payés** : quelqu’un doit payer.',
+    items: [
+      { label: '🏢 La SCI, avec l’argent de la ville', text: 'Vous lui apportez un **capital** : il ne revient pas au Trésor. Elle bâtit, loue, et la ville récupère une partie de l’argent par le terrain et les impôts.' },
+      { label: '🏢 La SCI, avec ses loyers', text: 'Laissez-lui une part de ses **bénéfices** : elle bâtit sans vous, mais les fondateurs vivent avec moins.' },
+      { label: '🏦 Un prêt aux habitants', text: 'Ils deviennent **propriétaires** et remboursent la ville, tant qu’ils ont un salaire.' },
+      { label: '💰 Des arrivants riches', text: `Avec beaucoup de **prestige**, certains achètent une maison vide avec leur propre argent, si tout y est réuni pour atteindre vite le **niveau ${WEALTHY_HOME_LEVEL}**. Ils ne prennent que les métiers de ce niveau, et repartent s’ils sont déçus.` },
+    ],
+  },
+  'housing.loans': {
+    about: 'les prêts de la ville aux habitants',
+    title: 'Prêter aux habitants : ce que la ville risque',
+    message: 'L’argent **réservé aux prêts** ne peut plus servir à autre chose. Les remboursements y reviennent.',
+    items: [
+      { label: 'Qui peut signer ?', text: 'Un groupe qui touche un **salaire**, si la mensualité ne dépasse pas la part de son revenu que vous fixez.' },
+      { label: 'S’il ne paie plus', text: 'Après **trois mensualités manquées de suite**, les habitants partent. La ville perd le reste du prêt et récupère la maison vide.' },
+      { label: 'Le cercle dangereux', text: 'Moins d’habitants, c’est moins d’impôts et de ventes, donc moins d’emplois, donc d’autres impayés. Si la ville a **emprunté** pour prêter, elle doit quand même rembourser.' },
+      { label: 'Avant de prêter', text: 'Comparez le taux que la ville **paie** à celui qu’elle **reçoit**. Un seul salaire par foyer, c’est un prêt fragile.' },
+    ],
+  },
   'city.ownership.claims': {
     about: 'les dettes et créances',
     title: 'Dettes et créances',
@@ -518,10 +541,25 @@ export const HELP = Object.freeze({
     title: 'Le prestige de la ville',
     message: `Plus la ville est **connue**, plus on vient y vivre.\n\nLe prestige suit ce que la ville est **aujourd’hui** : il monte et il peut **baisser**.`,
     items: [
-      { label: 'Ville inconnue', text: `Personne ne vient tout seul. Seul un **explorateur** amène des habitants, un groupe par voyage.` },
+      { label: 'Ville inconnue', text: `Personne ne vient tout seul. Seul un **explorateur** amène des habitants, jusqu’à ${EXPEDITION_MAX_GROUPS} groupes par voyage.` },
       { label: `Niveaux 1 à ${PRESTIGE_LEVELS.length}`, text: 'Chaque niveau fixe un **seuil par facteur**, et il faut les atteindre **tous**. Les groupes viennent alors d’eux-mêmes, de plus en plus souvent.' },
       { label: 'Ce qui compte', text: `${[...new Set(PRESTIGE_LEVELS.flatMap(({ asks }) => Object.keys(asks)))].map((factor) => LEVEL_FACTORS[factor].label).join(', ')}. Une ville voisine compte si l’on a **vraiment échangé** avec elle depuis un an.` },
       { label: 'La liste d’attente', text: `Une ville attirante a des demandeurs même quand ses maisons sont pleines : ils occupent une maison neuve **dès qu’elle est construite**.` },
+    ],
+  },
+  // The "?" of the food bar, in the economy's panel under the top bar (foodGauge.js). The names of the buildings come from the catalog.
+  'city.food': {
+    about: 'la nourriture de la ville',
+    title: 'La nourriture de la ville',
+    message: 'La barre compare les repas **prêts à manger** au nombre d’habitants. Elle est pleine quand tout le monde peut manger demain.',
+    figures: { inHouses: 'count', inMarkets: 'count', inHubs: 'count', atProducers: 'count', gathered: 'count', markets: 'text', hubs: 'text' },
+    items: [
+      { label: '🏠 Dans les maisons', text: '{inHouses} repas' },
+      { label: '🛒 {markets}', text: '{inMarkets} repas' },
+      { label: '📦 {hubs}', text: '{inHubs} repas' },
+      { label: `${CITY_MEAL_WORDS.wild.emoji} Cueillette et chasse`, text: '{gathered} repas par jour' },
+      { label: '🌾 Récoltes pas encore vendues', text: '{atProducers} repas, **non comptés** : personne ne peut les manger tant qu’ils restent chez le producteur.' },
+      { label: '📅 Et sur l’année ?', text: 'Ce que la ville **produit** face à ce qu’elle **mange** :\n\n> supplyBalance' },
     ],
   },
   // The "?" beside the profile's name, on the missions page and on the profile's page.

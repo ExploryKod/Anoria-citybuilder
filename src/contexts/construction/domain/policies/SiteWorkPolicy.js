@@ -1,5 +1,5 @@
 import { BUILDER_DAILY_WORK, HAUL_WORK_PER_UNIT, SITE_WAITS } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
-import { pointsOfSite, siteNeedsOf } from '../../../../shared/construction-catalog/constructionSiteQueries.js';
+import { kindOfSite, pointsOfSite, siteNeedsOf } from '../../../../shared/construction-catalog/constructionSiteQueries.js';
 import { FIRST_HOUSES_SKILL } from '../../../../shared/population/socialCategoryCatalog.js';
 import { compareIds } from '../../../../shared/ordering/compareIds.js';
 
@@ -7,8 +7,8 @@ import { compareIds } from '../../../../shared/ordering/compareIds.js';
  * A construction site: a building ordered and not standing yet. It is never a building: the rest of the game sees it only once it is delivered.
  * `goods`: the units brought so far; `workDone`: the points of building; `effort`: the points given to a unit not brought yet; `builders`: how many worked on the
  * last day and `crews` how many of them each construction company sent (the others are founders); `price`: the building's in the catalog; `quote`: what a company asks for all of it
- * (siteQuoteOf), frozen when it is ordered; `withCompany`: whether the player lets a construction company work on it and bill it (always so for what the founders cannot build); `companyWork`: the points companies gave it, which the city was billed for; `trips`: where the goods brought that day came from, `by` the company that brought them (null: the founders), for the map to show; `priority`: its box, 1 is served first; `waiting`: why it did not move that day (SITE_WAITS), null when it did; `workedTurn`: the last day played on it (a day is never worked twice).
- * @typedef {{ id: string, hamletId: string, type: string, x: number, y: number, rotationStep: number, width: number, height: number, price: number, quote: number, withCompany: boolean, orderedTurn: number, workedTurn: number,
+ * (siteQuoteOf), frozen when it is ordered; `withCompany`: whether the player lets a construction company work on it and bill it (always so for what the founders cannot build); `companyWork`: the points companies gave it, which the city was billed for; `replaces`: the tent whose place it takes, null for a new building; `payer`: the account that pays the works, null for the city; `subsidyPercent`: the city's share of them, frozen when it is ordered; `trips`: where the goods brought that day came from, `by` the company that brought them (null: the founders), for the map to show; `priority`: its box, 1 is served first; `waiting`: why it did not move that day (SITE_WAITS), null when it did; `workedTurn`: the last day played on it (a day is never worked twice).
+ * @typedef {{ id: string, hamletId: string, type: string, x: number, y: number, rotationStep: number, width: number, height: number, price: number, quote: number, withCompany: boolean, replaces: string | null, payer: { buildingId: string, accountKind: string | null } | null, subsidyPercent: number, orderedTurn: number, workedTurn: number,
  *   priority: number, goods: Record<string, number>, workDone: number, effort: number, companyWork: number, builders: number, crews: Record<string, number>, trips: ReadonlyArray<SiteTrip>, waiting: string | null }} ConstructionSite
  * @typedef {{ good: string, units: number, x: number, y: number, by: string | null }} SiteTrip
  */
@@ -16,7 +16,7 @@ import { compareIds } from '../../../../shared/ordering/compareIds.js';
 /** What a site asks for. Kept from the companies, it takes only those who build for nothing. @param {ConstructionSite} site */
 export function needsOfSite(site) {
   if (typeof site.withCompany !== 'boolean') throw new Error(`[sites] the site ${site.id} does not say whether a company may work on it (withCompany)`);
-  const needs = siteNeedsOf(site.type, site.width * site.height);
+  const needs = siteNeedsOf(kindOfSite(site), site.width * site.height);
   if (site.withCompany) return needs;
   if (!needs.skills.includes(FIRST_HOUSES_SKILL)) throw new Error(`[sites] the site ${site.id} ("${site.type}") is kept from the companies, and nobody else can build it`);
   return { ...needs, skills: [FIRST_HOUSES_SKILL] };
@@ -41,8 +41,31 @@ export function sitePercent(site) {
 /** The points a site was given: what was brought and what was built. @param {ConstructionSite} site */
 export const pointsDone = (site) => site.workDone + totalOf(site.goods) * HAUL_WORK_PER_UNIT;
 
-/** What the companies have billed the city for a site so far, in centimes: the share of the quote for the work they did. @param {ConstructionSite} site */
+/** What the companies have billed for a site so far, in centimes: the share of the quote for the work they did. @param {ConstructionSite} site */
 export const billedOf = (site) => Math.floor((Math.round(site.quote * 100) * site.companyWork) / pointsOfSite(needsOfSite(site)));
+
+/**
+ * What a day of a company's work costs: what it bills, and the city's share of it when somebody else pays the works.
+ * @param {ConstructionSite} before @param {ConstructionSite} after @returns {{ total: number, subsidy: number }} centimes
+ */
+export function billOfDay(before, after) {
+  return { total: billedOf(after) - billedOf(before), subsidy: subsidyOf(after) - subsidyOf(before) };
+}
+
+/** What the city has given so far for a site somebody else pays, in centimes. @param {ConstructionSite} site */
+export function subsidyOf(site) {
+  if (!Number.isInteger(site.subsidyPercent)) throw new Error(`[sites] the site ${site.id} does not say the city's share of its works (subsidyPercent)`);
+  return Math.floor((billedOf(site) * site.subsidyPercent) / 100);
+}
+
+/** What the city has still to pay on a site: all the works, or its share of them. @param {ConstructionSite} site */
+export function cityCostLeft(site) {
+  const quote = Math.round(site.quote * 100);
+  return site.payer === null ? quote - billedOf(site) : Math.floor((quote * site.subsidyPercent) / 100) - subsidyOf(site);
+}
+
+/** What somebody else than the city has still to pay on a site. @param {ConstructionSite} site */
+export const payerCostLeft = (site) => (site.payer === null ? 0 : Math.round(site.quote * 100) - billedOf(site) - cityCostLeft(site));
 
 /** The goods a company's yard gives a site: they are already there, no builder has to fetch them. @param {ConstructionSite} site @param {Record<string, number>} yard */
 export function goodsFromYard(site, yard) {
@@ -124,8 +147,9 @@ export function tilesOfSite({ x, y, width, height }) {
   return Array.from({ length: width * height }, (_, at) => ({ x: x + (at % width), y: y + Math.floor(at / width) }));
 }
 
-/** Writes a site on the tiles it keeps, or takes it off. */
+/** Writes a site on the tiles it keeps, or takes it off. The one that takes the place of a tent leaves it on the map: the group lives in it meanwhile. */
 export function stampSite(city, site) {
+  if (site.replaces !== null) return;
   for (const { x, y } of tilesOfSite(site)) {
     const tile = city.tiles[x]?.[y];
     if (!tile) throw new Error(`[sites] the site ${site.id} is outside the city at (${x}, ${y})`);
@@ -133,6 +157,7 @@ export function stampSite(city, site) {
   }
 }
 export function clearSite(city, site) {
+  if (site.replaces !== null) return;
   for (const { x, y } of tilesOfSite(site)) delete city.tiles[x]?.[y]?.site;
 }
 

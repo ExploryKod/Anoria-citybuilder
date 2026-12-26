@@ -44,6 +44,7 @@ const PERIOD = 5;
 // What does not come from the house itself: the pollution of its workers' workplaces and the share of its neighbours who are sick.
 const around = (workplaceExposure = 0, neighbourSickShare = 0, unemployedShare = 0) => ({ workplaceExposure, neighbourSickShare, unemployedShare });
 const wellServed = {
+  level: 1,
   servedFlags: { doctor: PERIOD, primarySchool: PERIOD },
   lastWaterConsumption: { month: PERIOD, totalUnfed: 0 },
   lastConsumption: { month: PERIOD, totalUnfed: 0, categoriesTaken: ['wheat', 'carrot'] },
@@ -51,7 +52,7 @@ const wellServed = {
 
 describe('health environment — the parts add up to the level', () => {
   test('a house that gives nothing sits at the base level', () => {
-    const environment = describeHealthEnvironment({ servedFlags: {}, lastConsumption: null }, PERIOD, around());
+    const environment = describeHealthEnvironment({ level: 1, servedFlags: {}, lastConsumption: null }, PERIOD, around());
     expect(environment.level).toBe(HEALTH_BASE_LEVEL);
     expect(environment.parts.every((part) => part.points === 0)).toBe(true);
   });
@@ -59,7 +60,7 @@ describe('health environment — the parts add up to the level', () => {
   test('a served house: each factor gives its points, and base plus parts is exactly the level', () => {
     const environment = describeHealthEnvironment(wellServed, PERIOD, around());
     expect(environment.parts.map((part) => [part.id, part.points])).toEqual([
-      ['foodVariety', 12], ['prevention', 12], ['water', 12], ['primaryEducation', 6], ['pollution', 0], ['hunger', 0], ['contagion', 0],
+      ['foodVariety', 12], ['prevention', 12], ['water', 12], ['primaryEducation', 6], ['pollution', 0], ['hunger', 0], ['tent', 0], ['contagion', 0],
     ]);
     expect(environment.base + environment.parts.reduce((sum, part) => sum + part.points, 0)).toBe(environment.level);
   });
@@ -77,12 +78,12 @@ describe('health environment — the parts add up to the level', () => {
 
   // The sick of the houses around spread their illness: points off in proportion to their share, half as many where a doctor or a hospital covers the house.
   test('the sick around take points off, and a doctor or a hospital halves it', () => {
-    const uncovered = { servedFlags: {}, lastConsumption: null };
-    const covered = { servedFlags: { doctor: PERIOD }, lastConsumption: null };
+    const uncovered = { level: 1, servedFlags: {}, lastConsumption: null };
+    const covered = { level: 1, servedFlags: { doctor: PERIOD }, lastConsumption: null };
 
-    expect(describeHealthEnvironment(uncovered, PERIOD, around(0, 0.4)).parts.find((part) => part.id === 'contagion').points).toBeCloseTo(-6, 9);
-    expect(describeHealthEnvironment(covered, PERIOD, around(0, 0.4)).parts.find((part) => part.id === 'contagion').points).toBeCloseTo(-3, 9);
-    expect(describeHealthEnvironment({ servedFlags: { hospital: PERIOD }, lastConsumption: null }, PERIOD, around(0, 0.4)).parts.find((part) => part.id === 'contagion').points).toBeCloseTo(-3, 9);
+    expect(describeHealthEnvironment(uncovered, PERIOD, around(0, 0.4)).parts.find((part) => part.id === 'contagion').points).toBeCloseTo(-4.8, 9);
+    expect(describeHealthEnvironment(covered, PERIOD, around(0, 0.4)).parts.find((part) => part.id === 'contagion').points).toBeCloseTo(-2.4, 9);
+    expect(describeHealthEnvironment({ level: 1, servedFlags: { hospital: PERIOD }, lastConsumption: null }, PERIOD, around(0, 0.4)).parts.find((part) => part.id === 'contagion').points).toBeCloseTo(-2.4, 9);
     expect(neighbourSickShareOf({ sick: 3, residents: 12 })).toBe(0.25);
     expect(neighbourSickShareOf(undefined)).toBe(0);
     expect(() => describeHealthEnvironment(uncovered, PERIOD, around(0, 1.5))).toThrow(/share of sick neighbours/);
@@ -253,13 +254,13 @@ describe('monthly judgement of the houses', () => {
     };
 
     test('the environment of the mind: culture lifts it, and unemployment, hunger and the nuisance of work take points off', () => {
-      const bare = { servedFlags: {}, lastConsumption: null };
+      const bare = { level: 1, servedFlags: {}, lastConsumption: null };
       expect(describeMentalEnvironment(bare, PERIOD, around()).level).toBe(MENTAL_BASE_LEVEL);
       expect(describeMentalEnvironment({ ...bare, servedFlags: { library: PERIOD, theatre: PERIOD } }, PERIOD, around()).level).toBe(MENTAL_BASE_LEVEL + 10);
       expect(describeMentalEnvironment(bare, PERIOD, around(0, 0, 0.5)).parts.find((part) => part.id === 'unemployment').points).toBe(-10);
       expect(describeMentalEnvironment(bare, PERIOD, around(2)).parts.find((part) => part.id === 'workNuisance').points).toBe(-6);
       expect(describeMentalEnvironment({ ...bare, lastConsumption: { month: PERIOD, totalUnfed: 2 } }, PERIOD, around()).parts.find((part) => part.id === 'hunger').points).toBe(-15);
-      const everything = describeMentalEnvironment({ servedFlags: {}, lastConsumption: { month: PERIOD, totalUnfed: 2 } }, PERIOD, around(3, 0, 1));
+      const everything = describeMentalEnvironment({ level: 1, servedFlags: {}, lastConsumption: { month: PERIOD, totalUnfed: 2 } }, PERIOD, around(3, 0, 1));
       expect(everything.base + everything.parts.reduce((sum, part) => sum + part.points, 0)).toBe(everything.level);
       expect(unemployedShareOf(4, 1)).toBe(0.75);
       expect(unemployedShareOf(0, 0)).toBe(0);

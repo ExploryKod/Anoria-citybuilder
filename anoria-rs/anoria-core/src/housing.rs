@@ -8,9 +8,12 @@ use serde_json::Value;
 use crate::harvest::is_operational;
 use crate::links::{entries, range_of, with_role};
 use crate::meals::longest_hunger;
-use crate::people::{Citizen, Citizens, house_ids, seeking_work, set_population};
+use crate::people::{Citizen, Citizens, house_ids, noble_level, seeking_work, set_population};
 use crate::price::{PriceCatalog, PriceError};
-use crate::world::{Ban, Building, Crisis, Move, World, distance};
+use crate::world::{Awaiting, Ban, Building, Crisis, Move, World, distance};
+
+/// The level of a tent: a dwelling with no walls, which a building site turns into a house of the first level.
+pub const TENT_LEVEL: i64 = 0;
 
 fn error(message: String) -> PriceError {
     PriceError::new(message)
@@ -44,6 +47,7 @@ pub(crate) fn requirement(
     let outcome = |field: &str| house.outcomes.get(field).filter(|outcome| outcome.month == period);
     let field = || rule["outcomeField"].as_str().ok_or_else(|| error(format!("the requirement \"{kind}\" names no outcomeField")));
     Ok(match kind {
+        "realHouse" => flag(house.level > TENT_LEVEL),
         "roadAccess" => (house.road_count > 0, house.road_count, 1),
         "population" => {
             let min = whole(&rule["min"], "a population's minimum")?;
@@ -67,7 +71,7 @@ pub(crate) fn requirement(
 }
 
 /// Whether every input a house's business draws from a hub has one in reach: a structural gap, whatever the stocks.
-fn activity_access(catalog: &PriceCatalog, world: &World, id: &str) -> Result<bool, PriceError> {
+pub(crate) fn activity_access(catalog: &PriceCatalog, world: &World, id: &str) -> Result<bool, PriceError> {
     let house = &world.buildings[id];
     for entry in entries(catalog, &house.kind, "producer")? {
         let Some(cycle) = entry["cycle"].as_array() else { continue };
@@ -152,7 +156,7 @@ pub fn evolve_houses(
             }
             if next_met {
                 target_level = level + 1;
-            } else if level > 1 {
+            } else if tiers.contains_key(&(level - 1).to_string()) {
                 for rule in requirements(level).flatten().into_iter().flatten() {
                     let (met, current, target) = requirement(rule, house, access, evolution.month_number)?;
                     if !met {
@@ -226,7 +230,7 @@ pub fn run_daily_departures(
             continue;
         }
         let works = citizens.get(&id).is_some_and(|residents| residents.iter().any(|citizen| citizen.workplace_id.is_some()));
-        let jobless = seeking_work(category, house.inhabitants) > 0 && house.expedition.is_none() && !works;
+        let jobless = seeking_work(category, house) > 0 && house.expedition.is_none() && !works;
         house.jobless_since = jobless.then(|| house.jobless_since.unwrap_or(turn));
         let hungry = if house.inhabitants > 0 { longest_hunger(house.meal_table.as_ref()) } else { 0 };
         signals.get_mut("jobless").expect("given").insert(id.clone(), house.jobless_since.map_or(0, |since| turn - since));
@@ -234,6 +238,37 @@ pub fn run_daily_departures(
         houses.push(id);
     }
     judge(catalog, world, citizens, &houses, &Judgement { unit: "day", now: turn, turn }, &signals, arrival)
+}
+
+/// How long each rich household has been waiting for what it came for (`WatchWealthyHouses.js`): its house's level, then a noble trade. One that waits with its fortune spent waits no longer.
+/// `money_of`: a household's account and savings, in centimes.
+pub fn watch_wealthy(
+    catalog: &PriceCatalog,
+    world: &mut World,
+    citizens: &Citizens,
+    month_key: i64,
+    money_of: impl Fn(&str) -> i64,
+) -> Result<BTreeMap<String, i64>, PriceError> {
+    let noble = noble_level(catalog)?;
+    let floor = whole(catalog.figure("immigration", "WEALTHY_FLOOR")?, "WEALTHY_FLOOR")? * 100;
+    let limit = whole(&catalog.departure_causes()?["disappointed"]["threshold"], "how long the rich wait")?;
+    let mut months = BTreeMap::new();
+    for (id, house) in world.buildings.iter_mut().filter(|(_, house)| house.wealthy) {
+        let works = citizens.get(id).is_some_and(|residents| residents.iter().any(|citizen| citizen.workplace_id.is_some()));
+        let stage = match house.level {
+            _ if house.inhabitants == 0 => None,
+            level if level < noble => Some("level"),
+            _ => (!works).then_some("job"),
+        };
+        house.awaiting = stage.map(|stage| match house.awaiting.take() {
+            Some(before) if before.stage == stage => before,
+            _ => Awaiting { stage: stage.to_owned(), since: month_key },
+        });
+        if let Some(wait) = &house.awaiting {
+            months.insert(id.clone(), if money_of(id) < floor { limit } else { month_key - wait.since });
+        }
+    }
+    Ok(months)
 }
 
 /// The causes counted in months, once the month's accounts are closed. `signals` gives each signal's months of distress by house.
@@ -297,6 +332,8 @@ fn judge(
             if crisis.as_ref().is_some_and(|crisis| crisis.settled_at == now) {
                 continue;
             }
+            // A house that is lost empties at once, whatever its size.
+            let group = if cause["wholeHouse"] == true { pop } else { group };
             let leaves = if count >= whole(&cause["threshold"], "a threshold")? { group.min(pop) } else { 0 };
             let left_before = crisis.as_ref().map_or(0, |crisis| crisis.left);
             let of = match &crisis {

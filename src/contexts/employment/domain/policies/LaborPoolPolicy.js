@@ -9,7 +9,7 @@
  * it doesn't gate who's employable.
  */
 
-import { residentsSeekingWork } from '../../../../shared/population/workforceQueries.js';
+import { hireableResidents } from '../../../../shared/population/workforceQueries.js';
 
 /** Max citizen slots per house. */
 export const HOUSE_CITIZEN_CAP = 6;
@@ -55,14 +55,10 @@ export function citizenPopFromHouse(_type, pop) {
 
 /**
  * Worker pool contribution from a house (every resident).
- * Callers may still pass a `level` (unused here — kept accepted, not read,
- * so existing call sites built around a per-house snapshot don't need an
- * unrelated signature edit) for skill eligibility, decided upstream.
- * @param {string} type
- * @param {number} pop
+ * @param {{ type: string, pop: number, level: number, wealthy?: boolean }} house
  * @returns {number}
  */
-export function workerPopFromHouse(type, pop) {
+export function workerPopFromHouse({ type, pop, level, wealthy }) {
   // The administrators do not look for a job (catalog `seeksWork`): they are no part of the pool.
-  return residentsSeekingWork(type, citizenPopFromHouse(type, pop));
+  return hireableResidents({ type, pop: citizenPopFromHouse(type, pop), level, wealthy });
 }

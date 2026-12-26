@@ -338,7 +338,7 @@ export async function bootstrapGameSession(assetManager) {
     trade: getSessionService('trade') ?? null,
     popupManager,
     updateTreasuryDisplay: async () => {
-      const { funds } = await sessionApi.accounting.getTreasurySnapshot();
+      const { funds } = await sessionApi.accounting.getSpendableFunds();
       updateSessionDisplayedFunds(funds);
     },
   });
@@ -347,7 +347,7 @@ export async function bootstrapGameSession(assetManager) {
     registerHandler: registerAppFunction,
   });
   initBudgetPulseHud({ accounting: sessionApi.accounting });
-  initCityLevelsHud({ housing: sessionApi.housing, accounting: sessionApi.accounting });
+  initCityLevelsHud({ housing: sessionApi.housing, accounting: sessionApi.accounting, supply: sessionApi.supply });
   initSupplyTraceabilityPopup({ supply: sessionApi.supply });
   initSupplyBalancePopup({ supply: sessionApi.supply, housing: sessionApi.housing, popupManager });
   initEconomyPopup({ supply: sessionApi.supply, accounting: sessionApi.accounting, popupManager });
@@ -413,6 +413,7 @@ export async function bootstrapGameSession(assetManager) {
     employment: sessionApi.employment,
     intelligence: sessionApi.intelligence,
     gameplay: sessionApi.gameplay,
+    land: getSessionService('land'),
     registerAppService,
     registerAppFunction,
     updateDisplayedFunds,

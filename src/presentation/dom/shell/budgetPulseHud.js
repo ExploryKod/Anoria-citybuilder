@@ -53,6 +53,10 @@ function drawPanel(panel, pulse) {
   if (pulse.borrowed !== 0) addLine(till, 'Emprunté', pulse.borrowed);
   if (pulse.repaid !== 0) addLine(till, 'Remboursé', -pulse.repaid);
   addAmount(till, 'En caisse aujourd’hui', pulse.cash);
+  if (pulse.blocked > 0) {
+    addAmount(till, 'Bloqué pour les prêts immobiliers', pulse.blocked);
+    addAmount(till, 'Disponible', pulse.cash - pulse.blocked);
+  }
 
   const debts = element('dl', 'budget-pulse__lines budget-pulse__lines--total');
   if (pulse.loanDebt > 0) addAmount(debts, 'Dette des prêts', pulse.loanDebt);

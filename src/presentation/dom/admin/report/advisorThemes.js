@@ -1,5 +1,6 @@
 import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
 import { DEPARTURE_CAUSES, departureDelay } from '../../../../shared/population/DepartureCauseCatalog.js';
+import { groupsToFind } from '../../../../shared/population/ExpeditionPolicy.js';
 import { ADVISED_SERVICES } from '../../../../shared/population/DevelopmentCatalog.js';
 import { HEALTH_SICK_BELOW } from '../../../../shared/population/HealthFactorCatalog.js';
 import { HEALTH_MAX } from '../../../../shared/population/CitizenCatalog.js';
@@ -66,7 +67,7 @@ const hungry = ({ hunger }) => {
 /** Who will take the free places. */
 function whoComes({ bookings, explorers }) {
   if (bookings.length > 0) return `${many(bookings.length, 'groupe est attendu', 'groupes sont attendus')}`;
-  if (explorers.some(({ found }) => found === null)) return 'un explorateur cherche des habitants';
+  if (explorers.some((trip) => groupsToFind(trip) > 0)) return 'un explorateur cherche des habitants';
   return 'des groupes viendront d’eux-mêmes';
 }
 const shortReserve = ({ food }) => food.find(({ coverMonths, expectedMonths }) => coverMonths < expectedMonths);
@@ -78,7 +79,7 @@ const closestLeaving = (houses) => {
   return [...houses.leaving].sort((a, b) => Number(a.left > 0) - Number(b.left > 0) || unitRank(a) - unitRank(b) || a.left - b.left)[0];
 };
 /** Where the cause of a departure is looked into. */
-const LEAVING_SECTIONS = Object.freeze({ rentUnpaid: 'services', jobless: 'work', hungry: 'market' });
+const LEAVING_SECTIONS = Object.freeze({ rentUnpaid: 'services', mortgageUnpaid: 'work', disappointed: 'services', jobless: 'work', hungry: 'market' });
 const nextLeaving = ({ houses }) => {
   const crisis = closestLeaving(houses);
   const cause = DEPARTURE_CAUSES[crisis.causeId];
@@ -185,7 +186,7 @@ export const ADVISOR_THEMES = Object.freeze([
       },
       {
         state: 'watch', mood: 'personne ne la connaît', section: 'work',
-        holds: ({ arrivals }) => !arrivals.cityKnown && arrivals.bookings.length === 0 && arrivals.explorers.every(({ found }) => found === false),
+        holds: ({ arrivals }) => !arrivals.cityKnown && arrivals.bookings.length === 0 && arrivals.explorers.every((trip) => groupsToFind(trip) === 0 && trip.found === 0),
         says: (f) => `${many(f.houses.free, 'place libre', 'places libres')}, mais la ville est inconnue : sans explorateur, personne ne viendra.`,
       },
       { state: 'fine', holds: () => true, says: (f) => `${many(f.houses.free, 'place libre', 'places libres')} : ${whoComes(f.arrivals)}.` },

@@ -43,6 +43,8 @@ async function runMonths(months, { sicknessCover = 'none', absent = {} } = {}) {
       sumGoodsFlowsByPair: async () => [],
       sumServiceFlows: async () => [],
       getServiceSubsidies: async () => ({}),
+      getHouseOwners: async () => () => 'company',
+      getOwnerRetentionRate: async () => 0,
       getServicePrice: () => 0,
       fundsOf: async () => 0,
       companyFundsOf: async () => 1e9,

@@ -18,6 +18,7 @@ use crate::world::{Building, World, amount_of, distance, take};
 /// The works in progress, in the city's books, and its money at the central bank.
 const WORK_IN_PROGRESS: &str = "231";
 const TREASURY: &str = "515";
+const PERSONAL_ACCOUNT: &str = "particulier";
 
 /// Goods brought to a site on its last day, and where they came from, for the map to show.
 #[derive(Debug, Clone, PartialEq)]
@@ -54,6 +55,12 @@ pub struct Site {
     pub y: i64,
     /// The tiles of its footprint.
     pub tiles: i64,
+    /// The tent whose place it takes.
+    pub replaces: Option<String>,
+    /// The account that pays the works, its building then its kind; none for the city.
+    pub payer: Option<(String, String)>,
+    /// The city's share of the works somebody else pays, in percent.
+    pub subsidy_percent: i64,
     /// What a construction company asks for all of it, in centimes.
     pub quote: i64,
     /// Its box: 1 is served first.
@@ -86,7 +93,20 @@ impl Site {
             let table = row[name].as_object().ok_or_else(|| missing(name))?;
             table.iter().map(|(key, units)| Ok((key.clone(), units.as_i64().ok_or_else(|| missing(name))?))).collect()
         };
+        let payer = match &row["payer"] {
+            Value::Null if row.get("payer").is_some() => None,
+            payer => Some((
+                payer["buildingId"].as_str().ok_or_else(|| missing("payer"))?.to_owned(),
+                payer["accountKind"].as_str().ok_or_else(|| missing("payer"))?.to_owned(),
+            )),
+        };
+        if row.get("replaces").is_none() {
+            return Err(missing("replaces"));
+        }
         Ok(Self {
+            replaces: row["replaces"].as_str().map(str::to_owned),
+            payer,
+            subsidy_percent: whole("subsidyPercent")?,
             id: text("id")?,
             kind: text("type")?,
             x: whole("x")?,
@@ -149,7 +169,11 @@ impl<'a> Figures<'a> {
         })
     }
 
-    fn needs(&self, site: &Site) -> Result<Needs<'a>, PriceError> {
+    /// The kind of a site: the one that takes the place of a tent builds a real house.
+    fn kind_of(&self, site: &Site) -> Result<&'a str, PriceError> {
+        if site.replaces.is_some() {
+            return self.catalog.figure("constructionSites", "HOUSE_SITE_KIND")?.as_str().ok_or_else(|| wrong("HOUSE_SITE_KIND is no name"));
+        }
         let by_type = &self.catalog.figure("constructionSites", "SITE_KIND_BY_TYPE")?[&site.kind];
         let kind = if by_type.is_null() {
             let category = self.catalog.definition(&site.kind)?["construction"]["category"].as_str().unwrap_or_default();
@@ -157,7 +181,11 @@ impl<'a> Figures<'a> {
         } else {
             by_type
         };
-        let kind = kind.as_str().ok_or_else(|| wrong(format!("\"{}\" is built without a site", site.kind)))?;
+        kind.as_str().ok_or_else(|| wrong(format!("\"{}\" is built without a site", site.kind)))
+    }
+
+    fn needs(&self, site: &Site) -> Result<Needs<'a>, PriceError> {
+        let kind = self.kind_of(site)?;
         let facts = &self.catalog.figure("constructionSites", "SITE_KINDS")?[kind];
         let whole = |name: &str| facts[name].as_i64().ok_or_else(|| wrong(format!("the kind of site \"{kind}\" gives no {name}")));
         let mut goods: BTreeMap<&str, i64> = BTreeMap::new();
@@ -223,6 +251,10 @@ pub struct SiteDay<'a, M: Market> {
     pub date: Date,
     /// The city's money, in centimes.
     pub cash: i64,
+    /// What each household that borrowed has still to draw of its loan, in centimes.
+    pub loans: &'a BTreeMap<String, i64>,
+    /// What an account that has a house built holds, in centimes: its building, its kind.
+    pub payer_cash: &'a dyn Fn(&str, &str) -> i64,
     /// What a company holds before its day on the sites, in centimes.
     pub company_cash: &'a dyn Fn(&str) -> i64,
 }
@@ -461,7 +493,9 @@ fn described(site: &Site) -> String {
 
 /// What the lines of the sites take from the city's Treasury, in centimes.
 pub fn treasury_spent(lines: &[Request]) -> i64 {
-    lines.iter().filter(|line| line.account_building_id.is_none()).flat_map(|line| line.legs.iter().flatten()).filter(|leg| leg.account == TREASURY).map(|leg| leg.credit - leg.debit).sum()
+    let works: i64 = lines.iter().filter(|line| line.account_building_id.is_none()).flat_map(|line| line.legs.iter().flatten()).filter(|leg| leg.account == TREASURY).map(|leg| leg.credit - leg.debit).sum();
+    // A loan drawn comes out of what was kept aside for it.
+    works + lines.iter().filter(|line| line.kind == "construction_subsidy").map(|line| line.amount).sum::<i64>()
 }
 
 /// Money the city puts in a site.
@@ -470,7 +504,7 @@ fn spent(site: &Site, amount: i64, resource: &str, key: &str) -> Request {
         kind: "construction".to_owned(),
         amount,
         description: described(site),
-        building_instance_id: Some(site.id.clone()),
+        building_instance_id: Some(site.replaces.as_ref().unwrap_or(&site.id).clone()),
         resource: Some(resource.to_owned()),
         transaction_id: Some(key.to_owned()),
         business_key: Some(key.to_owned()),
@@ -490,6 +524,39 @@ fn points_done(figures: &Figures, site: &Site) -> i64 {
 /// What the companies have billed the city for a site so far, in centimes.
 fn billed(figures: &Figures, needs: &Needs, site: &Site) -> i64 {
     site.quote * site.company_work / (needs.work + needs.goods.values().sum::<i64>() * figures.haul)
+}
+
+/// What the city has given so far for the works somebody else pays, in centimes.
+fn subsidised(figures: &Figures, needs: &Needs, site: &Site) -> i64 {
+    billed(figures, needs, site) * site.subsidy_percent / 100
+}
+
+/// The lines of a day of works somebody else than the city pays: what the city lends a household first, then the works, then the city's share.
+fn paid_by_other(site: &Site, (building, account): (&str, &str), depot: &str, own: i64, subsidy: i64, key: &str) -> Vec<Request> {
+    let line = |kind: &str, amount: i64, of_payer: bool, counterparty: Option<&str>, transaction: String, business: String| Request {
+        kind: kind.to_owned(),
+        amount,
+        description: described(site),
+        building_instance_id: site.replaces.clone(),
+        account_building_id: of_payer.then(|| building.to_owned()),
+        account_kind: of_payer.then(|| account.to_owned()),
+        counterparty: counterparty.map(str::to_owned),
+        transaction_id: Some(transaction),
+        business_key: Some(business),
+        ..Request::default()
+    };
+    let mut lines = Vec::new();
+    if own > 0 {
+        if account == PERSONAL_ACCOUNT {
+            lines.push(line("mortgage_drawn", own, false, Some(building), format!("{key}:loan"), format!("{key}:mortgage_drawn")));
+            lines.push(line("mortgage_received", own, true, None, format!("{key}:loan"), format!("{key}:mortgage_received")));
+        }
+        lines.push(line("house_works", own, true, Some(depot), key.to_owned(), key.to_owned()));
+    }
+    if subsidy > 0 {
+        lines.push(line("construction_subsidy", subsidy, false, Some(depot), key.to_owned(), format!("{key}:subsidy")));
+    }
+    lines
 }
 
 /// A day of work of a crew: it fetches what is missing first, then builds as far as the goods allow. Returns the units to take of each good.
@@ -544,6 +611,8 @@ pub fn work_sites<M: Market>(catalog: &PriceCatalog, world: &mut World, sites: &
         a.priority.cmp(&b.priority).then_with(|| a.ordered_turn.cmp(&b.ordered_turn)).then_with(|| a.id.cmp(&b.id))
     });
     let mut cash = day.cash;
+    // What each account that has a house built can still pay with: a household its loan, the property company its money.
+    let mut payers: BTreeMap<(String, String), i64> = BTreeMap::new();
     let mut purses: BTreeMap<String, i64> = depots.iter().map(|depot| (depot.id.clone(), (day.company_cash)(&depot.id))).collect();
     let mut materials = Materials { figures: &figures, world, day };
     for depot in &depots {
@@ -611,8 +680,14 @@ pub fn work_sites<M: Market>(catalog: &PriceCatalog, world: &mut World, sites: &
             let fetched = work_day(&figures, &needs, &mut worked, figures.daily_work * coming, &found);
             worked.company_work += points_done(&figures, &worked) - points_done(&figures, site);
             let bill = billed(&figures, &needs, &worked) - billed(&figures, &needs, site);
-            if cash < bill {
-                // The city cannot pay the day: the company sends nobody.
+            // A household whose loan is closed is gone: the city pays its works.
+            let payer = site.payer.clone().filter(|(building, account)| account != PERSONAL_ACCOUNT || day.loans.contains_key(building));
+            let subsidy = if payer.is_some() { subsidised(&figures, &needs, &worked) - subsidised(&figures, &needs, site) } else { 0 };
+            let own = payer.as_ref().map(|payer| {
+                *payers.entry(payer.clone()).or_insert_with(|| if payer.1 == PERSONAL_ACCOUNT { day.loans[&payer.0] } else { (day.payer_cash)(&payer.0, &payer.1) })
+            });
+            if own.map_or(cash < bill, |own| cash < subsidy || own < bill - subsidy) {
+                // The day cannot be paid: the company sends nobody.
                 reasons.push("money");
                 continue;
             }
@@ -626,9 +701,16 @@ pub fn work_sites<M: Market>(catalog: &PriceCatalog, world: &mut World, sites: &
                 worked.trips.extend(trips);
             }
             if bill > 0 {
-                (cash, *purse) = (cash - bill, *purse + bill);
+                *purse += bill;
                 let key = format!("site:{turn}:{}:works:{}", worked.id, depot.id);
-                lines.push(Request { counterparty: Some(depot.id.clone()), ..spent(&worked, bill, "works", &key) });
+                if let Some(payer) = &payer {
+                    cash -= subsidy;
+                    *payers.get_mut(payer).expect("just read") -= bill - subsidy;
+                    lines.extend(paid_by_other(&worked, (&payer.0, &payer.1), &depot.id, bill - subsidy, subsidy, &key));
+                } else {
+                    cash -= bill;
+                    lines.push(Request { counterparty: Some(depot.id.clone()), ..spent(&worked, bill, "works", &key) });
+                }
                 lines.push(Request {
                     kind: "works_revenue".to_owned(),
                     amount: bill,

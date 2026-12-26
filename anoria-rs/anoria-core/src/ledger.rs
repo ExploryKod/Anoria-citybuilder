@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use crate::entry::{Entry, EntryError, Leg, Stamp, account_key, is_cash_account, CASH_ACCOUNTS};
 use crate::journal::{Body, Journal, Line, LoanTerms};
+use crate::mortgages::fund_left;
 
 /// Types with at most one line per hamlet and civil month, when the writer names no key.
 const MONTHLY: [&str; 8] = [
@@ -182,8 +183,13 @@ pub enum Outcome {
     TreasuryInsufficient,
 }
 
-/// What the State's account holds in this hamlet, in centimes.
+/// What the State can spend in this hamlet, in centimes: what its account holds, less what it keeps aside to lend.
 pub fn state_cash(journal: &Journal, hamlet_id: &str) -> i64 {
+    state_holdings(journal, hamlet_id) - fund_left(journal, hamlet_id)
+}
+
+/// What the State's account holds in this hamlet, in centimes.
+fn state_holdings(journal: &Journal, hamlet_id: &str) -> i64 {
     CASH_ACCOUNTS.iter().map(|account| journal.fold().balance_of(account, None, Some(hamlet_id), None)).sum()
 }
 
@@ -249,7 +255,9 @@ pub fn record(journal: &mut Journal, chart: &Chart, hamlet_id: &str, date: Date,
         };
         if account_building_id.is_none() {
             let change: i64 = legs.iter().filter(|leg| is_cash_account(&leg.account)).map(|leg| leg.debit - leg.credit).sum();
-            if change < 0 && state_cash(journal, hamlet_id) + change < 0 {
+            // Only a loan to a household may spend what is kept aside for it.
+            let holds = if kind == "mortgage_drawn" { state_holdings(journal, hamlet_id) } else { state_cash(journal, hamlet_id) };
+            if change < 0 && holds + change < 0 {
                 return Ok(Outcome::TreasuryInsufficient);
             }
         }

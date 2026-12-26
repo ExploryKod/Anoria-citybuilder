@@ -44,6 +44,8 @@ fn the_sites_go_up_as_in_js() {
         let builders = catalog.figure("founderPosts", "BUILDER_POST").expect("the post").as_str().expect("a name").to_owned();
         let plan = [StaffingRule { kind: builders, priority: 1, limit: Some(whole(&game["founders"])) }];
         let mut cash = whole(&game["cash"]);
+        let mut owners = whole(&game["owners"]);
+        let mut loans: BTreeMap<String, i64> = object(&game["loans"]).iter().map(|(id, left)| (id.clone(), whole(left))).collect();
         let mut companies: BTreeMap<String, i64> = object(&game["companies"]).iter().map(|(id, held)| (id.clone(), whole(held))).collect();
         for day in list(&game["days"]) {
             let turn = whole(&day["turn"]);
@@ -57,6 +59,8 @@ fn the_sites_go_up_as_in_js() {
                     founder_plan: &plan,
                     date: Date { turn: turn as u32, year: 0, month_index: 0 },
                     cash,
+                    loans: &loans,
+                    payer_cash: &|_: &str, _: &str| owners,
                     company_cash: &|id: &str| companies[id],
                 },
             )
@@ -64,12 +68,18 @@ fn the_sites_go_up_as_in_js() {
             let place = format!("game {number}, turn {turn}");
             let written: Vec<Value> = lines
                 .iter()
-                .map(|line| json!({ "type": line.kind, "centimes": line.amount, "key": line.business_key, "account": line.account_building_id }))
+                .map(|line| json!({ "type": line.kind, "centimes": line.amount, "key": line.business_key, "account": line.account_building_id, "building": line.building_instance_id }))
                 .collect();
             assert_eq!(written, list(&day["lines"]), "the lines, {place}");
-            cash -= lines.iter().filter(|line| line.kind == "construction").map(|line| line.amount).sum::<i64>();
+            cash -= lines.iter().filter(|line| line.kind == "construction" || line.kind == "construction_subsidy").map(|line| line.amount).sum::<i64>();
             assert_eq!(cash, whole(&day["cash"]), "the money, {place}");
             for line in &lines {
+                if line.kind == "mortgage_drawn" {
+                    *loans.get_mut(line.counterparty.as_ref().expect("a household")).expect("a loan of the game") -= line.amount;
+                }
+                if line.kind == "house_works" && line.account_building_id.as_deref() == Some("camp") {
+                    owners -= line.amount;
+                }
                 let sign = i64::from(line.kind == "works_revenue") - i64::from(line.kind == "producer_purchase");
                 if sign != 0 {
                     *companies.get_mut(line.account_building_id.as_ref().expect("a company")).expect("a company of the game") += sign * line.amount;

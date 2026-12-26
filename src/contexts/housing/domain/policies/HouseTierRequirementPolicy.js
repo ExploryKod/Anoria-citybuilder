@@ -28,6 +28,12 @@ const REQUIREMENT_DESCRIPTORS = Object.freeze({
     const current = context.roadCount ?? 0;
     return { current, target: 1, met: current > 0 };
   },
+  // Walls instead of canvas: only a building site gives them (docs/gameplay/TENTS_AND_HOUSES.md), so the house's own level says it.
+  realHouse: (requirement, context) => {
+    if (!Number.isInteger(context.level)) throw new Error(`[housing] whether a dwelling is a real house is read from its level, got ${context.level}`);
+    const met = context.level >= 1;
+    return { current: met ? 1 : 0, target: 1, met };
+  },
   population: (requirement, context) => {
     const current = context.pop ?? 0;
     const target = requirement.min ?? 0;

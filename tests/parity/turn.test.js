@@ -9,6 +9,7 @@ import { depositKindsOf } from '../../src/shared/building-catalog/depositQueries
 import { getMaxStockForBuilding } from '../../src/contexts/supply/domain/policies/ResourceRolePolicy.js';
 import { TRADE_CATALOG } from '../../src/shared/trade-catalog/TradeCatalog.js';
 import { MONTH_IDS } from '../../src/shared/time/TimeCalendar.js';
+import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../../src/shared/building-identity/BuildingKind.js';
 import { useDaysPerMonthForTests } from '../../src/config/events.js';
 
 /**
@@ -54,7 +55,7 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
         y = below(18);
       } while (taken.has(`${x} ${y}`));
       taken.add(`${x} ${y}`);
-      const row = { id, type, x, y, roadCount: below(12) === 0 ? 0 : 1, worker: below(12) === 0 ? 0 : 1 + below(2), workerNeed: 2, firstHarvestYear: null, harvestWork: null, stocks: {}, pop: below(9), ...rest };
+      const row = { id, type, x, y, roadCount: below(12) === 0 ? 0 : 1, worker: below(12) === 0 ? 0 : 1 + below(2), workerNeed: 2, firstHarvestYear: null, harvestWork: null, stocks: {}, pop: below(9), ...(resolveBuildingKind(type) === BUILDING_KIND_HOUSE ? { level: x % 9 === 4 ? 0 : 1 } : {}), ...rest };
       const max = getMaxStockForBuilding(type);
       if (Number.isFinite(max) && max > 0) row.maxStock = max;
       const goods = getResourceRoles(type).filter((entry) => entry.role === 'hub').flatMap((entry) => entry.categories);

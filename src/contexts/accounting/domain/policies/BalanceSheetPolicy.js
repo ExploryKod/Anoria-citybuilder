@@ -113,7 +113,7 @@ export function balanceSheetOf(entries, buildingId, { accountKind = null, cash, 
       else if (account === '5151') reserves += net;
       else if (account === '2768') stateEndowment += net;
       else if (account === '2761') foreignReserves += net;
-      else if (account === '213' || account === '211') fixedAssets += net;
+      else if (account === '213' || account === '211' || account === '231') fixedAssets += net;
       else if (account === '274') loansLent += net;
       else if (account === '457') distributions -= net;
       else if (account === '281') accumulatedDepreciation -= net;

@@ -81,6 +81,7 @@
  * @property {number} [currentYear]
  * @property {number} [currentTurn] House group only — the day it is, for those who are about to come.
  * @property {ReadonlyArray<import('../../../contexts/housing/infrastructure/dexie/DexieHouseHistoryRepository.js').HouseMove>} [houseMoves] House group only — who came and who left, the latest first.
+ * @property {object} [housingDesk] House group only — who owns its walls, its works and its loan (housingDesk.js).
  * @property {'hub' | null} [hubKind]
  * @property {object | null} [hubView]
  * @property {((monthsAhead: number) => object) | null} [hubTimeContextAhead] Calendar from now (Supply time context per month), to date the hub's next harvest
@@ -139,7 +140,7 @@ export function createBuildingInfoViewModel(params) {
     roadAccess,
     supplyView,
     stocks,
-    houseLevel: Number.isFinite(buildingRow?.level) && buildingRow.level >= 1 ? Math.floor(buildingRow.level) : 1,
+    houseLevel: Number.isFinite(buildingRow?.level) && buildingRow.level >= 0 ? Math.floor(buildingRow.level) : 1,
     lastConsumption: buildingRow?.lastConsumption ?? null,
     employment,
     employmentSummary,

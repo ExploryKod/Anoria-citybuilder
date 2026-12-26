@@ -18,6 +18,7 @@ export function createEmploymentBuildingSnapshot({
   crewFloor = null,
   freeTime = null,
   expedition = null,
+  wealthy = false,
 } = {}) {
   if (!id || typeof id !== 'string') {
     throw new Error('EmploymentBuildingSnapshot: id is required');
@@ -36,7 +37,7 @@ export function createEmploymentBuildingSnapshot({
     // snapshot alone. Defaults to 2 so non-house workplaces (no
     // tier concept) keep prior behavior (skills of a level-2, i.e. any
     // "already past tier 1", house).
-    level: Number.isInteger(level) && level >= 1 ? level : 2,
+    level: Number.isInteger(level) && level >= 0 ? level : 2,
     worker: Number.isFinite(worker) ? Math.max(0, Math.floor(worker)) : 0,
     workerNeed: Number.isFinite(workerNeed) ? Math.max(0, Math.floor(workerNeed)) : 0,
     sector: Number.isFinite(sector) ? Math.floor(sector) : 0,
@@ -53,5 +54,7 @@ export function createEmploymentBuildingSnapshot({
     freeTime,
     // The explorer of the house who is on a journey (ExpeditionPolicy.js); null when everyone is home.
     expedition,
+    // Its household came rich and takes only the noble trades (`wouldWorkAs`).
+    wealthy,
   });
 }

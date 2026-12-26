@@ -2,13 +2,15 @@
 //! `quotePremisesRent`, `constructionsOf`, `listStockAccounts`, `listSpoilage`), read from the city's rows, its journal, its deliveries
 //! and the catalog. What a good was worth or would have sold for is the price book's: it is given.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
+use crate::housing::TENT_LEVEL;
 use crate::journal::{Journal, newest_first};
 use crate::money::to_centimes;
 use crate::month_closing::{Building as Construction, Holdings, Nature as StockNature, StockAccount};
+use crate::mortgages::not_the_companys;
 use crate::people::{rental_value, skill_level};
 use crate::price::PriceCatalog;
 use crate::producer::{Nature, Owner};
@@ -34,7 +36,7 @@ fn business_of(category: &Value) -> Result<Option<(&str, &str, f64)>, String> {
 }
 
 /// The houses the owner asks a rent of, its own apart: a share of their rental value, by which its costs are shared among them too (`rentQuoteOf`): none when no inhabited house holds
-/// the owner skill. `cap_rate`: the rent control's ceiling of a year's rent, a fraction of the rental value, when it is on.
+/// the owner skill. `cap_rate`: the rent control's ceiling of a year's rent, a fraction of the rental value, when it is on. `others`: the houses the company does not hold.
 pub fn rentals(
     catalog: &PriceCatalog,
     rows: &[Value],
@@ -42,13 +44,14 @@ pub fn rentals(
     owner: Option<&Owner>,
     subsidy_rate: f64,
     cap_rate: Option<f64>,
+    others: &BTreeSet<String>,
 ) -> Result<Option<Rentals>, String> {
     let figure = |module: &str, name: &str| catalog.figure(module, name).map_err(|error| format!("{error:?}"));
     let owner_skill = figure("socialCategories", "OWNER_SKILL")?.as_str().ok_or("the owner skill is no name")?;
     let upkeeps = figure("derived", "maintenanceByType")?;
     let upkeep_of = |kind: &str| upkeeps[kind].as_f64().ok_or_else(|| format!("the catalog gives no upkeep for \"{kind}\""));
 
-    // Every house the owner holds, vacant ones included, in the order of their ids.
+    // Every house the owner holds, vacant ones included, in the order of their ids. A tent stands on the city's land: it is nobody's house.
     let mut houses = Vec::new();
     for row in rows {
         if row["kind"] == "nature" {
@@ -58,7 +61,9 @@ pub fn rentals(
         if let Some(category) = catalog.category_of(kind).map_err(|error| format!("{error:?}"))? {
             let id = text(row, "instanceId")?;
             let building = world.buildings.get(id).ok_or_else(|| format!("the house {id} is not in the world"))?;
-            houses.push((id, kind, building, business_of(category)?));
+            if building.level > TENT_LEVEL && !others.contains(id) {
+                houses.push((id, kind, building, business_of(category)?));
+            }
         }
     }
     houses.sort_by_key(|house| house.0);
@@ -173,6 +178,7 @@ pub fn stock_accounts(
         };
         let workplace = workplaces.iter().find(|workplace| workplace.id == id).ok_or_else(|| format!("{id} is no workplace"))?;
         let account_kind = match workplace.nature {
+            Nature::House if row["level"] == TENT_LEVEL => continue,
             Nature::House => match workplace.enterprises.iter().find(|enterprise| enterprise.sells) {
                 Some(business) => Some(format!("entreprise:{}", business.id)),
                 None => continue,
@@ -211,7 +217,7 @@ pub fn holdings(catalog: &PriceCatalog, rows: &[Value], journal: &Journal, owner
             continue;
         }
         let sign = match line.kind.as_str() {
-            "construction" | "od_site_materials" => 1,
+            "construction" | "od_site_materials" | "od_house_delivered" => 1,
             // The delivery of a site costs nothing: it says the month its building stood.
             "od_site_delivered" => 0,
             "construction_refund" => -1,
@@ -232,6 +238,8 @@ pub fn holdings(catalog: &PriceCatalog, rows: &[Value], journal: &Journal, owner
             }
         }
     }
+    // A house its household owns, or the city, is no more among them.
+    let others = not_the_companys(journal);
     let mut buildings = Vec::new();
     for (building_id, kind, cost, built_key) in built {
         let (Some(built_key), true) = (built_key, cost > 0) else { continue };
@@ -247,7 +255,7 @@ pub fn holdings(catalog: &PriceCatalog, rows: &[Value], journal: &Journal, owner
         if category == Some("roads") {
             continue;
         }
-        let held = standing.contains_key(building_id.as_str());
+        let held = standing.contains_key(building_id.as_str()) && !others.contains(&building_id);
         buildings.push(Construction { category: category.map(str::to_owned), cost, built_key, held, building_id });
     }
     Ok(Holdings { owner_id: owner_id.to_owned(), account_kind: account_kind.to_owned(), buildings })

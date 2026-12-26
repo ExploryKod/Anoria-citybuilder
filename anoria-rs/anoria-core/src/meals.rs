@@ -154,7 +154,7 @@ fn open_basket(market: &[Baskets], opened: &mut Portions, reserve: &mut Portions
 }
 
 /// The house once an explorer has taken this many meals along, its table and its stocks; none when it holds too little.
-pub fn pack_provisions(catalog: &PriceCatalog, house: &Building, meals: i64, days_per_month: i64, turn: i64) -> Result<Option<(MealTable, Stock)>, PriceError> {
+fn pack_provisions(catalog: &PriceCatalog, house: &Building, meals: i64, days_per_month: i64, turn: i64) -> Result<Option<(MealTable, Stock)>, PriceError> {
     let meal = HungerFigures::of(catalog)?.portions_per_meal;
     let need = entries(catalog, &house.kind, "consumer")?.into_iter().find(|need| need["mealByMeal"] == true);
     let need = need.ok_or_else(|| PriceError::new(format!("a \"{}\" has no table: nobody can take provisions from it", house.kind)))?;
@@ -179,6 +179,26 @@ pub fn pack_provisions(catalog: &PriceCatalog, house: &Building, meals: i64, day
         take(&mut stocks, good, *baskets, &categories, total_key);
     }
     Ok(Some((table, stocks)))
+}
+
+fn immigration_figure(catalog: &PriceCatalog, name: &str) -> Result<i64, PriceError> {
+    catalog.figure("immigration", name)?.as_i64().ok_or_else(|| PriceError::new(format!("immigration.{name} is no whole number")))
+}
+
+/// The meals an explorer takes along, for as many groups as his house can spare (`FeedHouses.provisionsOf`), `groups` at most: those of one group whatever is left, those of more only if each
+/// of those who stay still has a meal. How many groups, and what the house keeps; none when it does not hold those of one group.
+pub fn provisions_for_groups(catalog: &PriceCatalog, house: &Building, groups: i64, staying: i64, days_per_month: i64, turn: i64) -> Result<Option<(i64, MealTable, Stock)>, PriceError> {
+    let per_group = immigration_figure(catalog, "EXPEDITION_MEALS_PER_GROUP")?;
+    for count in (1..=groups).rev() {
+        let meals = count * per_group;
+        if count > 1 && pack_provisions(catalog, house, meals + staying, days_per_month, turn)?.is_none() {
+            continue;
+        }
+        if let Some((table, stocks)) = pack_provisions(catalog, house, meals, days_per_month, turn)? {
+            return Ok(Some((count, table, stocks)));
+        }
+    }
+    Ok(None)
 }
 
 /// The foragers bring food back, then each eats a meal, the hungriest first. Returns their table, the baskets taken from nature and those opened, by good.
@@ -285,7 +305,7 @@ pub(crate) fn exploring(house: &Building) -> i64 {
 /// Every house gathers around it and eats a meal, one after the other in the order of their ids: what one took is gone for the next.
 pub fn feed_houses(catalog: &PriceCatalog, world: &mut World, citizens: &Citizens, day: &MealsDay) -> Result<(), PriceError> {
     let figures = HungerFigures::of(catalog)?;
-    let expedition_meals = catalog.figure("immigration", "EXPEDITION_MEALS")?.as_i64().ok_or_else(|| PriceError::new("immigration.EXPEDITION_MEALS is no whole number".to_owned()))?;
+    let expedition_meals = immigration_figure(catalog, "EXPEDITION_MAX_GROUPS")? * immigration_figure(catalog, "EXPEDITION_MEALS_PER_GROUP")?;
     let mut keeps = BTreeMap::new();
     let mut in_season = Vec::new();
     let foods = catalog.figure("wildFoods", "WILD_FOODS")?;

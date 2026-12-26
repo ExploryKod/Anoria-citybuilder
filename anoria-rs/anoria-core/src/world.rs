@@ -104,6 +104,10 @@ pub struct Building {
     pub applicants: BTreeMap<String, i64>,
     /// The day the household that lives there began.
     pub lived_in_since: Option<i64>,
+    /// Its household came rich: it takes only the noble trades, and lives on its fortune meanwhile.
+    pub wealthy: bool,
+    /// What a rich household still waits for, and from which month.
+    pub awaiting: Option<Awaiting>,
     /// The day nobody there had a paid job any more, and who moved last.
     pub jobless_since: Option<i64>,
     pub moved_in: Option<Move>,
@@ -116,6 +120,13 @@ pub struct Building {
     pub meal_table: Option<MealTable>,
     /// A construction company's staff, crew by crew; none in another building.
     pub depot: Option<DepotStaff>,
+}
+
+/// What a rich household came for and does not have yet: its house's level (`level`), then a noble trade (`job`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Awaiting {
+    pub stage: String,
+    pub since: i64,
 }
 
 /// Food in portions, by its kind.
@@ -161,7 +172,7 @@ pub struct Booking {
     pub since: i64,
 }
 
-/// An explorer's journey: `found` is not known until a city is reached, then whether a group will come.
+/// An explorer's journey (`ExpeditionPolicy.js`): the groups he took provisions for, a city for each, the cities he has been to and the groups that will come.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Expedition {
     pub citizen_id: String,
@@ -169,7 +180,11 @@ pub struct Expedition {
     pub left: i64,
     pub reaches: i64,
     pub back: i64,
-    pub found: Option<bool>,
+    pub groups: i64,
+    pub visited: i64,
+    pub found: i64,
+    /// The one house it is for, when the property company looks for tenants.
+    pub place_id: Option<String>,
 }
 
 /// A group that came to live in a house, or left it (with the cause).

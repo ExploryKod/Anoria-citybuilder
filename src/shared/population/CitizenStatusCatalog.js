@@ -365,7 +365,7 @@ export const CITIZEN_STATUS_PROFILES = Object.freeze({
  * @returns {keyof typeof CITIZEN_STATUS_PROFILES}
  */
 export function resolveCitizenStatusFromLevel(level) {
-  if (!Number.isFinite(level) || level < 1) {
+  if (!Number.isFinite(level) || level < 0) {
     throw new Error(`[CitizenStatusCatalog] no citizen status for the house level "${level}"`);
   }
   return 'worker';

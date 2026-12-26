@@ -1,6 +1,6 @@
 import { getBuildingDefinition } from '../building-catalog/buildingCatalog.js';
 import { FIRST_HOUSES_SKILL } from '../population/socialCategoryCatalog.js';
-import { BUILDER_DAILY_WORK, HAUL_WORK_PER_UNIT, SITE_KINDS, SITE_KIND_BY_CATEGORY, SITE_KIND_BY_TYPE } from './ConstructionSiteCatalog.js';
+import { BUILDER_DAILY_WORK, HAUL_WORK_PER_UNIT, HOUSE_SITE_KIND, SITE_KINDS, SITE_KIND_BY_CATEGORY, SITE_KIND_BY_TYPE } from './ConstructionSiteCatalog.js';
 
 /** @param {string} buildingType @returns {string | null} the kind of site it is built on, null when it is put up at once */
 export function siteKindOf(buildingType) {
@@ -10,20 +10,30 @@ export function siteKindOf(buildingType) {
   return SITE_KIND_BY_CATEGORY[category];
 }
 
+/** The kind of a site: the one that takes the place of a tent builds a real house, whatever its category. @param {{ type: string, replaces: string | null }} site @returns {string} */
+export function kindOfSite({ type, replaces }) {
+  if (replaces === undefined) throw new Error(`[sites] a site of "${type}" does not say whether it takes the place of a tent (replaces)`);
+  const kind = replaces === null ? siteKindOf(type) : HOUSE_SITE_KIND;
+  if (kind === null) throw new Error(`[sites] "${type}" is built without a site`);
+  return kind;
+}
+
+function factsOf(kind) {
+  if (!Object.hasOwn(SITE_KINDS, kind)) throw new Error(`[sites] the catalog has no kind of site "${kind}" (SITE_KINDS)`);
+  return SITE_KINDS[kind];
+}
+
 /**
  * What a site asks for in all.
- * @param {string} buildingType
+ * @param {string} kind
  * @param {number} tiles the tiles of its footprint
- * @returns {{ kind: string, skills: ReadonlyArray<string>, maxBuilders: number, work: number, goods: Record<string, number>, monthlyRate: number }}
+ * @returns {{ skills: ReadonlyArray<string>, maxBuilders: number, work: number, goods: Record<string, number>, monthlyRate: number }}
  */
-export function siteNeedsOf(buildingType, tiles) {
-  const kind = siteKindOf(buildingType);
-  if (kind === null) throw new Error(`[sites] "${buildingType}" is built without a site`);
-  if (!Number.isInteger(tiles) || tiles < 1) throw new Error(`[sites] the footprint of "${buildingType}" is a count of tiles, got ${tiles}`);
-  const { skills, maxBuilders, work, workPerTile, goods, goodsPerTile, monthlyRate } = SITE_KINDS[kind];
+export function siteNeedsOf(kind, tiles) {
+  if (!Number.isInteger(tiles) || tiles < 1) throw new Error(`[sites] the footprint of a site is a count of tiles, got ${tiles}`);
+  const { skills, maxBuilders, work, workPerTile, goods, goodsPerTile, monthlyRate } = factsOf(kind);
   const names = [...new Set([...Object.keys(goods), ...Object.keys(goodsPerTile)])].sort();
   return {
-    kind,
     skills,
     maxBuilders,
     work: work + workPerTile * tiles,
@@ -38,24 +48,21 @@ export const pointsOfSite = ({ work, goods }) => work + HAUL_WORK_PER_UNIT * Obj
 /**
  * What a construction company asks for a whole building: its price in the catalog and the days of its builders. It is billed as the work goes, and only for the part the
  * company did (the founders ask for nothing).
- * @param {string} buildingType
+ * @param {string} kind
  * @param {{ tiles: number, price: number, daysPerMonth: number }} site
- * @returns {number} euros, to the centime
+ * @returns {number} euros, to the centime; nothing for what no company builds
  */
-export function siteQuoteOf(buildingType, { tiles, price, daysPerMonth }) {
-  const needs = siteNeedsOf(buildingType, tiles);
+export function siteQuoteOf(kind, { tiles, price, daysPerMonth }) {
+  if (!companyCanBuild(kind)) return 0;
+  const needs = siteNeedsOf(kind, tiles);
   return Math.round((price + (needs.monthlyRate * pointsOfSite(needs)) / BUILDER_DAILY_WORK / daysPerMonth) * 100) / 100;
 }
 
-/** The trades that can build a building, one of them is enough. @param {string} buildingType @returns {ReadonlyArray<string>} */
-export function skillsToBuild(buildingType) {
-  const kind = siteKindOf(buildingType);
-  if (kind === null) throw new Error(`[sites] "${buildingType}" is built without a site`);
-  return SITE_KINDS[kind].skills;
-}
+/** The trades that can work on a kind of site, one of them is enough. @param {string} kind @returns {ReadonlyArray<string>} */
+export const skillsToBuild = (kind) => factsOf(kind).skills;
 
-/** Whether the founders can put a building up by themselves, for nothing. @param {string} buildingType */
-export function foundersCanBuild(buildingType) {
-  const kind = siteKindOf(buildingType);
-  return kind !== null && SITE_KINDS[kind].skills.includes(FIRST_HOUSES_SKILL);
-}
+/** Whether the founders can do it by themselves, for nothing. @param {string} kind */
+export const foundersCanBuild = (kind) => skillsToBuild(kind).includes(FIRST_HOUSES_SKILL);
+
+/** Whether a construction company does this kind of work. @param {string} kind */
+export const companyCanBuild = (kind) => skillsToBuild(kind).some((skill) => skill !== FIRST_HOUSES_SKILL);

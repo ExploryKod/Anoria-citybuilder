@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { getPlacementYawAngle, setPlacementRotationStep } from './placementRotation.js';
-import { ASSET_CATALOG } from '../meshs/resolveBuildingMesh.js';
+import { ASSET_CATALOG, resolveVisualBuildingId } from '../meshs/resolveBuildingMesh.js';
+import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../../../shared/building-identity/BuildingKind.js';
+import { builtLevelOf } from '../../../shared/building-identity/houseLevel.js';
 import { getBuildingSourceAdapter } from '../adapters/buildingSourceAdapterRegistry.js';
 import {
   isEditorPlacementTool,
@@ -32,7 +34,12 @@ function isLazyKenneyEditorAsset(assetId) {
  * @returns {import('../adapters/buildingSourceAdapterRegistry.js').BuildingSourceAdapter | null}
  */
 function getGhostAdapter(assetId) {
-  return getBuildingSourceAdapter(ASSET_CATALOG[assetId]?.source);
+  return getBuildingSourceAdapter(ASSET_CATALOG[ghostLook(assetId)]?.source);
+}
+
+/** A house is shown as it will stand once built: a tent. @param {string} assetId */
+function ghostLook(assetId) {
+  return resolveBuildingKind(assetId) === BUILDING_KIND_HOUSE ? resolveVisualBuildingId(assetId, builtLevelOf(assetId)) : assetId;
 }
 
 /**
@@ -533,8 +540,8 @@ export function createPlacementGhostController({ scene, assetManager }) {
       // rotation, so a later in-place rotate doesn't need a full respawn.
       const rotationStepForCreate = adapter.rotationRequiresRespawn ? (options.rotationStep ?? 0) : 0;
       const result = adapter.createMesh(x, y, {
-        catalogEntry: ASSET_CATALOG[assetId],
-        buildingId: assetId,
+        catalogEntry: ASSET_CATALOG[ghostLook(assetId)],
+        buildingId: ghostLook(assetId),
         plotBuildingId: assetId,
         rotationStep: rotationStepForCreate,
         assetManager,

@@ -115,8 +115,6 @@
 }
 
 .build-tool-hover-preview--city-kit .build-tool-hover-preview__img {
-  width: auto;
-  height: auto;
   max-width: min(299px, 77vw);
   max-height: min(299px, 53vh);
   image-rendering: auto;

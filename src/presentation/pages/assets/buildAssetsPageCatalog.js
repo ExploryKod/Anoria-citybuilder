@@ -21,6 +21,7 @@ import { buildingCatalog } from '../../../shared/building-catalog/buildingCatalo
 import { resolveFootprint } from '../../../shared/asset-footprint/resolveFootprint.js';
 import { BUILDING_ASSETS } from '../../three/assets/buildingAssets.js';
 import { resolveVisualBuildingId } from '../../three/meshs/resolveBuildingMesh.js';
+import { TENT_LEVEL } from '../../../shared/building-identity/houseLevel.js';
 import { SOCIAL_CATEGORY } from '../../../shared/population/socialCategoryCatalog.js';
 import { buildingName } from '../../dom/shell/CatalogVocabulary.js';
 import { NATURE_ASSETS } from '../../three/assets/natureAssets.js';
@@ -282,7 +283,8 @@ function buildHouseModelUsage() {
     const group = definition.residentialGroup;
     if (!group) continue;
     const houseName = buildingName(houseId);
-    for (const level of Object.keys(SOCIAL_CATEGORY[group].tiers).map(Number)) {
+    // The tents are no model of the houses' kit.
+    for (const level of Object.keys(SOCIAL_CATEGORY[group].tiers).map(Number).filter((tier) => tier > TENT_LEVEL)) {
       const modelId = BUILDING_ASSETS[resolveVisualBuildingId(houseId, level)].geometry.buildingId;
       if (!levelsByModel.has(modelId)) levelsByModel.set(modelId, new Map());
       const byHouse = levelsByModel.get(modelId);

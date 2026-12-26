@@ -21,7 +21,6 @@ export const BUILDING_INFO_TAB_IDS = Object.freeze({
   messages: 'messages',
   finance: 'finance',
   residents: 'residents',
-  prices: 'prices',
   problems: 'problems',
 });
 
@@ -42,7 +41,6 @@ export const BUILDING_INFO_TAB_LABELS = Object.freeze({
   [BUILDING_INFO_TAB_IDS.messages]: '💬 Messages',
   [BUILDING_INFO_TAB_IDS.finance]: '💰 Finances',
   [BUILDING_INFO_TAB_IDS.residents]: '👥 Habitants',
-  [BUILDING_INFO_TAB_IDS.prices]: '🏷️ Prix',
   [BUILDING_INFO_TAB_IDS.problems]: '⚠️ Problèmes',
 });
 
@@ -63,7 +61,6 @@ export const BUILDING_INFO_TAB_AWAITED = Object.freeze({
   [BUILDING_INFO_TAB_IDS.messages]: 'des messages',
   [BUILDING_INFO_TAB_IDS.finance]: 'des finances',
   [BUILDING_INFO_TAB_IDS.residents]: 'des habitants',
-  [BUILDING_INFO_TAB_IDS.prices]: 'des prix',
   [BUILDING_INFO_TAB_IDS.problems]: 'des problèmes',
 });
 
@@ -84,7 +81,6 @@ export const BUILDING_INFO_TAB_ORDER = Object.freeze([
   BUILDING_INFO_TAB_IDS.messages,
   BUILDING_INFO_TAB_IDS.finance,
   BUILDING_INFO_TAB_IDS.residents,
-  BUILDING_INFO_TAB_IDS.prices,
   BUILDING_INFO_TAB_IDS.problems,
 ]);
 

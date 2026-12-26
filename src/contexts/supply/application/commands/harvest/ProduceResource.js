@@ -18,6 +18,7 @@ import { getBuildingDefinition } from '../../../../../shared/building-catalog/bu
 import { firstHarvestYearOf } from '../../../../../shared/building-catalog/openPosts.js';
 import { getMaxStockForBuilding } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { tickPerfEnabled } from '../../../../../core/diagnostics/tickPerf.js';
+import { hasMakers } from '../../../../../shared/building-identity/houseLevel.js';
 import { compareIds } from '../../../../../shared/ordering/compareIds.js';
 
 /** Measurement only: a production slower than this is detailed in the console (`[tick-perf] produce …`). */
@@ -370,6 +371,8 @@ export class ProduceResource {
       return { produced: false, reason: 'building_not_found' };
     }
 
+    // A business needs walls, and people in them.
+    if (!hasMakers(building)) return { produced: false, reason: 'no_business_in_this_house' };
     const entries = getResourceRoles(building.type).filter((entry) => entry.role === 'producer');
     if (entries.length === 0 || !entries[0].categories?.[0]) {
       return { produced: false, reason: 'unknown_resource_category' };

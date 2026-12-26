@@ -1,3 +1,4 @@
+import { drawOnceRead } from '../shell/panelState.js';
 import { html } from '../shell/safeHtml.js';
 import { renderRichText } from '../shell/richText.js';
 import { goodLabel, unresolvedTerm } from '../shell/CatalogVocabulary.js';
@@ -56,7 +57,11 @@ function weightRows(rows, nameOf) {
  * @returns {Promise<void>}
  */
 export async function renderTradeBalanceTab(container, { accounting, interest }) {
-  container.replaceChildren(Object.assign(document.createElement('p'), { className: 'supply-balance-loading', textContent: '…' }));
+  await drawOnceRead(container, () => drawTradeBalance(container, { accounting, interest }));
+}
+
+/** @param {HTMLElement} container @param {Parameters<typeof renderTradeBalanceTab>[1]} params */
+async function drawTradeBalance(container, { accounting, interest }) {
   let result = await accounting.getTradeBalance();
   // `monthIndex`: the month shown, or 'all' for the whole year; the running month for the running year.
   let monthIndex = result.currentMonthIndex;

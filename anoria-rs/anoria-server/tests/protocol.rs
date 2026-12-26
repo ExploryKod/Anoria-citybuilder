@@ -1,6 +1,7 @@
 //! The protocol on the starter city, opened as a client opens its own game. On demand, like the core's parity tests: `pnpm catalog:export` and
 //! the recorded months first, then `cargo test -- --ignored`.
 
+use anoria_core::chance::Seeded;
 use anoria_core::city::{citizens_from_export, world_from_export};
 use anoria_core::import::line_from_json;
 use anoria_core::price::PriceCatalog;
@@ -40,10 +41,10 @@ fn opening(catalogs: &Value) -> Value {
 #[ignore = "needs the generated month and the catalogs"]
 fn an_opened_game_is_answered_by_a_diff_or_a_refusal() {
     let catalogs = file("catalogs/anoria-catalogs.json")["catalogs"].take();
-    let refused = open(&catalogs, r#"{"version":1,"type":"open"}"#, 1).err().expect("a game with nothing in it");
+    let refused = open(&catalogs, r#"{"version":1,"type":"open"}"#, &mut Seeded::new(1)).err().expect("a game with nothing in it");
     assert_eq!(refused["reason"], "open_refused");
 
-    let mut game = open(&catalogs, &opening(&catalogs).to_string(), 1).expect("the starter city opens");
+    let mut game = open(&catalogs, &opening(&catalogs).to_string(), &mut Seeded::new(1)).expect("the starter city opens");
     let start = game.turn;
     assert_eq!(snapshot(&game)["turn"], start);
     for (message, reason) in [
@@ -63,7 +64,7 @@ fn an_opened_game_is_answered_by_a_diff_or_a_refusal() {
 
     // Across several months, what the days tell, laid on the game as it was sent, gives the server's game back: that is what a client saves.
     let message = opening(&catalogs);
-    let mut game = open(&catalogs, &message.to_string(), 2).expect("the starter city opens");
+    let mut game = open(&catalogs, &message.to_string(), &mut Seeded::new(2)).expect("the starter city opens");
     let mut city = message["city"].clone();
     for _ in 0..20 {
         let before = game.journal.lines().len();

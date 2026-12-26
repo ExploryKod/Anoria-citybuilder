@@ -108,5 +108,7 @@ export async function resolveAndCreateBuildingMesh({ buildingId, x, y, rotationS
   // know it by. `userData.id` / `type` stay the VISUAL id (a pottery workshop wears a kit piece's), so nothing
   // that needs to know what a building IS may read those — it reads `catalogId`.
   mesh.userData.catalogId = buildingId;
+  // The model it wears, so that a house already drawn at its level is not drawn again.
+  mesh.userData.visualBuildingId = visualBuildingId;
   return mesh;
 }

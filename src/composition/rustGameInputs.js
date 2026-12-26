@@ -67,6 +67,7 @@ export async function readConditions(turn) {
 export async function readSettings() {
   const accounting = getOrCreateAccountingContext();
   const policy = await accounting.getPolicyRate();
+  const housing = await accounting.housing.getSettings();
   return {
     housingTaxRate: await accounting.getHousingTaxRate(),
     // The share of each tax that is levied, in percent.
@@ -92,6 +93,9 @@ export async function readSettings() {
     rentControl: await accounting.getRentControl(),
     houseSubsidyRate: await accounting.getHouseMaintenanceSubsidyRate(),
     housingAidRate: await accounting.getHousingAidRate(),
+    // What the city keeps aside to lend for the houses, and what the property company keeps of its profit.
+    mortgageFund: housing.mortgageFund,
+    ownerRetentionRate: housing.ownerRetentionRate,
     corporateTaxRate: await accounting.getCorporateTaxRate(),
   };
 }

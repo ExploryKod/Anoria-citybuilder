@@ -19,6 +19,7 @@ import { NO_FREE_TIME } from '../../domain/policies/FreeTimePolicy.js';
 import { residentialGroupForType } from '../../domain/catalogs/HouseGroupSectorEligibilityPolicy.js';
 import { postsNowOf } from '../../../../shared/building-catalog/openPosts.js';
 import { awayFrom, travellerOf } from '../../../../shared/population/ExpeditionPolicy.js';
+import { wouldWorkAs } from '../../../../shared/population/workforceQueries.js';
 import { compareIds } from '../../../../shared/ordering/compareIds.js';
 
 /** By house id, not in the order of the hires: a wage that does not divide evenly gives its last centime to the last house, here and on the server. */
@@ -81,7 +82,8 @@ export class DistributeCityWorkers {
     const inhabitants = houses.reduce((sum, house) => sum + house.pop, 0);
     const laborSources = houses.filter((building) => isLaborSource(building) && hasRoadAccess(building));
     const allWorkplaces = await this.employmentBuildingRepository.listWorkplaces();
-    const holdsSkill = (skill) => laborSources.some((house) => house.pop > 0 && this.citizenProvidesSkillAtLevel(house, skill, 1));
+    const provides = (house, skill, level) => this.citizenProvidesSkillAtLevel(house, skill, level) && wouldWorkAs(house, skill);
+    const holdsSkill = (skill) => laborSources.some((house) => house.pop > 0 && provides(house, skill, 1));
     const depotPlans = depotPlansOf({ depots: allWorkplaces.filter((b) => b.crews && isEligibleWorkplace(b)), sites, isHeld: holdsSkill, monthOpens });
     const workplaces = allWorkplaces.filter((b) => isEligibleWorkplace(b)).map((workplace) => {
       const depot = depotPlans.get(workplace.id);
@@ -111,12 +113,12 @@ export class DistributeCityWorkers {
     // The workers each house can still give, drained by every hire. A house no road reaches can still gather and build of its free time.
     const homes = houses.filter(isLaborSource);
     const available = new Map(
-      homes.map((building) => [building.id, Math.max(0, workerPopFromHouse(building.type, building.pop, building.level) - invalidCountOf(building))]),
+      homes.map((building) => [building.id, Math.max(0, workerPopFromHouse(building) - invalidCountOf(building))]),
     );
     const totalAvailableWorkers = laborSources.reduce((sum, { id }) => sum + available.get(id), 0);
 
     const qualifyingSources = (skillKey, level) =>
-      laborSources.filter((building) => this.citizenProvidesSkillAtLevel(building, skillKey, level));
+      laborSources.filter((building) => provides(building, skillKey, level));
 
     // The appointed posts first: the house that grants the skill names its residents to them, whoever they are (they look for no job, so they are not in
     // the pool above), a resident taking at most one post. A house with fewer residents than posts leaves the rest empty: the building is then closed.
@@ -160,8 +162,9 @@ export class DistributeCityWorkers {
       houses: homes,
       available,
       canStaff: (house, crew) => (crew.skill === null
-        ? residentialGroupForType(house.type) === crew.group
-        : connected.has(house.id) && this.citizenProvidesSkillAtLevel(house, crew.skill, 1)),
+        // The rich neither gather nor build.
+        ? !house.wealthy && residentialGroupForType(house.type) === crew.group
+        : connected.has(house.id) && provides(house, crew.skill, 1)),
     });
 
     // The persons: how many of each house work at each workplace is known; who they are is told here, fit first (WorkforceAssignmentPolicy.js). Only the citizens whose

@@ -72,8 +72,8 @@ export function createSupplyBuildingSnapshot({
         })
       : null,
     pop: Number.isFinite(pop) ? Math.max(0, Math.floor(pop)) : 0,
-    // Houses only (1 = autarky). Unused by non-residential buildings.
-    level: Number.isFinite(level) && level >= 1 ? Math.floor(level) : 1,
+    // Houses only (0: a tent). Unused by non-residential buildings.
+    level: Number.isInteger(level) && level >= 0 ? level : 1,
     supplyHubId:
       typeof supplyHubId === 'string' && supplyHubId.length > 0
         ? supplyHubId

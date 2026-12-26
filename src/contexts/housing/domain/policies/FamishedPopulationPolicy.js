@@ -40,14 +40,14 @@ export function famishedPopulationAtHouse(pop, lastConsumption, houseType) {
 
 /**
  * City-wide risk of hunger (see `hungerRiskOfHouse`): the residents whose house is still missing part of its ration today, by cause.
- * @param {ReadonlyArray<{ pop?: number, type?: string, supplyShortfall?: object | null }>} residentialHouses
+ * @param {ReadonlyArray<{ pop?: number, type?: string, supplyShortfall?: object | null, mealTable?: object | null }>} residentialHouses
  * @returns {{ disette: number, penurie: number }}
  */
 export function computeCityHungerRisk(residentialHouses) {
   let disette = 0;
   let penurie = 0;
   for (const house of residentialHouses) {
-    const risk = hungerRiskOfHouse({ pop: house.pop, houseType: house.type, supplyShortfall: house.supplyShortfall });
+    const risk = hungerRiskOfHouse({ pop: house.pop, houseType: house.type, supplyShortfall: house.supplyShortfall, mealTable: house.mealTable });
     disette += risk.disette;
     penurie += risk.penurie;
   }

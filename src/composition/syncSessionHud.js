@@ -37,6 +37,7 @@ function workerCountsFromGroups(groups) {
  *   updateDeaths?: (n: number) => void,
  *   updateSickDeaths?: (n: number) => void,
  *   updateSuicides?: (n: number) => void,
+ *   updateMeals?: (country: import('../shared/population/HouseMealPolicy.js').MealCount, hamlet: import('../shared/population/HouseMealPolicy.js').MealCount) => void,
  *   updateIllness?: (illness: { physical: { mild: number, severe: number }, mental: { mild: number, severe: number } }) => void,
  *   updatePopulationTotals?: Function,
  *   updateGroupHud?: Function,
@@ -57,6 +58,7 @@ export async function syncPopRailHud(gameUI) {
     );
 
     gameUI.updateHungerRisk?.(country.hungerRisk, hamlet.hungerRisk);
+    gameUI.updateMeals?.(country.meals, hamlet.meals);
 
     const countryGroups = mapEmploymentGroupsForHud(
       country.employment.byGroup,
@@ -159,8 +161,7 @@ export async function syncSessionHud({
   }
 
   try {
-    const snapshot = await getOrCreateAccountingContext().getTreasurySnapshot();
-    gameUI.updateFunds(snapshot.funds);
+    gameUI.updateFunds((await getOrCreateAccountingContext().getSpendableFunds()).funds);
   } catch (err) {
     console.warn('[syncSessionHud] treasury:', err);
   }

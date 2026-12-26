@@ -95,6 +95,8 @@ export function renderCityLedgerTable(comparison) {
     { key: 'socialContributions', thisYear: 'socialContributionsThisYear', lastYear: 'socialContributionsLastYear' },
     { key: 'centralBankProfit', thisYear: 'centralBankProfitThisYear', lastYear: 'centralBankProfitLastYear' },
     { key: 'bankPremiums', thisYear: 'bankPremiumsThisYear', lastYear: 'bankPremiumsLastYear' },
+    { key: 'landSales', thisYear: 'landSalesThisYear', lastYear: 'landSalesLastYear' },
+    { key: 'mortgageInterest', thisYear: 'mortgageInterestThisYear', lastYear: 'mortgageInterestLastYear' },
     { key: 'benefactorGifts', thisYear: 'benefactorGiftsThisYear', lastYear: 'benefactorGiftsLastYear' },
     { key: 'loanCapital', thisYear: 'loanCapitalThisYear', lastYear: 'loanCapitalLastYear' },
   ];
@@ -102,6 +104,8 @@ export function renderCityLedgerTable(comparison) {
   const expenseFields = [
     { key: 'construction', thisYear: 'constructionThisYear', lastYear: 'constructionLastYear' },
     { key: 'companyFunding', thisYear: 'companyFundingThisYear', lastYear: 'companyFundingLastYear' },
+    { key: 'mortgages', thisYear: 'mortgagesThisYear', lastYear: 'mortgagesLastYear' },
+    { key: 'constructionSubsidies', thisYear: 'constructionSubsidiesThisYear', lastYear: 'constructionSubsidiesLastYear' },
     { key: 'maintenance', thisYear: 'maintenanceThisYear', lastYear: 'maintenanceLastYear' },
     { key: 'salary', thisYear: 'salaryThisYear', lastYear: 'salaryLastYear' },
     {

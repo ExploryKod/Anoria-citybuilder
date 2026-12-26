@@ -46,7 +46,7 @@ pub fn world_from_export(export: &Value, catalog: &PriceCatalog) -> Result<World
     for building in export["buildings"].as_array().ok_or("the city export carries no `buildings`")? {
         let id = building["instanceId"].as_str().ok_or_else(|| format!("a building without `instanceId`: {building}"))?;
         let house = building["kind"] == "house";
-        if house && !building["level"].as_i64().is_some_and(|level| level >= 1) {
+        if house && !building["level"].as_i64().is_some_and(|level| level >= 0) {
             return Err(format!("the house {id} has no valid level"));
         }
         // The export's names, as the game's repositories give them to the simulation.

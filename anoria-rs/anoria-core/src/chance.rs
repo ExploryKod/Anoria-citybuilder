@@ -31,6 +31,12 @@ impl Seeded {
         Self(seed)
     }
 
+    /// Another sequence, which follows from this one. A game opened again takes a new one: from the same seed its next arrivals would be given the identity of people who already live
+    /// in the city.
+    pub fn branch(&mut self) -> Self {
+        Self(self.next())
+    }
+
     fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut value = self.0;

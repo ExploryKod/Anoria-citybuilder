@@ -20,7 +20,8 @@ export class RecordLedgerEntry {
   /**
    * @param {import('../../ports/JournalWritePort.js').JournalWritePort} journalWritePort
    * @param {import('../../ports/GameTimePort.js').GameTimePort} gameTimePort
-   * @param {(hamletId: string) => Promise<number>} stateCashOf what the State's account holds in this hamlet right now, in centimes (read from the fold of the journal)
+   * @param {(hamletId: string, type: string) => Promise<number>} stateCashOf what the State's account can pay for a line of this type in this hamlet right now, in centimes (read from the fold of the journal, less what it
+   *   keeps aside to lend: only a loan drawn may spend that)
    */
   constructor(journalWritePort, gameTimePort, stateCashOf, requireActiveHamletId) {
     if (typeof requireActiveHamletId !== 'function') throw new Error('[journal] RecordLedgerEntry needs requireActiveHamletId: a line belongs to a hamlet');
@@ -93,7 +94,7 @@ export class RecordLedgerEntry {
     // A line already written is a duplicate whatever the Treasury holds now: idempotence first.
     if (accountBuildingId === null && isEcriture(type) && !(await this.journalWritePort.hasBusinessKey(resolvedBusinessKey))) {
       const change = cashChangeOfLegs(entryLegsOf({ type, amount, accountBuildingId, legs }).legs);
-      if (change < 0 && !stateCanAfford({ held: await this.stateCashOf(this.requireActiveHamletId()), change })) {
+      if (change < 0 && !stateCanAfford({ held: await this.stateCashOf(this.requireActiveHamletId(), type), change })) {
         return { recorded: false, skipped: true, reason: 'treasury_insufficient', businessKey: resolvedBusinessKey ?? undefined };
       }
     }

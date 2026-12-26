@@ -42,6 +42,8 @@ async function runMonths(months, { sicknessCover = 'none', reserve = 1e9, canPay
       sumGoodsFlowsByPair: async () => [],
       sumServiceFlows: async () => [],
       getServiceSubsidies: async () => ({}),
+      getHouseOwners: async () => () => 'company',
+      getOwnerRetentionRate: async () => 0,
       getServicePrice: () => 0,
       fundsOf: async (houseId) => (canPay(delivered, houseId) ? cash : 0),
       companyFundsOf: async (buildingId) => (buildingId === 'insurance-1' ? reserve : 1e9),

@@ -72,6 +72,24 @@ function eatMeal(fresh, reserve, eaten) {
   }
 }
 
+/**
+ * The last day of meals of a house, or of many added up, in meals: what its people needed, what they ate of the wild food and of the market's, what they went without, and the wild food left.
+ * @typedef {{ needed: number, wild: number, market: number, missing: number, kept: number }} MealCount
+ */
+
+/** @param {MealTable | null | undefined} table none before their first day @returns {MealCount} */
+export function mealsOfLastDay(table) {
+  if (!table) return { needed: 0, wild: 0, market: 0, missing: 0, kept: 0 };
+  const wild = portionsIn(Object.fromEntries(Object.entries(table.eaten).filter(([kind]) => Object.hasOwn(WILD_FOODS, kind)))) / PORTIONS_PER_MEAL;
+  const [needed, eaten] = [Object.keys(table.hunger).length, portionsIn(table.eaten) / PORTIONS_PER_MEAL];
+  return { needed, wild, market: eaten - wild, missing: Math.max(0, needed - eaten), kept: portionsIn(freshPortions(table.fresh)) / PORTIONS_PER_MEAL };
+}
+
+/** The same for a whole city. @param {ReadonlyArray<{ mealTable?: MealTable | null }>} rows @returns {MealCount} */
+export function mealsOfHouses(rows) {
+  return rows.map(({ mealTable }) => mealsOfLastDay(mealTable)).reduce((sum, one) => Object.fromEntries(Object.entries(sum).map(([key, count]) => [key, count + one[key]])), mealsOfLastDay(null));
+}
+
 /** @param {number} days without a meal @returns {(typeof HUNGER_STAGES)[number]} */
 export function hungerStageOf(days) {
   if (!Number.isInteger(days) || days < 0) throw new Error(`[meals] the days without a meal are a count, got ${days}`);

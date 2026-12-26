@@ -18,7 +18,7 @@ import { getSharedEventBus } from './sharedEventBus.js';
 export const PLOTS_CHANGED_EVENT = 'land.plotsChanged';
 
 /**
- * Composition root — the land the owner's house sells and the producers buy.
+ * Composition root — the land the city sells and the producers buy.
  *
  * @param {object} deps
  * @param {ReturnType<import('./createSupplyContext.js').createSupplyContext>} deps.supply
@@ -100,7 +100,7 @@ export function createLandContext({ supply, accounting, construction }) {
     runMonthlyForestGrowth: (timeInfo) => runMonthlyForestGrowth.execute(timeInfo),
 
     /**
-     * What the owner's house sells, at what price per tile, and how many tiles are still for sale or already sold: [{ use, pricePerTile, forSale, sold }] (the "Prix" tab).
+     * What the city sells, at what price per tile, and how many tiles are still for sale or already sold: [{ use, pricePerTile, forSale, sold }] (the Patrimoine section).
      */
     async listLandPrices() {
       const hamletId = requireActiveHamletId();

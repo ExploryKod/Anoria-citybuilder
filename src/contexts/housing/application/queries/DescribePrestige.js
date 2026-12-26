@@ -11,8 +11,9 @@ import { residentialGroupOfType } from '../../domain/policies/HouseCapacityPolic
  * @param {number} partners the cities it trades with now
  */
 export function prestigeOfHouses(houses, citizens, partners) {
-  const settlers = settlersReadingOf(houses.filter(({ type }) => !houseIsOutsideHealth(type)).map(({ id, type, level, pop, lastConsumption }) => ({
+  const settlers = settlersReadingOf(houses.filter(({ type }) => !houseIsOutsideHealth(type)).map(({ id, type, level, pop, lastConsumption, wealthy }) => ({
     pop,
+    wealthy: wealthy === true,
     level,
     topLevel: Math.max(...Object.keys(SOCIAL_CATEGORY[residentialGroupOfType(type)].tiers).map(Number)),
     // Nobody has eaten yet in a house that was never lived in.
@@ -30,15 +31,18 @@ export class DescribePrestige {
     this.citizensByHouse = citizensByHouse;
   }
 
-  /** @param {{ turn: number, partners: number }} params */
-  async execute({ turn, partners }) {
+  /** @param {{ turn: number, partners: number, ready: Map<string, number> }} params `ready`: the explorers at home, by house */
+  async execute({ turn, partners, ready }) {
     const houses = await this.repository.findResidentialHouses();
     return {
       ...prestigeOfHouses(houses, await this.citizensByHouse(), partners),
       onOffer: houses.filter((house) => isOnOffer(house, turn)).length,
       bookings: houses.filter(({ booking }) => booking).map(({ id, type, booking }) => ({ id, type, ...booking })),
       explorers: houses.filter(({ expedition }) => expedition).map(({ expedition }) => expedition),
-      waits: [...new Set(houses.map(({ expeditionWait }) => expeditionWait).filter(Boolean))],
+      // House by house: the one on his journey, those at home, and what keeps the next one from leaving.
+      explorersByHouse: houses.filter(({ id, expedition }) => expedition || ready.get(id) > 0).map(({ id, type, expedition, expeditionWait }) => ({
+        id, type, expedition: expedition ?? null, atHome: Math.max(0, ready.get(id) ?? 0), wait: expeditionWait ?? null,
+      })),
       applicants: foundersHouseOf(houses)?.applicants ?? {},
     };
   }

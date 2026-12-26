@@ -215,7 +215,6 @@
                     <button type="button" role="tab" id="tab-messages" data-tab="messages" aria-controls="panel-messages" aria-selected="false" tabindex="-1" hidden>💬 Messages</button>
                     <button type="button" role="tab" id="tab-finance" data-tab="finance" aria-controls="panel-finance" aria-selected="false" tabindex="-1" hidden>💰 Finances</button>
                     <button type="button" role="tab" id="tab-residents" data-tab="residents" aria-controls="panel-residents" aria-selected="false" tabindex="-1" hidden>👥 Habitants</button>
-                    <button type="button" role="tab" id="tab-prices" data-tab="prices" aria-controls="panel-prices" aria-selected="false" tabindex="-1" hidden>🏷️ Prix</button>
                     <button type="button" role="tab" id="tab-problems" data-tab="problems" aria-controls="panel-problems" aria-selected="false" tabindex="-1" hidden>⚠️ Problèmes</button>
                 </div>
                 <div class="info-building__tab-arrows" hidden>
@@ -244,7 +243,6 @@
                     <div id="panel-messages" role="tabpanel" class="info-building__tabpanel" aria-labelledby="tab-messages" tabindex="0" hidden></div>
                     <div id="panel-finance" role="tabpanel" class="info-building__tabpanel" aria-labelledby="tab-finance" tabindex="0" hidden></div>
                     <div id="panel-residents" role="tabpanel" class="info-building__tabpanel" aria-labelledby="tab-residents" tabindex="0" hidden></div>
-                    <div id="panel-prices" role="tabpanel" class="info-building__tabpanel" aria-labelledby="tab-prices" tabindex="0" hidden></div>
                     <div id="panel-problems" role="tabpanel" class="info-building__tabpanel" aria-labelledby="tab-problems" tabindex="0" hidden></div>
                 </div>
             </div>
@@ -1097,7 +1095,12 @@
                 aria-labelledby="hud-pop-tab-ressources-ville"
                 hidden
             >
-                <div class="pop-detail-groups" aria-label="Stocks réservés à la ville">
+                <div class="pop-detail-block pop-detail-meals" aria-label="Repas du dernier jour">
+                    <span class="pop-detail-block__title" aria-hidden="true">Repas</span>
+                    <div class="pop-detail-groups"></div>
+                </div>
+                <span class="pop-detail-block__title" aria-hidden="true">Stocks</span>
+                <div class="pop-detail-groups" data-stocks aria-label="Stocks réservés à la ville">
                 </div>
             </section>
             <section
@@ -1107,7 +1110,7 @@
                 aria-labelledby="hud-pop-tab-ressources-nature"
                 hidden
             >
-                <div class="pop-detail-groups" aria-label="Ressources naturelles sur la carte">
+                <div class="pop-detail-groups" data-stocks aria-label="Ressources naturelles sur la carte">
                 </div>
             </section>
             </div>
@@ -1928,6 +1931,19 @@
 
                 <button
                     class="administrator-nav-btn"
+                    id="admin-nav-housing"
+                    data-section="housing"
+                    title="Maisons et SCI"
+                    aria-label="Ouvrir la section Maisons et SCI">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/>
+                        <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                    </svg>
+                    <span class="sr-only">Maisons et SCI</span>
+                </button>
+
+                <button
+                    class="administrator-nav-btn"
                     id="admin-nav-centralBank"
                     data-section="centralBank"
                     title="Banque centrale"
@@ -2245,6 +2261,18 @@
                                     </tr>
                                     <tr>
                                         <td class="indicator-col"></td>
+                                        <td class="label-col finances-row-label">Terrains vendus</td>
+                                        <td class="last-year-col finances-value-positive" data-field="landSalesLastYear" id="land-sales-last-year">0</td>
+                                        <td class="this-year-col finances-value-positive" data-field="landSalesThisYear" id="land-sales-this-year">0</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="indicator-col"></td>
+                                        <td class="label-col finances-row-label">Intérêts des prêts immobiliers</td>
+                                        <td class="last-year-col finances-value-positive" data-field="mortgageInterestLastYear" id="mortgage-interest-last-year">0</td>
+                                        <td class="this-year-col finances-value-positive" data-field="mortgageInterestThisYear" id="mortgage-interest-this-year">0</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="indicator-col"></td>
                                         <td class="label-col finances-row-label">Dons de villes partenaires</td>
                                         <td class="last-year-col finances-value-positive" data-field="benefactorGiftsLastYear" id="benefactor-gifts-last-year">0</td>
                                         <td class="this-year-col finances-value-positive" data-field="benefactorGiftsThisYear" id="benefactor-gifts-this-year">0</td>
@@ -2390,6 +2418,18 @@
                                         <td class="label-col finances-row-label">Voyages d’explorateurs</td>
                                         <td class="last-year-col finances-value-negative" data-field="explorationsLastYear" id="explorations-last-year">0</td>
                                         <td class="this-year-col finances-value-negative" data-field="explorationsThisYear" id="explorations-this-year">0</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="indicator-col"></td>
+                                        <td class="label-col finances-row-label">Prêts immobiliers aux foyers (nets des remboursements)</td>
+                                        <td class="last-year-col finances-value-negative" data-field="mortgagesLastYear" id="mortgages-last-year">0</td>
+                                        <td class="this-year-col finances-value-negative" data-field="mortgagesThisYear" id="mortgages-this-year">0</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="indicator-col"></td>
+                                        <td class="label-col finances-row-label">Aides à la construction de maisons</td>
+                                        <td class="last-year-col finances-value-negative" data-field="constructionSubsidiesLastYear" id="construction-subsidies-last-year">0</td>
+                                        <td class="this-year-col finances-value-negative" data-field="constructionSubsidiesThisYear" id="construction-subsidies-this-year">0</td>
                                     </tr>
                                     <tr>
                                         <td class="indicator-col">
@@ -2809,6 +2849,8 @@
                         <ul class="ownership-list" id="ownership-companies"></ul>
                         <h4 class="ownership-title">Les coopératives des maisons</h4>
                         <ul class="ownership-list" id="ownership-cooperatives"></ul>
+                        <h4 class="ownership-title">Les terrains de la ville</h4>
+                        <div id="ownership-land"></div>
                         <h4 class="ownership-title">Les bâtiments et leurs propriétaires</h4>
                         <ul class="ownership-list" id="ownership-buildings"></ul>
                         <h4 class="ownership-title" data-help="city.ownership.claims">Dettes et créances</h4>
@@ -2819,6 +2861,41 @@
                         <ul class="ownership-list" id="ownership-claims"></ul>
                         <h4 class="ownership-title">Bilan de la ville</h4>
                         <div class="ownership-sheet" id="ownership-sheet"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="administrator-section" id="admin-section-housing">
+                <div class="administrator-section-title">
+                    Maisons et SCI — <span class="admin-hamlet-label" data-hamlet-label></span>
+                </div>
+                <div class="administrator-section-content">
+                    <div class="taxes-board ownership-board">
+                        <h4 class="ownership-title" data-help="housing.company">La SCI des fondateurs</h4>
+                        <ul class="ownership-list" id="housing-company"></ul>
+                        <div class="housing-amount" id="housing-capital">
+                            <label for="housing-capital-amount">Capital à apporter, en euros</label>
+                            <div class="housing-amount__controls">
+                                <input type="number" id="housing-capital-amount" inputmode="numeric" min="1" step="1" />
+                                <button type="button" class="modal-btn secondary housing-action" id="housing-capital-apply">Apporter</button>
+                            </div>
+                        </div>
+                        <h4 class="ownership-title">Les tentes à remplacer</h4>
+                        <ul class="housing-tents" id="housing-tents"></ul>
+                        <h4 class="ownership-title">Les maisons de la SCI et de la ville</h4>
+                        <ul class="ownership-list" id="housing-houses"></ul>
+                        <h4 class="ownership-title" data-help="housing.loans">Les prêts aux habitants</h4>
+                        <div class="housing-amount" id="housing-fund">
+                            <label for="housing-fund-amount">Argent réservé aux prêts, en euros</label>
+                            <div class="housing-amount__controls">
+                                <input type="number" id="housing-fund-amount" inputmode="numeric" min="0" step="1" />
+                                <button type="button" class="modal-btn secondary housing-action" id="housing-fund-apply">Réserver</button>
+                            </div>
+                        </div>
+                        <ul class="ownership-list" id="housing-loans"></ul>
+                        <div class="housing-choices" id="housing-loan-choices"></div>
+                        <h4 class="ownership-title">Aider à bâtir</h4>
+                        <div class="housing-choices" id="housing-build-choices"></div>
                     </div>
                 </div>
             </div>

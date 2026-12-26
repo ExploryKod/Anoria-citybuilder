@@ -6,10 +6,10 @@ import { HEALTH_LABELS, HEALTH_SICK_BELOW } from '../../../../shared/population/
 import { HEALTH_MAX } from '../../../../shared/population/CitizenCatalog.js';
 import { renderHealthHistogram } from './healthHistogramView.js';
 
-const STATUS_LABELS = Object.freeze({ unemployed: 'Chômeur', administrator: 'Fondateur' });
+const STATUS_LABELS = Object.freeze({ unemployed: 'Chômeur', administrator: 'Fondateur', wealthy: 'Vit de sa fortune' });
 
 /** What the money a citizen received this month is called, by his status (accounting wording, hand-written on purpose). */
-const PAY_LABELS = Object.freeze({ worker: 'Salaire reçu', unemployed: 'Allocation chômage reçue', administrator: 'Part du traitement reçue' });
+const PAY_LABELS = Object.freeze({ worker: 'Salaire reçu', unemployed: 'Allocation chômage reçue', administrator: 'Part du traitement reçue', wealthy: 'Salaire reçu' });
 
 /** The label of the way back from a sheet to the cards. */
 const BACK_LABEL = 'Retour aux habitants';

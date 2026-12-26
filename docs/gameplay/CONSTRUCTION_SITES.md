@@ -16,7 +16,7 @@ Un bâtiment posé n'est pas debout : c'est un **chantier** qui avance chaque jo
 
 | Qui | Bâtiment | Ce qu'il bâtit | Payé par |
 |---|---|---|---|
-| Bâtisseurs-amateurs (fondateurs) | aucun | les maisons des artisans, les dépôts de chantier | personne |
+| Bâtisseurs-amateurs (fondateurs) | aucun | les **tentes** des trois catégories, les dépôts de chantier | personne |
 | Bâtisseurs artisans | dépôt, niveau 1 (un enclos) | les mêmes, et tout ce qui est simple | le dépôt |
 | Bâtisseurs du BTP | dépôt, niveau 2 (un atelier) | les gros chantiers | le dépôt, plus cher |
 
@@ -24,6 +24,8 @@ Un bâtiment posé n'est pas debout : c'est un **chantier** qui avance chaque jo
 - **Le joueur choisit qui vient** (`withCompany`, sur la fiche du chantier) : ce que les fondateurs savent bâtir leur est réservé au départ, donc gratuit. S'il fait venir l'entreprise, elle prend les places
   qu'ils laissent et facture sa part : c'est plus rapide. Un chantier réservé aux fondateurs n'ouvre aucun poste au dépôt. Sans ce choix, un chantier commencé gratuitement devenait payant tout seul.
 - **Le niveau n'est pas acheté** : le dépôt est au niveau le plus haut dont on trouve les organisateurs dans la ville. Il redescend s'ils partent.
+
+Une **vraie maison** prend la place d'une tente : c'est un chantier de professionnels, payé par la SCI ou par ses habitants ([TENTS_AND_HOUSES.md](TENTS_AND_HOUSES.md)).
 
 ## L'embauche
 

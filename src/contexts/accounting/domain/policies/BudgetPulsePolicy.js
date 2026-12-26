@@ -10,11 +10,11 @@ export const INCOME_THEMES = Object.freeze([
   { label: 'Impôts', lines: ['incomeTax', 'payrollTax', 'vat', 'corporateTaxRevenue', 'customsImport'] },
   { label: 'Cotisations', lines: ['socialContributions'] },
   { label: 'Ventes à l’étranger', lines: ['exports'] },
-  { label: 'Autres recettes', lines: ['bankPremiums', 'centralBankProfit', 'benefactorGifts'] },
+  { label: 'Autres recettes', lines: ['landSales', 'mortgageInterest', 'bankPremiums', 'centralBankProfit', 'benefactorGifts'] },
 ]);
 
 export const EXPENSE_THEMES = Object.freeze([
-  { label: 'Construction', lines: ['construction'] },
+  { label: 'Construction', lines: ['construction', 'constructionSubsidies', 'mortgages'] },
   { label: 'Entretien', lines: ['maintenance', 'repairs'] },
   { label: 'Services publics', lines: ['salary', 'serviceSubsidy', 'explorations'] },
   { label: 'Aides aux habitants', lines: ['unemploymentBenefit', 'sicknessBenefit', 'housingSubsidy', 'housingAid', 'guarantees'] },

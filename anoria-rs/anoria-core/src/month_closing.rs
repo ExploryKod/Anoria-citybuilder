@@ -320,18 +320,18 @@ pub fn close_month(
         let id = building.building_id.as_str();
         let carried = posted.get(id).copied().unwrap_or(0);
         if building.held && carried == 0 {
-            let key = format!("od_asset_contribution:{owner_key}:{id}");
+            let key = format!("od_asset_contribution:{owner_key}:{id}:{closing_key}");
             write(journal, catalog, month, holdings.operation("od_asset_contribution", building.cost, "Construction apportée par la ville", id, key))?;
         } else if !building.held && carried > 0 {
             // What the building lost up to the previous closing, the one that last depreciated it.
             let elapsed = closing_key.saturating_sub(1).saturating_sub(building.built_key).min(*life);
             let released = carried.min(round_quotient(i128::from(carried) * i128::from(elapsed), i128::from(*life)));
             if released > 0 {
-                let key = format!("od_asset_disposal_amortization:{owner_key}:{id}");
+                let key = format!("od_asset_disposal_amortization:{owner_key}:{id}:{closing_key}");
                 write(journal, catalog, month, holdings.operation("od_asset_disposal_amortization", released, "Bâtiment démoli : amortissement soldé", id, key))?;
             }
             if carried > released {
-                let key = format!("od_asset_disposal_loss:{owner_key}:{id}");
+                let key = format!("od_asset_disposal_loss:{owner_key}:{id}:{closing_key}");
                 write(journal, catalog, month, holdings.operation("od_asset_disposal_loss", carried - released, "Bâtiment démoli : valeur nette perdue", id, key))?;
             }
         }
@@ -342,7 +342,9 @@ pub fn close_month(
     for (building, life) in eligible.iter().filter(|(building, _)| building.held) {
         let elapsed = i64::from(closing_key) - i64::from(building.built_key);
         if elapsed >= 1 && elapsed <= i64::from(*life) {
-            *by_life.entry(*life).or_default() += i128::from(building.cost);
+            // A house sold and bought back is worth what the last purchase put in the books, not all it ever cost.
+            let cost = posted.get(&building.building_id).copied().unwrap_or(building.cost);
+            *by_life.entry(*life).or_default() += i128::from(cost);
         }
     }
     let common = by_life.keys().fold(1i128, |multiple, life| {

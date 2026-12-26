@@ -155,6 +155,8 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
       const wageBySkill = new Map([...wages].map(([id, wage]) => [getBuildingDefinition(town.find((row) => row.id === id).type).employment.requiredSkill, wage]));
       wageBySkill.set('btp', 3 + cents(15));
 
+      const houseOwners = Object.fromEntries(homes.filter((id) => town.find((row) => row.id === id).type !== 'House-Mayor' && draw.below(3) === 0).map((id) => [id, pick(['household', 'city'])]));
+      const ownerRetentionRate = [0, 0.35, 1][draw.below(3)];
       const borrowed = [];
       const householdYears = [];
       const companyYears = [];
@@ -162,6 +164,8 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
       const settlement = await new SettleProducerCharges({
         getTimeInfo, requireActiveHamletId: () => 'h1', listBuildings: async () => buildings,
         sumGoodsFlowsByPair: async () => pairs, sumServiceFlows: async () => serviceFlows,
+        getHouseOwners: async () => (id) => houseOwners[id] ?? 'company',
+        getOwnerRetentionRate: async () => ownerRetentionRate,
         getServiceSubsidies: async () => subsidies, getServicePrice: ({ service, building }) => unitPrices[`${building.id}|${service}`],
         getVatRates: async () => vatRates, sumHouseSales: async () => houseSales, sumBankInterestByBuilding: async () => bankInterest,
         getSalaryTax: async () => bands, listSpoilage: async () => spoilage, getHouseMaintenanceSubsidyRate: async () => houseSubsidyRate,
@@ -209,12 +213,12 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
               const form = legalFormOf(enterprise.id);
               return {
                 id: enterprise.id, label: enterprise.label, sells: enterprise.activity === 'recipes', workersShare: form.regime.shares.workers,
-                associatesShare: form.regime.shares.associates, taxed: form.regime.taxed, participation: form.terms.participation, dividend: form.terms.dividend,
+                associatesShare: enterprise.id === 'rental' ? form.regime.shares.associates * (1 - ownerRetentionRate) : form.regime.shares.associates, taxed: form.regime.taxed, participation: form.terms.participation, dividend: form.terms.dividend,
               };
             }),
           };
         }),
-        households, owner: owner ? { id: owner.id, businessAccount: `entreprise:${rental.id}`, rentMargin: legalFormOf(rental.id).regime.rentMargin } : null,
+        households, houseOwners, owner: owner ? { id: owner.id, businessAccount: `entreprise:${rental.id}`, rentMargin: legalFormOf(rental.id).regime.rentMargin } : null,
         pairs: pairs.map((pair) => ({ ...pair, label: getResourceCategoryPresentation(pair.good).label })),
         services: serviceFlows.map((flow) => ({ ...flow, label: getResourceCategoryPresentation(flow.service).label, unitPrice: unitPrices[`${flow.buildingId}|${flow.service}`] })),
         subsidies, vatRates, houseSales, bankInterest, spoilage, bands, corporateTaxRate, houseSubsidyRate, publicPay,

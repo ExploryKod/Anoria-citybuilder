@@ -329,7 +329,8 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
       title: 'Des maisons qui grandissent',
       body: `L'eau coule enfin jusqu'à vos maisons « {building:House-Purple} » et « {building:House-Red} ». C'est un pas vers **l'évolution** : une maison `
         + `dont les besoins sont comblés passe au niveau supérieur, abrite plus d'habitants et leur donne de **nouveaux savoirs**.\n\n`
-        + `Prenons une maison « {building:House-Purple} » : pour passer du **niveau 1 au niveau 2**, il lui faut :\n`
+        + `Vos habitants dorment encore sous la **tente**. Des professionnels doivent d'abord y bâtir une **vraie maison**, que la SCI des fondateurs ou un prêt de la ville peut payer.\n> administrator > housing\n\n`
+        + `Une maison « {building:House-Purple} » passe ensuite du **niveau 1 au niveau 2** avec :\n`
         + `- 🛣️ une **route** ;\n`
         + `- 👤 au moins un **habitant** ;\n`
         + `- 🍽️ de la **nourriture** ;\n`
@@ -368,7 +369,7 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
       body: `Le marché nourrit vos habitants. Pour qu'une maison évolue, il lui manque encore les **soins médicaux** : bâtissez un « {building:Doctor} ».\n\n`
         + `Il embauche des habitants ayant la compétence {skillicon:medecine-proximite} « {skill:medecine-proximite} », que seuls les « {building:House-Purple} » ont : leur maison `
         + `est donc indispensable.\n\n`
-        + `**Quand la route, l'eau, la nourriture et les soins sont réunis, vos maisons passent au niveau 2.** Suivez-le dans l'onglet **« Services »** de leur fiche.`,
+        + `**Quand la route, l'eau, la nourriture et les soins sont réunis, vos vraies maisons passent au niveau 2.** Une tente, elle, reste une tente. Suivez-le dans l'onglet **« Services »** de leur fiche.`,
       teaser: 'Un messager réclame un médecin…',
       blocking: false,
       action: { kind: 'buildTool', toolId: 'Doctor' },

@@ -41,7 +41,7 @@ describe('the departures for an unpaid rent', () => {
   test('a first month of arrears warns, the second makes a group leave, and paying the debt ends the crisis', async () => {
     const repository = new Repository({ id: 'h1', pop: 12, departures: undefined });
     const run = new RunDepartures(repository);
-    const judge = (monthKey, months) => run.executeMonth({ turn: 0, monthKey, signals: { rentUnpaid: new Map(months ? [['h1', months]] : []) } });
+    const judge = (monthKey, months) => run.executeMonth({ turn: 0, monthKey, signals: { rentUnpaid: new Map(months ? [['h1', months]] : []), mortgageUnpaid: new Map(), disappointed: new Map() } });
 
     await judge(10, 1);
     expect(repository.house.pop).toBe(12);
@@ -71,8 +71,8 @@ describe('the departures for an unpaid rent', () => {
   test('a house that only got a warning serves no penalty once the rent is paid', async () => {
     const repository = new Repository({ id: 'h1', pop: 5 });
     const run = new RunDepartures(repository);
-    await run.executeMonth({ turn: 0, monthKey: 10, signals: { rentUnpaid: new Map([['h1', 1]]) } });
-    await run.executeMonth({ turn: 0, monthKey: 11, signals: { rentUnpaid: new Map() } });
+    await run.executeMonth({ turn: 0, monthKey: 10, signals: { rentUnpaid: new Map([['h1', 1]]), mortgageUnpaid: new Map(), disappointed: new Map() } });
+    await run.executeMonth({ turn: 0, monthKey: 11, signals: { rentUnpaid: new Map(), mortgageUnpaid: new Map(), disappointed: new Map() } });
     expect(repository.house.repopulationBans).toEqual({});
   });
 

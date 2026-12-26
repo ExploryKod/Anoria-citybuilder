@@ -89,22 +89,24 @@ export class CloseMonthAccounts {
     }
     const eligible = holdings.constructions.filter((construction) => construction.category !== null).map((construction) => ({ ...construction, years: yearsOf(construction) }));
 
+    // A house sold and bought back is worth what the last purchase put in the books, not all it ever cost.
+    const carriedCostOf = ({ buildingId, cost }) => (posted.has(buildingId) ? posted.get(buildingId) / 100 : cost);
     // The buildings that came and went since the last closing: a contribution of the city, or a disposal (the depreciation so far released, the rest a loss).
     for (const movement of assetMovementsOf({ closingKey, constructions: eligible, posted }, MONTHS_PER_YEAR)) {
       const common = { turn: time, buildingInstanceId: movement.buildingId, accountBuildingId: holdings.ownerId, accountKind: holdings.businessAccount };
       if (movement.kind === 'contribution') {
-        await this.#record({ ...common, type: 'od_asset_contribution', amount: movement.cost / 100, description: `[OD] Construction apportée par la ville - ${monthLabel}`, businessKey: `od_asset_contribution:${ownerKey}:${movement.buildingId}` });
+        await this.#record({ ...common, type: 'od_asset_contribution', amount: movement.cost / 100, description: `[OD] Construction apportée par la ville - ${monthLabel}`, businessKey: `od_asset_contribution:${ownerKey}:${movement.buildingId}:${closingKey}` });
         continue;
       }
       if (movement.released > 0) {
-        await this.#record({ ...common, type: 'od_asset_disposal_amortization', amount: movement.released / 100, description: `[OD] Bâtiment démoli : amortissement soldé - ${monthLabel}`, businessKey: `od_asset_disposal_amortization:${ownerKey}:${movement.buildingId}` });
+        await this.#record({ ...common, type: 'od_asset_disposal_amortization', amount: movement.released / 100, description: `[OD] Bâtiment démoli : amortissement soldé - ${monthLabel}`, businessKey: `od_asset_disposal_amortization:${ownerKey}:${movement.buildingId}:${closingKey}` });
       }
       if (movement.loss > 0) {
-        await this.#record({ ...common, type: 'od_asset_disposal_loss', amount: movement.loss / 100, description: `[OD] Bâtiment démoli : valeur nette perdue - ${monthLabel}`, businessKey: `od_asset_disposal_loss:${ownerKey}:${movement.buildingId}` });
+        await this.#record({ ...common, type: 'od_asset_disposal_loss', amount: movement.loss / 100, description: `[OD] Bâtiment démoli : valeur nette perdue - ${monthLabel}`, businessKey: `od_asset_disposal_loss:${ownerKey}:${movement.buildingId}:${closingKey}` });
       }
     }
 
-    const dotation = monthlyDepreciationOf({ closingKey, constructions: eligible.filter((construction) => construction.held) }, MONTHS_PER_YEAR);
+    const dotation = monthlyDepreciationOf({ closingKey, constructions: eligible.filter(({ held }) => held).map((construction) => ({ ...construction, cost: carriedCostOf(construction) })) }, MONTHS_PER_YEAR);
     if (dotation > 0) {
       await this.#record({
         turn: time,

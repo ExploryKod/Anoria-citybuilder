@@ -89,8 +89,9 @@ describe('Employment — HouseGroupSectorEligibilityPolicy (skill/tab derivation
 
   describe('groupsProvidingSkill — which kind of house fills a workplace', () => {
     test('an exclusive skill names its one group and the house tier that starts providing it', () => {
-      expect(groupsProvidingSkill('stockage-alimentaire')).toEqual([{ group: 'merchants', tier: 1 }]);
-      expect(groupsProvidingSkill('fermier')).toEqual([{ group: 'artisans', tier: 1 }]);
+      expect(groupsProvidingSkill('stockage-alimentaire')).toEqual([{ group: 'merchants', tier: 0 }]);
+      expect(groupsProvidingSkill('fermier')).toEqual([{ group: 'artisans', tier: 0 }]);
+      expect(groupsProvidingSkill('negoce')).toEqual([{ group: 'merchants', tier: 1 }]);
     });
 
     test('an advanced trade is a skill of its own, provided later than the trade it builds on', () => {

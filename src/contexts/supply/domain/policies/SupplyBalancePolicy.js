@@ -50,26 +50,36 @@ export function yearlyDemandOf(consumers, categories) {
 }
 
 /**
+ * What the citizens find by themselves in a year, at the rhythm of the last day, in units of the need: a meal a day is what one inhabitant uses.
+ * @param {number} mealsPerDay the meals of wild food @param {{ amount: number }} need
+ */
+export const yearlyGatheredOf = (mealsPerDay, need) => mealsPerDay * need.amount * MONTHS_PER_YEAR;
+
+/**
  * @param {object} params
+ * @param {number} params.gathered units the citizens find by themselves in a year (the wild food)
  * @param {number} params.demand units used up in a year
  * @param {number} params.capacity units the working producers make in a year
  * @param {number} params.yieldPerBuilding units one more producer building adds in a year
- * @returns {{ demand: number, capacity: number, judged: boolean, shortfall: number, buildingsMissing: number, surplus: number }}
+ * @returns {{ demand: number, gathered: number, capacity: number, judged: boolean, shortfall: number, buildingsMissing: number, missingWithoutGathering: number, surplus: number }}
  */
-export function supplyBalanceOf({ demand, capacity, yieldPerBuilding }) {
+export function supplyBalanceOf({ demand, gathered, capacity, yieldPerBuilding }) {
+  if (!Number.isFinite(gathered) || gathered < 0) throw new Error(`[supply] what is gathered in a year must be a number of at least 0, got ${gathered}`);
   if (!Number.isFinite(demand) || demand < 0) throw new Error(`[supply] the yearly demand must be a number of at least 0, got ${demand}`);
   if (!Number.isFinite(capacity) || capacity < 0) throw new Error(`[supply] the yearly capacity must be a number of at least 0, got ${capacity}`);
   if (!(yieldPerBuilding > 0)) throw new Error(`[supply] a producer building must add something in a year, got ${yieldPerBuilding}`);
   // Nothing is judged while there is no one to supply: a producer placed before its houses are lived in has nothing to complain about yet.
-  if (!(demand > 0)) return { demand, capacity, judged: false, shortfall: 0, buildingsMissing: 0, surplus: 0 };
-  const shortfall = Math.max(0, demand - capacity);
+  if (!(demand > 0)) return { demand, gathered, capacity, judged: false, shortfall: 0, buildingsMissing: 0, missingWithoutGathering: 0, surplus: 0 };
+  const shortfall = Math.max(0, demand - gathered - capacity);
   return {
     demand,
+    gathered,
     capacity,
     judged: true,
     shortfall,
     buildingsMissing: Math.ceil(shortfall / yieldPerBuilding),
-    surplus: Math.max(0, capacity - demand),
+    missingWithoutGathering: Math.ceil(Math.max(0, demand - capacity) / yieldPerBuilding),
+    surplus: Math.max(0, gathered + capacity - demand),
   };
 }
 

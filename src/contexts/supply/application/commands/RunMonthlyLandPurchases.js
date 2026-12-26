@@ -3,8 +3,8 @@ import { findNaturalSourcesInRange } from '../../domain/policies/ResourceRangePo
 
 /**
  * The producers that run short of natural sources buy land to plant their own: each month, a producer whose catalog declares a `landPurchase` and whose range holds
- * fewer sources than it wants buys the nearest plots the owner's house put up for sale for its use (see LandPurchasePolicy). The price is the one the owner's house set for
- * that use; it comes out of the producer's cash and into the owner's property company (the books refuse it when the producer cannot pay, and then it buys nothing).
+ * fewer sources than it wants buys the nearest plots the city put up for sale for its use (see LandPurchasePolicy). The price is the one the city set for
+ * that use; it comes out of the producer's cash and into the Treasury (the books refuse it when the producer cannot pay, and then it buys nothing).
  * The plots it buys become its own: they are saved with its id, and the map is told.
  */
 export class RunMonthlyLandPurchases {
@@ -15,7 +15,7 @@ export class RunMonthlyLandPurchases {
    * @param {() => Promise<Array<{ id: string, type: string, x: number, y: number, stocks?: object }>>} deps.listNaturalResources
    * @param {() => Promise<Array<{ x: number, y: number, use: string, owner: string | null }>>} deps.listPlots
    * @param {(plots: Array<object>) => Promise<void>} deps.savePlots the whole list as it now stands
-   * @param {(use: string) => Promise<number>} deps.priceOf the price per tile the owner's house asks for a use
+   * @param {(use: string) => Promise<number>} deps.priceOf the price per tile the city asks for a use
    * @param {(params: { buyerId: string, tileCount: number, pricePerTile: number, turn: number, label: string }) => Promise<{ sold: boolean, reason?: string }>} deps.sellLand
    * @param {() => void} deps.onPlotsChanged
    */

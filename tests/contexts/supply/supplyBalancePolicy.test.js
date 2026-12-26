@@ -1,6 +1,6 @@
 import { describe, expect, test } from '@jest/globals';
-import { chainVerdictOf, declaredCalendarOf, declaredYearlyYield, neverCollected, supplyBalanceOf, yearlyDemandOf } from '../../../src/contexts/supply/domain/policies/SupplyBalancePolicy.js';
-import { monthsWithoutStock } from '../../../src/shared/resource-catalog/CropCalendarPolicy.js';
+import { chainVerdictOf, declaredCalendarOf, declaredYearlyYield, neverCollected, supplyBalanceOf, yearlyDemandOf, yearlyGatheredOf } from '../../../src/contexts/supply/domain/policies/SupplyBalancePolicy.js';
+import { monthsToNextSale, monthsWithoutStock } from '../../../src/shared/resource-catalog/CropCalendarPolicy.js';
 
 describe('SupplyBalancePolicy — how many producers a city is missing', () => {
   test('62 inhabitants eat 744 units a year: a farm makes 288, so 3 are needed and 1 more is missing with 2 working', () => {
@@ -10,13 +10,16 @@ describe('SupplyBalancePolicy — how many producers a city is missing', () => {
 
     expect(demand).toBe(744);
     expect(yieldPerBuilding).toBe(288);
-    expect(supplyBalanceOf({ demand, capacity: 2 * yieldPerBuilding, yieldPerBuilding })).toMatchObject({ judged: true, shortfall: 168, buildingsMissing: 1, surplus: 0 });
-    expect(supplyBalanceOf({ demand, capacity: 0, yieldPerBuilding }).buildingsMissing).toBe(3);
+    expect(supplyBalanceOf({ demand, gathered: 0, capacity: 2 * yieldPerBuilding, yieldPerBuilding })).toMatchObject({ judged: true, shortfall: 168, buildingsMissing: 1, surplus: 0 });
+    expect(supplyBalanceOf({ demand, gathered: 0, capacity: 0, yieldPerBuilding }).buildingsMissing).toBe(3);
+    // 50 of them live on the wild food today: one farm is enough, three would be needed without it.
+    const gathered = yearlyGatheredOf(50, { amount: 1 });
+    expect(supplyBalanceOf({ demand, gathered, capacity: 0, yieldPerBuilding })).toMatchObject({ buildingsMissing: 1, missingWithoutGathering: 3 });
   });
 
   test('nothing is judged while there is no one to supply, and a surplus is not a shortfall', () => {
-    expect(supplyBalanceOf({ demand: 0, capacity: 288, yieldPerBuilding: 288 })).toMatchObject({ judged: false, buildingsMissing: 0 });
-    expect(supplyBalanceOf({ demand: 100, capacity: 288, yieldPerBuilding: 288 })).toMatchObject({ judged: true, shortfall: 0, buildingsMissing: 0, surplus: 188 });
+    expect(supplyBalanceOf({ demand: 0, gathered: 0, capacity: 288, yieldPerBuilding: 288 })).toMatchObject({ judged: false, buildingsMissing: 0 });
+    expect(supplyBalanceOf({ demand: 100, gathered: 0, capacity: 288, yieldPerBuilding: 288 })).toMatchObject({ judged: true, shortfall: 0, buildingsMissing: 0, surplus: 188 });
   });
 
   test('a good with working producers that nobody bought in a year is a leak, though the theory is enough', () => {
@@ -41,6 +44,9 @@ describe('SupplyBalancePolicy — how many producers a city is missing', () => {
 
   test('a crop that does not last until the next purchase is gone from its store for the months in between', () => {
     // Harvested in September, sold the next December (15 months later): the granary keeps the wheat 24 months, the carrot 12, the cabbage 8 (sold in October: 13 months).
+    const month = (id) => ({ unit: 'month', values: [id] });
+    expect(monthsToNextSale({ harvest: month('july'), sale: month('august') })).toBe(13);
+    expect(monthsToNextSale({ harvest: month('november'), sale: month('january') })).toBe(14);
     expect(monthsWithoutStock({ keepsInStoreMonths: 24, monthsToNextSale: 15 })).toBe(0);
     expect(monthsWithoutStock({ keepsInStoreMonths: 12, monthsToNextSale: 15 })).toBe(3);
     expect(monthsWithoutStock({ keepsInStoreMonths: 8, monthsToNextSale: 13 })).toBe(5);

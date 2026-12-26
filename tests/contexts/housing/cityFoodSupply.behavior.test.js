@@ -28,6 +28,7 @@ function residential(id, type, extras = {}) {
   return createHousingBuildingSnapshot({
     id,
     type,
+    level: 1,
     pop: 0,
     stocks: { food: 0, wheat: 0, carrot: 0, cabbage: 0 },
     ...extras,

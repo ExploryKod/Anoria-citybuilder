@@ -2,17 +2,12 @@ import { LAND_USES } from '../../../../shared/land-catalog/LandUseCatalog.js';
 import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
 
 /**
- * The Prix tab of the owner's house: the prices of what its property company sells, one line per use of land, per tile (the equivalent of a hectare). The price starts at
+ * The land of the city in the Patrimoine section: what it sells it at, one line per use of land, per tile (the equivalent of a hectare). The price starts at
  * the catalog's and the player changes it at any time; each sale uses the price in force that day.
  * @param {HTMLElement} container
- * @param {{ land: { listLandPrices: () => Promise<Array<{ use: string, pricePerTile: number }>>, setLandPrice: (use: string, price: number) => Promise<void> } } | null} model
+ * @param {{ listLandPrices: () => Promise<Array<{ use: string, pricePerTile: number }>>, setLandPrice: (use: string, price: number) => Promise<void> }} land
  */
-export async function renderLandPricesTab(container, model) {
-  container.replaceChildren();
-  if (!model) return;
-  const { land } = model;
-  if (!land) throw new Error('[LandPricesTab] the land context was not given to the info panel: the prices cannot be read');
-
+export async function renderLandPrices(container, land) {
   const list = document.createElement('ul');
   list.className = 'land-prices';
   list.setAttribute('aria-label', 'Prix des terrains');
@@ -50,12 +45,12 @@ export async function renderLandPricesTab(container, model) {
         await land.setLandPrice(use, price);
         status.textContent = `${formatEuro(price)} enregistré`;
       } catch (error) {
-        console.error('[LandPricesTab] the price could not be set:', error);
+        console.error('[LandPrices] the price could not be set:', error);
         status.textContent = 'Prix refusé : il doit être supérieur à 0';
       }
     });
 
-    // How much of this land the town hall holds: still for sale, and sold to the producers (they are tinted dark green on the map)
+    // How much of this land the city holds: still for sale, and sold to the producers (they are tinted dark green on the map)
     const count = document.createElement('span');
     count.className = 'land-prices__count';
     count.textContent = `${forSale} case${forSale > 1 ? 's' : ''} en vente · ${sold} vendue${sold > 1 ? 's' : ''}`;
@@ -63,5 +58,5 @@ export async function renderLandPricesTab(container, model) {
     item.append(label, count, input, save, status);
     list.append(item);
   }
-  container.append(list);
+  container.replaceChildren(list);
 }

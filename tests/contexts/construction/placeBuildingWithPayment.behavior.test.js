@@ -14,6 +14,7 @@ import {
 } from '../../../src/composition/constructionOps.js';
 import { initializeTreasury, resetAccountingContextForTests } from '../../../src/composition/accountingOps.js';
 import { resetSessionLedgerBufferForTests } from '../../../src/composition/accountingSessionJournal.js';
+import { seedTestHamlet } from '../../helpers/testHamlet.js';
 import { makeHouseRecord } from '../../fixtures/buildingRecord.js';
 import { getTreasurySnapshot } from '../../../src/composition/accountingOps.js';
 import { recordConstructionExpense, recordConstructionRefund } from '../../../src/composition/budgetOps.js';
@@ -24,6 +25,7 @@ async function clearTables() {
   await db.budget.clear();
   // The journal is the treasury: a leftover line from an earlier test would move this test's balance.
   await db.journal.clear();
+  await seedTestHamlet(db);
 }
 
 const STARTING_FUNDS = 150;

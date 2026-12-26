@@ -13,7 +13,7 @@ function illnessOf(scores) {
 
 /** The readings of a house's surroundings that do not come from the house itself (see HealthSurroundingsPolicy.js). */
 function surroundingsOfHouse(house, workplaces, neighbours) {
-  return surroundingsOf({ pop: house.pop, seeking: residentsSeekingWork(house.type, house.pop) }, workplaces.get(house.id), neighbours.get(house.id));
+  return surroundingsOf({ pop: house.pop, seeking: residentsSeekingWork(house) }, workplaces.get(house.id), neighbours.get(house.id));
 }
 
 /** The environments of a set of houses weighted by their inhabitants, so the parts add up to the level like a house's. */
@@ -62,7 +62,7 @@ export class DescribeHouseHealth {
     const environment = describeHealthEnvironment(house, periodKey, around);
     const mentalEnvironment = describeMentalEnvironment(house, periodKey, around);
     const pollution = await this.repository.pollutionByWorkplace();
-    const seeking = residentsSeekingWork(house.type, house.pop);
+    const seeking = residentsSeekingWork(house);
     const variants = new Map();
     const variantOf = (citizen) => {
       const own = surroundingsOfCitizen(citizen, seeking, neighbours.get(houseId), pollution);

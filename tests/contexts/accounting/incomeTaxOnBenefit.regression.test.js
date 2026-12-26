@@ -17,6 +17,8 @@ function settle({ pop, salaried = 0, minimumWage, administratorStipend = 0, unem
     sumGoodsFlowsByPair: async () => [],
     sumServiceFlows: async () => [],
     getServiceSubsidies: async () => ({}),
+    getHouseOwners: async () => () => 'company',
+    getOwnerRetentionRate: async () => 0,
     getServicePrice: () => 0,
     fundsOf: async () => 0,
     companyFundsOf: async () => 1e9, // a company that can pay everything: these tests are not about debts

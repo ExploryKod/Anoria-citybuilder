@@ -20,9 +20,10 @@ use crate::ledger::{Chart, Date, LedgerError, Request, must_record};
 use crate::month_closing::{ClosingCatalog, Month as ClosedMonth, close_month};
 use crate::month_end_inputs::{holdings, rentals, spoilage, stock_accounts};
 use crate::month_opening::{Opening, open_month};
+use crate::mortgages::{Books as MortgageBooks, house_owners, not_the_companys};
 use crate::pay::Bands;
 use crate::price::PriceCatalog;
-use crate::producer::{Building, Month as ProducerMonth, Nature, Rates, Settlement, settle_producer_charges};
+use crate::producer::{Building, Enterprise, Month as ProducerMonth, Nature, Rates, Settlement, settle_producer_charges};
 use crate::statements::{Books, IncomeStatement};
 use crate::producer_inputs::{Settings, goods_pairs, pay_inputs, service_flows};
 use crate::rates::BankRules;
@@ -52,6 +53,8 @@ pub struct MonthSettings {
     deposit_rate: f64,
     housing_tax_rate: f64,
     housing_tax_percent: f64,
+    /// The share of its profit the property company keeps, a fraction.
+    owner_retention_rate: f64,
 }
 
 impl MonthSettings {
@@ -106,6 +109,7 @@ impl MonthSettings {
             deposit_rate: number(recorded, "depositRate")?,
             housing_tax_rate: number(recorded, "housingTaxRate")?,
             housing_tax_percent: number(collection, "housing")?,
+            owner_retention_rate: number(recorded, "ownerRetentionRate")?,
         })
     }
 }
@@ -186,7 +190,7 @@ pub fn write_off_vacant_rents(
     let chart = Chart::from_json(catalogs).map_err(ledger)?;
     let catalog = PriceCatalog::from_export(catalogs).map_err(|error| format!("{error:?}"))?;
     let pay = pay_inputs(&catalog, rows, world, &settings.pay)?;
-    let Some(owner) = rentals(&catalog, rows, world, pay.owner.as_ref(), settings.house_subsidy_rate, settings.rent_cap_rate)? else {
+    let Some(owner) = rentals(&catalog, rows, world, pay.owner.as_ref(), settings.house_subsidy_rate, settings.rent_cap_rate, &not_the_companys(journal))? else {
         return Ok(());
     };
     let debts = rent_debts(journal.lines());
@@ -244,7 +248,7 @@ pub fn play_month(
 
     // Everything read from the city, before anything is written.
     let pay = pay_inputs(&catalog, rows, world, &settings.pay)?;
-    let owner_rentals = rentals(&catalog, rows, world, pay.owner.as_ref(), settings.house_subsidy_rate, settings.rent_cap_rate)?;
+    let owner_rentals = rentals(&catalog, rows, world, pay.owner.as_ref(), settings.house_subsidy_rate, settings.rent_cap_rate, &not_the_companys(journal))?;
     let standing: BTreeSet<&str> = pay.workplaces.iter().map(|workplace| workplace.id.as_str()).collect();
     // What a building that is gone threw away costs nobody.
     let thrown: Vec<Value> = deliveries
@@ -292,7 +296,12 @@ pub fn play_month(
             absent: workplace.absent,
             crews: workplace.crews,
             premium_rate: workplace.premium_rate,
-            enterprises: workplace.enterprises,
+            // The property company keeps a share of its profit to build.
+            enterprises: workplace
+                .enterprises
+                .into_iter()
+                .map(|one| if one.id == "rental" { Enterprise { associates_share: one.associates_share * (1.0 - settings.owner_retention_rate), ..one } } else { one })
+                .collect(),
         })
         .collect();
     let producers = ProducerMonth {
@@ -313,6 +322,7 @@ pub fn play_month(
         corporate_tax_rate: settings.corporate_tax_rate,
         house_subsidy_rate: settings.house_subsidy_rate,
         public_pay: pay.public_pay,
+        house_owners: house_owners(journal),
     };
     let banking = Banking {
         hamlet_id: month.hamlet_id,
@@ -338,6 +348,18 @@ pub fn play_month(
             *settlement.state_unpaid.entry("housing_aid".to_owned()).or_default() += unpaid;
         }
     }
+    // The instalments of the households the city lent to, out of what the month left them.
+    let last_day = i64::from(delivered.turn);
+    let name_of = |house: &str| {
+        let kind = &world.buildings.get(house).ok_or_else(|| format!("the house {house} has a loan and is not in the world"))?.kind;
+        catalog.definition(kind).map_err(|error| format!("{error:?}"))?["displayName"].as_str().map(str::to_owned).ok_or_else(|| format!("\"{kind}\" has no catalog name"))
+    };
+    MortgageBooks { chart: &chart, hamlet_id: month.hamlet_id, date }.settle_month(
+        journal,
+        (delivered.year, delivered.month_index),
+        last_day - last_day % month.days_per_month,
+        &name_of,
+    )?;
     let nominal = nominal_share_value(catalogs).map_err(ledger)?;
     settle_company_aid(journal, &chart, month.hamlet_id, date, month.month_name, &companies, settings.payout_rate, nominal).map_err(ledger)?;
     if let Some(bank) = banking.bank {

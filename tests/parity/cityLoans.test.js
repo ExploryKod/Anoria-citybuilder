@@ -72,6 +72,7 @@ function seeded(seed) {
         getActiveLoans: async () => loans,
         loanInstallmentOf,
         getTreasurySnapshot: () => snapshot.execute(),
+        getSpendableFunds: async () => ({ funds: stateCash() / 100, blocked: 0 }),
         recordLoanInterest: (...args) => recording.recordLoanInterest(...args),
         recordLoanRepayment: (...args) => recording.recordLoanRepayment(...args),
         recordInfoLoanInstallment: (params) => recording.recordInfoLoanInstallment(params),

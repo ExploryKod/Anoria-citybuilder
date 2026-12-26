@@ -15,6 +15,7 @@ export const LEVEL_FACTORS = Object.freeze({
   well: Object.freeze({ label: 'Habitants qui ne sont pas malades', emoji: '💪', unit: ' %' }),
   jobs: Object.freeze({ label: 'Habitants qui ont un emploi', emoji: '💼', unit: ' %' }),
   homes: Object.freeze({ label: 'Confort des maisons', emoji: '🏠', unit: ' %' }),
+  realHomes: Object.freeze({ label: 'Habitants qui ont une vraie maison', emoji: '🏡', unit: ' %' }),
   workers: Object.freeze({ label: 'Travailleurs', emoji: '👷', unit: '' }),
   product: Object.freeze({ label: 'Production par habitant et par an', emoji: '🏭', unit: ' €' }),
 });

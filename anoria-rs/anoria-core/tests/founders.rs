@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use anoria_core::employment::StaffingRule;
 use anoria_core::city_row::building_of;
 use anoria_core::founders::taxes_levied;
-use anoria_core::meals::{MealsDay, feed_houses, pack_provisions, work_percent};
+use anoria_core::meals::{MealsDay, feed_houses, provisions_for_groups, work_percent};
 use anoria_core::people::Citizen;
 use anoria_core::price::PriceCatalog;
 use anoria_core::world::{Building, World};
@@ -38,7 +38,7 @@ fn the_founders_live_the_same_days_as_in_js() {
     };
     let citizens: BTreeMap<String, Vec<Citizen>> =
         object(&scenario["people"]).iter().map(|(house, ids)| (house.clone(), list(ids).iter().map(citizen).collect())).collect();
-    let expedition_meals = whole(catalog.figure("immigration", "EXPEDITION_MEALS").expect("the meals of a journey"));
+    let max_groups = whole(catalog.figure("immigration", "EXPEDITION_MAX_GROUPS").expect("the groups of a journey"));
     let houses = ["camp", "house-1", "house-2"];
     let mut checked = 0;
     for (number, game) in list(&scenario["games"]).iter().enumerate() {
@@ -107,13 +107,13 @@ fn the_founders_live_the_same_days_as_in_js() {
                 assert_eq!(row.stocks["food"], whole(&expected["food"]), "the market's food, {at}");
                 let ate = &row.outcomes["lastConsumption"];
                 let held = |stocks: BTreeMap<String, i64>| stocks.into_iter().filter(|(_, units)| *units > 0).collect::<BTreeMap<_, _>>();
-                let packed = pack_provisions(&catalog, row, expedition_meals, fed.days_per_month, fed.turn).expect("provisions");
+                let packed = provisions_for_groups(&catalog, row, max_groups, citizens[*house].len() as i64 - 1, fed.days_per_month, fed.turn).expect("provisions");
                 let by_js = &expected["provisions"];
                 let packed_by_js = by_js.is_object().then(|| {
-                    let read = json!({ "id": house, "type": row.kind, "x": 0, "y": 0, "roadCount": 0, "stocks": {}, "mealTable": by_js["mealTable"] });
-                    (building_of(&read).1.meal_table.expect("a table"), held(stocks_of(&by_js["stocks"])))
+                    let read = json!({ "id": house, "type": row.kind, "x": 0, "y": 0, "roadCount": 0, "stocks": {}, "mealTable": by_js["fields"]["mealTable"] });
+                    (whole(&by_js["groups"]), building_of(&read).1.meal_table.expect("a table"), held(stocks_of(&by_js["fields"]["stocks"])))
                 });
-                assert_eq!(packed.map(|(table, stocks)| (table, held(stocks))), packed_by_js, "the provisions, {at}");
+                assert_eq!(packed.map(|(groups, table, stocks)| (groups, table, held(stocks))), packed_by_js, "the provisions, {at}");
                 let by_js = &expected["consumption"];
                 assert_eq!(
                     json!([ate.month, ate.demand as i64, ate.taken, ate.total_unfed, ate.categories_taken, ate.taken_by_category]),

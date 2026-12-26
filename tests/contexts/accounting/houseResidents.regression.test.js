@@ -7,7 +7,7 @@ import { citizenId, fakeCitizens } from '../../helpers/citizens.js';
 describe('household residents — one record per citizen, with his workplace or his status', () => {
   test('24 residents, 10 at work (6 at the mill, 4 at the farm): 14 unemployed, each one a stored citizen', () => {
     const citizens = fakeCitizens(24, [{ workplaceId: 'mill', workers: 6 }, { workplaceId: 'farm', workers: 4 }]);
-    const residents = residentsOfHouse({ houseId: 'house-1', citizens, seeksWork: true });
+    const residents = residentsOfHouse({ houseId: 'house-1', citizens, seeksWork: true, wealthy: false });
 
     expect(residents).toHaveLength(24);
     expect(residents.filter((r) => r.status === 'worker').map((r) => r.workplaceId)).toEqual([
@@ -20,13 +20,13 @@ describe('household residents — one record per citizen, with his workplace or 
 
   // Regression: the house of the administrators showed "3 sans emploi" — its residents look for no job, the hamlet pays them a stipend.
   test('the residents the hamlet pays are administrators, never unemployed', () => {
-    const residents = residentsOfHouse({ houseId: 'mayor', citizens: fakeCitizens(3), seeksWork: false });
+    const residents = residentsOfHouse({ houseId: 'mayor', citizens: fakeCitizens(3), seeksWork: false, wealthy: false });
 
     expect(residents.map((r) => r.status)).toEqual(['administrator', 'administrator', 'administrator']);
     expect(residents.some((r) => r.status === 'unemployed')).toBe(false);
   });
 
   test('a resident employed in a household that looks for no job is refused, never silently shown as an administrator', () => {
-    expect(() => residentsOfHouse({ houseId: 'mayor', citizens: fakeCitizens(2, [{ workplaceId: 'mill', workers: 1 }]), seeksWork: false })).toThrow(/look for no job/);
+    expect(() => residentsOfHouse({ houseId: 'mayor', citizens: fakeCitizens(2, [{ workplaceId: 'mill', workers: 1 }]), seeksWork: false, wealthy: false })).toThrow(/look for no job/);
   });
 });

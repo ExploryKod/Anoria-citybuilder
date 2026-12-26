@@ -913,7 +913,9 @@ export function createScene(_gameStore, assetManager, deps) {
                 // assetManager.createAsset internally). Never branch on source here.
                 let nextMesh;
                 try {
-                    nextMesh = await resolveAndCreateBuildingMesh({ buildingId: nextVisualId, x, y, assetManager });
+                    nextMesh = await resolveAndCreateBuildingMesh({
+                        buildingId: nextType, level: tileHouse.level, x, y, rotationStep: city.tiles[x]?.[y]?.placementRotationStep ?? 0, assetManager,
+                    });
                 } catch (error) {
                     console.warn(`[scene] Failed to resolve mesh for "${nextVisualId}":`, error);
                 }
@@ -1005,8 +1007,11 @@ export function createScene(_gameStore, assetManager, deps) {
                 // instanceId/parcels-sync below went missing for every Kenney-sourced
                 // building — nothing about them made it wrong, it was just never added
                 // when the Kenney branch was split out.)
+                // A building that changes with its level is drawn at its own from the start: a new dwelling is a tent, never a house first.
+                const level = changesWithLevel(newBuildingId) ? (await residentialHouseAt(x, y))?.level : undefined;
                 const mesh = await resolveAndCreateBuildingMesh({
                     buildingId: newBuildingId,
+                    level,
                     x,
                     y,
                     rotationStep: placementRotationStep,

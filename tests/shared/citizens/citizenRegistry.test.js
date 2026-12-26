@@ -82,6 +82,14 @@ describe('citizens — one per resident, written with the house', () => {
     expect(residents[1].firstName).toBeTruthy();
   });
 
+  // Regression: the server gave newcomers the identity of people of another house, which was emptied without a line in its history.
+  test('newcomers never take the identity of the residents of another house', async () => {
+    await repository.saveArrivals(houseId, { pop: 1 });
+    const [resident] = await registry.forHouse(house());
+    await expect(db.transaction('rw', db.houses, db.citizens, () => registry.replaceResidents(TEST_HAMLET_ID, { elsewhere: [resident] }))).rejects.toThrow('already live in');
+    expect((await db.houses.get(houseId)).pop).toBe(1);
+  });
+
   test('a demolished house takes its citizens with it', async () => {
     await repository.saveArrivals(houseId, { pop: 3 });
     await db.transaction('rw', db.houses, db.citizens, async () => {

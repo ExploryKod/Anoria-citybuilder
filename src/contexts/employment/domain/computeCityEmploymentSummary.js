@@ -78,7 +78,7 @@ export function computeCityEmploymentSummary(buildings, openPosts) {
 
   for (const building of buildings) {
     if (isLaborSource(building) && hasRoadAccess(building)) {
-      workerPool += workerPopFromHouse(building.type, building.pop, building.level);
+      workerPool += workerPopFromHouse(building);
     }
 
     if (!isEligibleWorkplace(building)) {
@@ -147,7 +147,7 @@ export function computeCityEmploymentSummary(buildings, openPosts) {
   for (const building of buildings) {
     if (!isLaborSource(building)) continue;
     // Only the residents who look for a job can be out of work (the administrators do not, see workforceQueries.js).
-    const seekingHere = residentsSeekingWork(building.type, building.pop);
+    const seekingHere = residentsSeekingWork(building);
     const unemployedHere = unemployedOf(building, seekingHere, workersByHouseId);
     totalPopulation += building.pop;
     seekingWork += seekingHere;
@@ -217,7 +217,7 @@ function computeEmploymentByGroup(buildings, workersByHouseId) {
 
     for (const building of buildings) {
       if (isLaborSource(building) && residentialGroupForType(building.type) === group) {
-        const seekingHere = residentsSeekingWork(building.type, building.pop);
+        const seekingHere = residentsSeekingWork(building);
         const unemployedHere = unemployedOf(building, seekingHere, workersByHouseId);
         seeking += seekingHere;
         unemployed += unemployedHere;
@@ -229,7 +229,7 @@ function computeEmploymentByGroup(buildings, workersByHouseId) {
         hasRoadAccess(building) &&
         residentialGroupForType(building.type) === group
       ) {
-        const workers = workerPopFromHouse(building.type, building.pop, building.level);
+        const workers = workerPopFromHouse(building);
         groupWorkerPool += workers;
         poolByLevel[building.level] = (poolByLevel[building.level] ?? 0) + workers;
       }

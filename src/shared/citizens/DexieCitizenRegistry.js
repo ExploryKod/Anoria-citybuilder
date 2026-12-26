@@ -95,6 +95,9 @@ export class DexieCitizenRegistry {
     for (const [houseId, residents] of houses) {
       const known = new Map((await db.citizens.where('houseId').equals(houseId).toArray()).map((citizen) => [citizen.id, citizen]));
       const staying = new Set(residents.map((resident) => resident.id));
+      // Nobody moves from a house to another: a newcomer with the identity of somebody who lives elsewhere would empty that house without a word.
+      const strangers = (await db.citizens.bulkGet([...staying].filter((id) => !known.has(id)))).filter(Boolean);
+      if (strangers.length > 0) throw new Error(`[citizens] ${strangers.length} newcomers of the house ${houseId} already live in ${strangers[0].houseId}`);
       await db.citizens.bulkDelete([...known.keys()].filter((id) => !staying.has(id)));
       await db.citizens.bulkPut(residents.map((resident) => {
         const before = known.get(resident.id);

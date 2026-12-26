@@ -17,6 +17,10 @@
  * @property {number} socialContributions
  * @property {number} centralBankProfit
  * @property {number} bankPremiums
+ * @property {number} landSales
+ * @property {number} mortgageInterest
+ * @property {number} mortgages
+ * @property {number} constructionSubsidies
  * @property {number} benefactorGifts
  * @property {number} loanCapital
  * @property {number} carryForwardIncome
@@ -58,12 +62,16 @@ export function createEmptyCityLedgerYearLines(year = 0) {
     socialContributions: 0,
     centralBankProfit: 0,
     bankPremiums: 0,
+    landSales: 0,
+    mortgageInterest: 0,
     benefactorGifts: 0,
     loanCapital: 0,
     carryForwardIncome: 0,
     totalIncome: 0,
     construction: 0,
     companyFunding: 0,
+    mortgages: 0,
+    constructionSubsidies: 0,
     maintenance: 0,
     salary: 0,
     unemploymentBenefit: 0,

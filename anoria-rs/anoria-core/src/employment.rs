@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::depots::{Crew, CrewFacts, DepotStaff, SiteDemand, depot_plans, skills_asked_by};
 use crate::links::road_met;
 use crate::posts::posts_now;
-use crate::people::{Citizen, Citizens, is_invalid, seeking_work, skill_level};
+use crate::people::{Citizen, Citizens, hireable, is_invalid, skill_level, would_work_as};
 use crate::price::{PriceCatalog, PriceError};
 use crate::world::{Building, World};
 
@@ -175,7 +175,7 @@ pub fn distribute_workers(
         let invalid = citizens.get(id).map_or(0, |residents| {
             residents.iter().filter(|citizen| is_away(house, citizen) || is_invalid(category, citizen, invalid_after)).count() as i64
         });
-        pool.push((seeking_work(category, house.inhabitants) - invalid).max(0));
+        pool.push((hireable(catalog, category, house)? - invalid).max(0));
         appointable.push(house.inhabitants);
     }
     let available_workers = pool.iter().zip(&connected).filter(|(_, connected)| **connected).map(|(count, _)| count).sum();
@@ -183,7 +183,7 @@ pub fn distribute_workers(
     let qualifying = |skill: &str, level: i64| -> Result<Vec<usize>, PriceError> {
         let mut found = Vec::new();
         for (index, (_, house)) in sources.iter().enumerate() {
-            if connected[index] && skill_level(catalog, house, skill)? >= level.max(1) {
+            if connected[index] && skill_level(catalog, house, skill)? >= level.max(1) && would_work_as(catalog, house, skill)? {
                 found.push(index);
             }
         }
@@ -274,7 +274,10 @@ pub fn distribute_workers(
             let mut away = 0;
             for (index, (_, house)) in sources.iter().enumerate() {
                 if catalog.definition(&house.kind)?["residentialGroup"] == group.as_str() {
-                    able.push(index);
+                    // The rich neither gather nor build.
+                    if !house.wealthy {
+                        able.push(index);
+                    }
                     away += i64::from(activity == "explore" && house.expedition.is_some());
                 }
             }

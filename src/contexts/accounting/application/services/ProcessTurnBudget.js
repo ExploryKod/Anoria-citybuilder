@@ -100,6 +100,9 @@ export class ProcessTurnBudget {
           if (Object.keys(rents?.stateUnpaid ?? {}).length > 0) result.stateUnpaid = { ...result.stateUnpaid, ...rents.stateUnpaid };
         }
         stepDone('houseRents');
+        // The instalments of the households the city lent to, out of what the month left them.
+        if (this.deps.settleMortgages) await this.deps.settleMortgages({ time, deliveredTime: time - 1 });
+        stepDone('mortgages');
         // What the companies the city helped owe it back (the interest and the repayments of their loans, the dividends in January), once the month's charges are settled.
         if (this.deps.settleCompanyAid) await this.deps.settleCompanyAid({ time });
         stepDone('companyAid');

@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { FeedHouses } from '../../src/contexts/supply/application/commands/FeedHouses.js';
 import { getResourceRoles } from '../../src/shared/building-catalog/resourceRoleQueries.js';
+import { EXPEDITION_MAX_GROUPS } from '../../src/shared/population/ImmigrationCatalog.js';
 import { EXPLORER_POST, FORAGER_POST, FOUNDER_POSTS } from '../../src/shared/population/FounderPostCatalog.js';
 import { workPercentOf, portionsIn } from '../../src/shared/population/HouseMealPolicy.js';
 import { SEASON_IDS } from '../../src/shared/time/TimeCalendar.js';
@@ -62,7 +63,7 @@ function seeded(seed) {
           explorers = HOUSES.map(() => below(2));
           HOUSES.forEach((house) => {
             const away = below(3) === 0 ? people[house][below(founders)] : null;
-            rows.get(house).expedition = away && { citizenId: away, cityId: 'somewhere', left: day, reaches: day + 3, back: day + 6, found: null };
+            rows.get(house).expedition = away && { citizenId: away, cityId: 'somewhere', left: day, reaches: day + 1, back: day + 6, groups: 3, visited: 0, found: 0 };
           });
           // The founders' plan fills both posts: together they are no more than the founders.
           if (explorers[0] > 0 || rows.get('camp').expedition) foragers[0] = Math.min(foragers[0], founders - 1);
@@ -84,7 +85,7 @@ function seeded(seed) {
             return {
               expedition: after.expedition,
               // What an explorer leaving that day would take along.
-              provisions: FeedHouses.provisionsOf({ house: after, turn: day, daysPerMonth }),
+              provisions: FeedHouses.provisionsOf({ house: after, turn: day, daysPerMonth, groups: EXPEDITION_MAX_GROUPS, staying: founders - 1 }),
  table: after.mealTable, consumption: after.lastConsumption, workPercent: workPercentOf(after.mealTable), food: after.stocks.food };
           }),
           wild: nature.map(({ instanceId }) => rows.get(instanceId).stocks),
@@ -97,7 +98,8 @@ function seeded(seed) {
     expect(all.some((house) => portionsIn(house.table.brought) > 0 && house.workPercent < 100)).toBe(true);
     expect(all.some((house) => house.consumption.categoriesTaken.length > 1)).toBe(true);
     expect(all.some((house) => house.provisions === null)).toBe(true);
-    expect(all.some((house) => house.provisions !== null && house.provisions.stocks.food < house.food)).toBe(true);
+    expect(all.some((house) => house.provisions !== null && house.provisions.fields.stocks.food < house.food)).toBe(true);
+    for (let groups = 1; groups <= EXPEDITION_MAX_GROUPS; groups += 1) expect(all.some((house) => house.provisions?.groups === groups)).toBe(true);
 
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify({ people, forager: FORAGER_POST, explorer: EXPLORER_POST, posts: Object.keys(FOUNDER_POSTS), games }));

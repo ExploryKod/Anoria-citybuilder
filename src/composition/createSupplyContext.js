@@ -51,10 +51,12 @@ import { findNaturalSourcesInRange, isWithinRange } from '../contexts/supply/dom
 import { SupplyTraceability } from '../contexts/supply/infrastructure/presentation/SupplyTraceability.js';
 import { GetBuildingSupplyView } from '../contexts/supply/application/queries/GetBuildingSupplyView.js';
 import { DescribeActivitySupplyAccess } from '../contexts/supply/application/queries/DescribeActivitySupplyAccess.js';
+import { DescribeFoodAtHand } from '../contexts/supply/application/queries/DescribeFoodAtHand.js';
 import { DescribeFoodForecast } from '../contexts/supply/application/queries/DescribeFoodForecast.js';
 import { DescribeSupplyBalance } from '../contexts/supply/application/queries/DescribeSupplyBalance.js';
 import { purchasesOfDeliveries } from '../contexts/supply/domain/policies/DeliveryPurchasePolicy.js';
 import { getSessionGameTime } from './sessionRuntime.js';
+import { mealsOfHouses } from '../shared/population/HouseMealPolicy.js';
 import { MONTHS_PER_YEAR, SEASON_IDS } from '../shared/time/TimeCalendar.js';
 import { isLoseMode } from '../config/loseMode.js';
 import { TimeManager } from '../shared/time/TimeManager.js';
@@ -415,6 +417,7 @@ export function createSupplyContext({
   });
   const describeSupplyBalanceQuery = new DescribeSupplyBalance(supplyBuildingRepositoryImpl, {
     readChainFlows: (range) => supplyTraceabilityRepositoryImpl.sumChainFlows(range),
+    readWildMeals: async () => mealsOfHouses(await supplyBuildingRepositoryImpl.listAllBuildingRows()).wild,
     currentMonthKey: () => {
       const now = getTimeInfo(getSessionGameTime());
       return now.year * MONTHS_PER_YEAR + now.monthIndex;
@@ -689,9 +692,9 @@ export function createSupplyContext({
       }
     },
 
-    /** What the row of an explorer's house becomes once he has taken his provisions; null when it holds too little. @param {string} houseId @param {number} turn */
-    async packExplorerProvisions(houseId, turn) {
-      return FeedHouses.provisionsOf({ house: await supplyBuildingRepositoryImpl.findRowById(houseId), turn, daysPerMonth: TimeManager.DAYS_PER_MONTH });
+    /** For how many groups an explorer can take provisions, and what the row of his house becomes then; null when it holds too little. @param {{ houseId: string, turn: number, groups: number, staying: number }} params */
+    async packExplorerProvisions({ houseId, turn, groups, staying }) {
+      return FeedHouses.provisionsOf({ house: await supplyBuildingRepositoryImpl.findRowById(houseId), turn, daysPerMonth: TimeManager.DAYS_PER_MONTH, groups, staying });
     },
 
     /** What a house keeps to eat, the hunger of its people, how many of them gather and the wild food around it. @param {string} houseId */
@@ -705,6 +708,10 @@ export function createSupplyContext({
     },
 
     /** What the farms can expect in a year against the citizens' meals and the granaries' room — see DescribeFoodForecast.js. */
+    async describeFoodAtHand() {
+      return new DescribeFoodAtHand(supplyBuildingRepositoryImpl).execute({ daysPerMonth: TimeManager.DAYS_PER_MONTH });
+    },
+
     async describeFoodForecast() {
       return describeFoodForecastQuery.execute();
     },

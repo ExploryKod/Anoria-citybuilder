@@ -23,6 +23,7 @@ const state = {
   housing: null,
   employment: null,
   gameplay: null,
+  land: null,
   ecsRuntime: null,
   popupManager: null,
   buttonStateManager: null,

@@ -1,4 +1,5 @@
 import { getBuildingDefinition } from '../building-catalog/buildingCatalog.js';
+import { WEALTHY_HOME_LEVEL } from './ImmigrationCatalog.js';
 import { SOCIAL_CATEGORY } from './socialCategoryCatalog.js';
 
 /**
@@ -220,11 +221,28 @@ export function houseUnemploymentCauses({ unemployed, vacancies, classGrants, ho
 }
 
 /**
- * The residents of a house that look for a job.
- * @param {string} houseType
- * @param {number} pop
+ * Whether the residents of a house would take a post of this skill. The rich (`house.wealthy`) take only the noble trades, those no lower house grants.
+ * @param {{ type: string, level: number, wealthy?: boolean }} house
+ * @param {string} skill
+ */
+export function wouldWorkAs({ type, level, wealthy }, skill) {
+  return !wealthy || houseSkillTier(type, level, skill) >= WEALTHY_HOME_LEVEL;
+}
+
+/**
+ * The residents of a house the labour market can hire: those who look for a job, and the rich once their house grants a noble trade.
+ * @param {{ type: string, pop: number, level: number, wealthy?: boolean }} house
  * @returns {number}
  */
-export function residentsSeekingWork(houseType, pop) {
-  return houseSeeksWork(houseType) ? pop : 0;
+export function hireableResidents({ type, pop, level, wealthy }) {
+  return houseSeeksWork(type) && (!wealthy || level >= WEALTHY_HOME_LEVEL) ? pop : 0;
+}
+
+/**
+ * The residents of a house who are out of work when they have no job: they draw the benefit and lose patience. The rich never are, whether they work or not: they live on their fortune (ImmigrationCatalog.js).
+ * @param {{ type: string, pop: number, wealthy?: boolean }} house
+ * @returns {number}
+ */
+export function residentsSeekingWork({ type, pop, wealthy }) {
+  return houseSeeksWork(type) && !wealthy ? pop : 0;
 }

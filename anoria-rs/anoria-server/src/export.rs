@@ -78,7 +78,7 @@ fn map<T>(entries: &BTreeMap<String, T>, row: impl Fn(&T) -> Value) -> Value {
 }
 
 /// The fields of a building's row a day may move (`city_row.rs` reads them back). The workers count the sick, as the row does.
-fn fields(building: &Building) -> Map<String, Value> {
+fn fields(building: &Building, is_house: bool) -> Map<String, Value> {
     let dated = |(year, month): (i64, i64)| json!({ "year": year, "monthIndex": month });
     let marks = &building.marks;
     let mut row = Map::new();
@@ -136,7 +136,8 @@ fn fields(building: &Building) -> Map<String, Value> {
     put("carryOver", marks.carry_over.as_ref().map_or(Value::Null, |kept| json!({ "year": kept.year, "stocks": kept.stocks, "harvested": kept.harvested })));
     put("lastCollection", marks.last_collection.as_ref().map_or(Value::Null, |last| json!(last)));
     put("salesToHub", marks.sales_to_hub.iter().map(|sale| json!({ "year": sale.year, "productType": sale.category, "quantity": sale.quantity, "count": sale.count, "hubId": sale.hub_id })).collect());
-    if building.level > 0 {
+    // A tent is a house of level 0.
+    if is_house {
         put("level", json!(building.level));
         put("sickCount", json!(building.sick_count));
         put("invalidCount", json!(building.invalid_count));
@@ -146,11 +147,13 @@ fn fields(building: &Building) -> Map<String, Value> {
             json!({ "due": group.due, "count": group.count, "by": group.by, "cityId": group.city_id, "since": group.since })
         }));
         put("expedition", building.expedition.as_ref().map_or(Value::Null, |trip| {
-            json!({ "citizenId": trip.citizen_id, "cityId": trip.city_id, "left": trip.left, "reaches": trip.reaches, "back": trip.back, "found": trip.found })
+            json!({ "citizenId": trip.citizen_id, "cityId": trip.city_id, "left": trip.left, "reaches": trip.reaches, "back": trip.back, "groups": trip.groups, "visited": trip.visited, "found": trip.found, "placeId": trip.place_id })
         }));
         put("expeditionWait", json!(building.expedition_wait));
         put("applicants", json!(building.applicants));
         put("livedInSince", json!(building.lived_in_since));
+        put("wealthy", json!(building.wealthy));
+        put("awaiting", building.awaiting.as_ref().map_or(Value::Null, |wait| json!({ "stage": wait.stage, "since": wait.since })));
         put("joblessSince", json!(building.jobless_since));
         for (field, moved) in [("movedIn", &building.moved_in), ("movedOut", &building.moved_out)] {
             if let Some(moved) = moved {
@@ -188,11 +191,12 @@ fn fields(building: &Building) -> Map<String, Value> {
 }
 
 /// The fields that moved, building by building; `null` empties a field. `employees` is laid over the row's own.
-pub fn buildings_changed(before: &World, after: &World) -> Map<String, Value> {
+pub fn buildings_changed(before: &World, after: &World, houses: &[String]) -> Map<String, Value> {
     let mut changed = Map::new();
     for (id, building) in &after.buildings {
-        let old = before.buildings.get(id).map(fields).unwrap_or_default();
-        let new = fields(building);
+        let is_house = houses.contains(id);
+        let old = before.buildings.get(id).map(|building| fields(building, is_house)).unwrap_or_default();
+        let new = fields(building, is_house);
         let mut patch: Map<String, Value> = new.iter().filter(|(field, value)| old.get(*field) != Some(*value)).map(|(field, value)| (field.clone(), value.clone())).collect();
         // A field that is gone (a link undone, a service no longer paid for) is emptied.
         patch.extend(old.keys().filter(|field| !new.contains_key(*field)).map(|field| (field.clone(), Value::Null)));

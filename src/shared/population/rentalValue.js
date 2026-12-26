@@ -2,7 +2,7 @@ import { getBuildingDefinition } from '../building-catalog/buildingCatalog.js';
 import { SOCIAL_CATEGORY } from './socialCategoryCatalog.js';
 
 /**
- * A house's rental value (valeur locative), euros a year: the `rentalValue` of its level, from its social category. The owner shares its costs among its tenants
+ * A house's rental value (valeur locative), euros a year: the `rentalValue` of its level, from its social category (nothing for a tent). The owner shares its costs among its tenants
  * by it (RentPolicy.js) and the city taxes the residents on it (HousingTaxPolicy.js). See docs/gameplay/RENTAL_VALUE_AND_HOUSING_TAX.md.
  * @param {string} houseType
  * @param {number} level
@@ -10,7 +10,7 @@ import { SOCIAL_CATEGORY } from './socialCategoryCatalog.js';
  */
 export function rentalValueOf(houseType, level) {
   const value = SOCIAL_CATEGORY[getBuildingDefinition(houseType)?.residentialGroup]?.tiers[level]?.rentalValue;
-  if (!(value > 0)) throw new Error(`[rental value] the catalog gives none to a "${houseType}" of level ${level}`);
+  if (!(value >= 0)) throw new Error(`[rental value] the catalog gives none to a "${houseType}" of level ${level}`);
   return value;
 }
 

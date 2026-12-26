@@ -3,12 +3,12 @@ import { accountKeyOf, PERSONAL_ACCOUNT } from '../../domain/policies/AccountKey
 import { CASH_ACCOUNTS } from '../../domain/policies/EntryLegsPolicy.js';
 
 /** The household's claim on its bank: its savings. */
-const SAVINGS_ACCOUNT = '275';
+export const SAVINGS_ACCOUNT = '275';
 
 /**
  * Application service — the people who leave the city take their money along: their share of what their household holds, its account and its savings (the bank gives them
  * back first). A house nobody lives in any more keeps nothing on its personal account, whatever emptied it: only its walls and the capital of its business stay
- * (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md). The money goes abroad: the central bank converts it at the month's close, from balances
+ * (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md). What it owes the city for its house is taken first (MortgageBook.js). The money goes abroad: the central bank converts it at the month's close, from balances
  * (BankRefinancing.centraliseExternal). The server writes the same lines (`anoria-rs/anoria-core/src/immigration.rs`).
  */
 export class SettleEmigration {
@@ -17,6 +17,7 @@ export class SettleEmigration {
    * @param {() => string} deps.requireActiveHamletId
    * @param {() => Promise<Array<{ id: string, name: string, pop: number }>>} deps.listHouses every house of the hamlet, with who lives there once they have left
    * @param {() => Promise<string | null>} deps.findBankBuildingId
+   * @param {(params: { turn: number, houseId: string, funds: number }) => Promise<number>} deps.leaveHouse the house is empty: its loan is closed with that money and, if the household owned it, the city takes it back; returns what was paid, in centimes
    * @param {() => Promise<import('../../domain/policies/LegsFold.js').LegsFold>} deps.getLegsFold
    * @param {(params: object) => Promise<{ recorded: boolean, reason?: string }>} deps.recordLedgerEntry
    */
@@ -46,9 +47,11 @@ export class SettleEmigration {
         await this.#record({ ...common, type: 'withdrawal', accountBuildingId: id, accountKind: PERSONAL_ACCOUNT, counterpartyBuildingId: bankId, businessKey: `${key}:savings` });
         await this.#record({ ...common, type: 'withdrawal_paid', accountBuildingId: bankId, accountKind: null, counterpartyBuildingId: id, businessKey: `${key}:savings:bank` });
       }
-      if (cash + savings > 0) {
+      const repaid = pop === 0 ? await this.deps.leaveHouse({ turn: time, houseId: id, funds: cash + savings }) : 0;
+      const taken = cash + savings - repaid;
+      if (taken > 0) {
         await this.#record({
-          turn: time, type: 'emigration_transfer', amount: (cash + savings) / 100, description: `Argent emporté par ceux qui partent - ${name}`,
+          turn: time, type: 'emigration_transfer', amount: taken / 100, description: `Argent emporté par ceux qui partent - ${name}`,
           accountBuildingId: id, accountKind: PERSONAL_ACCOUNT, businessKey: key,
         });
       }

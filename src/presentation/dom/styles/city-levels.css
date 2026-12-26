@@ -102,8 +102,69 @@
   font-weight: 700;
 }
 
+/* The food there is against the people to feed (foodGauge.js) */
+.food-gauge {
+  margin: 12px 0 16px;
+  font-size: 14px;
+  line-height: 1.4;
+  --food-color: var(--success);
+}
+
+.food-gauge--tight { --food-color: #e08a00; }
+.food-gauge--short { --food-color: #cc2f2f; }
+
+.food-gauge__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-weight: 700;
+}
+
+.food-gauge__ratio {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.food-gauge__bar {
+  display: flex;
+  height: 16px;
+  margin: 6px 0;
+  border-radius: 8px;
+  background: rgba(29, 34, 40, 0.1);
+  overflow: hidden;
+}
+
+.food-gauge__bar span {
+  background: var(--food-color);
+  transition: width 0.3s ease;
+}
+
+.food-gauge__bar .food-gauge__gathered {
+  opacity: 0.5;
+}
+
+.food-gauge__sentence {
+  margin: 0;
+}
+
+.food-gauge--short .food-gauge__sentence {
+  color: var(--food-color);
+  font-weight: 700;
+}
+
+.city-levels__title--part {
+  margin-top: 16px;
+  font-size: 14px;
+}
+
 .city-levels__moves {
   margin: 16px 0 0;
+}
+
+.city-levels__title--part + .city-levels__moves {
+  margin-top: 6px;
 }
 
 /* What a level asks (levelGauges.js) */

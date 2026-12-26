@@ -8,6 +8,8 @@ import { travellerOf } from '../shared/population/ExpeditionPolicy.js';
 import { houseIsOutsideHealth } from '../shared/population/workforceQueries.js';
 import { TimeManager } from '../shared/time/TimeManager.js';
 import { getSharedEventBus } from './sharedEventBus.js';
+import { getOrCreateConstructionContext } from './createConstructionContext.js';
+import { guideHousing } from './housingGuidance.js';
 import { getOrCreateHousingContext } from './createHousingContext.js';
 import { getOrCreateIntelligenceContext } from './createIntelligenceContext.js';
 
@@ -47,6 +49,9 @@ export async function followHouseMoves(time) {
       params: { houses: warned.length, label: cause.label, icon: cause.icon, delay: departureDelay(cause, left), advice: cause.advice },
     });
   }
+
+  const construction = getOrCreateConstructionContext();
+  await guideHousing({ houses, time, monthStarts: dayInMonth === 1, announce, desk: construction.housingDesk, listRows: () => construction.listAllBuildingRows() });
 
   const settlers = houses.filter(({ type }) => !houseIsOutsideHealth(type));
   const nobodyKnows = settlers.length > 0 && settlers.every(({ pop, booking }) => pop === 0 && !booking) && houses.every((house) => travellerOf(house) === null);

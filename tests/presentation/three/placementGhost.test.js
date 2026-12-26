@@ -74,10 +74,10 @@ describe('placementGhost', () => {
   });
 
   test('moves Kenney ghost mesh when hover tile changes', async () => {
-    // House-Blue is sceneTile-labelled but catalog-reassigned to a Kenney
+    // PoliceStation is sceneTile-labelled but catalog-reassigned to a Kenney
     // mesh (buildingAssets.js) — this is the exact case that must take the
     // Kenney branch by catalog `source`, not by an id-prefix guess.
-    controller.show('House-Blue', 2, 3, true, { gridSize: 1 });
+    controller.show('PoliceStation', 2, 3, true, { gridSize: 1 });
     await Promise.resolve();
 
     const ghost = scene.children.find((child) => child.name === 'placement-ghost');
@@ -85,7 +85,7 @@ describe('placementGhost', () => {
     expect(ghost.position.x).toBe(2);
     expect(ghost.position.z).toBe(3);
 
-    controller.show('House-Blue', 5, 7, true, { gridSize: 1 });
+    controller.show('PoliceStation', 5, 7, true, { gridSize: 1 });
     expect(ghost.position.x).toBe(5);
     expect(ghost.position.z).toBe(7);
     expect(scene.children).toHaveLength(1);

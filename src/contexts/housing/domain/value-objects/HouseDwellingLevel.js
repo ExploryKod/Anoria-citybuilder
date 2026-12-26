@@ -7,11 +7,12 @@
  * label — nothing else in this module is hardcoded to a specific count.
  */
 
-import { HOUSE_LEVEL_AUTARKY } from '../policies/HouseLevelPolicy.js';
+import { HOUSE_LEVEL_AUTARKY, HOUSE_LEVEL_TENT } from '../policies/HouseLevelPolicy.js';
 
 /** @typedef {number} HouseDwellingLevel */
 
 export const HOUSE_DWELLING_LEVELS = Object.freeze({
+  0: Object.freeze({ level: 0, label: 'tente' }),
   1: Object.freeze({ level: 1, label: 'cabane' }),
   2: Object.freeze({ level: 2, label: 'masure' }),
   3: Object.freeze({ level: 3, label: 'logis' }),
@@ -62,6 +63,12 @@ export function resolveHouseDwellingStatusMessage(level, pop, hasRoadAccess) {
   const nextLabel = normalized < MAX_DWELLING_LEVEL ? getHouseDwellingLevelLabel(normalized + 1) : null;
   const previousLabel = normalized > HOUSE_LEVEL_AUTARKY ? getHouseDwellingLevelLabel(normalized - 1) : null;
   const safePop = Math.max(0, Math.floor(pop) || 0);
+
+  if (normalized === HOUSE_LEVEL_TENT) {
+    return safePop <= 0
+      ? 'Tente vide. Des habitants s\'y installeront avec le temps.'
+      : 'On y vit et on y travaille un peu. Une vraie maison doit être bâtie et payée par quelqu\'un.';
+  }
 
   if (normalized === HOUSE_LEVEL_AUTARKY) {
     if (safePop <= 0) {

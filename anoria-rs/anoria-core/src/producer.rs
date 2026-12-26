@@ -9,6 +9,7 @@ use serde_json::Value;
 use crate::debts::{Claim, Debt, OpenDebts, Payables, difficulty_months, plan_company_payments};
 use crate::journal::{Journal, Line};
 use crate::ledger::{Chart, Date, LedgerError, Outcome, Request, cash_of, record};
+use crate::mortgages::HouseOwner;
 use crate::money::{round_half_up, round_quotient, scale, to_centimes};
 use crate::pay::{self, Bands, Premiums, Slot, Withheld};
 
@@ -255,6 +256,20 @@ pub struct Month {
     pub corporate_tax_rate: f64,
     pub house_subsidy_rate: f64,
     pub public_pay: PublicPay,
+    /// The houses that are not the property company's.
+    pub house_owners: BTreeMap<String, HouseOwner>,
+}
+
+impl Month {
+    /// The account that bears the upkeep of a house: its building, its kind; none for the hamlet.
+    fn bearer_of(&self, house: &str) -> Option<(String, String)> {
+        let owner = self.owner.as_ref()?;
+        match self.house_owners.get(house) {
+            Some(HouseOwner::City) => None,
+            Some(HouseOwner::Household) => Some((house.to_owned(), PERSONAL_ACCOUNT.to_owned())),
+            None => Some((owner.id.clone(), owner.business_account.clone())),
+        }
+    }
 }
 
 /// What the settlement asks of the parts of the city the core does not hold yet: the bank and the statements.
@@ -482,13 +497,15 @@ impl<'a> Run<'a> {
             }
         };
         if building.nature == Nature::House {
-            let Some(owner) = owner else {
+            // Who bears it: the property company, the household that owns it, or the hamlet for a house it has taken back.
+            let bearer = self.month.bearer_of(id);
+            let Some((holder, account)) = &bearer else {
                 add("subsidy_housing", cost, None, None, None);
                 return lines;
             };
             let subsidy = scale(cost, &[self.month.house_subsidy_rate]);
             let flow = Some(format!("subsidy_housing:{id}"));
-            let (holder, account) = (Some(owner.id.as_str()), Some(owner.business_account.as_str()));
+            let (holder, account) = (Some(holder.as_str()), Some(account.as_str()));
             add("maintenance", cost, holder, account, None);
             add("subsidy_housing_received", subsidy, holder, account, flow.clone());
             add("subsidy_housing", subsidy, None, None, flow);
@@ -977,7 +994,12 @@ pub fn settle_producer_charges(
             .upkeep(building)
             .into_iter()
             .partition(|line| company && (line.kind == "premises_rent_paid" || line.kind == "premises_rent_received"));
-        let ownerless = if !company && month.owner.is_none() && house_ids.contains(id) { " (sans propriétaire : à la charge du hameau)" } else { "" };
+        let bearer = if house_ids.contains(id) { month.bearer_of(id) } else { month.owner.as_ref().map(|owner| (owner.id.clone(), owner.business_account.clone())) };
+        let ownerless = match (&bearer, &month.owner) {
+            (None, None) if !company && house_ids.contains(id) => " (sans propriétaire : à la charge du hameau)",
+            (None, Some(_)) => " (maison de la ville)",
+            _ => "",
+        };
         // The owner's upkeep comes last, out of what it was paid: the rent of a building the city runs, or its own money for a house. What is not paid is not done.
         let rented = upkeep.iter().any(|line| line.kind == "premises_rent_paid");
         let (mut kept, others): (Vec<Charge>, Vec<Charge>) =
@@ -994,9 +1016,9 @@ pub fn settle_producer_charges(
         if company {
             left = settle_company(&mut run, building, &payrolls[index], &rent_lines, kept, &debts, &withholding, treasurer)?;
         } else {
-            let affordable = match (&kept, &month.owner) {
-                (Some(line), Some(owner)) if !rented => {
-                    cash_of(run.journal, hamlet, &format!("{}/{}", owner.id, owner.business_account)) >= line.amount
+            let affordable = match (&kept, &bearer) {
+                (Some(line), Some((holder, account))) if !rented => {
+                    cash_of(run.journal, hamlet, &format!("{holder}/{account}")) >= line.amount
                 }
                 _ => state_paid,
             };

@@ -82,6 +82,10 @@ export const BUILDING_FOOTPRINT = Object.freeze({
   'House-Blue': Object.freeze({ width: 2, depth: 2 }),
   'House-Purple': Object.freeze({ width: 2, depth: 2 }),
   'House-Red': Object.freeze({ width: 2, depth: 2 }),
+  // The look of the houses at level 0, on the same plot
+  'Tents-Artisans': Object.freeze({ width: 2, depth: 2 }),
+  'Tents-Merchants': Object.freeze({ width: 2, depth: 2 }),
+  'Tents-Scholars': Object.freeze({ width: 2, depth: 2 }),
   // Market-Stall-Red wears Kenney commercial building-c, whose real bounding box is 1x2 (a 1x1 footprint let a
   // road sit under the far half of the mesh, and never counted a road beside it as touching the market).
   'Market-Stall-Red': Object.freeze({ width: 1, depth: 2 }),

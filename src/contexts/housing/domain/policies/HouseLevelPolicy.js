@@ -16,6 +16,7 @@ import { maxPopulationForLevel } from './HouseCapacityPolicy.js';
 import { describeTierRequirements, meetsTierRequirements } from './HouseTierRequirementPolicy.js';
 import { SOCIAL_CATEGORY } from '../../../../shared/population/socialCategoryCatalog.js';
 
+export const HOUSE_LEVEL_TENT = 0;
 export const HOUSE_LEVEL_AUTARKY = 1;
 export const HOUSE_LEVEL_SPECIALIZED = 2;
 export const HOUSE_LEVEL_ESTABLISHED = 3;
@@ -34,7 +35,8 @@ function clampPop(pop) {
  * @returns {number}
  */
 function normalizeLevel(level) {
-  return Number.isFinite(level) && level >= HOUSE_LEVEL_AUTARKY ? Math.floor(level) : HOUSE_LEVEL_AUTARKY;
+  if (!Number.isInteger(level) || level < HOUSE_LEVEL_TENT) throw new Error(`[housing] a house has no valid level: ${level}`);
+  return level;
 }
 
 /**
@@ -90,7 +92,7 @@ export function resolveHouseLevel({ level, pop, roadCount, residentialGroup, ser
       reason = `level${previousLevel}_to_level${targetLevel}_cheat_levels_unlocked`;
     }
   } else if (tiers) {
-    const context = { pop: previousPop, roadCount: roadCount ?? 0, servedFlags, lastConsumption, outcomes, activityAccess, periodKey };
+    const context = { level: previousLevel, pop: previousPop, roadCount: roadCount ?? 0, servedFlags, lastConsumption, outcomes, activityAccess, periodKey };
     const nextTier = tiers[previousLevel + 1];
 
     if (nextTier && meetsTierRequirements(nextTier.requirements, context)) {
@@ -98,7 +100,7 @@ export function resolveHouseLevel({ level, pop, roadCount, residentialGroup, ser
       reason = `level${previousLevel}_to_level${targetLevel}`;
     } else {
       const currentTier = tiers[previousLevel];
-      if (previousLevel > HOUSE_LEVEL_AUTARKY && currentTier && !meetsTierRequirements(currentTier.requirements, context)) {
+      if (tiers[previousLevel - 1] && currentTier && !meetsTierRequirements(currentTier.requirements, context)) {
         targetLevel = previousLevel - 1;
         // Cheat MaxPop<n>: the house keeps its n inhabitants, a lower level does not send any away.
         targetPop = Math.min(previousPop, populationOverride ?? maxPopulationForLevel(targetLevel, residentialGroup));
@@ -169,5 +171,5 @@ export function relevantServiceCoverageRequirements({ level, residentialGroup })
  */
 export function describeRelevantServiceCoverage({ level, residentialGroup, pop, servedFlags, lastConsumption, outcomes, activityAccess, periodKey }) {
   const requirements = relevantServiceCoverageRequirements({ level, residentialGroup });
-  return describeTierRequirements(requirements, { pop, servedFlags, lastConsumption, outcomes, activityAccess, periodKey });
+  return describeTierRequirements(requirements, { level, pop, servedFlags, lastConsumption, outcomes, activityAccess, periodKey });
 }

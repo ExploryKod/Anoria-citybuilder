@@ -534,6 +534,125 @@
     }
 }
 
+/* "Maisons et SCI": what the property company and the city's loans can pay for. */
+.housing-tents {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: 12px;
+}
+
+.housing-tent {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    width: 100%;
+    height: 100%;
+    min-height: 44px;
+    padding: 16px;
+    border: none;
+    appearance: none;
+    border-radius: var(--border-radius-small);
+    background: #fff3e0;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+/* The company cannot pay for this one yet: still opened, for the sheet says what is missing and offers the loan. */
+.housing-tent--short {
+    background: #eceef0;
+    color: #5b6470;
+}
+
+.housing-tent__sign {
+    font-size: 24px;
+    line-height: 1;
+}
+
+.housing-tent:focus-visible {
+    outline: 2px solid var(--cta);
+    outline-offset: 2px;
+}
+
+.housing-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.housing-choices select,
+.housing-amount input {
+    min-height: 44px;
+    min-width: 0;
+    font: inherit;
+}
+
+.housing-amount[hidden] {
+    display: none;
+}
+
+.housing-amount {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.housing-amount__controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.housing-amount__controls input {
+    flex: 1 1 120px;
+    max-width: 240px;
+}
+
+.housing-action {
+    min-height: 44px;
+}
+
+.house-deed-schedule summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.house-deed-schedule table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+.house-deed-schedule th,
+.house-deed-schedule td {
+    padding: 6px 4px;
+    text-align: right;
+}
+
+.house-deed-schedule th:first-child,
+.house-deed-schedule td:first-child {
+    text-align: left;
+}
+
+/* The interest is the least needed on a phone. */
+@media (max-width: 420px) {
+    .house-deed-schedule th:nth-child(2),
+    .house-deed-schedule td:nth-child(2) {
+        display: none;
+    }
+}
+
 /* "Aides de la ville": one line per aid, the figures on one right edge. */
 .city-aids__title {
     margin: 0;

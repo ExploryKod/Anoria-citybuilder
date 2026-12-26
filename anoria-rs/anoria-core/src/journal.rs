@@ -88,6 +88,8 @@ pub struct Journal {
     lines: Vec<Line>,
     keys: BTreeSet<String>,
     fold: LegsFold,
+    /// What the player keeps aside to lend to the households, in centimes (`mortgages.rs`): a setting, not a line.
+    pub mortgage_fund: i64,
 }
 
 /// The lines as the game reads its journal (`filterAndSortJournalEntries`): the latest turn first, and within a turn the last written

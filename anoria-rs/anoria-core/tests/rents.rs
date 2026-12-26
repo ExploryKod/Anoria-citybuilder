@@ -23,7 +23,7 @@ fn the_owner_shares_its_costs_by_the_rental_value_of_the_houses() {
     }
     let owner = Owner { id: "a".to_owned(), business_account: "entreprise:sci".to_owned(), rent_margin: 0.0, rent_yield: 0.08 };
     let rents = |cap| {
-        let asked = rentals(&catalog, &rows, &world, Some(&owner), 0.5, cap).expect("rents").expect("an owner");
+        let asked = rentals(&catalog, &rows, &world, Some(&owner), 0.5, cap, &Default::default()).expect("rents").expect("an owner");
         asked.tenants.iter().map(|tenant| (tenant.id.clone(), tenant.rent)).collect::<Vec<_>>()
     };
     let of = |b, c| vec![("b".to_owned(), b), ("c".to_owned(), c)];

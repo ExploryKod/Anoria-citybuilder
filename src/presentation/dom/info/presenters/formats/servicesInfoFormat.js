@@ -49,6 +49,7 @@ function evolutionRequirementDisplay(requirement) {
     return getServiceCategoryDisplay(requirement.category);
   }
   if (requirement.kind === 'roadAccess') return { emoji: '🛣️', label: 'Route' };
+  if (requirement.kind === 'realHouse') return { emoji: '🏠', label: 'Une vraie maison' };
   if (requirement.kind === 'population') return { emoji: '👥', label: 'Population' };
   if (requirement.kind === 'demandMet') return { emoji: goodIcon('food'), label: goodLabel('food') };
   if (requirement.kind === 'goodsVariety') return { emoji: goodIcon('goods'), label: goodLabel('goods') };

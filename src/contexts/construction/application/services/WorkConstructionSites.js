@@ -1,7 +1,7 @@
 import { FIRST_HOUSES_SKILL } from '../../../../shared/population/socialCategoryCatalog.js';
 import { crewFactsOf } from '../../../../shared/building-catalog/siteCrewQueries.js';
 import {
-  billedOf, crewPower, goodsFromYard, hasWork, idleDay, isSiteFinished, missingGoods, needsOfSite, pointsDone, siteOrder, withGoods, workDay,
+  billOfDay, crewPower, goodsFromYard, hasWork, idleDay, isSiteFinished, missingGoods, needsOfSite, pointsDone, siteOrder, withGoods, workDay,
 } from '../../domain/policies/SiteWorkPolicy.js';
 
 /** Why a site did not move, the most telling reason first: a crew that came and could not work says more than the lack of another. */
@@ -9,7 +9,7 @@ const REASONS = ['money', 'goods', 'builders'];
 
 /**
  * A day on the sites of the hamlet. The organisers of each construction company bring wood and stone to its yard; then, site after site, the amateurs (the founders at that post, the citizens of their free time) and the companies' builders who
- * have one of its trades come, up to the most it takes, fetch the goods it lacks and build. A company buys its goods and bills the city for its work the same day; the amateurs work
+ * have one of its trades come, up to the most it takes, fetch the goods it lacks and build. A company buys its goods and bills its work the same day; the amateurs work
  * for nothing. The Rust server plays the same day (anoria-rs/anoria-core/src/sites.rs).
  */
 export class WorkConstructionSites {
@@ -18,8 +18,8 @@ export class WorkConstructionSites {
    * @param {import('../ports/ConstructionSiteRepository.js').ConstructionSiteRepository} deps.sites
    * @param {() => Promise<{ amateurs: { builders: number, workPercent: number }, depots: Array<{ id: string, type: string, x: number, y: number, organisers: number, builders: Record<string, number>, yard: Record<string, number> }> }>} deps.listWorkforce
    * @param {import('../../../supply/application/services/SiteMaterials.js').SiteMaterials} deps.materials
-   * @param {() => Promise<number>} deps.cityCash centimes
-   * @param {(params: { site: object, depotId: string, centimes: number }) => Promise<void>} deps.billWork
+   * @param {(site: object) => Promise<{ payer: { buildingId: string, accountKind: string | null } | null, city: number, own: number }>} deps.purseOf who pays a site's works now (null: the city), what the city can spend and what the payer can, in centimes
+   * @param {(params: { site: object, depotId: string, payer: object | null, total: number, subsidy: number }) => Promise<void>} deps.billWork
    */
   constructor(deps) {
     this.deps = deps;
@@ -95,7 +95,7 @@ export class WorkConstructionSites {
     }
     const builders = maxBuilders - already - places;
     if (builders === 0 || isSiteFinished(day.site)) return;
-    const { materials, cityCash, billWork } = this.deps;
+    const { materials, purseOf, billWork } = this.deps;
     const fromYard = goodsFromYard(day.site, depot.yard);
     const loaded = withGoods(day.site, fromYard);
     const available = await materials.available(loaded, missingGoods(loaded), depot.id);
@@ -105,16 +105,17 @@ export class WorkConstructionSites {
     }
     const worked = workDay(loaded, { power: crewPower(builders, 100), builders, available });
     const site = { ...worked.site, companyWork: day.site.companyWork + pointsDone(worked.site) - pointsDone(day.site) };
-    const centimes = billedOf(site) - billedOf(day.site);
-    if ((await cityCash()) < centimes) {
-      // The city cannot pay the day: the company sends nobody
+    const { total, subsidy } = billOfDay(day.site, site);
+    const { payer, city, own } = await purseOf(site);
+    if (payer === null ? city < total : city < subsidy || own < total - subsidy) {
+      // The day cannot be paid: the company sends nobody
       day.reasons.push('money');
       return;
     }
     for (const [good, units] of Object.entries(fromYard)) depot.yard = { ...depot.yard, [good]: depot.yard[good] - units };
     const fromDepot = Object.entries(fromYard).map(([good, units]) => ({ good, units, x: depot.x, y: depot.y, by: depot.id }));
     const trips = [...day.site.trips, ...fromDepot, ...(await this.#fetch(site, worked.fetched, depot.id))];
-    if (centimes > 0) await billWork({ site, depotId: depot.id, centimes });
+    if (total > 0) await billWork({ site, depotId: depot.id, payer, total, subsidy });
     for (const [skill, count] of Object.entries(coming)) depot.builders[skill] -= count;
     day.site = { ...site, builders: already + builders, crews: { ...day.site.crews, [depot.id]: builders }, trips };
   }
